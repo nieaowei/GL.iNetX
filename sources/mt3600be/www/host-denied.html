@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>This Domain Is Not Authorized to Access Admin Page</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background-header: #fff;
+      --background-subtitle: #f2f2f7;
+      --text-header: #3c3c3d;
+      --text-subtitle: #555557;
+      --primary: #5272f7;
+      --primary-hover: #425bc6;
+      --primary-background: #eef1fe;
+      --border: #d2d2d6;
+      --divider: #ebebf0;
+      --error: #b33d65;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: var(--background-header);
+      color: var(--text-subtitle);
+      font: 14px/1.6 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+
+    button { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+    h1, h2, h3, p, pre { margin: 0; }
+
+    .page {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 56px 32px;
+    }
+
+    h1 {
+      color: var(--text-header);
+      font-size: 40px;
+      font-weight: 300;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    .intro { margin-top: 8px; }
+
+    .card {
+      margin-top: 32px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 24px 32px 20px;
+      border-bottom: 1px solid var(--divider);
+    }
+
+    h2 { color: var(--text-header); font-size: 20px; line-height: 1.6; }
+    .steps { list-style: none; margin: 0; padding: 32px; }
+    .step { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 16px; }
+    .step + .step { margin-top: 36px; }
+
+    .step-number {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--primary-background);
+      color: var(--primary);
+    }
+
+    h3 { color: var(--text-header); font-size: 14px; line-height: 24px; }
+    .step-description { margin-top: 12px; overflow-wrap: anywhere; }
+
+    .code-block {
+      margin-top: 12px;
+      padding: 12px 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--background-subtitle);
+      color: var(--text-header);
+      font-size: 14px;
+      line-height: 20px;
+    }
+
+    .terminal { position: relative; padding: 16px; }
+    .terminal pre { padding-right: 64px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    code { font: inherit; }
+
+    .copy-button {
+      position: absolute;
+      top: 4px;
+      right: 8px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--primary);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 22px;
+    }
+
+    .copy-button:hover { color: var(--primary-hover); }
+    .copy-button:disabled { cursor: wait; }
+    .copy-status { margin-top: 8px; color: var(--error); overflow-wrap: anywhere; }
+
+    .revisit-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 124px;
+      min-height: 36px;
+      margin-top: 16px;
+      padding: 4px 24px;
+      border-radius: 20px;
+      background: var(--primary);
+      color: var(--background-header);
+      font-size: 16px;
+      line-height: 26px;
+      text-decoration: none;
+    }
+
+    .revisit-button:hover { background: var(--primary-hover); }
+    .explanation { margin: 32px 8px 0; }
+    .explanation h2 { font-size: 14px; }
+    .explanation p { margin-top: 12px; }
+
+    @media (max-width: 640px) {
+      .page { padding: 32px 16px; }
+      h1 { font-size: 28px; }
+      .card { margin-top: 24px; }
+      .card-header { padding: 20px; }
+      .steps { padding: 24px 20px; }
+      .step { gap: 12px; }
+      .step + .step { margin-top: 28px; }
+      .terminal { padding-top: 40px; }
+      .terminal pre { padding-right: 0; }
+      .explanation { margin: 24px 0 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>This Domain Is Not Authorized to Access Admin Page</h1>
+      <p class="intro">The router has blocked requests from unregistered domain names to prevent malicious websites from reading device information.</p>
+    </header>
+
+    <section class="card" aria-labelledby="instructions-title">
+      <div class="card-header">
+        <h2 id="instructions-title">How To Authorize This Domain</h2>
+      </div>
+      <ol class="steps">
+        <li class="step">
+          <span class="step-number" aria-hidden="true">1</span>
+          <div>
+            <h3>Connect to your router using SSH</h3>
+            <p class="step-description">Open your terminal and SSH login your router's IP address; the default IP is</p>
+            <div class="code-block"><code>192.168.8.1</code></div>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step-number" aria-hidden="true">2</span>
+          <div>
+            <h3>Add your trusted full domain</h3>
+            <p class="step-description">Run the following commands, ensuring to replace the example domain with your own. Do not include http://, https://, ports, or paths. Add multiple domains one by one.</p>
+            <div class="code-block terminal">
+              <pre><code id="commands">uci add_list oui-httpd.main.allowed_host='router.company.example'
+uci commit oui-httpd</code></pre>
+              <button id="copy" class="copy-button" type="button" aria-live="polite" hidden>Copy</button>
+            </div>
+            <p id="copy-status" class="copy-status" role="status" hidden></p>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step-number" aria-hidden="true">3</span>
+          <div>
+            <h3>Revisit this domain</h3>
+            <p class="step-description">Once finished, subsequent requests will use the updated allowlist. Click the following button to revisit this domain.</p>
+            <a class="revisit-button" href="/">Revisit</a>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="explanation" aria-labelledby="explanation-title">
+      <h2 id="explanation-title">Why can I access the site using its IP address, but not through its domain name?</h2>
+      <p>DNS resolution identifies the IP address to connect to, while the request retains the original domain name in the Host header. After adding the trusted domain to the allowlist, you can proceed to access it using that domain.</p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const copyButton = document.getElementById('copy')
+      const copyStatus = document.getElementById('copy-status')
+      const commands = document.getElementById('commands')
+      let resetTimer
+
+      const copySelection = () => {
+        // Router HTTP pages cannot use the secure-context Clipboard API.
+        const selection = window.getSelection()
+        const range = document.createRange()
+        range.selectNodeContents(commands)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        const succeeded = document.execCommand('copy')
+        if (succeeded) selection.removeAllRanges()
+        return succeeded
+      }
+
+      copyButton.addEventListener('click', async () => {
+        clearTimeout(resetTimer)
+        copyStatus.hidden = true
+        copyStatus.textContent = ''
+        copyButton.textContent = 'Copy'
+        copyButton.disabled = true
+        copyButton.setAttribute('aria-busy', 'true')
+        let copied = false
+        try {
+          if (window.isSecureContext && navigator.clipboard) {
+            await navigator.clipboard.writeText(commands.textContent)
+            copied = true
+          } else {
+            copied = copySelection()
+          }
+        } catch (error) {
+          try {
+            copied = copySelection()
+          } catch (selectionError) {
+            copied = false
+          }
+        } finally {
+          copyButton.disabled = false
+          copyButton.setAttribute('aria-busy', 'false')
+          if (copied) {
+            copyButton.textContent = 'Copied'
+            resetTimer = setTimeout(() => {
+              copyButton.textContent = 'Copy'
+            }, 2000)
+          } else {
+            copyStatus.textContent = 'Could not copy. Please select and copy the commands manually.'
+            copyStatus.hidden = false
+          }
+        }
+      })
+      copyButton.hidden = false
+    })()
+  </script>
+</body>
+</html>
