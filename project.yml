@@ -1,0 +1,54 @@
+name: GL.iNetX
+options:
+  bundleIdPrefix: com.glinetx
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+targets:
+  GL.iNetX:
+    type: application
+    platform: macOS
+    sources:
+      - path: GL.iNetX
+        type: group
+        excludes:
+          - "*.entitlements"
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_NAME: GL.iNetX
+        PRODUCT_BUNDLE_IDENTIFIER: com.glinetx.app
+        SWIFT_VERSION: "6.0"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        INFOPLIST_FILE: GL.iNetX/Info.plist
+        CODE_SIGN_ENTITLEMENTS: GL.iNetX/GL.iNetX.entitlements
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+
+  GL.iNetXTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: GL.iNetXTests
+        type: group
+    dependencies:
+      - target: GL.iNetX
+    settings:
+      base:
+        PRODUCT_NAME: GL.iNetXTests
+        SWIFT_VERSION: "6.0"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        GENERATE_INFOPLIST_FILE: YES
