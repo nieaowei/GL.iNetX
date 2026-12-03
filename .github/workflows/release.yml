@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract release metadata
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          SHORT_VERSION="${VERSION%%-*}"
+          if [[ "$TAG" == *-* ]]; then
+            PRERELEASE="true"
+          else
+            PRERELEASE="false"
+          fi
+          {
+            echo "tag=$TAG"
+            echo "short_version=$SHORT_VERSION"
+            echo "prerelease=$PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build Universal macOS App (Release)
+        run: |
+          xcodebuild \
+            -project GL.iNetX.xcodeproj \
+            -target GL.iNetX \
+            -configuration Release \
+            -derivedDataPath build/DerivedData \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="${{ steps.meta.outputs.short_version }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+          APP_PATH="build/DerivedData/Build/Products/Release/GL.iNetX.app"
+          test -d "$APP_PATH"
+          lipo -info "$APP_PATH/Contents/MacOS/GL.iNetX"
+
+      - name: Package DMG, ZIP, and SHA256SUMS
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          APP_PATH="build/DerivedData/Build/Products/Release/GL.iNetX.app"
+
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "dist/GL.iNetX-${TAG}-macOS-universal.zip"
+
+          mkdir -p dist/dmg_root
+          ditto "$APP_PATH" "dist/dmg_root/GL.iNetX.app"
+          ln -s /Applications dist/dmg_root/Applications
+          hdiutil create \
+            -volname "GL.iNetX" \
+            -srcfolder dist/dmg_root \
+            -ov \
+            -format UDZO \
+            "dist/GL.iNetX-${TAG}-macOS-universal.dmg"
+          rm -rf dist/dmg_root
+
+          (cd dist && shasum -a 256 *.dmg *.zip > SHA256SUMS.txt)
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          files: |
+            dist/GL.iNetX-${{ steps.meta.outputs.tag }}-macOS-universal.dmg
+            dist/GL.iNetX-${{ steps.meta.outputs.tag }}-macOS-universal.zip
+            dist/SHA256SUMS.txt
