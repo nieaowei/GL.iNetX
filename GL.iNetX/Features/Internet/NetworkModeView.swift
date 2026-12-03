@@ -30,9 +30,8 @@ struct NetworkModeView: View {
                 await viewModel.loadNetworkMode()
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let lanip = viewModel.lastRouterLANIP, !lanip.isEmpty {
+            PageScrollContainer(maxWidth: .compact) {
+                if let lanip = viewModel.lastRouterLANIP, !lanip.isEmpty {
                         SectionCardView(
                             title: "路由模式管理地址已更新",
                             systemImage: "network"
@@ -140,8 +139,6 @@ struct NetworkModeView: View {
                             }
                         }
                     }
-                }
-                .padding(24)
             }
         }
         .navigationTitle("网络模式")

@@ -16,11 +16,8 @@ struct SwitchButtonView: View {
                 )
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    switchMappingCard
-                }
-                .padding(24)
+            PageScrollContainer(maxWidth: .compact, spacing: 18) {
+                switchMappingCard
             }
         }
         .navigationTitle("物理开关映射")

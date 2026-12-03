@@ -293,6 +293,41 @@ final class RouterAppViewModel {
         return destinations
     }
 
+    /// Returns all capability-visible destinations across all categories.
+    func allVisibleDestinations() -> [SidebarDestination] {
+        SidebarCategory.allCases.flatMap { visibleDestinations(for: $0) }
+    }
+
+    /// Returns visible tab destinations for a consolidated sidebar hub while respecting
+    /// hardware/software capability gating.
+    func visibleTabs(for hub: SidebarHub) -> [SidebarDestination] {
+        switch hub {
+        case .sdk4Plugin(let entry):
+            return installedSDK4Plugins.contains(entry) ? [.sdk4Plugin(entry)] : []
+        default:
+            let visibleSet = Set(allVisibleDestinations())
+            return hub.orderedDestinations.filter { visibleSet.contains($0) }
+        }
+    }
+
+    /// Returns visible consolidated hubs for a sidebar group, inserting dynamic SDK4 plugins
+    /// right after `软件包`.
+    func visibleHubs(for group: SidebarHubGroup) -> [SidebarHub] {
+        let visibleSet = Set(allVisibleDestinations())
+        var hubs: [SidebarHub] = []
+
+        for hub in SidebarHub.staticHubs(for: group) {
+            if hub.orderedDestinations.contains(where: { visibleSet.contains($0) }) {
+                hubs.append(hub)
+            }
+            if hub == .plugins && group == .extensionsSystem {
+                hubs.append(contentsOf: installedSDK4Plugins.map { .sdk4Plugin($0) })
+            }
+        }
+
+        return hubs
+    }
+
     static func routerModeName(for mode: Int?) -> String {
         switch mode {
         case 0, nil: return "router"

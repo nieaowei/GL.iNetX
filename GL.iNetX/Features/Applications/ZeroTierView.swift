@@ -65,12 +65,9 @@ struct ZeroTierView: View {
             loadingMessage: "正在加载 ZeroTier 配置...",
             retryAction: { await viewModel.loadZeroTier() }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    statusCard
-                    configCard
-                }
-                .padding(24)
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                statusCard
+                configCard
             }
         }
         .navigationTitle("ZeroTier")

@@ -54,12 +54,9 @@ struct SecurityScanView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                scoreSummaryCard
-                scanItemsCard
-            }
-            .padding(24)
+        PageScrollContainer(maxWidth: .standard, spacing: 18) {
+            scoreSummaryCard
+            scanItemsCard
         }
         .navigationTitle("安全扫描")
         .toolbar {

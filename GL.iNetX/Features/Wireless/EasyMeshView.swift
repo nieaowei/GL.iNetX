@@ -130,22 +130,19 @@ struct EasyMeshView: View {
                 await viewModel.loadEasyMesh()
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    meshConfigCard
+            PageScrollContainer(maxWidth: .standard) {
+                meshConfigCard
 
-                    if let lanStatus = viewModel.meshLANStatus {
-                        meshLANCard(lanStatus)
-                    }
-
-                    if viewModel.isMeshGracefullyDisabled || !isMeshEnabled {
-                        disabledEmptyStateCard
-                    } else {
-                        meshStatusCard
-                        meshTopologyCard
-                    }
+                if let lanStatus = viewModel.meshLANStatus {
+                    meshLANCard(lanStatus)
                 }
-                .padding(24)
+
+                if viewModel.isMeshGracefullyDisabled || !isMeshEnabled {
+                    disabledEmptyStateCard
+                } else {
+                    meshStatusCard
+                    meshTopologyCard
+                }
             }
         }
     }

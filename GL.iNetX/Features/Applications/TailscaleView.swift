@@ -53,12 +53,9 @@ struct TailscaleView: View {
                 syncFormFromConfig()
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    statusCard
-                    configCard
-                }
-                .padding(24)
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                statusCard
+                configCard
             }
         }
         .navigationTitle("Tailscale")

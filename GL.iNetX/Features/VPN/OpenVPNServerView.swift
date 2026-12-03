@@ -98,19 +98,16 @@ struct OpenVPNServerView: View {
             loadingMessage: "正在加载 OpenVPN 服务器...",
             retryAction: { await viewModel.loadOVPNServerData() }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if !viewModel.ovpnConfig.initialization {
-                        initCard
-                    } else {
-                        statusCard
-                        configCard
-                        if clientAuth != 1 {
-                            usersCard
-                        }
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                if !viewModel.ovpnConfig.initialization {
+                    initCard
+                } else {
+                    statusCard
+                    configCard
+                    if clientAuth != 1 {
+                        usersCard
                     }
                 }
-                .padding(24)
             }
         }
         .navigationTitle("OpenVPN 服务器")

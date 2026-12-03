@@ -47,17 +47,14 @@ struct FlowStatisticsView: View {
                     viewModel: viewModel
                 )
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if viewModel.systemStatus?.netnatEnabled == true {
-                            netNatWarningCard
-                        }
-
-                        ruleControlCard
-                        topAppsCard
-                        allAppsCard
+                PageScrollContainer(maxWidth: .wide) {
+                    if viewModel.systemStatus?.netnatEnabled == true {
+                        netNatWarningCard
                     }
-                    .padding(24)
+
+                    ruleControlCard
+                    topAppsCard
+                    allAppsCard
                 }
             }
         }

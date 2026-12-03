@@ -69,7 +69,10 @@ struct SystemLogView: View {
                 headerControlsCard
                 logViewerCard
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
+            .frame(maxWidth: PageMaxWidth.wide.rawValue, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
         .navigationTitle("系统日志")
         .toolbar {

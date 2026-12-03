@@ -31,23 +31,20 @@ struct WirelessSettingsView: View {
                 await viewModel.loadWireless(systemInfo: appViewModel.systemInfo)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if viewModel.isWifiSleep {
-                        lpmSleepBanner
-                    }
-
-                    environmentCard
-
-                    if shouldShowMLO && viewModel.mloResult != nil {
-                        WirelessMLOSectionView(viewModel: viewModel)
-                    }
-
-                    ForEach(viewModel.bands) { band in
-                        WirelessBandSectionView(band: band, viewModel: viewModel)
-                    }
+            PageScrollContainer(maxWidth: .standard) {
+                if viewModel.isWifiSleep {
+                    lpmSleepBanner
                 }
-                .padding(24)
+
+                environmentCard
+
+                if shouldShowMLO && viewModel.mloResult != nil {
+                    WirelessMLOSectionView(viewModel: viewModel)
+                }
+
+                ForEach(viewModel.bands) { band in
+                    WirelessBandSectionView(band: band, viewModel: viewModel)
+                }
             }
         }
         .navigationTitle("无线设置")

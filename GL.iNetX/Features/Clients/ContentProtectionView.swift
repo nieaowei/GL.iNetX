@@ -64,18 +64,15 @@ struct ContentProtectionView: View {
                     viewModel: viewModel
                 )
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if viewModel.systemStatus?.netnatEnabled == true {
-                            netNatWarningCard
-                        }
-
-                        statsAndMasterCard
-                        standaloneCategoriesCard
-                        appsFilterCard
-                        domainListCard
+                PageScrollContainer(maxWidth: .standard) {
+                    if viewModel.systemStatus?.netnatEnabled == true {
+                        netNatWarningCard
                     }
-                    .padding(24)
+
+                    statsAndMasterCard
+                    standaloneCategoriesCard
+                    appsFilterCard
+                    domainListCard
                 }
             }
         }

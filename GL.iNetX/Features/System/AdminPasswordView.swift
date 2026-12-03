@@ -9,75 +9,72 @@ struct AdminPasswordView: View {
     @State private var confirmPassword: String = ""
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                SectionCardView(
-                    title: "修改管理员密码",
-                    systemImage: "key.fill",
-                    subtitle: "密码修改成功后将断开当前会话，请使用新密码重新登录"
-                ) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        KeyValueRow(label: "管理员账号", value: appViewModel.username, monospaced: true)
+        PageScrollContainer(maxWidth: .compact, spacing: 18) {
+            SectionCardView(
+                title: "修改管理员密码",
+                systemImage: "key.fill",
+                subtitle: "密码修改成功后将断开当前会话，请使用新密码重新登录"
+            ) {
+                VStack(alignment: .leading, spacing: 14) {
+                    KeyValueRow(label: "管理员账号", value: appViewModel.username, monospaced: true)
 
-                        Divider()
+                    Divider()
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("当前密码")
-                                .font(.callout.weight(.medium))
-                            SecureField("请输入当前管理员密码", text: $oldPassword)
-                                .textFieldStyle(.roundedBorder)
-                        }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("当前密码")
+                            .font(.callout.weight(.medium))
+                        SecureField("请输入当前管理员密码", text: $oldPassword)
+                            .textFieldStyle(.roundedBorder)
+                    }
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("新密码")
-                                .font(.callout.weight(.medium))
-                            SecureField("请输入 10 至 63 位新密码", text: $newPassword)
-                                .textFieldStyle(.roundedBorder)
-                        }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("新密码")
+                            .font(.callout.weight(.medium))
+                        SecureField("请输入 10 至 63 位新密码", text: $newPassword)
+                            .textFieldStyle(.roundedBorder)
+                    }
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("确认新密码")
-                                .font(.callout.weight(.medium))
-                            SecureField("请再次输入新密码", text: $confirmPassword)
-                                .textFieldStyle(.roundedBorder)
-                        }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("确认新密码")
+                            .font(.callout.weight(.medium))
+                        SecureField("请再次输入新密码", text: $confirmPassword)
+                            .textFieldStyle(.roundedBorder)
+                    }
 
-                        passwordRuleSummary
+                    passwordRuleSummary
 
-                        if let error = viewModel.passwordErrorMessage, !error.isEmpty {
-                            StatusBadgeView(
-                                text: error,
-                                tone: .critical,
-                                systemImage: "exclamationmark.triangle"
+                    if let error = viewModel.passwordErrorMessage, !error.isEmpty {
+                        StatusBadgeView(
+                            text: error,
+                            tone: .critical,
+                            systemImage: "exclamationmark.triangle"
+                        )
+                    }
+
+                    HStack {
+                        Spacer()
+                        SaveActionButton(
+                            title: "修改密码",
+                            savingTitle: "正在提交...",
+                            isSaving: viewModel.isSavingPassword,
+                            isDisabled: liveValidationError != nil
+                        ) {
+                            let ok = await viewModel.changeAdminPassword(
+                                username: appViewModel.username,
+                                oldPassword: oldPassword,
+                                newPassword: newPassword,
+                                confirmPassword: confirmPassword,
+                                appViewModel: appViewModel
                             )
-                        }
-
-                        HStack {
-                            Spacer()
-                            SaveActionButton(
-                                title: "修改密码",
-                                savingTitle: "正在提交...",
-                                isSaving: viewModel.isSavingPassword,
-                                isDisabled: liveValidationError != nil
-                            ) {
-                                let ok = await viewModel.changeAdminPassword(
-                                    username: appViewModel.username,
-                                    oldPassword: oldPassword,
-                                    newPassword: newPassword,
-                                    confirmPassword: confirmPassword,
-                                    appViewModel: appViewModel
-                                )
-                                if ok {
-                                    oldPassword = ""
-                                    newPassword = ""
-                                    confirmPassword = ""
-                                }
+                            if ok {
+                                oldPassword = ""
+                                newPassword = ""
+                                confirmPassword = ""
                             }
                         }
                     }
                 }
             }
-            .padding(24)
         }
         .navigationTitle("管理员密码")
         .task(id: appViewModel.connectionState) {

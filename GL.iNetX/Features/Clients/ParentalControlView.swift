@@ -27,12 +27,9 @@ struct ParentalControlView: View {
                 await viewModel.loadParentalControl(systemInfo: appViewModel.systemInfo)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    masterControlCard
-                    groupsSectionCard
-                }
-                .padding(24)
+            PageScrollContainer(maxWidth: .standard) {
+                masterControlCard
+                groupsSectionCard
             }
         }
         .navigationTitle("家长控制")

@@ -34,15 +34,12 @@ struct AdGuardHomeView: View {
                 syncFormFromConfig()
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    overviewAndConfigCard
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                overviewAndConfigCard
 
-                    if viewModel.adGuardConfig.enabled {
-                        statsSection
-                    }
+                if viewModel.adGuardConfig.enabled {
+                    statsSection
                 }
-                .padding(24)
             }
         }
         .navigationTitle("AdGuard Home")

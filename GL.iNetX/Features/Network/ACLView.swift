@@ -30,16 +30,13 @@ struct ACLView: View {
                 await viewModel.loadACLData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "访问控制 (ACL)"
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "访问控制 (ACL)"
+                )
 
-                    aclRulesCard
-                }
-                .padding(24)
+                aclRulesCard
             }
         }
         .navigationTitle("访问控制 (ACL)")

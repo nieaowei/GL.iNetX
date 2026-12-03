@@ -55,15 +55,12 @@ struct PluginsView: View {
                 await viewModel.loadPlugins()
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    repoStatusCard
-                    if !viewModel.installedLuCIApps.isEmpty {
-                        installedLuCIAppsCard
-                    }
-                    packageBrowserCard
+            PageScrollContainer(maxWidth: .wide, spacing: 18) {
+                repoStatusCard
+                if !viewModel.installedLuCIApps.isEmpty {
+                    installedLuCIAppsCard
                 }
-                .padding(24)
+                packageBrowserCard
             }
         }
         .navigationTitle("软件包")

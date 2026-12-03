@@ -2,57 +2,259 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var viewModel: RouterAppViewModel
-    @State private var expandedCategories: Set<SidebarCategory> = Set(SidebarCategory.allCases)
+    @State private var expandedGroups: Set<SidebarHubGroup> = SidebarHubGroup.defaultExpanded
+    @State private var sidebarSearchQuery: String = ""
+    @State private var isFooterHovered: Bool = false
+    @FocusState private var isSidebarSearchFocused: Bool
+
+    private var trimmedSearchQuery: String {
+        sidebarSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isSearching: Bool {
+        !trimmedSearchQuery.isEmpty
+    }
+
+    private var filteredSearchDestinations: [SidebarDestination] {
+        guard isSearching else { return [] }
+        return viewModel.allVisibleDestinations().filter { matchesSearch($0) }
+    }
+
+    private var areAllGroupsExpanded: Bool {
+        expandedGroups.count == SidebarHubGroup.allCases.count
+    }
+
+    private var activeHubTabs: [SidebarDestination] {
+        viewModel.visibleTabs(for: viewModel.selectedDestination.sidebarHub)
+    }
+
+    private var shouldShowHubTabBar: Bool {
+        let isUnlocked = viewModel.selectedDestination == .connectionSettings
+            || viewModel.selectedDestination == .overview
+            || viewModel.connectionState.isConnected
+        return isUnlocked && activeHubTabs.count > 1
+    }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: destinationSelectionBinding) {
-                ForEach(SidebarCategory.allCases) { category in
-                    let items = viewModel.visibleDestinations(for: category)
-                    if !items.isEmpty {
-                        Section(isExpanded: expansionBinding(for: category)) {
-                            ForEach(items) { destination in
-                                Label(destination.title, systemImage: destination.systemImage)
-                                    .tag(destination)
+            sidebarContent
+                .listStyle(.sidebar)
+                .navigationSplitViewColumnWidth(min: 215, ideal: 245, max: 300)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    sidebarSearchBar
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    sidebarStatusFooter
+                }
+        } detail: {
+            detailView(for: viewModel.selectedDestination)
+                .toolbar {
+                    if shouldShowHubTabBar {
+                        ToolbarItem(placement: .principal) {
+                            Picker("页面切换", selection: destinationTabBinding(for: activeHubTabs)) {
+                                ForEach(activeHubTabs) { tab in
+                                    Text(tab.shortTabTitle).tag(tab)
+                                }
                             }
-                        } header: {
-                            Label(category.title, systemImage: category.systemImage)
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .fixedSize()
                         }
                     }
                 }
-            }
-            .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
-            .safeAreaInset(edge: .bottom) {
-                sidebarStatusFooter
-            }
-        } detail: {
-            detailView(for: viewModel.selectedDestination)
         }
         .toastOverlay(manager: viewModel.toastManager)
+        .onReceive(NotificationCenter.default.publisher(for: .glFocusSidebarSearch)) { _ in
+            isSidebarSearchFocused = true
+        }
+        .onChange(of: viewModel.selectedDestination) { _, newDestination in
+            if let group = newDestination.sidebarHub.group {
+                expandedGroups.insert(group)
+            }
+        }
         .task {
             await viewModel.bootstrapIfNeeded()
         }
     }
 
     @ViewBuilder
-    private func detailView(for destination: SidebarDestination) -> some View {
-        switch destination.category {
-        case .internet:
-            InternetDetailContainer(destination: destination, appViewModel: viewModel)
-        case .wireless:
-            WirelessDetailContainer(destination: destination, appViewModel: viewModel)
-        case .clients:
-            ClientsDetailContainer(destination: destination, appViewModel: viewModel)
-        case .vpn:
-            VPNDetailContainer(destination: destination, appViewModel: viewModel)
-        case .applications:
-            ApplicationsDetailContainer(destination: destination, appViewModel: viewModel)
-        case .network:
-            NetworkDetailContainer(destination: destination, appViewModel: viewModel)
-        case .system:
-            SystemDetailContainer(destination: destination, appViewModel: viewModel)
+    private var sidebarContent: some View {
+        if isSearching {
+            List(selection: destinationSelectionBinding) {
+                if filteredSearchDestinations.isEmpty {
+                    VStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                        Text("未找到匹配“\(trimmedSearchQuery)”的功能")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                } else {
+                    ForEach(filteredSearchDestinations) { destination in
+                        HStack(spacing: 6) {
+                            Label(destination.title, systemImage: destination.systemImage)
+                            Spacer(minLength: 4)
+                            if destination.sidebarHub.orderedDestinations.count > 1 {
+                                Text(destination.sidebarHub.title)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .tag(destination)
+                    }
+                }
+            }
+        } else {
+            List(selection: hubSelectionBinding) {
+                ForEach(SidebarHub.pinnedHubs) { hub in
+                    if !viewModel.visibleTabs(for: hub).isEmpty {
+                        Label(hub.title, systemImage: hub.systemImage)
+                            .tag(hub)
+                    }
+                }
+
+                ForEach(SidebarHubGroup.allCases) { group in
+                    let hubs = viewModel.visibleHubs(for: group)
+                    if !hubs.isEmpty {
+                        Section(isExpanded: expansionBinding(for: group)) {
+                            ForEach(hubs) { hub in
+                                Label(hub.title, systemImage: hub.systemImage)
+                                    .tag(hub)
+                            }
+                        } header: {
+                            Text(group.title)
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    @ViewBuilder
+    private func detailView(for destination: SidebarDestination) -> some View {
+        if destination != .connectionSettings && destination != .overview && !viewModel.connectionState.isConnected {
+            DisconnectedGateView(appViewModel: viewModel, destinationTitle: destination.title)
+        } else {
+            switch destination.category {
+            case .internet:
+                InternetDetailContainer(destination: destination, appViewModel: viewModel)
+            case .wireless:
+                WirelessDetailContainer(destination: destination, appViewModel: viewModel)
+            case .clients:
+                ClientsDetailContainer(destination: destination, appViewModel: viewModel)
+            case .vpn:
+                VPNDetailContainer(destination: destination, appViewModel: viewModel)
+            case .applications:
+                ApplicationsDetailContainer(destination: destination, appViewModel: viewModel)
+            case .network:
+                NetworkDetailContainer(destination: destination, appViewModel: viewModel)
+            case .system:
+                SystemDetailContainer(destination: destination, appViewModel: viewModel)
+            }
+        }
+    }
+
+    private func matchesSearch(_ destination: SidebarDestination) -> Bool {
+        guard isSearching else { return true }
+        return destination.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
+            || destination.shortTabTitle.localizedCaseInsensitiveContains(trimmedSearchQuery)
+            || destination.webViewKey.localizedCaseInsensitiveContains(trimmedSearchQuery)
+            || destination.sidebarHub.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
+            || (destination.sidebarHub.group?.title.localizedCaseInsensitiveContains(trimmedSearchQuery) ?? false)
+            || destination.category.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
+    }
+
+    private var sidebarSearchBar: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    TextField("搜索功能 (⌘K)", text: $sidebarSearchQuery)
+                        .textFieldStyle(.plain)
+                        .font(.callout)
+                        .focused($isSidebarSearchFocused)
+                        .onExitCommand {
+                            sidebarSearchQuery = ""
+                            isSidebarSearchFocused = false
+                        }
+
+                    if isSearching {
+                        Button {
+                            sidebarSearchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("清除搜索")
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                if !isSearching {
+                    Button {
+                        if areAllGroupsExpanded {
+                            expandedGroups = SidebarHubGroup.compactExpanded
+                        } else {
+                            expandedGroups = Set(SidebarHubGroup.allCases)
+                        }
+                    } label: {
+                        Image(systemName: areAllGroupsExpanded ? "rectangle.compress.vertical" : "rectangle.expand.vertical")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(areAllGroupsExpanded ? "折叠次要分组" : "展开全部导航分组")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+
+            Divider()
+        }
+        .background(.ultraThinMaterial)
+    }
+
+    private var hubSelectionBinding: Binding<SidebarHub?> {
+        Binding(
+            get: { viewModel.selectedDestination.sidebarHub },
+            set: { newHub in
+                guard let newHub else { return }
+                let tabs = viewModel.visibleTabs(for: newHub)
+                if tabs.contains(viewModel.selectedDestination) {
+                    return
+                }
+                if let firstTab = tabs.first {
+                    viewModel.selectedDestination = firstTab
+                }
+            }
+        )
+    }
+
+    private func destinationTabBinding(for tabs: [SidebarDestination]) -> Binding<SidebarDestination> {
+        Binding(
+            get: {
+                tabs.contains(viewModel.selectedDestination)
+                    ? viewModel.selectedDestination
+                    : (tabs.first ?? viewModel.selectedDestination)
+            },
+            set: { newValue in
+                viewModel.selectedDestination = newValue
+            }
+        )
     }
 
     private var destinationSelectionBinding: Binding<SidebarDestination?> {
@@ -66,38 +268,91 @@ struct ContentView: View {
         )
     }
 
-    private func expansionBinding(for category: SidebarCategory) -> Binding<Bool> {
+    private func expansionBinding(for group: SidebarHubGroup) -> Binding<Bool> {
         Binding(
-            get: { expandedCategories.contains(category) },
+            get: { expandedGroups.contains(group) },
             set: { isExpanded in
                 if isExpanded {
-                    expandedCategories.insert(category)
+                    expandedGroups.insert(group)
                 } else {
-                    expandedCategories.remove(category)
+                    expandedGroups.remove(group)
                 }
             }
         )
     }
 
+    private var canQuickReconnect: Bool {
+        switch viewModel.connectionState {
+        case .error:
+            return viewModel.hasSavedCredentials
+        case .disconnected:
+            return viewModel.hasSavedCredentials
+        default:
+            return false
+        }
+    }
+
     private var sidebarStatusFooter: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
             Divider()
             HStack(spacing: 8) {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 8, height: 8)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(viewModel.overview?.modelName ?? "GL.iNetX")
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                    Text(statusSubtitle)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                Button {
+                    viewModel.selectedDestination = .connectionSettings
+                } label: {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(statusColor)
+                            .frame(width: 8, height: 8)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(viewModel.overview?.modelName ?? "GL.iNetX")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text(statusSubtitle)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 4)
+
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                    .background(
+                        isFooterHovered ? Color.primary.opacity(0.06) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("打开连接设置 (⌘,)")
+                .onHover { hovering in
+                    isFooterHovered = hovering
+                }
+
+                if canQuickReconnect {
+                    Button {
+                        Task {
+                            await viewModel.connectAndSave(persistToKeychain: false)
+                        }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("重新连接路由器")
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
         }
         .background(.ultraThinMaterial)
     }
@@ -122,9 +377,9 @@ struct ContentView: View {
         case .connecting:
             return "正在连接 \(viewModel.host)..."
         case .disconnected:
-            return "未连接"
+            return "未连接 · 点击配置"
         case .error:
-            return "连接异常"
+            return "连接异常 · 点击查看"
         }
     }
 }

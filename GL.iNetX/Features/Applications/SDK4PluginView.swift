@@ -91,13 +91,10 @@ private struct MomoPluginView: View {
                 syncDraftFromLoadedConfig()
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    statusHeaderCard
-                    tabBarCard
-                    tabContent
-                }
-                .padding(24)
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                statusHeaderCard
+                tabBarCard
+                tabContent
             }
         }
         .navigationTitle(entry.displayTitle)

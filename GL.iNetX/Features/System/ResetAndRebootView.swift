@@ -9,18 +9,15 @@ struct ResetAndRebootView: View {
     @State private var showResetSecondConfirm = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                if viewModel.isWaitingForRebootRecovery
-                    || viewModel.rebootRecoverySucceeded
-                    || viewModel.rebootRecoveryTimeoutMessage != nil {
-                    recoveryStatusCard
-                }
-
-                rebootCard
-                factoryResetCard
+        PageScrollContainer(maxWidth: .compact, spacing: 18) {
+            if viewModel.isWaitingForRebootRecovery
+                || viewModel.rebootRecoverySucceeded
+                || viewModel.rebootRecoveryTimeoutMessage != nil {
+                recoveryStatusCard
             }
-            .padding(24)
+
+            rebootCard
+            factoryResetCard
         }
         .navigationTitle("重启与恢复出厂")
         .onChange(of: appViewModel.connectionState.isConnected) { _, isConnected in

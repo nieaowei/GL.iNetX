@@ -44,13 +44,12 @@ struct IPv6SettingsView: View {
                 await viewModel.loadIPv6Data(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "IPv6 网络",
-                        checkTapS2s: false
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "IPv6 网络",
+                    checkTapS2s: false
+                )
 
                     if viewModel.isReloadingIPv6 {
                         NetworkWarningBanner(
@@ -164,8 +163,6 @@ struct IPv6SettingsView: View {
                             }
                         }
                     }
-                }
-                .padding(24)
             }
         }
         .navigationTitle("IPv6")

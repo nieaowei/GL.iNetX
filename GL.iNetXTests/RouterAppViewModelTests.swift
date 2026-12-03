@@ -238,6 +238,69 @@ final class RouterAppViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.visibleDestinations(for: .vpn).contains(.vpnDashboard))
     }
 
+    func testSidebarHubsPartitionAllStaticDestinationsAndRespectGating() {
+        XCTAssertEqual(SidebarHubGroup.allCases.count, 5)
+        XCTAssertEqual(SidebarHub.pinnedHubs, [.overview, .clientsHub])
+        XCTAssertEqual(SidebarHub.staticHubs.count, 23)
+        XCTAssertEqual(SidebarHubGroup.defaultExpanded, Set(SidebarHubGroup.allCases))
+
+        let allPartitioned = SidebarHub.staticHubs.flatMap(\.orderedDestinations)
+        XCTAssertEqual(allPartitioned.count, 47)
+        XCTAssertEqual(Set(allPartitioned.map(\.id)).count, 47)
+        XCTAssertEqual(Set(allPartitioned), Set(SidebarDestination.staticDestinations))
+
+        for hub in SidebarHub.staticHubs {
+            for destination in hub.orderedDestinations {
+                XCTAssertEqual(destination.sidebarHub, hub)
+            }
+        }
+
+        let viewModel = makeTestViewModel()
+        viewModel.systemInfo = SystemInfoResponse(
+            model: "custom",
+            hardwareFeature: HardwareFeature(novlan: true, switchButton: ""),
+            softwareFeature: SoftwareFeature(
+                vpn: false,
+                adguard: false,
+                tor: false,
+                ipv6: false,
+                nas: false,
+                ksmbd: false,
+                nomwan: true
+            )
+        )
+        viewModel.installedSDK4Plugins = [
+            UIMenuEntry(view: "momo", parent: "applications", level: 2, index: 50, title: "Momo")
+        ]
+
+        // VPN disabled hides VPN hubs, but remoteAccessHub remains with Tailscale/ZeroTier/DDNS/GoodCloud
+        let vpnGroupHubs = viewModel.visibleHubs(for: .vpnRemote)
+        XCTAssertFalse(vpnGroupHubs.contains(.vpnDashboard))
+        XCTAssertFalse(vpnGroupHubs.contains(.vpnClient))
+        XCTAssertFalse(vpnGroupHubs.contains(.vpnServerAndTorHub))
+        XCTAssertTrue(vpnGroupHubs.contains(.remoteAccessHub))
+
+        // Multi-WAN hidden inside internetHub
+        let internetTabs = viewModel.visibleTabs(for: .internetHub)
+        XCTAssertFalse(internetTabs.contains(.multiWAN))
+        XCTAssertTrue(internetTabs.contains(.internetAccess))
+
+        // AdGuard hidden inside accessProtectionHub
+        let protectionTabs = viewModel.visibleTabs(for: .accessProtectionHub)
+        XCTAssertFalse(protectionTabs.contains(.adGuardHome))
+        XCTAssertTrue(protectionTabs.contains(.parentalControl))
+
+        // Physical switch hidden inside generalSettingsHub
+        let generalTabs = viewModel.visibleTabs(for: .generalSettingsHub)
+        XCTAssertFalse(generalTabs.contains(.switchButton))
+        XCTAssertEqual(generalTabs, [.timezone, .timedTask])
+
+        // Dynamic SDK4 plugin appears inside extensionsSystem while NAS is hidden
+        let extHubs = viewModel.visibleHubs(for: .extensionsSystem)
+        XCTAssertFalse(extHubs.contains(.networkStorage))
+        XCTAssertTrue(extHubs.contains(.sdk4Plugin(viewModel.installedSDK4Plugins[0])))
+    }
+
     private func makeTestViewModel() -> RouterAppViewModel {
         RouterAppViewModel(rpcClient: RPCClient(), keychain: InMemoryCredentialsStore())
     }

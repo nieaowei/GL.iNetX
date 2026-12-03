@@ -16,14 +16,11 @@ struct FirmwareUpgradeView: View {
             loadingMessage: "正在加载固件升级信息...",
             retryAction: { await viewModel.loadUpgradeState() }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    autoUpgradeCard
-                    onlineUpgradeCard
-                    localUpgradeCard
-                    dpiLibraryCard
-                }
-                .padding(24)
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                autoUpgradeCard
+                onlineUpgradeCard
+                localUpgradeCard
+                dpiLibraryCard
             }
         }
         .navigationTitle("固件升级")

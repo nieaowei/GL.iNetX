@@ -47,38 +47,35 @@ struct QoSSettingsView: View {
                 await viewModel.loadQoSData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "QoS 智能流控"
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "QoS 智能流控"
+                )
 
-                    if viewModel.isSQMActive {
+                if viewModel.isSQMActive {
+                    NetworkWarningBanner(
+                        tone: .warning,
+                        title: "当前已开启 SQM 队列管理",
+                        message: "DPI QoS 与 SQM 互斥。启用 QoS 前请先前往“网络 -> SQM”关闭 SQM 功能。"
+                    )
+                }
+
+                if !viewModel.isDPIActivated {
+                    dpiActivationCard
+                } else {
+                    if viewModel.isNetNATActive || viewModel.isSpeedLimitActive {
                         NetworkWarningBanner(
                             tone: .warning,
-                            title: "当前已开启 SQM 队列管理",
-                            message: "DPI QoS 与 SQM 互斥。启用 QoS 前请先前往“网络 -> SQM”关闭 SQM 功能。"
+                            title: "存在关联/互斥设置",
+                            message: "启用 QoS 将影响：\(qosWarningFeaturesText)。提交启用前请注意。"
                         )
                     }
-
-                    if !viewModel.isDPIActivated {
-                        dpiActivationCard
-                    } else {
-                        if viewModel.isNetNATActive || viewModel.isSpeedLimitActive {
-                            NetworkWarningBanner(
-                                tone: .warning,
-                                title: "存在关联/互斥设置",
-                                message: "启用 QoS 将影响：\(qosWarningFeaturesText)。提交启用前请注意。"
-                            )
-                        }
-                        qosConfigurationCard
-                        if let stats = viewModel.dpiStats {
-                            dpiStatsSummaryCard(stats)
-                        }
+                    qosConfigurationCard
+                    if let stats = viewModel.dpiStats {
+                        dpiStatsSummaryCard(stats)
                     }
                 }
-                .padding(24)
             }
         }
         .navigationTitle("QoS")
@@ -738,12 +735,11 @@ struct SQMSettingsView: View {
                 await viewModel.loadSQMData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "SQM 智能队列管理"
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "SQM 智能队列管理"
+                )
 
                     if viewModel.isQoSActive {
                         NetworkWarningBanner(
@@ -943,8 +939,6 @@ struct SQMSettingsView: View {
                             }
                         }
                     }
-                }
-                .padding(24)
             }
         }
         .navigationTitle("SQM")

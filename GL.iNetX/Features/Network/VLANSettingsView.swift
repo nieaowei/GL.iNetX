@@ -33,18 +33,15 @@ struct VLANSettingsView: View {
                 await viewModel.loadVLANData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "局域网 / VLAN 与 DHCP"
-                    )
+            PageScrollContainer(maxWidth: .wide) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "局域网 / VLAN 与 DHCP"
+                )
 
-                    overviewHeaderCard
-                    subnetsSection
-                    staticReservationsSection
-                }
-                .padding(24)
+                overviewHeaderCard
+                subnetsSection
+                staticReservationsSection
             }
         }
         .navigationTitle("局域网 / VLAN")

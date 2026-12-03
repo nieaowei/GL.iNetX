@@ -66,17 +66,14 @@ struct WireGuardServerView: View {
             loadingMessage: "正在加载 WireGuard 服务器...",
             retryAction: { await viewModel.loadWGServerData() }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if !viewModel.wgConfig.initialization {
-                        initCard
-                    } else {
-                        statusCard
-                        configCard
-                        peersCard
-                    }
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                if !viewModel.wgConfig.initialization {
+                    initCard
+                } else {
+                    statusCard
+                    configCard
+                    peersCard
                 }
-                .padding(24)
             }
         }
         .navigationTitle("WireGuard 服务器")

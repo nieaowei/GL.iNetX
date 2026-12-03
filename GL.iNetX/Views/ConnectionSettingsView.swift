@@ -2,87 +2,103 @@ import SwiftUI
 
 struct ConnectionSettingsView: View {
     @Bindable var viewModel: RouterAppViewModel
+    @State private var isPasswordVisible: Bool = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                headerSection
+        PageScrollContainer(maxWidth: .compact, spacing: 20) {
+            headerSection
 
-                Form {
-                    Section("路由器地址") {
-                        TextField("路由器 IP 或域名", text: $viewModel.host, prompt: Text("192.168.8.1"))
-                            .textFieldStyle(.roundedBorder)
+            Form {
+                Section("路由器地址") {
+                    TextField("路由器 IP 或域名", text: $viewModel.host, prompt: Text("192.168.8.1"))
+                        .textFieldStyle(.roundedBorder)
 
-                        Toggle("使用 HTTPS（自动信任局域网自签名证书）", isOn: $viewModel.useHTTPS)
-                    }
+                    Toggle("使用 HTTPS（自动信任局域网自签名证书）", isOn: $viewModel.useHTTPS)
+                }
 
-                    Section("登录凭据（通过 macOS Keychain 加密保存）") {
-                        TextField("用户名", text: $viewModel.username, prompt: Text("root"))
-                            .textFieldStyle(.roundedBorder)
+                Section("登录凭据（通过 macOS Keychain 加密保存）") {
+                    TextField("用户名", text: $viewModel.username, prompt: Text("root"))
+                        .textFieldStyle(.roundedBorder)
 
-                        SecureField("管理员密码", text: $viewModel.password, prompt: Text("请输入路由器后台密码"))
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit {
-                                Task {
-                                    await viewModel.connectAndSave()
-                                }
+                    HStack(spacing: 8) {
+                        Group {
+                            if isPasswordVisible {
+                                TextField("管理员密码", text: $viewModel.password, prompt: Text("请输入路由器后台密码"))
+                            } else {
+                                SecureField("管理员密码", text: $viewModel.password, prompt: Text("请输入路由器后台密码"))
                             }
+                        }
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit {
+                            Task {
+                                await viewModel.connectAndSave()
+                            }
+                        }
+
+                        Button {
+                            isPasswordVisible.toggle()
+                        } label: {
+                            Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 24, height: 24)
+                        }
+                        .buttonStyle(.plain)
+                        .help(isPasswordVisible ? "隐藏密码" : "显示密码")
                     }
                 }
-                .formStyle(.grouped)
-                .scrollDisabled(true)
-                .fixedSize(horizontal: false, vertical: true)
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true)
 
-                statusFeedbackView
+            statusFeedbackView
 
-                HStack(spacing: 12) {
-                    Button {
-                        Task {
-                            await viewModel.connectAndSave()
+            HStack(spacing: 12) {
+                Button {
+                    Task {
+                        await viewModel.connectAndSave()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if case .connecting = viewModel.connectionState {
+                            ProgressView()
+                                .controlSize(.small)
                         }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if case .connecting = viewModel.connectionState {
-                                ProgressView()
-                                    .controlSize(.small)
-                            }
-                            Text(viewModel.connectionState.isConnected ? "重新连接并保存" : "连接并保存")
+                        Text(viewModel.connectionState.isConnected ? "重新连接并保存" : "连接并保存")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(isConnecting)
+
+                Button("仅保存到 Keychain") {
+                    viewModel.saveCredentialsOnly()
+                }
+                .buttonStyle(.bordered)
+                .disabled(isConnecting)
+
+                if viewModel.connectionState.isConnected {
+                    Button("断开连接") {
+                        Task {
+                            await viewModel.disconnect()
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(isConnecting)
+                    .buttonStyle(.bordered)
+                }
 
-                    Button("仅保存到 Keychain") {
-                        viewModel.saveCredentialsOnly()
+                Spacer()
+
+                if viewModel.hasSavedCredentials {
+                    Button("清除 Keychain 凭据", role: .destructive) {
+                        Task {
+                            await viewModel.clearSavedCredentials()
+                        }
                     }
                     .buttonStyle(.bordered)
                     .disabled(isConnecting)
-
-                    if viewModel.connectionState.isConnected {
-                        Button("断开连接") {
-                            Task {
-                                await viewModel.disconnect()
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                    }
-
-                    Spacer()
-
-                    if viewModel.hasSavedCredentials {
-                        Button("清除 Keychain 凭据", role: .destructive) {
-                            Task {
-                                await viewModel.clearSavedCredentials()
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(isConnecting)
-                    }
                 }
-                .padding(.horizontal, 4)
             }
-            .padding(24)
-            .frame(maxWidth: 720, alignment: .leading)
+            .padding(.horizontal, 4)
         }
         .navigationTitle("连接设置")
     }

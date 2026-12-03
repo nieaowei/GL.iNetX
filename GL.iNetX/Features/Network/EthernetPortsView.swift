@@ -33,17 +33,14 @@ struct EthernetPortsView: View {
                 await viewModel.loadEthernetPortsData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "网络端口管理"
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "网络端口管理"
+                )
 
-                    overviewCard
-                    portsGridSection
-                }
-                .padding(24)
+                overviewCard
+                portsGridSection
             }
         }
         .navigationTitle("网络端口")

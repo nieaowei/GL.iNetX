@@ -13,12 +13,9 @@ struct TimezoneSettingsView: View {
             loadingMessage: "正在加载路由器时区设置...",
             retryAction: { await viewModel.loadTimezone() }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    currentStatusCard
-                    timezoneSelectionCard
-                }
-                .padding(24)
+            PageScrollContainer(maxWidth: .compact, spacing: 18) {
+                currentStatusCard
+                timezoneSelectionCard
             }
         }
         .navigationTitle("时区设置")

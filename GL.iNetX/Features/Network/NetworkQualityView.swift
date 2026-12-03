@@ -28,13 +28,12 @@ struct NetworkQualityView: View {
                 await viewModel.loadNetworkQualityData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "网络质量监测",
-                        checkTapS2s: false
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "网络质量监测",
+                    checkTapS2s: false
+                )
 
                     SectionCardView(
                         title: "持续网络质量监测设置",
@@ -115,8 +114,6 @@ struct NetworkQualityView: View {
 
                     bufferbloatSpeedtestCard
                     telemetryPreviewCard
-                }
-                .padding(24)
             }
         }
         .navigationTitle("网络质量")

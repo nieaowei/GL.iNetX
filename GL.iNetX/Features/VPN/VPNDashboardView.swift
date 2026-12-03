@@ -27,13 +27,10 @@ struct VPNDashboardView: View {
                 await viewModel.loadDashboardData()
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    overviewCard
-                    tunnelsCard
-                    defaultFallbackCard
-                }
-                .padding(24)
+            PageScrollContainer(maxWidth: .wide, spacing: 18) {
+                overviewCard
+                tunnelsCard
+                defaultFallbackCard
             }
         }
         .navigationTitle("VPN 仪表盘")
@@ -108,10 +105,20 @@ struct VPNDashboardView: View {
         SectionCardView(
             title: "VPN 全局状态",
             systemImage: "shield.lefthalf.filled",
-            subtitle: "多隧道策略路由总览（最多支持 \(viewModel.tunnelResponse.maxTunnels) 条并发隧道）"
+            subtitle: "多隧道策略路由总览（最多支持 \(viewModel.tunnelResponse.maxTunnels) 条并发隧道）",
+            headerAccessory: {
+                Button {
+                    showLogSheet = true
+                    Task { await viewModel.fetchSystemLog(module: logModule, lines: 20) }
+                } label: {
+                    Label("查看日志", systemImage: "doc.text.magnifyingglass")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
         ) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) {
+                FlowLayout(spacing: 10, lineSpacing: 8) {
                     StatusBadgeView(
                         text: viewModel.tunnelResponse.globalEnabled ? "全局 VPN 已激活" : "当前无活跃策略隧道",
                         tone: viewModel.tunnelResponse.globalEnabled ? .positive : .neutral,
@@ -121,14 +128,6 @@ struct VPNDashboardView: View {
                         text: "隧道数 \(viewModel.tunnelResponse.tunnels.count)/\(viewModel.tunnelResponse.maxTunnels)",
                         tone: .accent
                     )
-                    Spacer()
-                    Button {
-                        showLogSheet = true
-                        Task { await viewModel.fetchSystemLog(module: logModule, lines: 20) }
-                    } label: {
-                        Label("查看日志", systemImage: "doc.text.magnifyingglass")
-                    }
-                    .buttonStyle(.bordered)
                 }
 
                 Divider()

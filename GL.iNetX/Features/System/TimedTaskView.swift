@@ -21,15 +21,12 @@ struct TimedTaskView: View {
             loadingMessage: "正在加载定时任务配置...",
             retryAction: { await viewModel.loadTimedTasks(systemInfo: appViewModel.systemInfo) }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if appViewModel.systemInfo?.supportsLED != false {
-                        ledTimerCard
-                    }
-                    rebootTimerCard
-                    wifiTimerCard
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                if appViewModel.systemInfo?.supportsLED != false {
+                    ledTimerCard
                 }
-                .padding(24)
+                rebootTimerCard
+                wifiTimerCard
             }
         }
         .navigationTitle("定时任务")

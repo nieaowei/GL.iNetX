@@ -83,17 +83,14 @@ struct NetworkStorageView: View {
             loadingMessage: "正在加载网络存储 (\(storageModule))...",
             retryAction: { await viewModel.loadNAS(module: storageModule) }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    diskCard
+            PageScrollContainer(maxWidth: .wide, spacing: 18) {
+                diskCard
 
-                    if !viewModel.nasServiceRunning {
-                        stoppedServiceCard
-                    } else {
-                        nasManagementSection
-                    }
+                if !viewModel.nasServiceRunning {
+                    stoppedServiceCard
+                } else {
+                    nasManagementSection
                 }
-                .padding(24)
             }
         }
         .navigationTitle("网络存储")

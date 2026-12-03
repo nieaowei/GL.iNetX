@@ -77,22 +77,19 @@ struct DNSSettingsView: View {
                 await viewModel.loadDNSData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "DNS 设置"
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "DNS 设置"
+                )
 
-                    precedenceStatusBanner
-                    manualDNSConfigCard
+                precedenceStatusBanner
+                manualDNSConfigCard
 
-                    HStack(alignment: .top, spacing: 16) {
-                        wanDNSCard
-                        vpnDNSCard
-                    }
+                HStack(alignment: .top, spacing: 16) {
+                    wanDNSCard
+                    vpnDNSCard
                 }
-                .padding(24)
             }
         }
         .navigationTitle("DNS")

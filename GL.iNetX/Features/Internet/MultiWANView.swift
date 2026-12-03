@@ -30,9 +30,8 @@ struct MultiWANView: View {
                 await viewModel.loadMultiWAN(hiddenFeatures: hiddenFeatures)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    SectionCardView(
+            PageScrollContainer(maxWidth: .standard) {
+                SectionCardView(
                         title: "多线负载策略",
                         systemImage: "arrow.triangle.branch",
                         subtitle: "配置多路互联网出口的故障转移优先级或负载均衡权重"
@@ -203,8 +202,6 @@ struct MultiWANView: View {
                             }
                         }
                     }
-                }
-                .padding(24)
             }
         }
         .navigationTitle("多线负载")

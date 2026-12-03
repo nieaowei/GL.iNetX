@@ -40,14 +40,11 @@ struct GoodCloudView: View {
                 syncFormFromConfig()
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    serviceConfigCard
-                    bindingAndActionCard
-                    identityCard
-                    logsCard
-                }
-                .padding(24)
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                serviceConfigCard
+                bindingAndActionCard
+                identityCard
+                logsCard
             }
         }
         .navigationTitle("GoodCloud")

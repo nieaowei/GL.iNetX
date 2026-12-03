@@ -22,30 +22,28 @@ struct SystemOverviewView: View {
     var body: some View {
         Group {
             if let overview = viewModel.overview {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        headerBar(overview: overview)
+                PageScrollContainer(maxWidth: .wide, spacing: 20) {
+                    headerBar(overview: overview)
+                    quickActionsBar
 
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                            deviceInfoCard(overview: overview)
-                            uptimeCard(overview: overview)
-                            cpuCard(overview: overview)
-                            memoryCard(overview: overview)
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                        deviceInfoCard(overview: overview)
+                        uptimeCard(overview: overview)
+                        cpuCard(overview: overview)
+                        memoryCard(overview: overview)
 
-                            if let systemInfo = viewModel.systemInfo {
-                                if systemInfo.supportsFan {
-                                    fanControlCard(systemInfo: systemInfo)
-                                }
-                                if systemInfo.supportsLED {
-                                    ledControlCard
-                                }
-                                if systemInfo.supportsUSB3 && !viewModel.hasUSBPowerPlugin {
-                                    usbProtocolCard
-                                }
+                        if let systemInfo = viewModel.systemInfo {
+                            if systemInfo.supportsFan {
+                                fanControlCard(systemInfo: systemInfo)
+                            }
+                            if systemInfo.supportsLED {
+                                ledControlCard
+                            }
+                            if systemInfo.supportsUSB3 && !viewModel.hasUSBPowerPlugin {
+                                usbProtocolCard
                             }
                         }
                     }
-                    .padding(24)
                 }
             } else {
                 emptyStateView
@@ -58,7 +56,7 @@ struct SystemOverviewView: View {
                     Toggle(isOn: $viewModel.isAutoRefreshEnabled) {
                         Label("自动刷新", systemImage: "clock.arrow.circlepath")
                     }
-                    .toggleStyle(.switch)
+                    .help("每 5 秒自动刷新系统状态")
 
                     Button {
                         Task {
@@ -184,6 +182,27 @@ struct SystemOverviewView: View {
         }
     }
 
+    @ViewBuilder
+    private var quickActionsBar: some View {
+        let visibleSet = Set(SidebarCategory.allCases.flatMap { viewModel.visibleDestinations(for: $0) })
+        let candidates: [SidebarDestination] = [.internetAccess, .wireless, .clients, .vpnDashboard, .firewall, .logView]
+            .filter { visibleSet.contains($0) }
+
+        if !candidates.isEmpty {
+            FlowLayout(spacing: 8, lineSpacing: 8) {
+                ForEach(candidates) { destination in
+                    Button {
+                        viewModel.selectedDestination = destination
+                    } label: {
+                        Label(destination.title, systemImage: destination.systemImage)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+
     private func deviceInfoCard(overview: SystemOverviewSnapshot) -> some View {
         SectionCardView(title: "设备信息", systemImage: "info.circle", minHeight: 170) {
             VStack(spacing: 8) {
@@ -225,7 +244,7 @@ struct SystemOverviewView: View {
                     KeyValueRow(label: "固件编译日期", value: date)
                 }
                 if let ddns = overview.ddnsDomain, !ddns.isEmpty {
-                    KeyValueRow(label: "设备 ID (DDNS)", value: ddns)
+                    KeyValueRow(label: "设备 ID (DDNS)", value: ddns, monospaced: true)
                 }
             }
         }

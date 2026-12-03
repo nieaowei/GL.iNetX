@@ -34,15 +34,12 @@ struct TorView: View {
             loadingMessage: "正在加载 Tor 配置...",
             retryAction: { await viewModel.loadTorData() }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    statusCard
-                    configCard
-                    if let log = viewModel.torStatus?.log, !log.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        logCard(log)
-                    }
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                statusCard
+                configCard
+                if let log = viewModel.torStatus?.log, !log.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    logCard(log)
                 }
-                .padding(24)
             }
         }
         .navigationTitle("Tor")

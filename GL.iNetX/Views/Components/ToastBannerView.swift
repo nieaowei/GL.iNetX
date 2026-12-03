@@ -28,9 +28,9 @@ struct ToastBannerView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: 420)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(toast.style.tint.opacity(0.35), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
@@ -47,7 +47,8 @@ struct ToastOverlayModifier: ViewModifier {
                     ToastBannerView(toast: toast) {
                         manager.dismiss()
                     }
-                    .padding(16)
+                    .padding(.top, 12)
+                    .padding(.trailing, 16)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }

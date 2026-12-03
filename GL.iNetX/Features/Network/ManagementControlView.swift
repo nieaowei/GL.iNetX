@@ -48,27 +48,24 @@ struct ManagementControlView: View {
                 await viewModel.loadManagementControlData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let status = viewModel.systemStatus, !status.isRouterMode {
-                        NetworkWarningBanner(
-                            tone: .info,
-                            title: "当前处于\(status.systemModeTitle)",
-                            message: viewModel.isAgentMode
-                                ? "管理员本地访问控制与路由器开放端口在 Mesh 节点模式下可用；远程访问 (WAN) 已自动隐藏。"
-                                : "管理员访问控制可在当前网络模式下继续管理本地访问端口与远程访问权限。"
-                        )
-                    }
-
-                    localAccessCard
-
-                    if !viewModel.isAgentMode {
-                        remoteAccessCard
-                    }
-
-                    openPortsCard
+            PageScrollContainer(maxWidth: .standard) {
+                if let status = viewModel.systemStatus, !status.isRouterMode {
+                    NetworkWarningBanner(
+                        tone: .info,
+                        title: "当前处于\(status.systemModeTitle)",
+                        message: viewModel.isAgentMode
+                            ? "管理员本地访问控制与路由器开放端口在 Mesh 节点模式下可用；远程访问 (WAN) 已自动隐藏。"
+                            : "管理员访问控制可在当前网络模式下继续管理本地访问端口与远程访问权限。"
+                    )
                 }
-                .padding(24)
+
+                localAccessCard
+
+                if !viewModel.isAgentMode {
+                    remoteAccessCard
+                }
+
+                openPortsCard
             }
         }
         .navigationTitle("管理员访问")

@@ -382,4 +382,332 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
     static func staticDestinations(for category: SidebarCategory) -> [SidebarDestination] {
         staticDestinations.filter { $0.category == category }
     }
+
+    var shortTabTitle: String {
+        switch self {
+        case .firewall: return "端口转发与 DMZ"
+        case .wireGuardServer: return "WireGuard"
+        case .openVPNServer: return "OpenVPN"
+        case .switchButton: return "拨动开关"
+        case .acl: return "ACL 访问控制"
+        default: return title
+        }
+    }
+
+    var sidebarHub: SidebarHub {
+        switch self {
+        case .overview:
+            return .overview
+        case .clients, .flowStatistics:
+            return .clientsHub
+        case .internetAccess, .multiWAN, .networkMode:
+            return .internetHub
+        case .wireless, .easyMesh:
+            return .wirelessHub
+        case .ethernetPorts:
+            return .ethernetPorts
+        case .vlan:
+            return .vlan
+        case .dns, .ipv6:
+            return .dnsAndIPv6Hub
+        case .natAcceleration, .qos, .sqm, .networkQuality:
+            return .trafficAccelerationHub
+        case .edgeRouter, .igmp:
+            return .edgeAndMulticastHub
+        case .firewall, .natAdvanced, .upnp, .acl:
+            return .firewallPortsHub
+        case .parentalControl, .contentProtection, .adGuardHome:
+            return .accessProtectionHub
+        case .securityScan, .managementControl, .adminPassword:
+            return .systemSecurityHub
+        case .vpnDashboard:
+            return .vpnDashboard
+        case .vpnClient:
+            return .vpnClient
+        case .wireGuardServer, .openVPNServer, .tor:
+            return .vpnServerAndTorHub
+        case .tailscale, .zeroTier, .dynamicDNS, .goodCloud:
+            return .remoteAccessHub
+        case .networkStorage:
+            return .networkStorage
+        case .plugins:
+            return .plugins
+        case .sdk4Plugin(let entry):
+            return .sdk4Plugin(entry)
+        case .timezone, .timedTask, .switchButton:
+            return .generalSettingsHub
+        case .upgrade, .reset:
+            return .firmwareMaintenanceHub
+        case .logView:
+            return .logView
+        case .advancedLuCI:
+            return .advancedLuCI
+        case .connectionSettings:
+            return .connectionSettings
+        }
+    }
+}
+
+enum SidebarHubGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case connectivity
+    case networkTraffic
+    case securityControl
+    case vpnRemote
+    case extensionsSystem
+
+    static let defaultExpanded: Set<SidebarHubGroup> = Set(allCases)
+    static let compactExpanded: Set<SidebarHubGroup> = [.connectivity, .networkTraffic, .securityControl]
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .connectivity: return "联网与无线"
+        case .networkTraffic: return "局域网与流量"
+        case .securityControl: return "安全与管控"
+        case .vpnRemote: return "VPN 与远程访问"
+        case .extensionsSystem: return "扩展与系统"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .connectivity: return "wifi.router"
+        case .networkTraffic: return "network"
+        case .securityControl: return "checkmark.shield"
+        case .vpnRemote: return "lock.shield"
+        case .extensionsSystem: return "gearshape"
+        }
+    }
+}
+
+enum SidebarHub: Hashable, Identifiable, Sendable {
+    // 置顶入口 (2)
+    case overview
+    case clientsHub
+
+    // 1. 联网与无线 (3)
+    case internetHub
+    case wirelessHub
+    case ethernetPorts
+
+    // 2. 局域网与流量 (4)
+    case vlan
+    case dnsAndIPv6Hub
+    case trafficAccelerationHub
+    case edgeAndMulticastHub
+
+    // 3. 安全与管控 (3)
+    case firewallPortsHub
+    case accessProtectionHub
+    case systemSecurityHub
+
+    // 4. VPN 与远程访问 (4)
+    case vpnDashboard
+    case vpnClient
+    case vpnServerAndTorHub
+    case remoteAccessHub
+
+    // 5. 扩展与系统 (7 static + dynamic SDK4 plugins)
+    case networkStorage
+    case plugins
+    case sdk4Plugin(UIMenuEntry)
+    case generalSettingsHub
+    case firmwareMaintenanceHub
+    case logView
+    case advancedLuCI
+    case connectionSettings
+
+    static let pinnedHubs: [SidebarHub] = [
+        .overview,
+        .clientsHub
+    ]
+
+    static let staticHubs: [SidebarHub] = [
+        .overview,
+        .clientsHub,
+        .internetHub,
+        .wirelessHub,
+        .ethernetPorts,
+        .vlan,
+        .dnsAndIPv6Hub,
+        .trafficAccelerationHub,
+        .edgeAndMulticastHub,
+        .firewallPortsHub,
+        .accessProtectionHub,
+        .systemSecurityHub,
+        .vpnDashboard,
+        .vpnClient,
+        .vpnServerAndTorHub,
+        .remoteAccessHub,
+        .networkStorage,
+        .plugins,
+        .generalSettingsHub,
+        .firmwareMaintenanceHub,
+        .logView,
+        .advancedLuCI,
+        .connectionSettings
+    ]
+
+    static func staticHubs(for group: SidebarHubGroup) -> [SidebarHub] {
+        staticHubs.filter { $0.group == group }
+    }
+
+    var id: String {
+        switch self {
+        case .overview: return "hub.overview"
+        case .clientsHub: return "hub.clients"
+        case .internetHub: return "hub.internet"
+        case .wirelessHub: return "hub.wireless"
+        case .ethernetPorts: return "hub.ethernetPorts"
+        case .vlan: return "hub.vlan"
+        case .dnsAndIPv6Hub: return "hub.dnsAndIPv6"
+        case .trafficAccelerationHub: return "hub.trafficAcceleration"
+        case .edgeAndMulticastHub: return "hub.edgeAndMulticast"
+        case .firewallPortsHub: return "hub.firewallPorts"
+        case .accessProtectionHub: return "hub.accessProtection"
+        case .systemSecurityHub: return "hub.systemSecurity"
+        case .vpnDashboard: return "hub.vpnDashboard"
+        case .vpnClient: return "hub.vpnClient"
+        case .vpnServerAndTorHub: return "hub.vpnServerAndTor"
+        case .remoteAccessHub: return "hub.remoteAccess"
+        case .networkStorage: return "hub.networkStorage"
+        case .plugins: return "hub.plugins"
+        case .sdk4Plugin(let entry): return "hub.sdk4Plugin:\(entry.view)"
+        case .generalSettingsHub: return "hub.generalSettings"
+        case .firmwareMaintenanceHub: return "hub.firmwareMaintenance"
+        case .logView: return "hub.logView"
+        case .advancedLuCI: return "hub.advancedLuCI"
+        case .connectionSettings: return "hub.connectionSettings"
+        }
+    }
+
+    var group: SidebarHubGroup? {
+        switch self {
+        case .overview, .clientsHub:
+            return nil
+        case .internetHub, .wirelessHub, .ethernetPorts:
+            return .connectivity
+        case .vlan, .dnsAndIPv6Hub, .trafficAccelerationHub, .edgeAndMulticastHub:
+            return .networkTraffic
+        case .firewallPortsHub, .accessProtectionHub, .systemSecurityHub:
+            return .securityControl
+        case .vpnDashboard, .vpnClient, .vpnServerAndTorHub, .remoteAccessHub:
+            return .vpnRemote
+        case .networkStorage, .plugins, .sdk4Plugin, .generalSettingsHub,
+             .firmwareMaintenanceHub, .logView, .advancedLuCI, .connectionSettings:
+            return .extensionsSystem
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .overview: return "系统概览"
+        case .clientsHub: return "客户端与统计"
+        case .internetHub: return "互联网"
+        case .wirelessHub: return "无线网络"
+        case .ethernetPorts: return "网络端口"
+        case .vlan: return "局域网 / VLAN"
+        case .dnsAndIPv6Hub: return "DNS 与 IPv6"
+        case .trafficAccelerationHub: return "流量与加速"
+        case .edgeAndMulticastHub: return "旁路由与组播"
+        case .firewallPortsHub: return "防火墙与端口"
+        case .accessProtectionHub: return "上网管控"
+        case .systemSecurityHub: return "系统安全"
+        case .vpnDashboard: return "VPN 仪表盘"
+        case .vpnClient: return "VPN 客户端"
+        case .vpnServerAndTorHub: return "VPN 服务器与 Tor"
+        case .remoteAccessHub: return "远程与组网"
+        case .networkStorage: return "网络存储"
+        case .plugins: return "软件包"
+        case .sdk4Plugin(let entry): return entry.displayTitle
+        case .generalSettingsHub: return "常规设置"
+        case .firmwareMaintenanceHub: return "固件与维护"
+        case .logView: return "系统日志"
+        case .advancedLuCI: return "高级设置 (LuCI)"
+        case .connectionSettings: return "连接设置"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .overview: return "cpu"
+        case .clientsHub: return "laptopcomputer.and.iphone"
+        case .internetHub: return "globe"
+        case .wirelessHub: return "wifi"
+        case .ethernetPorts: return "cable.connector"
+        case .vlan: return "square.split.2x2"
+        case .dnsAndIPv6Hub: return "magnifyingglass.circle"
+        case .trafficAccelerationHub: return "speedometer"
+        case .edgeAndMulticastHub: return "rectangle.connected.to.line.below"
+        case .firewallPortsHub: return "flame"
+        case .accessProtectionHub: return "hand.raised.fill"
+        case .systemSecurityHub: return "shield.checkered"
+        case .vpnDashboard: return "shield.lefthalf.filled"
+        case .vpnClient: return "network.badge.shield.half.filled"
+        case .vpnServerAndTorHub: return "lock.laptopcomputer"
+        case .remoteAccessHub: return "link.circle"
+        case .networkStorage: return "externaldrive.connected.to.line.below"
+        case .plugins: return "puzzlepiece.extension"
+        case .sdk4Plugin: return "puzzlepiece"
+        case .generalSettingsHub: return "clock"
+        case .firmwareMaintenanceHub: return "arrow.down.circle"
+        case .logView: return "doc.text.magnifyingglass"
+        case .advancedLuCI: return "terminal"
+        case .connectionSettings: return "link"
+        }
+    }
+
+    var orderedDestinations: [SidebarDestination] {
+        switch self {
+        case .overview:
+            return [.overview]
+        case .clientsHub:
+            return [.clients, .flowStatistics]
+        case .internetHub:
+            return [.internetAccess, .multiWAN, .networkMode]
+        case .wirelessHub:
+            return [.wireless, .easyMesh]
+        case .ethernetPorts:
+            return [.ethernetPorts]
+        case .vlan:
+            return [.vlan]
+        case .dnsAndIPv6Hub:
+            return [.dns, .ipv6]
+        case .trafficAccelerationHub:
+            return [.natAcceleration, .qos, .sqm, .networkQuality]
+        case .edgeAndMulticastHub:
+            return [.edgeRouter, .igmp]
+        case .firewallPortsHub:
+            return [.firewall, .natAdvanced, .upnp, .acl]
+        case .accessProtectionHub:
+            return [.parentalControl, .contentProtection, .adGuardHome]
+        case .systemSecurityHub:
+            return [.securityScan, .managementControl, .adminPassword]
+        case .vpnDashboard:
+            return [.vpnDashboard]
+        case .vpnClient:
+            return [.vpnClient]
+        case .vpnServerAndTorHub:
+            return [.wireGuardServer, .openVPNServer, .tor]
+        case .remoteAccessHub:
+            return [.tailscale, .zeroTier, .dynamicDNS, .goodCloud]
+        case .networkStorage:
+            return [.networkStorage]
+        case .plugins:
+            return [.plugins]
+        case .sdk4Plugin(let entry):
+            return [.sdk4Plugin(entry)]
+        case .generalSettingsHub:
+            return [.timezone, .timedTask, .switchButton]
+        case .firmwareMaintenanceHub:
+            return [.upgrade, .reset]
+        case .logView:
+            return [.logView]
+        case .advancedLuCI:
+            return [.advancedLuCI]
+        case .connectionSettings:
+            return [.connectionSettings]
+        }
+    }
 }

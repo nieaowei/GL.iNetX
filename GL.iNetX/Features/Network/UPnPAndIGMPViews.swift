@@ -40,12 +40,11 @@ struct UPnPSettingsView: View {
                 await viewModel.loadUPnPData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "UPnP 端口映射"
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "UPnP 端口映射"
+                )
 
                     NetworkWarningBanner(
                         tone: .info,
@@ -157,8 +156,6 @@ struct UPnPSettingsView: View {
                             }
                         }
                     }
-                }
-                .padding(24)
             }
         }
         .navigationTitle("UPnP")
@@ -236,12 +233,11 @@ struct IGMPSettingsView: View {
                 await viewModel.loadIGMPData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "IGMP Snooping"
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "IGMP Snooping"
+                )
 
                     if viewModel.isSettlingIGMP {
                         NetworkWarningBanner(
@@ -289,8 +285,6 @@ struct IGMPSettingsView: View {
                             }
                         }
                     }
-                }
-                .padding(24)
             }
         }
         .navigationTitle("IGMP Snooping")

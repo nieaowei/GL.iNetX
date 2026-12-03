@@ -211,17 +211,14 @@ struct VPNClientView: View {
             loadingMessage: "正在加载 WireGuard 客户端配置...",
             retryAction: { await viewModel.loadWGClientData() }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    wgGroupsCard
-                    if let group = viewModel.selectedWGGroup {
-                        if group.isProvider {
-                            wgProviderCard(group)
-                        }
-                        wgPeersCard(group)
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                wgGroupsCard
+                if let group = viewModel.selectedWGGroup {
+                    if group.isProvider {
+                        wgProviderCard(group)
                     }
+                    wgPeersCard(group)
                 }
-                .padding(24)
             }
         }
     }
@@ -446,14 +443,11 @@ struct VPNClientView: View {
             loadingMessage: "正在加载 OpenVPN 客户端配置...",
             retryAction: { await viewModel.loadOVPNClientData() }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    ovpnGroupsCard
-                    if let group = viewModel.selectedOVPNGroup {
-                        ovpnConfigsCard(group)
-                    }
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                ovpnGroupsCard
+                if let group = viewModel.selectedOVPNGroup {
+                    ovpnConfigsCard(group)
                 }
-                .padding(24)
             }
         }
     }

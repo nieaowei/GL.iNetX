@@ -30,21 +30,18 @@ struct ClientsListView: View {
                 await viewModel.loadClients(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    summaryControlCard
+            PageScrollContainer(maxWidth: .wide, spacing: 16) {
+                summaryControlCard
 
-                    if !viewModel.isSpeedLimitAvailable() {
-                        speedLimitConflictBanner
-                    }
-
-                    filterAndSortCard
-
-                    onlineClientsSection
-
-                    offlineClientsSection
+                if !viewModel.isSpeedLimitAvailable() {
+                    speedLimitConflictBanner
                 }
-                .padding(24)
+
+                filterAndSortCard
+
+                onlineClientsSection
+
+                offlineClientsSection
             }
         }
         .navigationTitle("客户端管理")
@@ -117,10 +114,28 @@ struct ClientsListView: View {
         SectionCardView(
             title: "客户端概览与全局控制",
             systemImage: "person.2.wave.2",
-            subtitle: "在线 \(viewModel.onlineTotalCount) 台 · 离线 \(viewModel.offlineTotalCount) 台"
+            subtitle: "在线 \(viewModel.onlineTotalCount) 台 · 离线 \(viewModel.offlineTotalCount) 台",
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.systemStatus?.supportsAccessControlMode ?? true {
+                        Button("黑白名单管理") {
+                            isShowingAccessControlSheet = true
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    Button("清零流量") {
+                        isConfirmingCleanTraffic = true
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(viewModel.isSavingClientAction)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+                FlowLayout(spacing: 8, lineSpacing: 8) {
                     StatusBadgeView(
                         text: "无线在线 \(viewModel.clientsStatus.wirelessTotal)",
                         tone: .accent,
@@ -143,17 +158,18 @@ struct ClientsListView: View {
                         tone: .neutral,
                         systemImage: "hand.raised"
                     )
-                    Spacer()
                 }
 
                 Divider()
 
-                HStack(spacing: 16) {
+                FlowLayout(spacing: 16, lineSpacing: 10) {
                     Toggle("5 秒自动刷新", isOn: $viewModel.isAutoRefreshEnabled)
                         .toggleStyle(.switch)
+                        .controlSize(.small)
 
                     Toggle("按比特率显示 (bps)", isOn: $viewModel.useBitSpeedUnit)
                         .toggleStyle(.switch)
+                        .controlSize(.small)
 
                     Toggle(
                         "自动清理离线设备",
@@ -167,21 +183,7 @@ struct ClientsListView: View {
                         )
                     )
                     .toggleStyle(.switch)
-                    .disabled(viewModel.isSavingClientAction)
-
-                    Spacer()
-
-                    if viewModel.systemStatus?.supportsAccessControlMode ?? true {
-                        Button("黑白名单管理") {
-                            isShowingAccessControlSheet = true
-                        }
-                        .buttonStyle(.bordered)
-                    }
-
-                    Button("清零流量") {
-                        isConfirmingCleanTraffic = true
-                    }
-                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .disabled(viewModel.isSavingClientAction)
                 }
             }
@@ -253,21 +255,19 @@ struct ClientsListView: View {
         SectionCardView(
             title: "离线设备 (\(viewModel.offlineClients.count))",
             systemImage: "wifi.slash",
-            subtitle: "已连接过的历史客户端记录"
+            subtitle: "已连接过的历史客户端记录",
+            headerAccessory: {
+                if !viewModel.offlineClients.isEmpty {
+                    Button("清空所有离线设备", role: .destructive) {
+                        isConfirmingClearOffline = true
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(viewModel.isSavingClientAction)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                if !viewModel.offlineClients.isEmpty {
-                    HStack {
-                        Spacer()
-                        Button("清空所有离线设备", role: .destructive) {
-                            isConfirmingClearOffline = true
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(viewModel.isSavingClientAction)
-                    }
-                }
-
                 if viewModel.offlineClients.isEmpty {
                     Text("暂无离线设备记录。")
                         .font(.callout)
@@ -306,178 +306,200 @@ struct ClientsListView: View {
         let isBlocked = viewModel.isAccessBlocked(client: client)
         let vpnItem = viewModel.vpnUsingItem(for: client)
 
-        return HStack(alignment: .top, spacing: 12) {
-            Image(systemName: client.resolvedDeviceClass.systemImage)
-                .font(.title2)
-                .foregroundStyle(isOnline ? Color.accentColor : .secondary)
-                .frame(width: 32, height: 32)
-                .padding(.top, 2)
+        return ClientRowContainer {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: client.resolvedDeviceClass.systemImage)
+                    .font(.title2)
+                    .foregroundStyle(isOnline ? Color.accentColor : .secondary)
+                    .frame(width: 32, height: 32)
+                    .padding(.top, 2)
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Text(client.displayName)
-                        .font(.headline)
+                VStack(alignment: .leading, spacing: 6) {
+                    FlowLayout(spacing: 6, lineSpacing: 6) {
+                        Text(client.displayName)
+                            .font(.headline)
 
-                    if client.remote {
-                        StatusBadgeView(text: "本机", tone: .accent, systemImage: "laptopcomputer")
-                    }
+                        if client.remote {
+                            StatusBadgeView(text: "本机", tone: .accent, systemImage: "laptopcomputer")
+                        }
 
-                    StatusBadgeView(
-                        text: client.linkDescriptor.label,
-                        tone: isOnline ? .positive : .neutral,
-                        systemImage: client.linkDescriptor.systemImage
-                    )
-
-                    if let vpnItem, let vpnText = vpnItem.usingState.badgeText {
-                        StatusBadgeView(text: vpnText, tone: vpnItem.usingState.badgeTone, systemImage: "lock.shield")
-                    }
-
-                    if viewModel.hasRandomMACWarning(for: client) {
-                        StatusBadgeView(text: "随机 MAC", tone: .warning, systemImage: "exclamationmark.triangle")
-                    }
-
-                    if isBlocked {
                         StatusBadgeView(
-                            text: viewModel.accessControlConfig.resolvedMode == .black ? "已拉黑" : "白名单放行",
-                            tone: viewModel.accessControlConfig.resolvedMode == .black ? .critical : .positive
+                            text: client.linkDescriptor.label,
+                            tone: isOnline ? .positive : .neutral,
+                            systemImage: client.linkDescriptor.systemImage
                         )
-                    }
-                }
 
-                HStack(spacing: 16) {
-                    Text("MAC: \(client.normalizedMAC)")
-                        .monospaced()
-                    if !client.briefIP.isEmpty {
-                        Text("IP: \(client.briefIP)")
-                            .monospaced()
-                    }
-                    if let bindEntry {
-                        Text("静态 IP: \(bindEntry.ip)")
-                            .monospaced()
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                        if let vpnItem, let vpnText = vpnItem.usingState.badgeText {
+                            StatusBadgeView(text: vpnText, tone: vpnItem.usingState.badgeTone, systemImage: "lock.shield")
+                        }
 
-                if isOnline {
-                    HStack(spacing: 16) {
-                        Label(
-                            "下载 \(ClientsValidation.formatSpeed(client.effectiveRxBytesPerSec, useBits: viewModel.useBitSpeedUnit))",
-                            systemImage: "arrow.down"
-                        )
-                        Label(
-                            "上传 \(ClientsValidation.formatSpeed(client.effectiveTxBytesPerSec, useBits: viewModel.useBitSpeedUnit))",
-                            systemImage: "arrow.up"
-                        )
-                        Text(
-                            "累计 ↓ \(ClientsValidation.formatBytes(client.totalRx.value)) · ↑ \(ClientsValidation.formatBytes(client.totalTx.value))"
-                        )
-                        .foregroundStyle(.secondary)
+                        if viewModel.hasRandomMACWarning(for: client) {
+                            StatusBadgeView(text: "随机 MAC", tone: .warning, systemImage: "exclamationmark.triangle")
+                        }
+
+                        if isBlocked {
+                            StatusBadgeView(
+                                text: viewModel.accessControlConfig.resolvedMode == .black ? "已拉黑" : "白名单放行",
+                                tone: viewModel.accessControlConfig.resolvedMode == .black ? .critical : .positive
+                            )
+                        }
                     }
-                    .font(.caption)
-                    .monospacedDigit()
-                } else {
-                    Text(
-                        "累计流量 ↓ \(ClientsValidation.formatBytes(client.totalRx.value)) · ↑ \(ClientsValidation.formatBytes(client.totalTx.value))"
-                    )
+
+                    FlowLayout(spacing: 14, lineSpacing: 4) {
+                        Text("MAC: \(client.normalizedMAC)")
+                            .monospaced()
+                            .textSelection(.enabled)
+                        if !client.briefIP.isEmpty {
+                            Text("IP: \(client.briefIP)")
+                                .monospaced()
+                                .textSelection(.enabled)
+                        }
+                        if let bindEntry {
+                            Text("静态 IP: \(bindEntry.ip)")
+                                .monospaced()
+                                .textSelection(.enabled)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                }
 
-                if client.hasSpeedLimit {
-                    Text(
-                        "限速：下载 \(ClientsValidation.formatSpeedLimitKBps(client.limitRx.value)) · 上传 \(ClientsValidation.formatSpeedLimitKBps(client.limitTx.value))"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                }
-
-                if let bindWarning {
-                    switch bindWarning {
-                    case .differentSubnet, .differentActiveIP:
-                        Text(bindWarning.message)
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    case .noIPv4:
-                        EmptyView()
-                    }
-                }
-            }
-
-            Spacer()
-
-            VStack(alignment: .trailing, spacing: 6) {
-                HStack(spacing: 6) {
-                    Button("编辑") {
-                        editingInfoClient = client
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    Button("限速") {
-                        speedLimitClient = client
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(!viewModel.isSpeedLimitAvailable())
-
-                    if viewModel.systemStatus?.supportsStaticBindMode ?? true {
-                        Button(bindEntry == nil ? "绑定 IP" : "已绑定") {
-                            staticBindClient = client
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                    }
-
-                    if viewModel.supportsVPNFeature(systemInfo: appViewModel.systemInfo)
-                        && viewModel.hasActionableVPNTunnels(for: client) {
-                        Button("VPN") {
-                            vpnTunnelsClient = client
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                    }
-                }
-
-                HStack(spacing: 8) {
-                    if viewModel.systemStatus?.supportsAccessControlMode ?? true {
-                        Toggle(
-                            viewModel.accessControlConfig.resolvedMode == .black ? "拉黑" : "允许",
-                            isOn: Binding(
-                                get: { isBlocked },
-                                set: { newVal in
-                                    Task {
-                                        await viewModel.toggleClientAccess(
-                                            client: client,
-                                            enabled: newVal,
-                                            systemInfo: appViewModel.systemInfo
-                                        )
-                                    }
-                                }
+                    if isOnline {
+                        FlowLayout(spacing: 14, lineSpacing: 4) {
+                            Label(
+                                "下载 \(ClientsValidation.formatSpeed(client.effectiveRxBytesPerSec, useBits: viewModel.useBitSpeedUnit))",
+                                systemImage: "arrow.down"
                             )
+                            Label(
+                                "上传 \(ClientsValidation.formatSpeed(client.effectiveTxBytesPerSec, useBits: viewModel.useBitSpeedUnit))",
+                                systemImage: "arrow.up"
+                            )
+                            Text(
+                                "累计 ↓ \(ClientsValidation.formatBytes(client.totalRx.value)) · ↑ \(ClientsValidation.formatBytes(client.totalTx.value))"
+                            )
+                            .foregroundStyle(.secondary)
+                        }
+                        .font(.caption)
+                        .monospacedDigit()
+                    } else {
+                        Text(
+                            "累计流量 ↓ \(ClientsValidation.formatBytes(client.totalRx.value)) · ↑ \(ClientsValidation.formatBytes(client.totalTx.value))"
                         )
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .disabled(viewModel.isAccessSwitchDisabled(client: client) || viewModel.isSavingClientAction)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
 
-                    if !isOnline {
-                        Button("删除", role: .destructive) {
-                            Task {
-                                await viewModel.removeOfflineClient(
-                                    mac: client.normalizedMAC,
-                                    systemInfo: appViewModel.systemInfo
-                                )
-                            }
+                    if client.hasSpeedLimit {
+                        Text(
+                            "限速：下载 \(ClientsValidation.formatSpeedLimitKBps(client.limitRx.value)) · 上传 \(ClientsValidation.formatSpeedLimitKBps(client.limitTx.value))"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                    }
+
+                    if let bindWarning {
+                        switch bindWarning {
+                        case .differentSubnet, .differentActiveIP:
+                            Text(bindWarning.message)
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        case .noIPv4:
+                            EmptyView()
+                        }
+                    }
+                }
+
+                Spacer(minLength: 12)
+
+                VStack(alignment: .trailing, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Button("编辑") {
+                            editingInfoClient = client
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .disabled(viewModel.isSavingClientAction)
+
+                        Button("限速") {
+                            speedLimitClient = client
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(!viewModel.isSpeedLimitAvailable())
+
+                        if viewModel.systemStatus?.supportsStaticBindMode ?? true {
+                            Button(bindEntry == nil ? "绑定 IP" : "已绑定") {
+                                staticBindClient = client
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+
+                        if viewModel.supportsVPNFeature(systemInfo: appViewModel.systemInfo)
+                            && viewModel.hasActionableVPNTunnels(for: client) {
+                            Button("VPN") {
+                                vpnTunnelsClient = client
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        if viewModel.systemStatus?.supportsAccessControlMode ?? true {
+                            Toggle(
+                                viewModel.accessControlConfig.resolvedMode == .black ? "拉黑" : "允许",
+                                isOn: Binding(
+                                    get: { isBlocked },
+                                    set: { newVal in
+                                        Task {
+                                            await viewModel.toggleClientAccess(
+                                                client: client,
+                                                enabled: newVal,
+                                                systemInfo: appViewModel.systemInfo
+                                            )
+                                        }
+                                    }
+                                )
+                            )
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .disabled(viewModel.isAccessSwitchDisabled(client: client) || viewModel.isSavingClientAction)
+                        }
+
+                        if !isOnline {
+                            Button("删除", role: .destructive) {
+                                Task {
+                                    await viewModel.removeOfflineClient(
+                                        mac: client.normalizedMAC,
+                                        systemInfo: appViewModel.systemInfo
+                                    )
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(viewModel.isSavingClientAction)
+                        }
                     }
                 }
             }
         }
-        .padding(.vertical, 4)
+    }
+}
+
+private struct ClientRowContainer<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var isHovered = false
+
+    var body: some View {
+        content()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                isHovered ? Color.primary.opacity(0.035) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .onHover { hovering in
+                isHovered = hovering
+            }
     }
 }

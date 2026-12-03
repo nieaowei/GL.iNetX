@@ -54,15 +54,12 @@ struct DDNSView: View {
                 syncFormFromConfig()
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    configCard
-                    if viewModel.ddnsConfig.enableDDNS {
-                        statusOverviewCard
-                    }
-                    remoteAccessTipCard
+            PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                configCard
+                if viewModel.ddnsConfig.enableDDNS {
+                    statusOverviewCard
                 }
-                .padding(24)
+                remoteAccessTipCard
             }
         }
         .navigationTitle("动态 DNS")

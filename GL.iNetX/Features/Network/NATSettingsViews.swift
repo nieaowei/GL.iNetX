@@ -53,13 +53,12 @@ struct NATAccelerationView: View {
                 await viewModel.loadNetNATData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "网络加速 (NAT Acceleration)",
-                        checkTapS2s: false
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "网络加速 (NAT Acceleration)",
+                    checkTapS2s: false
+                )
 
                     if hasAstroWarpConflict {
                         NetworkWarningBanner(
@@ -132,8 +131,6 @@ struct NATAccelerationView: View {
                             }
                         }
                     }
-                }
-                .padding(24)
             }
         }
         .navigationTitle("网络加速")
@@ -207,13 +204,12 @@ struct NATAdvancedView: View {
                 await viewModel.loadNetAdvancedData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "NAT 高级设置",
-                        checkTapS2s: false
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "NAT 高级设置",
+                    checkTapS2s: false
+                )
 
                     if viewModel.isSettlingNetAdvanced {
                         NetworkWarningBanner(
@@ -271,8 +267,6 @@ struct NATAdvancedView: View {
                             }
                         }
                     }
-                }
-                .padding(24)
             }
         }
         .navigationTitle("NAT 设置")

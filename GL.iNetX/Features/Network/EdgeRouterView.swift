@@ -45,12 +45,11 @@ struct EdgeRouterView: View {
                 await viewModel.loadEdgeRouterData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "旁路由 (Drop-in Gateway)"
-                    )
+            PageScrollContainer(maxWidth: .standard) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "旁路由 (Drop-in Gateway)"
+                )
 
                     SectionCardView(
                         title: "旁路由 (Drop-in Gateway) 模式",
@@ -199,8 +198,6 @@ struct EdgeRouterView: View {
                             }
                         }
                     }
-                }
-                .padding(24)
             }
         }
         .navigationTitle("旁路由")

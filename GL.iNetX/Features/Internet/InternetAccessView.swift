@@ -23,26 +23,23 @@ struct InternetAccessView: View {
                 await viewModel.loadInternetAccess(systemInfo: appViewModel.systemInfo)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if !viewModel.visibleCableWANs(systemInfo: appViewModel.systemInfo).isEmpty {
-                        CableWANSectionView(appViewModel: appViewModel, viewModel: viewModel)
-                    }
-
-                    if viewModel.isRepeaterSupported(systemInfo: appViewModel.systemInfo) {
-                        RepeaterSectionView(appViewModel: appViewModel, viewModel: viewModel)
-                    }
-
-                    if viewModel.isTetheringSupported(systemInfo: appViewModel.systemInfo) {
-                        TetheringSectionView(viewModel: viewModel)
-                    }
-
-                    if viewModel.isModemSectionSupported(systemInfo: appViewModel.systemInfo)
-                        && viewModel.shouldShowUSBModemSection {
-                        ModemSectionView(appViewModel: appViewModel, viewModel: viewModel)
-                    }
+            PageScrollContainer(maxWidth: .standard) {
+                if !viewModel.visibleCableWANs(systemInfo: appViewModel.systemInfo).isEmpty {
+                    CableWANSectionView(appViewModel: appViewModel, viewModel: viewModel)
                 }
-                .padding(24)
+
+                if viewModel.isRepeaterSupported(systemInfo: appViewModel.systemInfo) {
+                    RepeaterSectionView(appViewModel: appViewModel, viewModel: viewModel)
+                }
+
+                if viewModel.isTetheringSupported(systemInfo: appViewModel.systemInfo) {
+                    TetheringSectionView(viewModel: viewModel)
+                }
+
+                if viewModel.isModemSectionSupported(systemInfo: appViewModel.systemInfo)
+                    && viewModel.shouldShowUSBModemSection {
+                    ModemSectionView(appViewModel: appViewModel, viewModel: viewModel)
+                }
             }
         }
         .navigationTitle("互联网接入")

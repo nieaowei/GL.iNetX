@@ -51,17 +51,14 @@ struct FirewallView: View {
                 await viewModel.loadFirewallData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    NetworkNonRouterModeBanner(
-                        systemStatus: viewModel.systemStatus,
-                        featureName: "防火墙与端口转发"
-                    )
+            PageScrollContainer(maxWidth: .wide) {
+                NetworkNonRouterModeBanner(
+                    systemStatus: viewModel.systemStatus,
+                    featureName: "防火墙与端口转发"
+                )
 
-                    dmzCard
-                    portForwardSection
-                }
-                .padding(24)
+                dmzCard
+                portForwardSection
             }
         }
         .navigationTitle("防火墙与端口转发")
