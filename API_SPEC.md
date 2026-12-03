@@ -115,6 +115,7 @@
   ```
   - 响应拦截器校验 `typeof data === "object" && data.jsonrpc === "2.0"`，否则抛出 `{ type: "rpc", message: "rpc rpcRequest: Invalid msg" }`。
   - 若 `result` 中包含 `err_msg` 或 `err_code`，前端判定为业务错误 `{ type: "api", code: result.err_code, message: result.err_msg, ...rest }`。
+  - **实机契约补充**：顶层 RPC `alive` 与 `logout` 在会话有效或登出成功时实机均返回 `{"jsonrpc": "2.0", "id": ..., "result": null}`（非布尔或对象），客户端须兼容 `result: null`（如 `NullResultRepresentable` / `callVoid`）。
 
 ### 0.2 挑战码认证与密码哈希算法
 
@@ -191,23 +192,27 @@
 
 ### 0.5 全局公共 RPC 调用（`app.49f8bf32.js.gz`）
 
-| `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
+| `module` | `method` | 请求 `params` | 响应字段（前端实际访问及实机字段） |
 |---|---|---|---|
 | `ui` | `load_locales` | `{ locale: string }` | 响应字段未在前端显式解构（直接透传给 i18n） |
-| `ui` | `check_initialized` | `{}`（无 sid） | `hostname: string`, `theme_list: string[]`, `initialized: boolean` |
+| `ui` | `check_initialized` | `{}`（无 sid） | `initialized` (`boolean`), `hostname` (`string`), `theme_list` (`string[]`), `firmware_category` (`string`, 如 `"2c"`), `model` (`string`), `mac` (`string`), `firmware_version` (`string`), `inited_internet` (`boolean`), `support_screen_init` (`boolean`), `time_info` (`{ api_extra, reboot, init, upgrade }`), `mesh` (`{ enable?, mode? }`), `mesh_node_ui_support` (`boolean`) |
 | `ui` | `get_lang` | `{}`（无 sid） | `list: Array<{ id, value, label }>`, `lang: string` |
 | `ui` | `set_lang` | `object`（语言参数） | 响应字段未在前端显式解构 |
-| `ui` | `get_menu_list` | `{}` | `menus: Array<{ view: string, alias?: string }>` |
-| `system` | `get_timezone_list` | `{}`（无 sid） | `timezone_list: Array` |
-| `wifi` | `get_config` | `{}` | `dfs_support: boolean`, `bandmode: { useband?: string }`, `res: Array<{ band: string, channels: Array<{ channel, dfs? }> }>` |
+| `ui` | `get_menu_list` | `{}` | `menus: Array<{ view: string, alias?: string, parent?: string, level?: number, title?: string \| { translate?, "zh-cn"?, en? }, country?: [] \| { exclude?, codes? }, lang_hide?: string[] }>`。**实机兼容注记**：`vpndashboard`/`vpn-client`/`ovpnserver`/`wgserver`/`adguardhome`/`dynamicdns`/`torview` 在实机返回 `lang_hide: ["zh-cn"]` 仅用于官网中文 WebUI 隐藏，原生客户端不可据此屏蔽已启用的后端能力。 |
+| `system` | `get_info` | `{}` | `model`, `firmware_version`, `firmware_type`, `firmware_date`, `mac`, `sn`, `ddns`, `cpu_num`, `country_code`, `hidden_features` (`string[]`), `switchable_wan_ports` (`number`), `board_info`, `hardware_feature` (`fan`, `noled`, `lcd_sched`, `screen`, `usb`, `usb3`, `switch_button`, `novlan`, `simo`, `6g`, `s1g` 等), `software_feature` (`ksmbd`, `minimum_temperature`, `mlo`, `bark`, `passthrough`, `astrowarp_lite`, `vpn`, `adguard`, `tor`, `ipv6`, `nas`, `nomwan`, `dfs_support`, `repeater_eap` 等) |
+| `system` | `get_status` | `{}` | `network` (`Array`), `wifi` (`Array`, 含 `band: "MLD"`), `service` (`Array<{ name, status }>`), `client` (`Array`), `system`: `{ uptime, timestamp, tzoffset, mode, cpu: { temperature }, load_average, memory_total, memory_free, memory_buff_cache, flash_total, flash_free, flash_app, dpi_info: { status, lib_update_time, lib_version }, netnat_enabled, prio_enabled, qos_enabled, sqm_enabled, flow_statistics_enabled, content_protection_enabled, ipv6_enabled, network_quality_enabled, time_sync_status }` |
+| `system` | `get_load` | `{}` | `load_average` (`number[]`), `memory_total` (`number`), `memory_free` (`number`), `memory_buff_cache` (`number`) |
+| `system` | `get_timezone_list` | `{}`（无 sid） | `timezone_list: Array<{ timezone: string, zonename: string, links?: string[] }>` |
+| `wifi` | `get_config` | `{}` | `dfs_support: boolean`, `bandmode: [] \| { useband?: string, usemode?: string }`（未配置时实机返回空数组 `[]`）, `res: Array<{ band: string, channels: Array<{ channel, dfs? }> }>` |
 | `repeater` | `get_channel_prompt` | `{}` | `chan_prompt_en: boolean`, `popup_prompt_en: boolean` |
 | `repeater` | `set_channel_prompt` | `{ popup_prompt_en: boolean }` | 响应字段未在前端显式解构 |
 
 ### 0.6 全局上传 / 下载与探活规范
 
+- **HTTP -> HTTPS 302 重定向保留**：当客户端通过 HTTP（端口 `80`）向 `POST /rpc` 发送请求时，若路由器开启了强制 HTTPS（`redirect_https: true`），网关会返回 `HTTP 302 Found` 跳转至 HTTPS；客户端必须在局域网重定向时保留 `POST` 方法、请求体及 `Content-Type`（不可降级为 `GET`）。
 - **文件上传（`POST /upload`）**：实现于 `js/app.49f8bf32.js.gz` 的 `gl-upload-card` 组件，使用 `multipart/form-data`（`$axios` 发送 `FormData`），表单字段包含 `sid`（`Admin-Token`）、`size`（字节数）、`path`（目标路径或目录+净化文件名）、`file`（二进制文件对象）。错误状态码处理：`507`（内存不足 `meoryLack`）、`413`（文件过大）。
 - **文件下载（`POST /download`）**：实现于 `js/app.49f8bf32.js.gz` 的 `$downloadFile(path, filename, isDelete)`，通过隐藏 HTML `<form>` 提交 `application/x-www-form-urlencoded`，表单字段包含 `sid`（`Admin-Token`）、`path`、`filename`，可选 `delete: "1"`。
-- **探活与静态资源**：`GET /ping.svg?_t=<timestamp>`（通过 `new Image()` 检测路由器重启/改 IP 后恢复）、`GET /logo.svg`（`Cache-Control: no-cache`，`responseType: "arraybuffer"`）。
+- **探活与静态资源**：`GET /ping.svg?_t=<timestamp>`（通过 `new Image()` 检测路由器重启/改 IP 后恢复，无需登录态）、`GET /logo.svg`（`Cache-Control: no-cache`，`responseType: "arraybuffer"`）。
 
 ---
 
@@ -259,6 +264,18 @@
   - `proto`: `string`（如 `"dhcp"`）
   - `internet`: `boolean`
   - `lan`: `boolean`（`initStatus` 默认对象中包含）
+
+#### `cable.get_status`
+- **所属源码**：`gl-sdk4-ui-internet.common.js.gz` / 实机探测
+- **请求 `params`**：`{}`
+- **响应字段**：
+  - `status`: `number`（`1`=已连接，`2`=正在连接，`3`=未接入）
+  - `mode`: `number`
+  - `protocol`: `string`（`"dhcp"` | `"pppoe"` | `"static"`）
+  - `ipv4`: `object`（`{ ip?, netmask?, gateway?, dns?: string[] }`）
+  - `ipv6`: `array | object | null`
+  - `secondwan`: `object`（未接入/未启用时可能返回 `{"err_code": -4, "err_msg": "Unsupported features!"}`）
+  - `usbwan`: `object`（无 USB 以太网设备时返回 `{"err_code": -4, "err_msg": "Unsupported features!"}`）
 
 #### `cable.get_ports_config`
 - **所属源码**：`gl-sdk4-ui-internet.common.js.gz`
@@ -327,7 +344,7 @@
 #### `tethering.get_config`
 - **所属源码**：`gl-sdk4-ui-internet.common.js.gz`
 - **请求 `params`**：`{}`
-- **响应字段**：`ttl` (`number | null`), `ttl_ipv6` (`number | null`), `mtu` (`number | null`), `device` (`string`)
+- **响应字段**：`ttl` (`number | null`), `ttl_ipv6` (`number | null`), `mtu` (`number | null`), `device` (`string`)。**实机兼容注记**：未配置或未连接过共享设备时实机直接返回空 JSON 数组 `[]`（客户端须按 `EmptyArrayOrObject` 容错处理）。
 
 #### `tethering.get_status`
 - **所属源码**：`gl-sdk4-ui-internet.common.js.gz`
@@ -337,6 +354,11 @@
   - `devices`: `array`，元素字段：`device` (`string`), `use` (`boolean`), `type` (`number`，`0`=Android，`1`=iOS，`2`=未知)
   - `ipv4`: `object`（`{ ip: string, gateway: string, dns: string[] }`）
   - `ipv6`: `object`（`{ ip: string, gateway: string, dns: string[] }`）
+
+#### `modem.get_modems_info`
+- **所属源码**：`gl-sdk4-ui-internet.common.js.gz` / `InternetViewModel.swift`
+- **请求 `params`**：`{}`
+- **响应字段**：无 USB 蜂窝调制解调器时返回空数组 `[]`；已插入时返回调制解调器数组 `Array<ModemDeviceInfo>`（或 `{ modems: Array<ModemDeviceInfo> }`，含 `bus`, `name`, `vendor`, `status`, `sim_cards` 等字段）
 
 #### `modem.get_profile_info`
 - **所属源码**：`gl-sdk4-ui-internet.common.js.gz`
@@ -443,7 +465,7 @@
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
 | `network` | `get_advance_config` | `{}` | `nat_enable` (`0 \| 1`), `sip_enable` (`0 \| 1`) |
-| `network` | `set_advance_config` | `{ nat_enable: 0 \| 1, sip_enable: 0 \| 1 }` | 响应字段未在前端显式解构 |
+| `network` | `set_advance_config` | `{ nat_enable: 0 \| 1, sip_enable: 0 \| 1 }` | 使用 `$request` 并校验 `result.err_code`/`result.err_msg`，提交后锁定 UI `2000ms` 再刷新 `get_advance_config` |
 
 ---
 
@@ -464,15 +486,15 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `firewall` | `get_dmz` | `{}` | `dest_ip` (`string`), `enabled` (`boolean`), `priority` (`boolean`) |
+| `firewall` | `get_dmz` | `{}` | `enabled` (`boolean`), `dest_ip?` (`string`), `priority?` (`boolean`)（关闭时实机仅返回 `{"enabled":false}`，省略 `dest_ip` 与 `priority`） |
 | `firewall` | `set_dmz` | `{ enabled: boolean, dest_ip?: string, priority?: boolean }` | 响应字段未在前端显式解构 |
-| `firewall` | `get_port_forward_list` | `{}` | `res` (`[{ id, name, proto ("tcp udp"\|"tcp"\|"udp"), src, src_dport, dest, dest_ip, dest_port, enabled }]`) |
-| `firewall` | `add_port_forward` | `{ name, proto, dest, dest_ip, dest_port, src, src_dport, enabled }` | `id` (`string \| number`) |
+| `firewall` | `get_port_forward_list` | `{}` | `res` (`[{ id, name?, proto ("tcp udp"\|"tcp"\|"udp"), src, src_dport, dest, dest_ip, dest_port, enabled }]`) |
+| `firewall` | `add_port_forward` | `{ name (!="DMZ"), proto, dest, dest_ip, dest_port, src, src_dport, enabled }`（端口范围跨度 `<= 99` 且外部/内部范围跨度一致） | `id` (`string \| number`) |
 | `firewall` | `set_port_forward` | 同 `add_port_forward` + `id` | 响应字段未在前端显式解构 |
-| `firewall` | `remove_port_forward` | `{ all?: boolean, id?: string \| number }` | 响应字段未在前端显式解构 |
+| `firewall` | `remove_port_forward` | `{ all: true }` 或 `{ id: string \| number }` | 响应字段未在前端显式解构 |
 | `firewall` | `order_port_forward` | `{ id_list: Array<string \| number> }` | 响应字段未在前端显式解构 |
-| `firewall` | `get_zone_list` | `{}` | `internals` (`string[]`), `externals` (`string[]`) |
-| `network` | `get_arp_list` | `{}` | `entries` (`[{ ip, mac, online_time, name }]`) |
+| `firewall` | `get_zone_list` | `{}` | `internals` (`string[]`), `externals` (`string[]`)（MT3600BE 实机返回 `["lan","wan","guest"]`，不含 `"iot"`） |
+| `network` | `get_arp_list` | `{}` | `entries` (`[{ ip, mac, device?, online_time?, name? }]`，实机省略 `online_time`/`name`) |
 | `clients` | `get_list` | `{}` | `clients` (`[{ ip, mac, online_time, name }]`) |
 
 ---
@@ -481,14 +503,14 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `dns` | `get_info` | `{}` | 直接返回数组：`[{ provider, sup_proto ("dot"\|"doh"\|"doq"\|"odoh"\|"dnscrypt"[]), server_list: [{ name }] }]` |
-| `dns` | `get_config` | `{}` | `manual_enable`, `override_vpn`, `manual_local_dns`, `manual_type` (`"manual"\|"secure"`), `manual_list`, `mode` (`"auto"\|"secure"\|"manual"\|"proxy"`), `servers_list`, `secure_manual_list`, `provider`, `proto`, `proto_manual`, `controld_type`, `controld_id`, `nextdns_id`, `rebind_protection`, `force_dns` |
-| `dns` | `set_config` | `{ rebind_protection, force_dns }` 或 `{ manual_enable, override_vpn, manual_local_dns, mode, manual_list?, provider?, proto?, controld_type?, controld_id?, servers_list?, secure_manual_list?, nextdns_id? }`（错误码 `-4`, `-5`） | 响应字段未在前端显式解构 |
-| `dns` | `get_wan_config` | `{}` | `wan_dns` (`[{ interface, dns: string[] }]`) |
-| `dns` | `get_vpn_dns` | `{}` | `vpn_dns` (`[{ tunnel_id }]`) |
+| `dns` | `get_info` | `{}`（超时 `20000ms`） | 直接返回数组（9 个服务商，均含 `sup_proto`）：`[{ provider, sup_proto ("dot"\|"doh"\|"doq"\|"odoh"\|"dnscrypt"[]), server_list?: [{ name, description?, address?, address6?, url_dot?, url_doh?, url_doq? }], secure_manual_list?, proto_manual? }]`（`nextdns` 与 `manual` 省略 `server_list`） |
+| `dns` | `get_config` | `{}` | `manual_enable`, `override_vpn`, `manual_local_dns`, `manual_type` (`"manual"\|"secure"`), `manual_list`, `mode` (`"auto"\|"secure"\|"manual"\|"proxy"`), `proxy_list` (`string[]`), `servers_list`, `secure_manual_list`, `provider`, `proto`, `proto_manual`, `controld_type`, `controld_id`, `nextdns_id`, `rebind_protection`, `force_dns` |
+| `dns` | `set_config` | `{ rebind_protection, force_dns }` 或 `{ override_vpn }` 或 `{ manual_enable, override_vpn, manual_local_dns, mode, manual_list?, provider?, proto?, controld_type?, controld_id?, servers_list?, secure_manual_list?, nextdns_id? }`（超时 `30000ms`，错误码 `-4` 协议不匹配、`-5` 参数校验失败） | 响应字段未在前端显式解构 |
+| `dns` | `get_wan_config` | `{}`（每 `10000ms` 轮询） | `wan_dns` (`[{ interface, dns: string[] }]`) |
+| `dns` | `get_vpn_dns` | `{}`（每 `10000ms` 轮询） | `vpn_dns` (`[{ tunnel_id, dns: string[] }]`) |
 | `dns` | `get_host` | `{}` | `content` (`string`) |
 | `dns` | `set_host` | `{ content: string }` | 响应字段未在前端显式解构 |
-| `adguardhome` | `get_config` | `{}` | `dns` (`array`) |
+| `adguardhome` | `get_config` | `{}` | `enabled` (`boolean`), `dns` (`string[]`), `dns_enabled` (`boolean`), `override_vpn` (`boolean`) |
 
 ---
 
@@ -509,8 +531,8 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `ipv6` | `get_ipv6` | `{}` | `enable` (`boolean`), `lan_mode` (`"native"\|"relay"\|"nat6"\|"static"`), `lan_dns_mode` (`boolean`), `lan_dns1` (`string`), `lan_dns2` (`string`), `lan_ip` (`string`) |
-| `ipv6` | `set_ipv6` | `{ enable, lan_mode?, lan_dns_mode?, lan_ip?, lan_dns1?, lan_dns2? }` | 响应字段未在前端显式解构 |
+| `ipv6` | `get_ipv6` | `{}`（超时 `30000ms`） | `enable` (`boolean`), `lan_mode` (`"native"\|"relay"\|"nat6"\|"static"`), `lan_dns_mode` (`boolean`), `lan_dns1?` (`string`), `lan_dns2?` (`string`), `lan_ip?` (`string`)（默认/自动模式下实机省略后三项） |
+| `ipv6` | `set_ipv6` | `{ enable, lan_mode?, lan_dns_mode?, lan_ip?, lan_dns1?, lan_dns2? }`（`lan_mode == "relay"` 时强制 `lan_dns_mode = true`） | 校验 `result.err_code`/`err_msg`，保存后等待 `10000ms` 轮询重试 `get_ipv6` |
 
 ---
 
@@ -518,8 +540,8 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `network` | `get_netnat_config` | `{}` | `enable` (`boolean`), `actype` (`0\|1\|2`), `wifi_reload` (`boolean`), `list` (`number[]`), `conflict_features` (`string[]`), `qos_enabled` (`boolean`) |
-| `network` | `set_netnat_config` | `{ enable: boolean, actype: 0\|1\|2, wifi_reload: boolean }`（错误码 `-1`） | 响应字段未在前端显式解构 |
+| `network` | `get_netnat_config` | `{}` | `enable` (`boolean`), `actype` (`0\|1\|2`), `wifi_reload` (`boolean`), `list` (`number[]`), `conflict_features` (`string[]`), `qos_enabled` (`boolean`), `dpi_enabled` (`boolean`) |
+| `network` | `set_netnat_config` | `{ enable: boolean, actype: 0\|1\|2, wifi_reload: boolean }`（错误码 `-1` 表示存在家长控制/QoS/DPI 互斥功能未关闭） | 响应字段未在前端显式解构 |
 
 ---
 
@@ -527,9 +549,9 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `cable` | `get_ports_config` | `{}` | `ports` (`[{ name, silk, mode ("wan"\|"lan"), port_orientation, port_group, vlan_mode ("Standard"\|"Multiple VLANs"), pvid, trunk_tag, macaddr: { mode, macaddr, defmacaddr, update, period } }]`) |
-| `cable` | `get_ports_status` | `{}` | `ports` (`[{ name, speed, duplex ("full"\|"half"), sfp_online, sfp_display_speed }]`) |
-| `cable` | `set_port_config` | `{ name, mode, macaddr?, vlan_mode?, pvid?, trunk_tag? }`（错误码 `-3`, `-4`, `20015003~20015018`, `20014007`） | 响应字段未在前端显式解构 |
+| `cable` | `get_ports_config` | `{}` | `ports` (`[{ name, silk, mode ("wan"\|"lan"), default_mode?, support_wan?, port_orientation, port_group, macaddr: { mode ("default"\|"clone"\|"random"), macaddr, defmacaddr, update?, period? } }]`) |
+| `cable` | `get_ports_status` | `{}` | `ports` (`[{ name, mode?, speed?, duplex? ("full"\|"half"), pvid?, vlan_mode? ("Standard"\|"Multiple VLANs"), trunk_tag?, sfp_online?, sfp_display_speed? }]`，未连接或 LAN 模式省略 `speed`/`duplex`) |
+| `cable` | `set_port_config` | `{ name, mode, macaddr? (mode 仅 `"default"\|"clone"\|"random"`), vlan_mode?, pvid?, trunk_tag? }`（`timeout: 0`；错误码 `-3`, `-4`, `20015003~20015018`, `20014007`） | 响应字段未在前端显式解构 |
 | `clients` | `get_list` | `{}` | `clients` (`[{ mac, remote }]`) |
 | `vlan_subnet` | `get_subnets` | `{}` | `subnets` (`[{ vlan_id, display_name }]`) |
 
@@ -540,16 +562,16 @@
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
 | `network` | `get_recommended_ip` | `{}` | `ip` (`string`) |
-| `vlan_subnet` | `get_subnets` | `{}` | `subnets` (`[{ display_name, name, ip, gateway, netmask, vlan_id, enabled, wan_access_mode (0\|1\|2), dhcp_enable, dhcp_start_ip, dhcp_end_ip, leasetime, isolate, dns, lpr, transfer_enable }]`), `bindable_ports` (`[{ name, silk }]`), `vlan_port_bindings` (`[{ vlan_id, bind_ports }]`) |
-| `vlan_subnet` | `set_fixed_subnet` | `{ display_name ("main"\|"guest"\|"iot"), ip, gateway, netmask, dhcp_enable, leasetime, isolate, dns, lpr, dhcp_start_ip, dhcp_end_ip, bind_ports, enabled?, vlan_id?, transfer_enable?, wan_access_mode? }` | 响应字段未在前端显式解构 |
-| `vlan_subnet` | `add_custom_subnet` | `{ name, ip, gateway, netmask, vlan_id, wan_access_mode, dhcp_enable, leasetime, isolate, dns, lpr, transfer_enable, dhcp_start_ip, dhcp_end_ip, bind_ports }` | 响应字段未在前端显式解构 |
-| `vlan_subnet` | `update_custom_subnet` | `{ name, display_name, ... }` | 响应字段未在前端显式解构 |
-| `vlan_subnet` | `remove_custom_subnet` | `{ name: string }` | 响应字段未在前端显式解构 |
-| `vlan_subnet` | `get_wan_info` | `{}` | `wan_info` (`[{ info: { network, prefix } }]`) |
-| `vlan_subnet` | `get_static_bind_list` | 无第四参数 | `static_bind_list` (`[{ ip, mac, hostname, name }]`) |
-| `vlan_subnet` | `add_static_bind` | `{ mac, ip, hostname, name, display_name }` | 响应字段未在前端显式解构 |
-| `vlan_subnet` | `set_static_bind` | `{ mac, ip, hostname, name, display_name }` | 响应字段未在前端显式解构 |
-| `vlan_subnet` | `remove_static_bind` | `{ mode: 0 \| 1, display_name, mac? }` | 响应字段未在前端显式解构 |
+| `vlan_subnet` | `get_subnets` | `{}` | `subnets` (`[{ display_name, name, network?, ip, gateway, netmask, vlan_id, enabled, wan_access_mode (0\|1\|2), dhcp_enable, dhcp_start?, dhcp_limit?, dhcp_start_ip, dhcp_end_ip, leasetime, isolate, dns, lpr, transfer_enable? (固定子网实机省略), ifaces?: [{ name, conn_type, state, port_group?, port_index? }] }]`), `bindable_ports` (`[{ name, silk }]`), `vlan_port_bindings` (`[{ vlan_id, bind_ports }]`) |
+| `vlan_subnet` | `set_fixed_subnet` | `{ display_name ("main"\|"guest"\|"iot"), ip, gateway, netmask, dhcp_enable, leasetime, isolate, dns, lpr, dhcp_start_ip, dhcp_end_ip, bind_ports }`（`timeout: 0`；仅 `"guest"`/`"iot"` 传 `enabled, vlan_id, transfer_enable, wan_access_mode`，`"main"` 省略；错误码 `-1, -7..-15, 1001..1004, 20016008`） | 响应字段未在前端显式解构 |
+| `vlan_subnet` | `add_custom_subnet` | `{ name, ip, gateway, netmask, vlan_id, wan_access_mode, dhcp_enable, leasetime, isolate, dns, lpr, transfer_enable, dhcp_start_ip, dhcp_end_ip, bind_ports }`（不传 `display_name`，传 `name`；`timeout: 0`；错误码同上加 `-18/-19, 1007, 1008`） | 响应字段未在前端显式解构 |
+| `vlan_subnet` | `update_custom_subnet` | `{ name, display_name, ... }`（`timeout: 0`；错误码同上加 `-19, -20, 1008`） | 响应字段未在前端显式解构 |
+| `vlan_subnet` | `remove_custom_subnet` | `{ name: string }`（`timeout: 0`；错误码 `-1, -16, -17, -20, 1005, 1006, 1008, 20016008`） | 响应字段未在前端显式解构 |
+| `vlan_subnet` | `get_wan_info` | `{}` | `wan_info` (`[{ interface, info: { broadcast?, network, netmask?, prefix, ipaddr? } }]`) |
+| `vlan_subnet` | `get_static_bind_list` | 无第四参数（`{}` 亦可） | `static_bind_list` (`[{ ip, mac, hostname, name }]`) |
+| `vlan_subnet` | `add_static_bind` | `{ mac, ip, hostname, name, display_name }`（错误码 `-1, -23`） | 响应字段未在前端显式解构 |
+| `vlan_subnet` | `set_static_bind` | `{ mac, ip, hostname, name, display_name }`（错误码 `-1, -23`） | 响应字段未在前端显式解构 |
+| `vlan_subnet` | `remove_static_bind` | `{ mode: 0 \| 1, display_name, mac? }`（错误码 `-1`） | 响应字段未在前端显式解构 |
 | `clients` | `get_list` | `{}` | `clients` (`[{ mac, ip, alias, name }]`) |
 
 ---
@@ -558,10 +580,10 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `upnp` | `get_config` | `{}` | `enabled` (`boolean`) |
-| `upnp` | `set_config` | `{ enabled: boolean, policy_mode: "all", rules: [] }` | 响应字段未在前端显式解构 |
-| `upnp` | `get_mapping_list` | `{}` | `mappings` (`[{ description, protocol, external_port, internal_ip, internal_port, lease }]`) |
-| `upnp` | `delete_mapping` | `{ protocol: string, external_port: number \| string }` | 响应字段未在前端显式解构 |
+| `upnp` | `get_config` | `{}`（超时 `30000ms`） | `enabled` (`boolean`), `policy_mode` (`string`), `rules` (`array`) |
+| `upnp` | `set_config` | `{ enabled: boolean, policy_mode: "all", rules: [] }`（超时 `30000ms`） | 响应字段未在前端显式解构 |
+| `upnp` | `get_mapping_list` | `{}`（超时 `30000ms`，开启时每 `5000ms` 轮询） | `mappings` (`[{ description?, protocol, external_port, internal_ip, internal_port, lease? }]`) |
+| `upnp` | `delete_mapping` | `{ protocol: string, external_port: number \| string }`（超时 `30000ms`） | 响应字段未在前端显式解构 |
 
 ---
 
@@ -569,20 +591,22 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `igmp` | `get_config` | `{}` | `enable` (`boolean`), `version` (`number`, 默认 `3`) |
-| `igmp` | `set_config` | `{ enable: boolean, version: number }` | 响应字段未在前端显式解构 |
+| `igmp` | `get_config` | `{}` | `enable` (`boolean`), `version` (`1 \| 2 \| 3`，默认 `3`) |
+| `igmp` | `set_config` | `{ enable: boolean, version: 1 \| 2 \| 3 }` | 校验 `result.err_code`/`err_msg`，保存后锁定 UI `15000ms` 再刷新 `get_config` |
 
 ---
 
 ### 1.14 QoS（`gl-sdk4-ui-qos.common.js.gz`）
 
+> **全局状态门控**：`dpiSubscribeStatus = Number(system.dpi_info?.status ?? 0)`（实机为字符串 `"0"`，未激活时仅展示 DPI 激活引导页）；与 `system.sqm_enabled` 互斥。
+
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `dpi` | `get_qos` | `{}` | `enable`, `upload`, `download`, `active_mode` (`"device"\|"app"\|"advanced"`), `macs`, `app_priority` (`{ mode, high, middle, low }`), `advanced_rules` (`[{ rule_name, proto, src_ip, dest_port }]`) |
+| `dpi` | `get_qos` | `{}` | `enable`, `upload` (`number \| ""`，未设置时实机为空字符串 `""`), `download` (`number \| ""`), `active_mode` (`"device"\|"app"\|"advanced"`), `macs`, `app_priority` (`{ mode, high, middle, low }`), `advanced_rules` (`[{ rule_name, proto, src_ip, dest_port }]`) |
 | `dpi` | `set_qos` | `{ enable, upload, download, active_mode, macs, app_priority, advanced_rules }` | 响应字段未在前端显式解构 |
-| `dpi` | `enable_dpi_base_service` | `{ enable: true, service: "qos"\|"content-protection"\|"flow-statistics" }` | `status` (`number`, `0` 成功，错误码 `-1..-5,-7..-10`) |
-| `speedtest` | `start` | `{ mode: "all" }` | 响应字段未在前端显式解构 |
-| `speedtest` | `get_status` | `{}` | `state` (`"running"\|"finished"\|"failed"`), `progress`, `upload.average`, `download.average` |
+| `dpi` | `enable_dpi_base_service` | `{ enable: true, service: "qos"\|"content-protection"\|"flow-statistics" }`（超时 `60000ms`） | `status` (`number`, `0` 成功，错误码 `-1..-5, -7..-10`) |
+| `speedtest` | `start` | `{ mode: "all" }`（CN 地区 WebUI 隐藏测速入口） | 响应字段未在前端显式解构 |
+| `speedtest` | `get_status` | `{}` | `state` (`"not_found"\|"running"\|"finished"\|"failed"`，空闲实机为 `"not_found"`), `progress`, `upload.average?`, `download.average?` |
 | `clients` | `get_list` | `{}` | `clients` (`[{ mac, ip, alias, name, online, remote, class }]`) |
 | `vlan_subnet` | `get_subnets` | `{}` | `subnets` (`[{ display_name, name, vlan_id, wan_access_mode, ip, netmask }]`) |
 
@@ -590,23 +614,27 @@
 
 ### 1.15 SQM（`gl-sdk4-ui-sqm.common.js.gz`）
 
+> **全局状态门控**：与 `qosEnable` 互斥，注意在 `system.get_status.system` 中对应字段为 `prio_enabled`（**非** `qos_enabled`，后者表示客户端限速）。
+
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `sqm` | `get_config` | `{}` | `enable`, `qdisc` (`"cake"\|"fq_codel"`), `autorate`, `reflectors`, `upload`, `download`, `ping_interval`, `no_pingers`, `active_thr`, `dl_delay_thr`, `ul_delay_thr` |
+| `sqm` | `get_config` | `{}` | `enable`, `qdisc` (`"cake"\|"fq_codel"`), `autorate`, `reflectors`, `upload` (`number \| ""`，未设置时实机为 `""`), `download` (`number \| ""`), `ping_interval` (`number`，如 `0.3`), `no_pingers`, `active_thr`, `dl_delay_thr`, `ul_delay_thr` |
 | `sqm` | `set_config` | `{ enable, autorate, qdisc, reflectors, upload, download, ping_interval, no_pingers, active_thr, dl_delay_thr, ul_delay_thr }` | 响应字段未在前端显式解构 |
 | `sqm` | `reset_config` | `{}` | 响应字段未在前端显式解构 |
-| `speedtest` | `start` / `get_status` | 同 1.14 `speedtest` | 同 1.14 `speedtest` |
+| `speedtest` | `start` / `get_status` | 同 1.14 `speedtest`（CN 地区 WebUI 隐藏测速入口） | 同 1.14 `speedtest` |
 
 ---
 
 ### 1.16 动态 DNS（`gl-sdk4-ui-dynamicdns.common.js.gz`）
 
+> **模块名说明**：实际后端模块名为 **`"ddns"`**（调用 `"dynamicdns"` 会返回 `-32601 Method not found`）。
+
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
 | `ddns` | `get_config` | `{}` | `device_id` (`string`), `enable_ddns` (`boolean`) |
 | `ddns` | `set_config` | `{ enable_ddns: boolean }` | 响应字段未在前端显式解构 |
-| `ddns` | `get_status` | `{}` | `ddns` (`string`), `ddnsv6` (`string`), `status` (`0\|1\|2`), `ips` (`[{ interface, ip: string[] }]`) |
-| `firewall` | `get_wan_access` | `{}` | `enable_https` (`boolean`), `enable_ssh` (`boolean`) |
+| `ddns` | `get_status` | `{}` | `ddns?` (`string`), `ddnsv6?` (`string`), `status` (`0\|1\|2`), `ips` (`[{ interface, ip: string[] }]`) |
+| `firewall` | `get_wan_access` | `{}` | `enable_https` (`boolean`), `enable_ssh` (`boolean`), `enable_ping?` (`boolean`), `enable_whitelist?` (`boolean`) |
 
 ---
 
@@ -615,8 +643,8 @@
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
 | `network-quality` | `get_config` | `{}` | `enabled` (`boolean`), `ethernet_ping_address` (`string`), `dns_probe_domain` (`string`), `preset_targets` (`[{ name, value }]`) |
-| `network-quality` | `set_config` | `{ enabled, ethernet_ping_address, dns_probe_domain, preset_targets }` | 响应字段未在前端显式解构 |
-| `network-quality` | `set_speedtest` | `{ enable: boolean }` | 响应字段未在前端显式解构（实时数据通过 WebSocket 订阅 `network_quality.status`） |
+| `network-quality` | `set_config` | `{ enabled, ethernet_ping_address, dns_probe_domain, preset_targets }`（开启时等待 `3000ms` 再刷新） | 响应字段未在前端显式解构 |
+| `network-quality` | `set_speedtest` | `{ enable: boolean }`（超时 `60000ms`；CN 地区 WebUI 隐藏测速卡片） | 响应字段未在前端显式解构；实时遥测通过 WebSocket 主题 `network_quality.status` 推送：`{ score, responsiveness: { score, wan_gateway_latency, internet_latency, dns_lookup_latency, typical_latency, worst_latency, jitter_latency }, reliability: { score, status_label, packet_loss_percent, status[], packet_loss[] }, rate: { upload_list, download_list, upload_current, download_current, total_current }, speedtest: { state, download, upload, download_list, upload_list, ping, bufferbloat } }` |
 
 ---
 
@@ -640,7 +668,7 @@
     - `channels_by_bw` (`Object<string, Array<Object>>`, 可选，`s1g` 频段使用)
     - `chan_6g_only_psc` (`boolean`, 可选)、`s1g_chanbw` (`string`, 可选)
     - `ifaces` (`Array<Object>`): 虚拟接口列表，每项包含 `name`, `init`, `enabled`, `guest`, `iot`, `ssid`, `encryption` (如 `"none"`, `"sae"`), `encryptions` (`string[]`), `key`, `hidden`, `random_bssid`, `bssid` (可选), `actualChannel` (可选)
-  - `bandmode` (`{ useband?: string, usemode?: string }`, 可选)
+  - `bandmode` (`[] | { useband?: string, usemode?: string }`, 可选；实机未设置时可能返回空数组 `[]`)
   - `wireless_country` (`string`, 可选)、`dfs_support` (`boolean`, 可选)
 
 #### `wifi.set_config`
@@ -656,7 +684,7 @@
 #### `wifi.get_status`
 - **所属源码**：`gl-sdk4-ui-wireless.common.js.gz`
 - **请求 `params`**：`{}`
-- **响应字段**：`err_msg` (`string`, 可选)、`res` (`Array<{ name: string, state: string }>`)
+- **响应字段**：`err_msg` (`string`, 可选)、`res` (`Array<{ name: string, state: string, band?: string, channel?: number }>`)；**实机注记**：MT3600BE 无 HaLow 硬件，若响应包含 `halow0`（`s1g`）条目应由前端按 `hardware_feature` 过滤。
 
 #### `wifi.get_mlo_config`
 - **所属源码**：`gl-sdk4-ui-wireless.common.js.gz`
@@ -680,7 +708,7 @@
 #### `lpm.get_status`
 - **所属源码**：`gl-sdk4-ui-wireless.common.js.gz`
 - **请求 `params`**：`{}`
-- **响应字段**：`wifi_sleep` (`number`, `1` 表示低功耗休眠)
+- **响应字段**：`wifi_sleep` (`number`, `1` 表示低功耗休眠)。**实机兼容注记**：MT3600BE / 4.11 无低功耗休眠硬件时该接口可能返回 `-32601 Method not found`，前端应容错忽略。
 
 ---
 
@@ -688,7 +716,7 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `clients` | `get_list` | `{}`（在 `mesh` 视图传 `{ type: "online" }`） | `clients`: `[{ mac, ip, ipv6?, name, alias, class, type (number), is_mld?, online, remote, online_time, tx, rx, limit_tx, limit_rx, total_tx?, total_rx? }]` |
+| `clients` | `get_list` | `{}`（在 `mesh` 视图传 `{ type: "online" }`） | `clients`: `[{ mac, ip, ipv6?, name, alias, class, type (number), iface? ("mld"\|"cable"\|"2g"\|"5g"), blocked? (boolean), is_mld?, online, remote, online_time, tx, rx, limit_tx, limit_rx, total_tx? (string \| number，实机常返回字符串如 `"130789795"`), total_rx? (string \| number), total_tx_init?, total_rx_init?, last_update_rate? }]` |
 | `clients` | `set_info` | `{ mac: string, alias: string (<=32, 无 `,` 和 `"`), class?: string }` | 响应字段未在前端显式解构 |
 | `clients` | `clean_traffic` | `{}` | 响应字段未在前端显式解构 |
 | `clients` | `remove_offline` | `{ mac: string }`（全部删除传 `"FF:FF:FF:FF:FF:FF"`） | 响应字段未在前端显式解构 |
@@ -696,7 +724,7 @@
 | `clients` | `set_cache_offline` | `{ auto_remove_offline: boolean }` | 响应字段未在前端显式解构 |
 | `qos` | `set_speed_limit_rule` | `{ mac: string, download: number (KB/s, 0=不限), upload: number (KB/s, 0=不限) }`（超时 `30000ms`） | 响应字段未在前端显式解构 |
 | `qos` | `remove_speed_limit_rule` | `{ mac: string }`（超时 `30000ms`） | 响应字段未在前端显式解构 |
-| `black_white_list` | `get_config` | `{}` | `mode` (`"black"\|"white"`), `black_mac` (`string[]`), `white_mac` (`string[]`) |
+| `black_white_list` | `get_config` | `{}` | `mode` (`"black"\|"white"`), `black_mac?` (`string[]`), `white_mac?` (`string[]`)（**实机注记**：列表为空时实机省略 `black_mac` / `white_mac` 键，仅返回 `{"mode":"black"}`） |
 | `black_white_list` | `set_config` | `{ mode: "black"\|"white", mac: string[] (上限1000) }` | 响应字段未在前端显式解构 |
 | `black_white_list` | `set_single_mac` | `{ mode: "black"\|"white", operate: "add"\|"del", mac: string }` | 响应字段未在前端显式解构 |
 | `lan` / `vlan_subnet` | `get_static_bind_list` | `{}`（启用 VLAN 特性时模块为 `vlan_subnet`，否则为 `lan`） | `static_bind_list`: `[{ mac, ip }]` |
@@ -712,11 +740,11 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `network` | `get_arp_list` | `{}` | `entries`: `[{ ip, mac, online_time?, name? }]` |
-| `network` | `get_ipv6_neigh_list` | `{}` | `entries`: `[{ ip, mac, online_time?, name? }]` |
+| `network` | `get_arp_list` | `{}` | `entries`: `[{ ip, mac, device?, online_time?, name? }]`（实机省略 `online_time`/`name`） |
+| `network` | `get_ipv6_neigh_list` | `{}` | `entries`: `[{ ip, mac, device?, online_time?, name? }]`（实机省略 `online_time`/`name`） |
 | `firewall` | `get_acl_zone_list` | `{}` | `internals` (`string[]`), `externals` (`string[]`) |
-| `firewall` | `get_acl_rule_list` | `{}` | 直接返回数组：`[{ id, name, family ("ipv4 ipv6"\|"ipv4"\|"ipv6"), proto (""\|"tcp"\|"udp"\|"tcp udp"\|"icmp"), src, src_ip, src_port, dest, dest_ip, dest_port, target ("ACCEPT"\|"DROP"), enabled }]` |
-| `firewall` | `add_acl_rule` | `{ name (1-32B), family, proto, src, src_ip, src_port?, dest, dest_ip, dest_port?, target, enabled }` | 前端仅判断 truthy，响应字段未在前端显式解构 |
+| `firewall` | `get_acl_rule_list` | `{}` | 直接返回数组：`[{ id, name, family ("ipv4 ipv6"\|"ipv4"\|"ipv6"), proto (""\|"tcp"\|"udp"\|"tcp udp"\|"icmp"), src, src_ip (`string[]`), src_port, dest, dest_ip (`string[]`), dest_port, target ("ACCEPT"\|"DROP"), enabled }]` |
+| `firewall` | `add_acl_rule` | `{ name (1-32B), family, proto, src, src_ip (`string[]`, `[""]`=Any), src_port?, dest, dest_ip (`string[]`), dest_port?, target, enabled }`（非 TCP/UDP 协议省略 `src_port`/`dest_port`） | 前端仅判断 truthy，响应字段未在前端显式解构 |
 | `firewall` | `edit_acl_rule` | 同 `add_acl_rule` + `id` | 响应字段未在前端显式解构 |
 | `firewall` | `delete_acl_rule` | `{ id }` 或 `{ all: true }` | 响应字段未在前端显式解构 |
 | `firewall` | `order_acl_rule` | `{ id_list: Array<string \| number> }` | 响应字段未在前端显式解构 |
@@ -730,7 +758,7 @@
 | `flow_statistics` | `get_statistics_rule` | `{ search_client?: string }` | `enable` (`boolean`), `time` (`"hour"\|"day"\|"week"`) |
 | `flow_statistics` | `set_statistics_rule` | `{ enable: boolean, time: "hour"\|"day"\|"week", type: "app" }` | 响应字段未在前端显式解构 |
 | `flow_statistics` | `clear_statistics` | `{}` | 响应字段未在前端显式解构 |
-| `flow_statistics` | `get_top_app_flow_statistics` | `{ top: "10", search_client?: string }` | `max_bytes`, `top_apps` (`[{ application_id, application_name, label, total, download, upload, time_series?, clients?/mac_addresses? }]`), `others` (`{ download, upload, total, clients? }`) |
+| `flow_statistics` | `get_top_app_flow_statistics` | `{ top: "10", search_client?: string }` | `max_bytes`, `top_apps` (`[{ application_id (string \| number，如 `"-1"` / `"0"`), application_name, label, total, download, upload, time_series?, clients?/mac_addresses? }]`), `others` (`{ download, upload, total, clients? }`)（**实机注记**：流量统计关闭或无数据时实机直接返回空数组 `[]`） |
 | `flow_statistics` | `get_flow_statistics` | `{ search_client?: string }` | `applications` (`[{ application_id, application_name, icon?, total, upload, download }]`) |
 | `flow_statistics` | `get_app_flow_statistics` | `{ application_id, application_name, search_client?: string }` | `application_id`, `application_name`, `desc?`, `logo?`, `label?`, `url?`, `max_bytes?`, `total_download`, `total_upload`, `time_series`, `mac_addresses` (`Record<mac, { download, upload }>`) |
 | `dpi` | `mod_app_content_protection` | `{ action: "add"\|"del", app: string }` | 响应字段未在前端显式解构 |
@@ -772,7 +800,7 @@
 | `adguardhome` | `get_config` | `{}` | `enabled` (`boolean`), `dns_enabled` (`boolean`), `override_vpn` (`boolean`), `err_msg?` |
 | `adguardhome` | `set_config` | `{ enabled: boolean, dns_enabled?: boolean, override_vpn?: boolean }` | 仅检查 `err_msg` / `err_code`（`1` 时不弹特定提示），其余响应字段未在前端显式解构 |
 
-> 注：统计图表调用非 RPC 接口 `GET /control/stats_info` 与 `GET /control/stats`，详见 [第 6 章](#61-非-rpc-特殊-http--websocket-接口汇总)。
+> 注：统计图表调用非 RPC 接口 `GET /control/stats_info` 与 `GET /control/stats`（当 AdGuard Home 未开启时路由器返回 **`HTTP 502 Bad Gateway`**），详见 [第 6 章](#61-非-rpc-特殊-http--websocket-接口汇总)。
 
 ---
 
@@ -782,10 +810,10 @@
 |---|---|---|---|
 | `tailscale` | `get_config` | `{}` | `enabled`, `wan_enabled`, `lan_enabled`, `exit_node_ip`, `run_exit_node`, `masq`, `lan_ip?` |
 | `tailscale` | `set_config` | `{ enabled: boolean, exit_node_ip?, run_exit_node?, wan_enabled?, lan_enabled?, masq? }` | 响应字段未在前端显式解构 |
-| `tailscale` | `get_status` | `{}` | `status` (`1`=需登录授权, `2`=需批准, `3`=已连接, `4`=连接中), `login_name?`, `address_v4?`, `dns?` (`string[]`) |
+| `tailscale` | `get_status` | `{}` | `status?` (`1`=需登录授权, `2`=需批准, `3`=已连接, `4`=连接中；停用时实机省略 `status` 仅返回 `{"dns":[...]}`), `login_name?`, `address_v4?`, `dns?` (`string[]`) |
 | `tailscale` | `get_auth_url` | `{}`（超时 `30000ms`） | `auth_url` (`string`) |
 | `tailscale` | `logout` | `{}` | 响应字段未在前端显式解构 |
-| `tailscale` | `get_exit_node_list` | `{}` | `exit_node_list` (`[{ ip, location?, provider? }]`) |
+| `tailscale` | `get_exit_node_list` | `{}` | `exit_node_list` (`[{ ip, location?, provider? }]`；无节点或未启用时实机直接返回空数组 `[]`) |
 
 ---
 
@@ -793,7 +821,7 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `zerotier` | `get_status` | `{}` | `status` (`0` 映射为运行态 `1`，否则 `2`), `zerotier_ip?`, `lan_ip?`, `wan_ip?`, `wwan_ip?`, `usbwan_ip?`, `secondwan_ip?`, `err_msg?` |
+| `zerotier` | `get_status` | `{}` | 停用/未运行时实机直接返回空数组 `[]`；运行中返回对象：`status` (`0` 映射为运行态 `1`，否则 `2`), `zerotier_ip?`, `lan_ip?`, `wan_ip?`, `wwan_ip?`, `usbwan_ip?`, `secondwan_ip?`, `err_msg?` |
 | `zerotier` | `get_config` | `{}` | `id?` (16位十六进制), `enabled?`, `lan_enabled?`, `wan_enabled?`, `err_code?`, `err_msg?` |
 | `zerotier` | `set_config` | `{ enabled: boolean, id?, lan_enabled?, wan_enabled? }`（超时 `30000ms`） | 仅检查 `err_code` / `err_msg`，其余响应字段未在前端显式解构 |
 
@@ -802,21 +830,22 @@
 ### 3.4 网络存储（`gl-sdk4-ui-nasview.common.js.gz`）
 
 > **动态模块名**：根据 `systemInfo.software_feature.ksmbd` 决定 `module` 为 `"ksmbd"` 或 `"nas-web"`，以下 15 个 `method` 完全共用。
+> **停用态错误行为**：当 `get_status` 返回 `enable == 0`（NAS 未启动）时，`get_proto_config`、`get_user_list`、`get_share_list` 实机会返回 JSON-RPC 错误 `{"code": 1, "message": "Unknown"}`（而 `get_status` 与 `get_disk_list` 可正常返回）。
 
 | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|
 | `get_status` | `{}` | `enable` (`boolean \| number`) |
 | `start` | `{}` | 仅检查 `err_msg`，响应字段未在前端显式解构 |
-| `get_proto_config` | `{}` | `res` (`[{ name ("samba"\|"webdav"\|"dlna"), share_type (1=支持共享文件夹), enable (1=启用), ... }]`), `err_msg?` |
+| `get_proto_config` | `{}` | `res` (`[{ name ("samba"\|"webdav"\|"dlna"), share_type (1=支持共享文件夹), enable (1=启用), ... }]`), `err_msg?`（未启动时返回 `error.code = 1`） |
 | `set_proto_config` | `{ protos: Array<object> }`（超时 `30000ms`） | 仅检查 `err_code`（`-1` 端口占用）、`err_msg`、`port_msg?` |
-| `get_user_list` | `{}` | `list` (`[{ name, password, ... }]`), `err_msg?` |
+| `get_user_list` | `{}` | `list` (`[{ name, password, ... }]`), `err_msg?`（未启动时返回 `error.code = 1`） |
 | `add_user` | `{ name (4-64位字母数字), password }` | 仅检查 `err_code` / `err_msg` |
 | `set_user_pwd` | `{ name, password }` | 仅检查 `err_code` / `err_msg` |
 | `remove_user` | `{ all: 1 }` 或 `{ name }` | 仅检查 `err_code` / `err_msg` |
 | `get_disk_list` | `{}` | `disk` (`[{ part: [{ fs_type, disk_name }] }]`), `disk_number` (`number`) |
 | `eject_disk` | `{ dev_name: string }`（超时 `20000ms`） | 仅检查 `err_code` / `err_msg` |
 | `get_file_list` | `{ path: string }`（根目录传 `""`） | `files` (`[{ n: string, have_dir?: boolean }]`) |
-| `get_share_list` | `{}` | `share` (`[{ n, proto, protos: [{ name }], share_id, share_name, file, ... }]`) |
+| `get_share_list` | `{}` | `share` (`[{ n, proto, protos: [{ name }], share_id, share_name, file, ... }]`)（未启动时返回 `error.code = 1`） |
 | `add_share` | `{ file, proto, share_name? (仅samba), public (0\|1), public_readonly? (0\|1), users? ([{ name, readonly: 0\|1 }]) }`（超时 `35000ms`） | 仅检查 `err_code`（`-2` 超出共享数量限制）、`err_msg` |
 | `remove_share` | `{ proto, file, share_id }` | 仅检查 `err_code` / `err_msg` |
 | `set_share` | 同 `add_share` + `share_id`（超时 `35000ms`） | 仅检查 `err_code` / `err_msg` |
@@ -867,14 +896,14 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `plugins` | `get_list` | `{ status: number \| "", limit: number, page: number, search_condition?: string, search_initials?: string }` | `packages` (`[{ name, version, new_version?, size?, status (0\|1\|2\|3), uninstallable }]`), `count_search?` (`number`) |
+| `plugins` | `get_list` | `{ status: 0\|1\|2\|3\|4, limit: number, page: number, search_condition?: string, search_initials?: string }`（**`4` 表示“所有”；传 `""` 会返回 `-32602 Invalid params`**） | `packages` (`[{ name, version, new_version?, size?, status (0\|1\|2\|3), uninstallable }]`), `count_search?` (`number`) |
 | `plugins` | `get_repository_status` | `{}` | `count_all`, `count_installed`, `count_not_installed`, `count_reserve`, `count_updatable`, `status` (`0\|1\|2`), `time_last_update`, `time_current`, `err_code?` |
 | `plugins` | `update_repository` | `{}`（超时 `180000ms`） | 仅检查 `err_code`（`-2` 无网络）、`err_msg` |
 | `plugins` | `get_package_info` | `{ name: string }` | `info?` (`string`) |
-| `plugins` | `install_package` | `{ name: string[] }`（超时 `180000ms`） | `info?` (`string`), `err_msg?` (`string`) |
+| `plugins` | `install_package` | `{ name: string[] }`（超时 `180000ms`；错误码 `20002501` 空间不足） | `info?` (`string`), `err_msg?` (`string`) |
 | `plugins` | `remove_package` | `{ name: string, force: boolean }`（超时 `180000ms`） | `info?` (`string`), `err_msg?` (`string`) |
 | `plugins` | `get_config` | `{}` | `source` (`[{ name, url, system?: boolean }]`) |
-| `plugins` | `set_config` | `{ source: Array<{ name, url }> }`（超时 `180000ms`） | 仅检查 `err_code` / `err_msg` |
+| `plugins` | `set_config` | `{ source: Array<{ name, url }> }`（超时 `180000ms`；需过滤 `system: true` 项） | 仅检查 `err_code` / `err_msg` |
 
 ---
 
@@ -884,14 +913,14 @@
 
 | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|
-| `get_config` | `{}` | `schema` (`{ sections: [{ key }] }`), `settings`, `rules` (`{ router_access_control, lan_access_control }`), `profiles`, `subscriptions` |
+| `get_config` | `{}` | `schema` (`{ sections: [{ tab, key, label, groups }], rules: Record<string, { label, fields }>, subscription?: { label, fields } }`), `settings`, `rules` (`{ router_access_control, lan_access_control }`), `profiles` (`[{ value, label }]`), `subscriptions`, `version?` (`{ core, app, ui }`) |
 | `set_config` | `{ settings, apply: boolean, rules? }` | 响应字段未在前端显式解构 |
-| `get_hints` | `{}` | 响应字段未在前端显式解构 |
+| `get_hints` | `{}` | `mac`, `ip4`, `ip6`, `users`, `cgroups`, `interfaces`, `groups`（均为 `[{ value, label }]`） |
 | `get_status` | `{}` | `running`, `ui_version?`, `enabled`, `clash_api` |
 | `service` | `{ action: "reload"\|"start"\|"stop"\|"restart" }` | 响应字段未在前端显式解构 |
-| `get_dashboard` | `{}` | `port`, `secret` |
+| `get_dashboard` | `{}` | `host?`, `port`, `secret?` |
 | `update_dashboard` | `{}` | 响应字段未在前端显式解构 |
-| `get_proxies` | `{}` | `enabled`, `proxies` (`Record<string, { all?: Array }>`) |
+| `get_proxies` | `{}` | `enabled`, `groups` (`string[]`), `proxies` (`Record<string, { type?, name?, all?: string[], now?, delay? }>`), `mode`, `modes` (`string[]`) |
 | `select_proxy` | `{ group, name }` | 响应字段未在前端显式解构 |
 | `set_clash_mode` | `{ mode }` | 响应字段未在前端显式解构 |
 | `test_proxy` | `{ name }` | `delay` (`number`) |
@@ -915,9 +944,9 @@
 
 | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|
-| `get_config` | `{}` | `schema`, `settings`, `revision`, `interfaces?` |
+| `get_config` | `{}` | `schema` (`[{ tab, key, label, fields }]`), `settings`, `revision`, `interfaces` (`string[]`) |
 | `set_config` | `{ settings, revision, apply }` | `revision`, `stopped?`, `warning?` |
-| `get_status` | `{}` | 整体赋值给 `this.status`，显式访问 `umdns` (`{ installed, running, enabled }`) |
+| `get_status` | `{}` | `installed`, `running`, `enabled`, `version`, `ui_version`, `umdns` (`{ installed, running, enabled }`) |
 | `service` | `{ action }` | 响应字段未在前端显式解构 |
 | `enable_umdns` / `disable_umdns` | `{}` | `missing?` (`boolean`) |
 | `get_logs` | `{}` | `text` (`string`) |
@@ -930,19 +959,25 @@
 
 | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|
-| `get_config` | `{}` | `settings` (`{ rules: [{ network, input, output }] }`), `revision` |
+| `get_config` | `{}` | `interfaces` (`string[]`), `revision`, `settings` (`{ enabled, log_level, loop_protection, max_packet_size, rules: [{ id, name, enabled, protocol, direction, port, multicast, network, input, output, log_level }] }`) |
 | `set_config` | `{ settings, revision, apply }` | `revision`, `applied?`, `warning?` |
-| `get_status` | `{}` | 响应字段未在前端显式解构 |
+| `get_status` | `{}` | `enabled`, `running`, `version`, `metrics_available`, `metrics` (`{ pid, uptime_seconds, rss_bytes, active_rules, received, forwarded, dropped, loop_filtered, interfaces[], recent_errors[], version }`) |
 | `reset` | `{ revision }` | 响应字段未在前端显式解构 |
-| `service` | `{ action: "start"\|"restart"\|"stop" }` | 响应字段未在前端显式解构 |
+| `service` | `{ action: "start"\|"restart"\|"stop"\|"enable"\|"disable" }` | 响应字段未在前端显式解构 |
 | `get_logs` | `{}` | `text` (`string`) |
 
 ---
 
-### 3.12 GoodCloud 云日志（`gl-sdk4-ui-cloud.common.js.gz`）
+### 3.12 GoodCloud 云服务与日志（`gl-sdk4-ui-cloud.common.js.gz` / `app.49f8bf32.js.gz` / `home`）
+
+> **注意**：后端不存在 `cloud.get_status`（调用会返回 `-32601 Method not found`）；初始云状态通过 `cloud.get_config` 获取，实时状态通过 WebSocket 主题 `cloud.status` 推送。
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
+| `cloud` | `get_config` | `{}` | `cloud_enable` (`boolean`), `cloud_url` (`string`), `aw_url` (`string`), `aw_api_url` (`string`), `token_invalid` (`boolean`), `token_status` (`0..5`), `bindtype` (`string`), `rtty_web` (`boolean`), `rtty_ssh` (`boolean`), `username?` (`string`), `email?` (`string`), `bindtime?` (`number`) |
+| `cloud` | `set_config` | `{ cloud_enable: boolean, url?: string }`（CN 默认 `"https://cloud.gl-inet.cn"`，海外默认 `"https://www.goodcloud.xyz"`） | 响应字段未在前端显式解构 |
+| `cloud` | `get_bind_url` | `{}` | `url?` (`string`), `rebind?` (`boolean`), `err_code?`（未开启/离线返回 `-1`）, `err_msg?` |
+| `cloud` | `unbind` | `{}`（超时 `30000ms`，错误码 `-1` 网络不可达） | 响应字段未在前端显式解构 |
 | `logread` | `get_system_log` | `{ module: "gl-cloud" }` | `log?` (`string`) |
 
 ---
@@ -985,11 +1020,11 @@
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
 | `upgrade` | `check_firmware_online` | `{}` | `version_new?` (`string`), `new_firmware_type?` (`string`), `release_note?` (`string`), `release_note_cn?` (`string`) |
-| `upgrade` | `get_config` | `{}` | `upgrade_enable?` (`boolean`) |
-| `upgrade` | `set_config` | `{ upgrade_enable: boolean }` | 响应字段未在前端显式解构 |
-| `upgrade` | `check_firmware_local` | `{}`（超时 `180000ms`；需先通过 `POST /upload` 上传至 `/tmp/firmware.img`） | `status` (`0`=通过, `1..11` 各类校验结果), `version`, `firmware_type?`, `sha256`, `release_note?`, `release_note_cn?` |
+| `upgrade` | `get_config` | `{}` | `upgrade_enable?` (`boolean`), `prompt?` (`boolean`) |
+| `upgrade` | `set_config` | `{ upgrade_enable?: boolean, prompt?: boolean }` | 响应字段未在前端显式解构 |
+| `upgrade` | `check_firmware_local` | `{}`（超时 `180000ms`；需先通过 `POST /upload` 上传至 `/tmp/firmware.img`） | `status` (`0`=校验通过, `1`=旧版本警告, `2`=建议不保留配置警告, `3`=未知版本警告, `4`=固件过大, `5`=未找到固件, `6`=sysupgrade 测试失败, `7`=不支持, `8`=平台校验失败, `9`=非 GL 固件警告, `10`=未知错误, `11`=版本过低禁止降级；`4,5,6,7,8,10,11` 禁止刷入), `version`, `firmware_type?`, `sha256`, `release_note?`, `release_note_cn?` |
 | `upgrade` | `upgrade_local` | `{ keep_config: boolean, keep_package: boolean }` | 响应字段未在前端显式解构（成功后跳转 `/process?action=localupgrade&keepSetting=<bool>`） |
-| `dpi` | `get_dpi_config` | `{}` | `lib_version`, `ota_version` |
+| `dpi` | `get_dpi_config` | `{}` | `lib_version`, `ota_version`, `lib_update_auto?` (`boolean`), `ota_update_auto?` (`boolean`) |
 | `dpi` | `check_lib_upgrade` | `{}` | `upgrade_available` (`boolean`), `lib_new_version` (`string`) |
 | `dpi` | `set_lib_upgrade` | `{}`（超时 `35000ms`） | `status` (`0`=成功, `-8`=已是最新) |
 
@@ -1001,22 +1036,23 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `timer` | `get_led` | `{}` | `enable`, `turnon_hour`, `turnon_min`, `turnoff_hour`, `turnoff_min`, `week` (`number[]`) |
+| `timer` | `get_led` | `{}` | `enable`, `turnon_hour` (`"00".."23"` 零填充字符串), `turnon_min` (`"00".."59"`), `turnoff_hour`, `turnoff_min`, `week` (`number[]`, `0`=周日..`6`=周六) |
 | `timer` | `set_led` | `{ enable, week, turnon_hour?, turnon_min?, turnoff_hour?, turnoff_min? }` | 响应字段未在前端显式解构 |
-| `timer` | `get_screen` | `{}` | `enable`, `turnon_hour`, `turnon_min`, `turnoff_hour`, `turnoff_min`, `week` (`number[]`) |
-| `timer` | `set_screen` | `{ enable, week, turnon_hour?, turnon_min?, turnoff_hour?, turnoff_min? }` | 响应字段未在前端显式解构 |
-| `timer` | `get_reboot` | `{}` | `enable`, `hour`, `min`, `week` (`number[]`) |
+| `timer` | `get_screen` | `{}` | `enable`, `turnon_hour`, `turnon_min`, `turnoff_hour`, `turnoff_min`, `week` (`number[]`)（**MT3600BE 排除**：`hardware_feature.lcd_sched == false` 且 `screen == false`，不可调用） |
+| `timer` | `set_screen` | `{ enable, week, turnon_hour?, turnon_min?, turnoff_hour?, turnoff_min? }` | 同上（MT3600BE 不可调用） |
+| `timer` | `get_reboot` | `{}` | `enable`, `hour` (`"00".."23"` 零填充字符串), `min` (`"00".."59"`), `week` (`number[]`) |
 | `timer` | `set_reboot` | `{ enable, hour?, min?, week? }` | 响应字段未在前端显式解构 |
-| `timer` | `get_wifi` | `{}` | `wifi`: `[{ band ("2G"\|"5G"\|"6G"), guest (0\|1), func, enable, week, turnon_hour?, turnon_min?, turnoff_hour?, turnoff_min?, switch_hour?, switch_min?, restore_hour?, restore_min?, switch_power?, restore_power? }]`、`wifi_func_<band>` |
+| `timer` | `get_wifi` | `{}` | `wifi`: `[{ band ("2G"\|"5G"\|"MLD", 注意 MLD 仅支持 `turn_onoff`), guest (0\|1), func ("turn_onoff"\|"power_switch"), enable, week, turnon_hour?, turnon_min?, turnoff_hour?, turnoff_min?, switch_hour?, switch_min?, restore_hour?, restore_min?, switch_power?, restore_power? }]`、`wifi_func_2g`, `wifi_func_5g`, `wifi_func_mld` |
 | `timer` | `set_wifi` | `{ wifi: Array<object> }` | 响应字段未在前端显式解构 |
 
 ---
 
 ### 4.3 时区与 NTP（`gl-sdk4-ui-timezone.common.js.gz`）
 
-| `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
+| `module` | `method` | 请求 `params` | 响应字段（前端实际访问及实机字段） |
 |---|---|---|---|
-| `system` | `get_timezone_config` | `{}` | `zonename` (`string`), `timezone` (`string`) |
+| `system` | `get_timezone_config` | `{}` | `zonename` (`string`), `timezone` (`string`), `tzoffset?` (`string`, 如 `"+0800"`), `autotimezone_enabled?` (`boolean`), `localtime?` (`number`), `timestamp?` (`number`) |
+| `system` | `get_timezone_list` | `{}`（无 sid，详见 0.5） | `timezone_list` (`Array<{ timezone: string, zonename: string, links?: string[] }>`) |
 | `system` | `set_timezone_config` | `{ zonename: string, timezone: string, localtime?: number }` | 响应字段未在前端显式解构 |
 
 ---
@@ -1038,7 +1074,7 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `logread` | `get_system_log` | `{ level ("all"\|"info"\|"error"), module (string[]), keyword }` 或 `{ module: "gl-cloud" }` | `log` (`string`) |
+| `logread` | `get_system_log` | `{ level ("all"\|"info"\|"error"), module (string[], 默认 `["all"]`), keyword }` 或 `{ module: "gl-cloud" }` | `log` (`string`)（**实机注记**：未过滤时 `log` 可超过 `1.1 MB` 且含 ANSI SGR 转义序列 `\x1B\[[0-9;]*m`，UI 应剥离转义符并做行尾截断显示） |
 | `logread` | `get_kernel_log` | `{}` | `log` (`string`) |
 | `logread` | `get_crash_log` | `{}` | `log` (`string`) |
 | `logread` | `remove_crash_log` | `{}` | 响应字段未在前端显式解构 |
@@ -1046,7 +1082,7 @@
 | `logread` | `get_module_name` | `{}` | `modules` (`string[]`) |
 | `logread` | `get_esim_log` | `{}` | `log` (`string`) |
 | `logread` | `export_logs` | `{ debug_logs_en: boolean }`（超时 `180000ms`） | 响应字段未在前端显式解构（成功后调用 `$downloadFile("/tmp/logread.tar", "logread.tar", true)`） |
-| `logread` | `get_config` / `set_config` | 透传参数 `t`（仅 API 映射中定义，当前视图未调用） | 响应字段未在前端显式解构 |
+| `logread` | `get_config` / `set_config` | 透传参数 `t`（仅 API 映射中定义，视图从未调用） | **MT3600BE 实机返回 `-32601 Method not found`，客户端绝对不可调用** |
 
 > 注：`gl-sdk4-ui-logview.common.js.gz` 中还调用了 `POST /logfeedback`，详见 [第 6 章](#61-非-rpc-特殊-http--websocket-接口汇总)。
 
@@ -1072,14 +1108,14 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `firewall` | `get_rule_list` | `{}` | `res`: `[{ id, name, proto ("tcp udp"\|"tcp"\|"udp"), dest_port, enabled }]` |
+| `firewall` | `get_rule_list` | `{}` | `res`: `[{ id, name?, gl_prio?, src?, target?, proto ("tcp udp"\|"tcp"\|"udp"), dest_port, enabled }]`（系统内置规则省略 `name` 并含 `gl_prio`, `src`, `target`） |
 | `firewall` | `set_rule` | `{ id, name (!="DMZ"), src ("wan"), proto, dest_port, target ("ACCEPT"), enabled }` | 响应字段未在前端显式解构 |
 | `firewall` | `add_rule` | 同 `set_rule`（不含 `id`） | `id` (`string \| number`) |
 | `firewall` | `remove_rule` | `{ id }` 或 `{ all: true }` | 响应字段未在前端显式解构 |
 | `luci` | `get_status` | `{}`（`timeout: 0`） | `status` (`number`, `2`=已安装) |
 | `local-access` | `get_config` | `{}` | `redirect_https`, `http_port`, `https_port`, `luci_redirect_https`, `luci_http_port`, `luci_https_port`, `ssh_port`, `session_timeout` (秒), `ssh_enabled` |
-| `local-access` | `set_config` | `{ redirect_https, http_port, https_port, luci_redirect_https, luci_http_port, luci_https_port, ssh_port, session_timeout, ssh_enabled }`（错误码 `-1..-4`） | 响应字段未在前端显式解构 |
-| `firewall` | `get_wan_access` | `{}` | `enable_https`, `enable_ping`, `enable_ssh`, `enable_whitelist`, `whitelist` (`[{ name, ipaddr }]`) |
+| `local-access` | `set_config` | `{ redirect_https, http_port, https_port, luci_redirect_https, luci_http_port, luci_https_port, ssh_port, session_timeout, ssh_enabled }`（错误码：`-1` 管理 HTTP 端口占用、`-2` 管理 HTTPS 端口占用、`-3` 通过 `error.message` 含 `"ssh"`/`"https"` 区分 SSH / LuCI HTTPS / LuCI HTTP 端口占用、`-4` 弱密码不允许开启 SSH） | 响应字段未在前端显式解构 |
+| `firewall` | `get_wan_access` | `{}`（`"agent"` 模式下隐藏远程访问卡片；`enable_ssh` 受 `localAccess.ssh_enabled` 门控） | `enable_https`, `enable_ping`, `enable_ssh`, `enable_whitelist`, `whitelist` (`[{ name, ipaddr }]`) |
 | `firewall` | `set_wan_access` | `{ enable_https, enable_ping, enable_ssh, enable_whitelist, whitelist }` | 响应字段未在前端显式解构 |
 
 ---
@@ -1105,7 +1141,7 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `security-scan` | `scan` | `{}`（超时 `30000ms`） | 响应字段未在前端显式解构（通过 WebSocket 订阅 `security-scan.status` 读取 `score`, `level`, `high_risk_count`, `medium_risk_count`, `safe_count`, `items`, `last_scan_time`, `last_result`, `scanning`） |
+| `security-scan` | `scan` | `{}`（超时 `30000ms`） | 响应字段未在前端显式解构（通过 WebSocket `/ws?sid=` 订阅 `security-scan.status`，推送 `{"name":"security-scan.status","data":{score, level ("safe"\|"suggestion"\|"danger"), high_risk_count, medium_risk_count, safe_count, scanning, last_scan_time (string \| number), last_result, items: [{id, status ("1"=扫描中,"2"=修复中,"3"=安全,"4"=建议,"5"=危险), param?, is_jump?}]}}`；19 个已知项含 `wifi_main`, `dmz`, `wan_ssh`, `wan_https`, `wan_ping`, `port_forward`, `acl_wan`, `wan_open_ports`, `upnp`, `samba_wan`, `webdav_wan`, `dpi`, `ddns`, `vpn_killswitch`, `firmware_upgrade`, `latest_version`, `admin_password`, `tailscale`, `zerotier`） |
 | `security-scan` | `fix_item` | `{ id: string, param?: object }`（超时 `30000ms`） | 响应字段未在前端显式解构 |
 
 ---
@@ -1126,7 +1162,7 @@
 |---|---|---|
 | `challenge`（顶层） | `{ username: string }` | `alg` (`number \| string`), `nonce` (`string`), `salt` (`string`)；错误时 `data.wait` |
 | `login`（顶层） | `{ username: string, hash: string }` | 响应字段未在前端显式解构（通过 Cookie 设置会话） |
-| `alive`（顶层） | `{ sid: string }` | 布尔/真值判断会话是否存活 |
+| `alive`（顶层） | `{ sid: string }` | 实机返回 `result: null` 表示会话仍存活（失效则返回 `-32000 Access denied`） |
 | `ui.check_initialized` | `{}`（无 sid） | `mesh` (`{ enable?, mode? }`), `mesh_node_ui_support` (`boolean`) |
 
 ---
@@ -1145,13 +1181,13 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `fan` | `get_status` | `{}` | `speed` (`number`) |
-| `fan` | `get_config` | `{}` | 响应字段未在前端显式解构（传递给风扇配置表单） |
-| `fan` | `set_config` | `{ temperature?, warn_temperature?, ... }` | 响应字段未在前端显式解构 |
+| `fan` | `get_status` | `{}` | `speed` (`number`), `status` (`boolean`) |
+| `fan` | `get_config` | `{}` | `temperature` (`number`, 目标温控阈值，范围 `software_feature.minimum_temperature` (`70`) .. `90`), `warn_temperature` (`number`, 告警参考阈值) |
+| `fan` | `set_config` | `{ temperature: number }` | 响应字段未在前端显式解构 |
 | `led` | `get_config` | `{}` | `err_msg?`, `led_enable` (`boolean`) |
 | `led` | `set_config` | `{ led_enable: boolean }` | `err_msg?`, `code?` |
 | `timer` | `get_led` | `{}` | `err_msg?`, `enable` (`boolean`) |
-| `system` | `get_usb_info` | `{}` | 直接返回数组（USB 协议列表） |
+| `system` | `get_usb_info` | `{}` | 直接返回数组：`[{"value": "usb2.0", "label": "USB 2.0"}, {"value": "usb3.0", "label": "USB 3.0"}]` |
 | `system` | `get_usb_config` | `{}` | `protocol` (`string`) |
 | `system` | `set_usb_config` | `{ protocol: string }` | 响应字段未在前端显式解构 |
 | `system` | `get_load` | `{}` | `load_average` (`number[]`), `memory_total`, `memory_free`, `memory_buff_cache` |
@@ -1163,13 +1199,13 @@
 
 | 顶层 / `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| 顶层 RPC | `logout` | `{ sid: string }` | 响应字段未在前端显式解构 |
+| 顶层 RPC | `logout` | `{ sid: string }` | 实机返回 `result: null`（无异常即登出成功） |
 | `ui` | `get_lang` / `set_lang` / `get_menu_list` | 同 0.5 全局公共调用 | 同 0.5 |
 | `ui` | `get_remote_langs` | `{}` | `list` (`[{ id, value, label }]`), `lang` (`string`) |
 | `ui` | `update_langs` | 传参对象 `t` | `list` (`Array`), `lang` (`string`) |
-| `system` | `get_status` | `{}` | `service` (`[{ name, status }]`) 等系统状态 |
+| `system` | `get_status` | `{}` | 详见 0.5（含 `network[]`, `wifi[]`, `service[]`, `client[]`, `system`） |
 | `system` | `reboot` | `{ delay: 1 }` | 响应字段未在前端显式解构 |
-| `system` | `get_info` | `{}` | `firmware_date?`, `software_feature?` 等 |
+| `system` | `get_info` | `{}` | 详见 0.5（含 `hardware_feature`, `software_feature`, `country_code` 等） |
 | `system` | `get_timezone_config` | `{}` | 响应字段未在前端显式解构 |
 | `upgrade` | `get_config` / `set_config` / `check_firmware_online` | `set_config` 传 `{ prompt: false }` | `upgrade_enable?`；`check_firmware_online` 透传至 `updateOnlineUpgradeRes` |
 | `upgrade` | `upgrade_online` | `{ keep_config, keep_package, ... }` | `need_reboot_flag?` (`boolean`) |
@@ -1187,15 +1223,15 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `vpn-client` | `get_tunnel` | `{}` | `tunnels` (`[{ id, tunnel_id, name, enabled, via, options, ... }]`), `default_tunnels` (`[{ enabled }]`), `max_tunnels` (`number`) |
-| `vpn-client` | `set_tunnel` | `{ tunnel_id, enabled, via, ... }` | 响应字段未在前端显式解构 |
-| `vpn-client` | `add_tunnel` | `{ name, from, to, via, enabled, ... }` | 响应字段未在前端显式解构 |
+| `vpn-client` | `get_tunnel` | `{}` | `global_enabled` (`boolean`), `max_tunnels` (`number`), `tunnels` (`[{ id, tunnel_id, name, enabled, killswitch?, from: { type, interface_list?, mac_list? }, to: { manual?, type, domain_list?, domain_list_len?, url? }, via: { type?, via?, configs? }, options }]`), `default_tunnels` (`[{ tunnel_id, id, name, enabled, killswitch, from, to, via: { via } }]`；注意 `default_tunnels` 中 `via` 使用 `"via"` 键而非 `"type"`) |
+| `vpn-client` | `set_tunnel` | `{ tunnel_id, enabled, via, from?（注意 `exclude_mac` 模式仍须传 `from.mac_list`，不传 `exclude_mac_list`）, ... }` | 响应字段未在前端显式解构 |
+| `vpn-client` | `add_tunnel` | `{ name, from（`exclude_mac` 模式仍传 `mac_list`）, to, via, enabled, ... }` | 响应字段未在前端显式解构 |
 | `vpn-client` | `remove_tunnel` | `{ tunnel_id }` | 响应字段未在前端显式解构 |
 | `vpn-client` | `order_tunnel` | `{ id_list }` | 响应字段未在前端显式解构 |
 | `vpn-client` | `set_default_tunnel` | `{ enabled: boolean }` | 响应字段未在前端显式解构 |
 | `vpn-client` | `set_options` | `{ tunnel_id, ...options }` | 响应字段未在前端显式解构 |
 | `vpn-client` | `get_all_config_list` | `{}` | `configs`: `{ openvpn: Array, wireguard: Array }` |
-| `vpn-client` | `get_connection_methods` | `{}` | `connection_methods` (`Array`), `connection_vlan_infos` (`object`) |
+| `vpn-client` | `get_connection_methods` | `{}` | `connection_methods` (`Array`), `connection_vlan_infos` (`object \| []`，无自定义 VLAN 时实机返回空数组 `[]`) |
 | `vpn-client` | `check_domain_online` | `{ url: string }` | `success`, `failed`, `invalid_lines` |
 | `vpn-client` | `set_tap_s2s` | `object` | 响应字段未在前端显式解构 |
 | `clients` | `get_list` | `{}` | `clients`: `[{ mac, online, remote, class?, alias?, name? }]` |
@@ -1225,20 +1261,23 @@
 | `ovpn-client` | `confirm_config` / `clear_user_pass` | `{ group_id }` | 响应字段未在前端显式解构 |
 | `ovpn-client` | `clear_config_list` | `object`（含 `group_id`, `client_id`） | 响应字段未在前端显式解构 |
 | `ovpn-client` | `get_third_config` / `get_recommend_config` | `{ group_id, ... }` | 响应字段未在前端显式解构 |
-| `ovpn_client` | `set_config_name` | `{ group_id, client_id, name }` | 响应字段未在前端显式解构 |
+| `ovpn_client` | `set_config_name` | `{ group_id, client_id, name }` | 响应字段未在前端显式解构（其余 OpenVPN RPC 均在 `ovpn-client`） |
 
 #### WireGuard 客户端（`wg-client` & `wg_client`）
+> **模块拆分说明**：CRUD 与 AzireVPN/Mullvad 预设（`get_third_config` / `get_recommend_config`）位于 `wg-client`；密钥生成（`gen_key`，`wg-client.gen_key` 会返回 `-32601`）及其他服务商/ExpressVPN 接口位于 `wg_client`。
+
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
 | `wg-client` | `get_group_list` / `add_group` / `set_group` / `remove_group` | 同 `ovpn-client` | `get_group_list` 返回 `groups`；其余未显式解构 |
 | `wg-client` | `get_config_list` | `{ group_id }` | `auth_type`, `public_key`, `peers` (`Array`) |
 | `wg-client` | `add_config` / `set_config` | `{ group_id, peer_id?, ...submitData }` | 响应字段未在前端显式解构 |
-| `wg-client` | `gen_key` | `{ private_key }` | `public_key`, `private_key` |
-| `wg-client` | `check_config` / `confirm_config` / `clear_config_list` / `clear_user_pass` / `get_third_config` / `get_recommend_config` | 同 `ovpn-client`（`clear_config_list` 含 `clear_all`） | 响应字段未在前端显式解构 |
+| `wg-client` | `check_config` / `confirm_config` / `clear_config_list` / `clear_user_pass` | 同 `ovpn-client`（`clear_config_list` 含 `clear_all`） | 响应字段未在前端显式解构 |
+| `wg-client` | `get_third_config` / `get_recommend_config` | `{ group_id, ... }`（仅 AzireVPN / Mullvad 使用） | 响应字段未在前端显式解构 |
+| `wg_client` | `gen_key` | `{ private_key }` | `public_key`, `private_key` |
 | `wg_client` | `create_provider_account` | `{ group_id, username, password }` | `expires_at` (`number \| string`) |
 | `wg_client` | `get_max_client` | `{}` | `max_client` (`number`) |
 | `wg_client` | `get_provider_user_info` | `{ group_id }` | 透传至 `info`（失败读取 `code`） |
-| `wg_client` | `get_provider_server_list` / `generate_provider_config` / `update_provider_config` / `submit_provider_otp` | `{ group_id, ... }` / `object` | 响应字段未在前端显式解构 |
+| `wg_client` | `get_provider_server_list` / `generate_provider_config` / `update_provider_config` / `submit_provider_otp` | `{ group_id, ... }` / `object`（非 AzireVPN/Mullvad 服务商使用） | 响应字段未在前端显式解构 |
 | `wg_client` | `expressvpn_get_status` | `{}` | 透传 `result` |
 | `wg_client` | `expressvpn_check_eligibility` | `{}` | `eligibility` (`"eligible" \| string`) |
 | `wg_client` | `expressvpn_request_checkout` | `{ order_id, purchase_source?, order_email? }` | `checkout_url?`, `url?` |
@@ -1292,7 +1331,7 @@
 |---|---|---|---|
 | `tor` | `get_config` | `{}` | `countries` (`string[]`), `enable` (`boolean`), `manual` (`boolean`) |
 | `tor` | `set_config` | `{ countries, enable, manual }` | `err_msg?`, `err_code?` |
-| `tor` | `get_status` | `{}` | `status` (`number`) |
+| `tor` | `get_status` | `{}` | 停用时实机直接返回空数组 `[]`；运行时返回 `{ status: number, log?: string }` |
 
 ---
 
@@ -1300,9 +1339,9 @@
 
 | `module` | `method` | 请求 `params` | 响应字段（前端实际访问） |
 |---|---|---|---|
-| `edgerouter` | `get_config` | `{}` | `err_msg?`, `dns` (`string[]`), `enable`, `gateway`, `ip`, `netmask`, `ignore` |
-| `edgerouter` | `set_config` | `{ enable, gateway?, ip?, netmask?, ignore?, dns? }` | `err_msg?`, `err_code?` |
-| `edgerouter` | `get_status` | `{}` | `err_msg?`, `detected` (`number`), `valid?`, `gateway?`, `ip?`, `netmask?`, `dns?` |
+| `edgerouter` | `get_config` | `{}` | `err_msg?`, `enable`, `ignore`, `dns?` (`string[]`), `gateway?`, `ip?`, `netmask?`（禁用时实机省略 `ip`, `netmask`, `gateway`, `dns`） |
+| `edgerouter` | `set_config` | 禁用时仅传 `{ enable: false }`；启用时传 `{ enable: true, gateway, ip, netmask, ignore, dns }` | `err_msg?`, `err_code?` |
+| `edgerouter` | `get_status` | `{}`（启用时每 `10000ms` 轮询） | `err_msg?`, `detected` (`-1` 加载中, `0` 上级 DHCP 关闭, `1` 上级 DHCP 指向旁路由, `2` 上级 DHCP 运行中, `3` 网线未连接), `valid?`, `gateway?`, `ip?`, `netmask?`, `dns?` |
 
 ---
 
@@ -1312,14 +1351,15 @@
 
 | 类别 | 方法 / 协议 | URL 路径 | 请求参数 / 表单字段 / 请求体 | 响应 / 说明与触发来源 |
 |---|---|---|---|---|
-| 全局文件上传 | `POST` (`multipart/form-data`) | `/upload` | `sid` (`Admin-Token`), `size` (字节), `path` (固件 `/tmp/firmware.img`；WG `/tmp/wg_upload/<name>`；OVPN `/tmp/ovpn_upload/<name>`), `file` (`File`) | 状态码 `507`/`413` 错误映射；来源：`app.49f8bf32.js.gz`, `upgrade`, `vpn-client` |
+| 全局文件上传 | `POST` (`multipart/form-data`) | `/upload` | `sid` (`Admin-Token`), `size` (字节), `path` (固件 `/tmp/firmware.img`；WG `/tmp/wg_upload/<sanitized>`；OVPN `/tmp/ovpn_upload/<sanitized>`，其中文件名主干需清理 `~`、`..`、`.~.` 与首尾 `.` 且空则回退 `"tmp"`), `file` (`File`) | 状态码 `507`/`413` 错误映射；来源：`app.49f8bf32.js.gz`, `upgrade`, `vpn-client` |
 | 全局文件下载 | `POST` (隐藏 `<form>`) | `/download` | `sid` (`Admin-Token`), `path` (如 `/tmp/logread.tar`, `/etc/openvpn/ovpn/client.ovpn`, `momo.prepare_download` 返回路径), `filename`, `delete` (可选 `"1"`) | 触发浏览器下载；来源：`app.49f8bf32.js.gz`, `logview`, `ovpnserver`, `momo` |
 | 问题反馈上报 | `POST` (`multipart/form-data`) | `/logfeedback` | `appname` (`flowstatistics`), `subject`, `email` (默认 `default@gl-inet.com`), `description`, `sid`/`withSysLog`/`withDbgInfo`/`privacy` (`logview`), 重复组 `size`, `path` (`/tmp/log_feedback/img/...`), `file` | 响应 `result`: `{ err_code, err_msg, wait_time? }`；来源：`flowstatistics`, `contentprotection`, `logview` |
 | eSIM 管理 SDK | `POST` (`application/json`) | `/sdk/v1` | `{ txId, method, ...params }`；`method` 含：`ubus.set`, `info2`, `enable`, `disable`, `delete`, `install`, `progress`, `nick`, `log` | 响应 `{ code, data, message? }`（`log` 直接返回文本）；来源：`internet` |
-| AdGuard 统计 | `GET` | `/control/stats_info` | Query: `_=<timestamp>` | 响应 `{ interval }`；来源：`adguardhome` |
-| AdGuard 统计 | `GET` | `/control/stats` | Query: `_=<timestamp>` | 响应 `time_units`, `num_dns_queries`, `num_blocked_filtering`, `top_queried_domains`, `top_clients`, `top_blocked_domains` 等；来源：`adguardhome` |
+| AdGuard 统计 | `GET` | `/control/stats_info` | Query: `_=<timestamp>` | AdGuard Home 开启时返回 `200 { interval }`；**未启用时路由器实机返回 `HTTP 502 Bad Gateway`**；来源：`adguardhome` |
+| AdGuard 统计 | `GET` | `/control/stats` | Query: `_=<timestamp>` | AdGuard Home 开启时返回 `200`（`time_units`, `num_dns_queries`, `num_blocked_filtering`, `top_queried_domains`, `top_clients`, `top_blocked_domains` 等）；**未启用时返回 `HTTP 502 Bad Gateway`**；来源：`adguardhome` |
+| LuCI Cookie 登录 | `POST` (`application/x-www-form-urlencoded`) | `/cgi-bin/luci/`（端口由 `local-access.get_config` 返回：`luci_http_port` / `luci_https_port`） | `luci_username`, `luci_password` | 已安装 LuCI（`luci.get_status.status == 2`）时返回 `HTTP 302` 并携带 `Set-Cookie: sysauth_https` / `sysauth_http`（供原生 `WKWebView` 注入）；未安装（`status == 0`）时在 HTTPS 端口返回 `HTTP 500` |
 | AstroWarp 直连 | `GET` / `POST` (`$axios`, Header `aw-device-token`) | `${awSite}/sdwan/sdk/v2/*` | `GET /network/list`, `GET /edge`, `POST /edge/useInternetExit`, `GET /network/share`, `POST /network/autoCreate`, `POST /network/edge/joinAndUseInternetExit`, `GET /network/data/usage`, `GET /network/topology`, `POST /network/remove` | 另 `mptun.raw_request` 代理 `/sdwan/sdk-iprb/v1/*`；来源：`goodpas` |
-| 实时状态推送 | `WebSocket` (`ws://`/`wss://`) | `/ws?sid=<Admin-Token>` | 发送 `{"cmd":"subscribe"\|"unsubscribe","name":"<topic>"}` | 接收 JSON 推送至 Vuex `updateStatus`；来源：`home` |
+| 实时状态推送 | `WebSocket` (`ws://`/`wss://`) | `/ws?sid=<Admin-Token>` | 发送 `{"cmd":"subscribe"\|"unsubscribe","name":"<topic>"}` | 接收 `{"name":"<topic>","data":{...}}` JSON 推送（如 `"security-scan.status"`）至状态订阅方；来源：`home`, `secure-scan` |
 | 静态 / 探活 | `GET` | `/ping.svg?_t=<timestamp>` | Query `_t` 防缓存 | 网关/重启恢复探活；来源：`process`, `welcome`, `vlan`, `admin-password` |
 | 静态资源 | `GET` | `/logo.svg`、`/model_image/<model>.svg` | Header `Cache-Control: no-cache` | Logo 与 Mesh 型号图标；来源：`app.49f8bf32.js.gz`, `mesh` |
 

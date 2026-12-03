@@ -1,0 +1,1390 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class NetworkF211ViewModel {
+    struct TimingConfiguration: Sendable {
+        var upnpPollInterval: Duration
+        var edgeRouterPollInterval: Duration
+        var speedtestPollInterval: Duration
+        var ipv6PostSaveDelay: Duration
+        var igmpSettleDelay: Duration
+        var netAdvancedSettleDelay: Duration
+        var networkQualityEnableDelay: Duration
+
+        static let production = TimingConfiguration(
+            upnpPollInterval: .seconds(5),
+            edgeRouterPollInterval: .seconds(10),
+            speedtestPollInterval: .seconds(1),
+            ipv6PostSaveDelay: .seconds(10),
+            igmpSettleDelay: .seconds(15),
+            netAdvancedSettleDelay: .seconds(2),
+            networkQualityEnableDelay: .seconds(3)
+        )
+    }
+
+    let rpcClient: RPCClient
+    let toastManager: ToastManager
+    private let timing: TimingConfiguration
+
+    // MARK: - Shared Status
+
+    var systemStatus: NetworkSystemStatusResponse?
+
+    // MARK: - F2.11.1 UPnP State
+
+    var upnpConfig: NetworkUPnPConfig = NetworkUPnPConfig()
+    var upnpMappings: [NetworkUPnPMappingItem] = []
+    var isLoadingUPnP: Bool = false
+    var isRefreshingUPnP: Bool = false
+    var hasLoadedUPnP: Bool = false
+    var upnpErrorMessage: String?
+    var isSavingUPnP: Bool = false
+    var isDeletingUPnPMapping: Bool = false
+
+    // MARK: - F2.11.2 IPv6 State
+
+    var ipv6Config: NetworkIPv6Config = NetworkIPv6Config()
+    var isLoadingIPv6: Bool = false
+    var isRefreshingIPv6: Bool = false
+    var hasLoadedIPv6: Bool = false
+    var ipv6ErrorMessage: String?
+    var isSavingIPv6: Bool = false
+    var isReloadingIPv6: Bool = false
+
+    // MARK: - F2.11.3 IGMP State
+
+    var igmpConfig: NetworkIGMPConfig = NetworkIGMPConfig()
+    var isLoadingIGMP: Bool = false
+    var isRefreshingIGMP: Bool = false
+    var hasLoadedIGMP: Bool = false
+    var igmpErrorMessage: String?
+    var isSavingIGMP: Bool = false
+    var isSettlingIGMP: Bool = false
+
+    // MARK: - F2.11.4 EdgeRouter State
+
+    var edgeRouterConfig: NetworkEdgeRouterConfig = NetworkEdgeRouterConfig()
+    var edgeRouterStatus: NetworkEdgeRouterStatus = NetworkEdgeRouterStatus()
+    var isLoadingEdgeRouter: Bool = false
+    var isRefreshingEdgeRouter: Bool = false
+    var hasLoadedEdgeRouter: Bool = false
+    var edgeRouterErrorMessage: String?
+    var isSavingEdgeRouter: Bool = false
+
+    // MARK: - F2.11.5 NAT Acceleration State
+
+    var netNATConfig: NetworkNetNATConfig = NetworkNetNATConfig()
+    var isLoadingNetNAT: Bool = false
+    var isRefreshingNetNAT: Bool = false
+    var hasLoadedNetNAT: Bool = false
+    var netNATErrorMessage: String?
+    var isSavingNetNAT: Bool = false
+
+    // MARK: - F2.11.6 NAT & SIP ALG State
+
+    var netAdvanceConfig: NetworkAdvanceConfig = NetworkAdvanceConfig()
+    var isLoadingNetAdvanced: Bool = false
+    var isRefreshingNetAdvanced: Bool = false
+    var hasLoadedNetAdvanced: Bool = false
+    var netAdvancedErrorMessage: String?
+    var isSavingNetAdvanced: Bool = false
+    var isSettlingNetAdvanced: Bool = false
+
+    // MARK: - F2.11.7 QoS & Speedtest State
+
+    var qosConfig: NetworkQoSConfig = NetworkQoSConfig()
+    var dpiStats: DPIStatsResponse?
+    var availableClients: [ClientInfo] = []
+    var availableSubnets: [NetworkVLANSubnet] = []
+    var isLoadingQoS: Bool = false
+    var isRefreshingQoS: Bool = false
+    var hasLoadedQoS: Bool = false
+    var qosErrorMessage: String?
+    var isActivatingDPI: Bool = false
+    var isSavingQoS: Bool = false
+
+    var isRunningSpeedtest: Bool = false
+    var speedtestProgress: Int = 0
+    var lastSpeedtestResult: NetworkSpeedtestStatusResponse?
+
+    // MARK: - F2.11.8 SQM State
+
+    var sqmConfig: NetworkSQMConfig = NetworkSQMConfig()
+    var isLoadingSQM: Bool = false
+    var isRefreshingSQM: Bool = false
+    var hasLoadedSQM: Bool = false
+    var sqmErrorMessage: String?
+    var isSavingSQM: Bool = false
+    var isResettingSQM: Bool = false
+
+    // MARK: - F2.11.9 Network Quality State
+
+    var networkQualityConfig: NetworkQualityConfig = NetworkQualityConfig()
+    var networkQualityStatus: NetworkQualityStatusPayload?
+    var isLoadingNetworkQuality: Bool = false
+    var isRefreshingNetworkQuality: Bool = false
+    var hasLoadedNetworkQuality: Bool = false
+    var networkQualityErrorMessage: String?
+    var isSavingNetworkQuality: Bool = false
+    var isTriggeringQualitySpeedtest: Bool = false
+
+    // MARK: - Per-Domain Generation Guards & Polling Tasks
+
+    private var upnpLoadGeneration: Int = 0
+    private var ipv6LoadGeneration: Int = 0
+    private var igmpLoadGeneration: Int = 0
+    private var edgeRouterLoadGeneration: Int = 0
+    private var netNATLoadGeneration: Int = 0
+    private var netAdvancedLoadGeneration: Int = 0
+    private var qosLoadGeneration: Int = 0
+    private var sqmLoadGeneration: Int = 0
+    private var networkQualityLoadGeneration: Int = 0
+
+    private let upnpPollBox = F211PollingTaskBox()
+    private let edgeRouterPollBox = F211PollingTaskBox()
+    private let speedtestPollBox = F211PollingTaskBox()
+
+    init(
+        rpcClient: RPCClient,
+        toastManager: ToastManager,
+        timing: TimingConfiguration = .production
+    ) {
+        self.rpcClient = rpcClient
+        self.toastManager = toastManager
+        self.timing = timing
+    }
+
+    deinit {
+        upnpPollBox.cancel()
+        edgeRouterPollBox.cancel()
+        speedtestPollBox.cancel()
+    }
+
+    // MARK: - Shared Capability & Mutual-Exclusion Helpers
+
+    var isRouterMode: Bool {
+        systemStatus?.isRouterMode ?? true
+    }
+
+    var isTapS2sActive: Bool {
+        systemStatus?.isTapS2sActive ?? false
+    }
+
+    var isNetworkOnline: Bool {
+        systemStatus?.isNetworkOnline ?? false
+    }
+
+    var isTimeSynced: Bool {
+        systemStatus?.isTimeSynced ?? false
+    }
+
+    var isDPIActivated: Bool {
+        systemStatus?.isDPIActivated ?? false
+    }
+
+    /// `system.get_status.system.prio_enabled` == QoS active (blocks SQM).
+    var isQoSActive: Bool {
+        systemStatus?.qosEnable ?? false
+    }
+
+    /// `system.get_status.system.qos_enabled` == Client Speed Limit active (blocks NetNAT / warns QoS & SQM).
+    var isSpeedLimitActive: Bool {
+        systemStatus?.speedLimitEnabled ?? false
+    }
+
+    var isSQMActive: Bool {
+        systemStatus?.sqmEnabled ?? false
+    }
+
+    var isNetNATActive: Bool {
+        systemStatus?.netnatEnabled ?? false
+    }
+
+    private func refreshSystemStatusSilently() async -> NetworkSystemStatusResponse? {
+        if let status: NetworkSystemStatusResponse = try? await rpcClient.call(
+            module: "system",
+            method: "get_status"
+        ) {
+            self.systemStatus = status
+            return status
+        }
+        return nil
+    }
+
+    // MARK: - F2.11.1 UPnP (`upnp.*`)
+
+    func loadUPnPData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        upnpLoadGeneration &+= 1
+        let loadGeneration = upnpLoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingUPnP = true
+        } else {
+            if !hasLoadedUPnP {
+                isLoadingUPnP = true
+            }
+            upnpErrorMessage = nil
+        }
+
+        defer {
+            if upnpLoadGeneration == loadGeneration {
+                isLoadingUPnP = false
+                isRefreshingUPnP = false
+            }
+        }
+
+        do {
+            let statusResp = await refreshSystemStatusSilently()
+            guard !Task.isCancelled, upnpLoadGeneration == loadGeneration else { return }
+            if let statusResp {
+                self.systemStatus = statusResp
+            }
+
+            let configResp: NetworkUPnPConfig = try await rpcClient.call(
+                module: "upnp",
+                method: "get_config",
+                timeoutInterval: 30
+            )
+            guard !Task.isCancelled, upnpLoadGeneration == loadGeneration else { return }
+            self.upnpConfig = configResp
+
+            if configResp.enabled {
+                let mappingResp: NetworkUPnPMappingListResponse = try await rpcClient.call(
+                    module: "upnp",
+                    method: "get_mapping_list",
+                    timeoutInterval: 30
+                )
+                guard !Task.isCancelled, upnpLoadGeneration == loadGeneration else { return }
+                self.upnpMappings = mappingResp.mappings
+                startUPnPMappingPolling()
+            } else {
+                self.upnpMappings = []
+                stopUPnPMappingPolling()
+            }
+
+            self.hasLoadedUPnP = true
+            self.upnpErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  upnpLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.upnpErrorMessage = message
+            if isBackgroundRefresh || hasLoadedUPnP {
+                toastManager.showError("加载 UPnP 配置失败：\(message)")
+            }
+        }
+    }
+
+    @discardableResult
+    func saveUPnPConfig(enabled: Bool) async -> Bool {
+        isSavingUPnP = true
+        defer { isSavingUPnP = false }
+
+        do {
+            let params = NetworkUPnPSetConfigParams(enabled: enabled, policyMode: "all", rules: [])
+            try await rpcClient.callVoid(
+                module: "upnp",
+                method: "set_config",
+                params: params,
+                timeoutInterval: 30
+            )
+            self.upnpConfig = NetworkUPnPConfig(enabled: enabled, policyMode: "all", rules: [])
+            if enabled {
+                await refreshUPnPMappingsOnce()
+                startUPnPMappingPolling()
+            } else {
+                self.upnpMappings = []
+                stopUPnPMappingPolling()
+            }
+            toastManager.showSuccess(enabled ? "已开启 UPnP" : "已关闭 UPnP")
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("保存 UPnP 设置失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+    }
+
+    @discardableResult
+    func deleteUPnPMapping(_ mapping: NetworkUPnPMappingItem) async -> Bool {
+        isDeletingUPnPMapping = true
+        defer { isDeletingUPnPMapping = false }
+
+        do {
+            let params = NetworkUPnPDeleteMappingParams(
+                protocolName: mapping.protocolName,
+                externalPort: mapping.externalPort
+            )
+            try await rpcClient.callVoid(
+                module: "upnp",
+                method: "delete_mapping",
+                params: params,
+                timeoutInterval: 30
+            )
+            toastManager.showSuccess("已删除 UPnP 映射 (\(mapping.protocolName) \(mapping.externalPort))")
+            await refreshUPnPMappingsOnce()
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("删除 UPnP 映射失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+    }
+
+    func refreshUPnPMappingsOnce() async {
+        guard upnpConfig.enabled else { return }
+        if let resp: NetworkUPnPMappingListResponse = try? await rpcClient.call(
+            module: "upnp",
+            method: "get_mapping_list",
+            timeoutInterval: 30
+        ) {
+            self.upnpMappings = resp.mappings
+        }
+    }
+
+    func startUPnPMappingPolling() {
+        guard upnpConfig.enabled else {
+            stopUPnPMappingPolling()
+            return
+        }
+        let interval = timing.upnpPollInterval
+        let generation = upnpPollBox.nextGeneration()
+        let task = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled, let self, self.upnpPollBox.isCurrent(generation) else { return }
+                guard self.upnpConfig.enabled else {
+                    self.stopUPnPMappingPolling()
+                    return
+                }
+                if let resp: NetworkUPnPMappingListResponse = try? await self.rpcClient.call(
+                    module: "upnp",
+                    method: "get_mapping_list",
+                    timeoutInterval: 30
+                ) {
+                    guard !Task.isCancelled, self.upnpPollBox.isCurrent(generation) else { return }
+                    self.upnpMappings = resp.mappings
+                }
+            }
+        }
+        upnpPollBox.setTask(task)
+    }
+
+    func stopUPnPMappingPolling() {
+        upnpPollBox.cancel()
+    }
+
+    // MARK: - F2.11.2 IPv6 (`ipv6.*`)
+
+    func loadIPv6Data(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        ipv6LoadGeneration &+= 1
+        let loadGeneration = ipv6LoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingIPv6 = true
+        } else {
+            if !hasLoadedIPv6 {
+                isLoadingIPv6 = true
+            }
+            ipv6ErrorMessage = nil
+        }
+
+        defer {
+            if ipv6LoadGeneration == loadGeneration {
+                isLoadingIPv6 = false
+                isRefreshingIPv6 = false
+            }
+        }
+
+        do {
+            _ = await refreshSystemStatusSilently()
+            guard !Task.isCancelled, ipv6LoadGeneration == loadGeneration else { return }
+
+            let cfg: NetworkIPv6Config = try await rpcClient.call(
+                module: "ipv6",
+                method: "get_ipv6",
+                timeoutInterval: 30
+            )
+            guard !Task.isCancelled, ipv6LoadGeneration == loadGeneration else { return }
+            self.ipv6Config = cfg
+            self.hasLoadedIPv6 = true
+            self.ipv6ErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  ipv6LoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.ipv6ErrorMessage = message
+            if isBackgroundRefresh || hasLoadedIPv6 {
+                toastManager.showError("加载 IPv6 配置失败：\(message)")
+            }
+        }
+    }
+
+    @discardableResult
+    func saveIPv6Config(_ params: NetworkIPv6SetParams) async -> Bool {
+        if let validationError = NetworkF211Validation.validateIPv6(
+            enable: params.enable,
+            lanMode: params.lanMode,
+            lanDNSMode: params.lanDNSMode,
+            lanIP: params.lanIP ?? "",
+            lanDNS1: params.lanDNS1 ?? "",
+            lanDNS2: params.lanDNS2 ?? ""
+        ) {
+            toastManager.showError(validationError)
+            return false
+        }
+
+        isSavingIPv6 = true
+        defer { isSavingIPv6 = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "ipv6",
+                method: "set_ipv6",
+                params: params,
+                timeoutInterval: 30
+            )
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("保存 IPv6 配置失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+
+        isReloadingIPv6 = true
+        defer { isReloadingIPv6 = false }
+
+        try? await Task.sleep(for: timing.ipv6PostSaveDelay)
+        guard !Task.isCancelled else { return false }
+
+        // Retry `ipv6.get_ipv6` up to 3 times while network stack restarts
+        var refreshed: NetworkIPv6Config?
+        for attempt in 0..<3 {
+            if let cfg: NetworkIPv6Config = try? await rpcClient.call(
+                module: "ipv6",
+                method: "get_ipv6",
+                timeoutInterval: 30
+            ) {
+                refreshed = cfg
+                break
+            }
+            if attempt < 2 {
+                try? await Task.sleep(for: .milliseconds(500))
+                if Task.isCancelled { return false }
+            }
+        }
+        if let refreshed {
+            self.ipv6Config = refreshed
+        }
+        _ = await refreshSystemStatusSilently()
+        toastManager.showSuccess("IPv6 设置已应用")
+        return true
+    }
+
+    // MARK: - F2.11.3 IGMP Snooping (`igmp.*`)
+
+    func loadIGMPData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        igmpLoadGeneration &+= 1
+        let loadGeneration = igmpLoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingIGMP = true
+        } else {
+            if !hasLoadedIGMP {
+                isLoadingIGMP = true
+            }
+            igmpErrorMessage = nil
+        }
+
+        defer {
+            if igmpLoadGeneration == loadGeneration {
+                isLoadingIGMP = false
+                isRefreshingIGMP = false
+            }
+        }
+
+        do {
+            _ = await refreshSystemStatusSilently()
+            guard !Task.isCancelled, igmpLoadGeneration == loadGeneration else { return }
+
+            let cfg: NetworkIGMPConfig = try await rpcClient.call(
+                module: "igmp",
+                method: "get_config"
+            )
+            guard !Task.isCancelled, igmpLoadGeneration == loadGeneration else { return }
+            self.igmpConfig = cfg
+            self.hasLoadedIGMP = true
+            self.igmpErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  igmpLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.igmpErrorMessage = message
+            if isBackgroundRefresh || hasLoadedIGMP {
+                toastManager.showError("加载 IGMP 配置失败：\(message)")
+            }
+        }
+    }
+
+    @discardableResult
+    func saveIGMPConfig(enable: Bool, version: Int) async -> Bool {
+        let clampedVersion = (1...3).contains(version) ? version : 3
+        isSavingIGMP = true
+        defer { isSavingIGMP = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "igmp",
+                method: "set_config",
+                params: NetworkIGMPSetConfigParams(enable: enable, version: clampedVersion),
+                timeoutInterval: 30
+            )
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("保存 IGMP 设置失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+
+        isSettlingIGMP = true
+        defer { isSettlingIGMP = false }
+
+        try? await Task.sleep(for: timing.igmpSettleDelay)
+        guard !Task.isCancelled else { return false }
+
+        if let refreshed: NetworkIGMPConfig = try? await rpcClient.call(
+            module: "igmp",
+            method: "get_config"
+        ) {
+            self.igmpConfig = refreshed
+        } else {
+            self.igmpConfig = NetworkIGMPConfig(enable: enable, version: clampedVersion)
+        }
+        toastManager.showSuccess("IGMP Snooping 设置已应用")
+        return true
+    }
+
+    // MARK: - F2.11.4 EdgeRouter (`edgerouter.*`)
+
+    func loadEdgeRouterData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        edgeRouterLoadGeneration &+= 1
+        let loadGeneration = edgeRouterLoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingEdgeRouter = true
+        } else {
+            if !hasLoadedEdgeRouter {
+                isLoadingEdgeRouter = true
+            }
+            edgeRouterErrorMessage = nil
+        }
+
+        defer {
+            if edgeRouterLoadGeneration == loadGeneration {
+                isLoadingEdgeRouter = false
+                isRefreshingEdgeRouter = false
+            }
+        }
+
+        do {
+            _ = await refreshSystemStatusSilently()
+            guard !Task.isCancelled, edgeRouterLoadGeneration == loadGeneration else { return }
+
+            let cfg: NetworkEdgeRouterConfig = try await rpcClient.call(
+                module: "edgerouter",
+                method: "get_config"
+            )
+            guard !Task.isCancelled, edgeRouterLoadGeneration == loadGeneration else { return }
+            self.edgeRouterConfig = cfg
+
+            if cfg.enable {
+                if let st: NetworkEdgeRouterStatus = try? await rpcClient.call(
+                    module: "edgerouter",
+                    method: "get_status"
+                ) {
+                    guard !Task.isCancelled, edgeRouterLoadGeneration == loadGeneration else { return }
+                    self.edgeRouterStatus = st
+                }
+                startEdgeRouterStatusPolling()
+            } else {
+                self.edgeRouterStatus = NetworkEdgeRouterStatus(detected: -1)
+                stopEdgeRouterStatusPolling()
+            }
+
+            self.hasLoadedEdgeRouter = true
+            self.edgeRouterErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  edgeRouterLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.edgeRouterErrorMessage = message
+            if isBackgroundRefresh || hasLoadedEdgeRouter {
+                toastManager.showError("加载旁路由配置失败：\(message)")
+            }
+        }
+    }
+
+    @discardableResult
+    func saveEdgeRouterConfig(_ params: NetworkEdgeRouterSetConfigParams) async -> Bool {
+        if params.enable {
+            let dns1 = params.dns?.first ?? ""
+            let dns2 = (params.dns?.count ?? 0) > 1 ? (params.dns?[1] ?? "") : ""
+            if let validationError = NetworkF211Validation.validateEdgeRouter(
+                enable: true,
+                ip: params.ip ?? "",
+                netmask: params.netmask ?? "",
+                gateway: params.gateway ?? "",
+                dns1: dns1,
+                dns2: dns2
+            ) {
+                toastManager.showError(validationError)
+                return false
+            }
+        }
+
+        isSavingEdgeRouter = true
+        defer { isSavingEdgeRouter = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "edgerouter",
+                method: "set_config",
+                params: params,
+                timeoutInterval: 30
+            )
+            toastManager.showSuccess(params.enable ? "旁路由配置已保存" : "已关闭旁路由模式")
+            await loadEdgeRouterData(systemInfo: nil, isBackgroundRefresh: true)
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("保存旁路由配置失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+    }
+
+    func refreshEdgeRouterStatusOnce() async {
+        if let st: NetworkEdgeRouterStatus = try? await rpcClient.call(
+            module: "edgerouter",
+            method: "get_status"
+        ) {
+            self.edgeRouterStatus = st
+        }
+    }
+
+    func startEdgeRouterStatusPolling() {
+        let interval = timing.edgeRouterPollInterval
+        let generation = edgeRouterPollBox.nextGeneration()
+        let task = Task { [weak self] in
+            while !Task.isCancelled {
+                if let st: NetworkEdgeRouterStatus = try? await self?.rpcClient.call(
+                    module: "edgerouter",
+                    method: "get_status"
+                ) {
+                    guard !Task.isCancelled, let self, self.edgeRouterPollBox.isCurrent(generation) else { return }
+                    self.edgeRouterStatus = st
+                }
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled, let self, self.edgeRouterPollBox.isCurrent(generation) else { return }
+            }
+        }
+        edgeRouterPollBox.setTask(task)
+    }
+
+    func stopEdgeRouterStatusPolling() {
+        edgeRouterPollBox.cancel()
+    }
+
+    // MARK: - F2.11.5 NAT Acceleration (`network.get_netnat_config` / `set_netnat_config`)
+
+    func loadNetNATData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        netNATLoadGeneration &+= 1
+        let loadGeneration = netNATLoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingNetNAT = true
+        } else {
+            if !hasLoadedNetNAT {
+                isLoadingNetNAT = true
+            }
+            netNATErrorMessage = nil
+        }
+
+        defer {
+            if netNATLoadGeneration == loadGeneration {
+                isLoadingNetNAT = false
+                isRefreshingNetNAT = false
+            }
+        }
+
+        do {
+            _ = await refreshSystemStatusSilently()
+            guard !Task.isCancelled, netNATLoadGeneration == loadGeneration else { return }
+
+            let cfg: NetworkNetNATConfig = try await rpcClient.call(
+                module: "network",
+                method: "get_netnat_config"
+            )
+            guard !Task.isCancelled, netNATLoadGeneration == loadGeneration else { return }
+            self.netNATConfig = cfg
+            self.hasLoadedNetNAT = true
+            self.netNATErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  netNATLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.netNATErrorMessage = message
+            if isBackgroundRefresh || hasLoadedNetNAT {
+                toastManager.showError("加载网络加速配置失败：\(message)")
+            }
+        }
+    }
+
+    @discardableResult
+    func saveNetNATConfig(enable: Bool, actype: Int, wifiReload: Bool) async -> Bool {
+        if enable && netNATConfig.hasAnyConflictingFeatureEnabled(systemStatus: systemStatus) {
+            let conflicts = netNATConfig.activeConflictDescriptions(systemStatus: systemStatus).joined(separator: "、")
+            toastManager.showError("当前存在互斥功能（\(conflicts)），请先关闭后再启用网络加速。")
+            return false
+        }
+
+        isSavingNetNAT = true
+        defer { isSavingNetNAT = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "network",
+                method: "set_netnat_config",
+                params: NetworkSetNetNATConfigParams(
+                    enable: enable,
+                    actype: actype,
+                    wifiReload: wifiReload
+                ),
+                timeoutInterval: 30
+            )
+            toastManager.showSuccess("网络加速设置已应用")
+            await loadNetNATData(systemInfo: nil, isBackgroundRefresh: true)
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError(NetworkF211ErrorMapper.mapNetNATError(error))
+            }
+            return false
+        }
+    }
+
+    // MARK: - F2.11.6 NAT & SIP ALG (`network.get_advance_config` / `set_advance_config`)
+
+    func loadNetAdvancedData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        netAdvancedLoadGeneration &+= 1
+        let loadGeneration = netAdvancedLoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingNetAdvanced = true
+        } else {
+            if !hasLoadedNetAdvanced {
+                isLoadingNetAdvanced = true
+            }
+            netAdvancedErrorMessage = nil
+        }
+
+        defer {
+            if netAdvancedLoadGeneration == loadGeneration {
+                isLoadingNetAdvanced = false
+                isRefreshingNetAdvanced = false
+            }
+        }
+
+        do {
+            _ = await refreshSystemStatusSilently()
+            guard !Task.isCancelled, netAdvancedLoadGeneration == loadGeneration else { return }
+
+            let cfg: NetworkAdvanceConfig = try await rpcClient.call(
+                module: "network",
+                method: "get_advance_config"
+            )
+            guard !Task.isCancelled, netAdvancedLoadGeneration == loadGeneration else { return }
+            self.netAdvanceConfig = cfg
+            self.hasLoadedNetAdvanced = true
+            self.netAdvancedErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  netAdvancedLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.netAdvancedErrorMessage = message
+            if isBackgroundRefresh || hasLoadedNetAdvanced {
+                toastManager.showError("加载 NAT / SIP ALG 配置失败：\(message)")
+            }
+        }
+    }
+
+    @discardableResult
+    func saveNetAdvancedConfig(natEnable: Bool, sipEnable: Bool) async -> Bool {
+        isSavingNetAdvanced = true
+        defer { isSavingNetAdvanced = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "network",
+                method: "set_advance_config",
+                params: NetworkSetAdvanceConfigParams(
+                    natEnable: natEnable ? 1 : 0,
+                    sipEnable: sipEnable ? 1 : 0
+                ),
+                timeoutInterval: 30
+            )
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("保存 NAT 设置失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+
+        isSettlingNetAdvanced = true
+        defer { isSettlingNetAdvanced = false }
+
+        try? await Task.sleep(for: timing.netAdvancedSettleDelay)
+        guard !Task.isCancelled else { return false }
+
+        if let refreshed: NetworkAdvanceConfig = try? await rpcClient.call(
+            module: "network",
+            method: "get_advance_config"
+        ) {
+            self.netAdvanceConfig = refreshed
+        } else {
+            self.netAdvanceConfig = NetworkAdvanceConfig(
+                natEnable: natEnable ? 1 : 0,
+                sipEnable: sipEnable ? 1 : 0
+            )
+        }
+        toastManager.showSuccess("NAT 与 SIP ALG 设置已应用")
+        return true
+    }
+
+    // MARK: - F2.11.7 QoS & Speedtest (`dpi.*`, `speedtest.*`)
+
+    func loadQoSData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        qosLoadGeneration &+= 1
+        let loadGeneration = qosLoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingQoS = true
+        } else {
+            if !hasLoadedQoS {
+                isLoadingQoS = true
+            }
+            qosErrorMessage = nil
+        }
+
+        defer {
+            if qosLoadGeneration == loadGeneration {
+                isLoadingQoS = false
+                isRefreshingQoS = false
+            }
+        }
+
+        do {
+            let statusResp: NetworkSystemStatusResponse = try await rpcClient.call(
+                module: "system",
+                method: "get_status"
+            )
+            guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
+            self.systemStatus = statusResp
+
+            guard statusResp.isDPIActivated, !statusResp.sqmEnabled else {
+                self.hasLoadedQoS = true
+                self.qosErrorMessage = nil
+                return
+            }
+
+            let qosResp: NetworkQoSConfig = try await rpcClient.call(
+                module: "dpi",
+                method: "get_qos"
+            )
+            guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
+            self.qosConfig = qosResp
+
+            if let statsResp: DPIStatsResponse = try? await rpcClient.call(
+                module: "dpi",
+                method: "get_dpi_stats"
+            ) {
+                guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
+                self.dpiStats = statsResp
+            }
+
+            if let clientsResp: ClientsListResponse = try? await rpcClient.call(
+                module: "clients",
+                method: "get_list"
+            ) {
+                guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
+                self.availableClients = clientsResp.clients
+            }
+
+            if let subnetsResp: NetworkVLANSubnetsResponse = try? await rpcClient.call(
+                module: "vlan_subnet",
+                method: "get_subnets"
+            ) {
+                guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
+                self.availableSubnets = subnetsResp.subnets
+            }
+
+            self.hasLoadedQoS = true
+            self.qosErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  qosLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.qosErrorMessage = message
+            if isBackgroundRefresh || hasLoadedQoS {
+                toastManager.showError("加载 QoS 配置失败：\(message)")
+            }
+        }
+    }
+
+    @discardableResult
+    func activateDPIForQoS() async -> Bool {
+        isActivatingDPI = true
+        defer { isActivatingDPI = false }
+
+        do {
+            let params = DPIEnableBaseServiceParams(
+                enable: true,
+                service: DPIServiceType.qos.rawValue
+            )
+            let response: DPIEnableBaseServiceResponse = try await rpcClient.call(
+                module: "dpi",
+                method: "enable_dpi_base_service",
+                params: params,
+                timeoutInterval: 60
+            )
+            if response.status.value != 0 {
+                toastManager.showError(NetworkF211ErrorMapper.mapDPIEnableStatus(response.status.value))
+                return false
+            }
+            toastManager.showSuccess("DPI 基础服务已启用")
+            await loadQoSData(systemInfo: nil, isBackgroundRefresh: true)
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("启用 DPI 基础服务失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+    }
+
+    @discardableResult
+    func saveQoSConfig(_ params: NetworkSetQoSParams) async -> Bool {
+        if let validationError = NetworkF211Validation.validateQoSSave(
+            enable: params.enable,
+            uploadRaw: params.upload.stringValue,
+            downloadRaw: params.download.stringValue,
+            macs: params.macs,
+            advancedRules: params.advancedRules
+        ) {
+            toastManager.showError(validationError)
+            return false
+        }
+
+        isSavingQoS = true
+        defer { isSavingQoS = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "dpi",
+                method: "set_qos",
+                params: params,
+                timeoutInterval: 30
+            )
+            toastManager.showSuccess("QoS 配置已保存")
+            await loadQoSData(systemInfo: nil, isBackgroundRefresh: true)
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("保存 QoS 配置失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+    }
+
+    // MARK: - Speedtest (`speedtest.start`, `speedtest.get_status`)
+
+    func runSpeedtest() async -> (uploadMbps: Int, downloadMbps: Int)? {
+        speedtestPollBox.cancel()
+        let generation = speedtestPollBox.nextGeneration()
+        isRunningSpeedtest = true
+        speedtestProgress = 0
+        lastSpeedtestResult = nil
+
+        defer {
+            if speedtestPollBox.isCurrent(generation) {
+                isRunningSpeedtest = false
+            }
+        }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "speedtest",
+                method: "start",
+                params: NetworkSpeedtestStartParams(mode: "all"),
+                timeoutInterval: 30
+            )
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("启动测速失败：\(error.localizedDescription)")
+            }
+            return nil
+        }
+
+        for _ in 0..<20 {
+            if Task.isCancelled || !speedtestPollBox.isCurrent(generation) {
+                return nil
+            }
+            try? await Task.sleep(for: timing.speedtestPollInterval)
+            if Task.isCancelled || !speedtestPollBox.isCurrent(generation) {
+                return nil
+            }
+
+            do {
+                let status: NetworkSpeedtestStatusResponse = try await rpcClient.call(
+                    module: "speedtest",
+                    method: "get_status",
+                    timeoutInterval: 15
+                )
+                guard !Task.isCancelled, speedtestPollBox.isCurrent(generation) else { return nil }
+                self.speedtestProgress = status.progress
+                self.lastSpeedtestResult = status
+
+                switch status.state {
+                case "finished":
+                    let up = max(0, Int(floor(status.upload?.average ?? 0)))
+                    let down = max(0, Int(floor(status.download?.average ?? 0)))
+                    if up < 1 || down < 1 {
+                        toastManager.showInfo("测速完成，但检测到的带宽低于 1 Mbps，请手动填写上下行带宽。")
+                    } else {
+                        toastManager.showSuccess("测速完成：上行 \(up) Mbps，下行 \(down) Mbps")
+                    }
+                    return (uploadMbps: up, downloadMbps: down)
+                case "failed":
+                    toastManager.showError("带宽测速失败，请检查网络连接或手动输入带宽。")
+                    return nil
+                default:
+                    continue
+                }
+            } catch {
+                if NetworkErrorMapper.isCancellationError(error) {
+                    return nil
+                }
+            }
+        }
+
+        toastManager.showError("带宽测速超时，请稍后重试或手动输入带宽。")
+        return nil
+    }
+
+    func stopSpeedtestPolling() {
+        speedtestPollBox.cancel()
+        isRunningSpeedtest = false
+    }
+
+    // MARK: - F2.11.8 SQM (`sqm.*`)
+
+    func loadSQMData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        sqmLoadGeneration &+= 1
+        let loadGeneration = sqmLoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingSQM = true
+        } else {
+            if !hasLoadedSQM {
+                isLoadingSQM = true
+            }
+            sqmErrorMessage = nil
+        }
+
+        defer {
+            if sqmLoadGeneration == loadGeneration {
+                isLoadingSQM = false
+                isRefreshingSQM = false
+            }
+        }
+
+        do {
+            let statusResp: NetworkSystemStatusResponse = try await rpcClient.call(
+                module: "system",
+                method: "get_status"
+            )
+            guard !Task.isCancelled, sqmLoadGeneration == loadGeneration else { return }
+            self.systemStatus = statusResp
+
+            guard !statusResp.qosEnable else {
+                self.hasLoadedSQM = true
+                self.sqmErrorMessage = nil
+                return
+            }
+
+            let cfg: NetworkSQMConfig = try await rpcClient.call(
+                module: "sqm",
+                method: "get_config"
+            )
+            guard !Task.isCancelled, sqmLoadGeneration == loadGeneration else { return }
+            self.sqmConfig = cfg
+            self.hasLoadedSQM = true
+            self.sqmErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  sqmLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.sqmErrorMessage = message
+            if isBackgroundRefresh || hasLoadedSQM {
+                toastManager.showError("加载 SQM 配置失败：\(message)")
+            }
+        }
+    }
+
+    @discardableResult
+    func saveSQMConfig(_ params: NetworkSQMSetConfigParams) async -> Bool {
+        if let validationError = NetworkF211Validation.validateSQMSave(
+            enable: params.enable,
+            uploadRaw: params.upload.stringValue,
+            downloadRaw: params.download.stringValue,
+            qdisc: NetworkSQMQdisc(rawValue: params.qdisc) ?? .cake,
+            autorate: params.autorate,
+            reflectors: params.reflectors,
+            pingIntervalRaw: String(params.pingInterval),
+            noPingersRaw: String(params.noPingers),
+            activeThrRaw: String(params.activeThr),
+            dlDelayThrRaw: String(params.dlDelayThr),
+            ulDelayThrRaw: String(params.ulDelayThr)
+        ) {
+            toastManager.showError(validationError)
+            return false
+        }
+
+        isSavingSQM = true
+        defer { isSavingSQM = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "sqm",
+                method: "set_config",
+                params: params,
+                timeoutInterval: 30
+            )
+            toastManager.showSuccess("SQM 配置已保存")
+            await loadSQMData(systemInfo: nil, isBackgroundRefresh: true)
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("保存 SQM 配置失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+    }
+
+    @discardableResult
+    func resetSQMConfig() async -> Bool {
+        isResettingSQM = true
+        defer { isResettingSQM = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "sqm",
+                method: "reset_config",
+                timeoutInterval: 30
+            )
+            toastManager.showSuccess("SQM 高级探测参数已恢复默认")
+            await loadSQMData(systemInfo: nil, isBackgroundRefresh: true)
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("重置 SQM 参数失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+    }
+
+    // MARK: - F2.11.9 Network Quality (`network-quality.*`)
+
+    func loadNetworkQualityData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        networkQualityLoadGeneration &+= 1
+        let loadGeneration = networkQualityLoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingNetworkQuality = true
+        } else {
+            if !hasLoadedNetworkQuality {
+                isLoadingNetworkQuality = true
+            }
+            networkQualityErrorMessage = nil
+        }
+
+        defer {
+            if networkQualityLoadGeneration == loadGeneration {
+                isLoadingNetworkQuality = false
+                isRefreshingNetworkQuality = false
+            }
+        }
+
+        do {
+            _ = await refreshSystemStatusSilently()
+            guard !Task.isCancelled, networkQualityLoadGeneration == loadGeneration else { return }
+
+            let cfg: NetworkQualityConfig = try await rpcClient.call(
+                module: "network-quality",
+                method: "get_config"
+            )
+            guard !Task.isCancelled, networkQualityLoadGeneration == loadGeneration else { return }
+            self.networkQualityConfig = cfg
+            self.hasLoadedNetworkQuality = true
+            self.networkQualityErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  networkQualityLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.networkQualityErrorMessage = message
+            if isBackgroundRefresh || hasLoadedNetworkQuality {
+                toastManager.showError("加载网络质量监测配置失败：\(message)")
+            }
+        }
+    }
+
+    @discardableResult
+    func saveNetworkQualityConfig(_ params: NetworkQualitySetConfigParams) async -> Bool {
+        if let validationError = NetworkF211Validation.validateNetworkQuality(
+            enabled: params.enabled,
+            ethernetPingAddress: params.ethernetPingAddress,
+            dnsProbeDomain: params.dnsProbeDomain
+        ) {
+            toastManager.showError(validationError)
+            return false
+        }
+
+        isSavingNetworkQuality = true
+        defer { isSavingNetworkQuality = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "network-quality",
+                method: "set_config",
+                params: params,
+                timeoutInterval: 30
+            )
+            if params.enabled {
+                try? await Task.sleep(for: timing.networkQualityEnableDelay)
+                if Task.isCancelled { return false }
+            }
+            toastManager.showSuccess("网络质量监测配置已应用")
+            await loadNetworkQualityData(systemInfo: nil, isBackgroundRefresh: true)
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("保存网络质量监测配置失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+    }
+
+    @discardableResult
+    func setNetworkQualitySpeedtest(enable: Bool) async -> Bool {
+        isTriggeringQualitySpeedtest = true
+        defer { isTriggeringQualitySpeedtest = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "network-quality",
+                method: "set_speedtest",
+                params: NetworkQualitySetSpeedtestParams(enable: enable),
+                timeoutInterval: 60
+            )
+            toastManager.showSuccess(enable ? "已发起网络质量缓冲区膨胀测速" : "已停止缓冲区膨胀测速")
+            return true
+        } catch {
+            if !NetworkErrorMapper.isCancellationError(error) {
+                toastManager.showError("测速控制失败：\(error.localizedDescription)")
+            }
+            return false
+        }
+    }
+
+    func stopAllPolling() {
+        stopUPnPMappingPolling()
+        stopEdgeRouterStatusPolling()
+        stopSpeedtestPolling()
+    }
+}
+
+private final class F211PollingTaskBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: Task<Void, Never>?
+    private var generation: Int = 0
+
+    func nextGeneration() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        task?.cancel()
+        task = nil
+        generation &+= 1
+        return generation
+    }
+
+    func isCurrent(_ expected: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return generation == expected
+    }
+
+    func setTask(_ newTask: Task<Void, Never>) {
+        lock.lock()
+        defer { lock.unlock() }
+        task?.cancel()
+        task = newTask
+    }
+
+    func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        generation &+= 1
+        task?.cancel()
+        task = nil
+    }
+}

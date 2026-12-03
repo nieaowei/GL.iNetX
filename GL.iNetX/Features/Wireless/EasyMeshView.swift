@@ -1,0 +1,478 @@
+import SwiftUI
+
+struct EasyMeshView: View {
+    @Bindable var appViewModel: RouterAppViewModel
+    @Bindable var viewModel: WirelessViewModel
+
+    @State private var showOnboardingSheet = false
+    @State private var showDisableConfirm = false
+    @State private var renamingNode: MeshTopologyNode?
+    @State private var renameDraft = ""
+    @State private var removingNode: MeshTopologyNode?
+    @State private var rebootingNode: MeshTopologyNode?
+
+    private var hasConfig: Bool {
+        viewModel.meshConfig != nil
+    }
+
+    private var reloadTrigger: WirelessReloadTrigger {
+        WirelessReloadTrigger(
+            connectionState: appViewModel.connectionState,
+            systemInfo: appViewModel.systemInfo
+        )
+    }
+
+    private var isMeshEnabled: Bool {
+        viewModel.meshConfig?.enabled == true
+    }
+
+    private var isControllerMode: Bool {
+        viewModel.meshConfig?.normalizedMode == .controller
+    }
+
+    var body: some View {
+        mainContent
+            .navigationTitle("EasyMesh")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task {
+                            await viewModel.loadEasyMesh()
+                        }
+                    } label: {
+                        Label("刷新", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(viewModel.isLoadingMesh)
+                }
+            }
+            .task(id: reloadTrigger) {
+                if case .connecting = appViewModel.connectionState { return }
+                await viewModel.loadEasyMesh()
+            }
+            .sheet(isPresented: $showOnboardingSheet) {
+                EasyMeshOnboardingSheet(viewModel: viewModel)
+            }
+            .alert("确认关闭 EasyMesh？", isPresented: $showDisableConfirm) {
+                Button("取消", role: .cancel) {}
+                Button("确认关闭", role: .destructive) {
+                    Task {
+                        _ = await viewModel.saveMeshConfig(enabled: false, mode: viewModel.selectedMeshMode)
+                    }
+                }
+            } message: {
+                Text("关闭或重置 EasyMesh 将解散当前 Mesh 组网；若当前设备为子节点，可能恢复为独立路由器并更改管理 IP。")
+            }
+            .alert(
+                "重命名节点",
+                isPresented: Binding(
+                    get: { renamingNode != nil },
+                    set: { if !$0 { renamingNode = nil } }
+                )
+            ) {
+                TextField("节点名称（1–32 字符）", text: $renameDraft)
+                Button("取消", role: .cancel) { renamingNode = nil }
+                Button("保存") {
+                    if let target = renamingNode {
+                        renamingNode = nil
+                        Task {
+                            _ = await viewModel.setNodeName(mac: target.mac, name: renameDraft)
+                        }
+                    }
+                }
+            } message: {
+                Text("请输入新的 Mesh 节点名称。")
+            }
+            .alert(
+                "确认移除节点 \(removingNode?.displayName ?? "")？",
+                isPresented: Binding(
+                    get: { removingNode != nil },
+                    set: { if !$0 { removingNode = nil } }
+                )
+            ) {
+                Button("取消", role: .cancel) { removingNode = nil }
+                Button("确认移除", role: .destructive) {
+                    if let target = removingNode {
+                        removingNode = nil
+                        Task {
+                            _ = await viewModel.removeNodes(macs: [target.mac])
+                        }
+                    }
+                }
+            } message: {
+                Text("该节点将从当前 EasyMesh 网络中移除并恢复未配对状态。")
+            }
+            .alert(
+                "确认重启节点 \(rebootingNode?.displayName ?? "")？",
+                isPresented: Binding(
+                    get: { rebootingNode != nil },
+                    set: { if !$0 { rebootingNode = nil } }
+                )
+            ) {
+                Button("取消", role: .cancel) { rebootingNode = nil }
+                Button("确认重启", role: .destructive) {
+                    if let target = rebootingNode {
+                        rebootingNode = nil
+                        Task {
+                            _ = await viewModel.rebootNodes(macs: [target.mac])
+                        }
+                    }
+                }
+            } message: {
+                Text("重启期间该节点及其下挂客户端将短暂断网。")
+            }
+    }
+
+    private var mainContent: some View {
+        LoadingStateView(
+            isLoading: viewModel.isLoadingMesh && !hasConfig && !viewModel.isMeshGracefullyDisabled,
+            errorMessage: viewModel.isMeshGracefullyDisabled ? nil : viewModel.meshErrorMessage,
+            retryAction: {
+                await viewModel.loadEasyMesh()
+            }
+        ) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    meshConfigCard
+
+                    if let lanStatus = viewModel.meshLANStatus {
+                        meshLANCard(lanStatus)
+                    }
+
+                    if viewModel.isMeshGracefullyDisabled || !isMeshEnabled {
+                        disabledEmptyStateCard
+                    } else {
+                        meshStatusCard
+                        meshTopologyCard
+                    }
+                }
+                .padding(24)
+            }
+        }
+    }
+
+    private var meshConfigCard: some View {
+        SectionCardView(
+            title: "EasyMesh 组网配置",
+            systemImage: "point.3.connected.trianglepath.dotted",
+            subtitle: "配置路由器作为主路由 (Controller) 或 Mesh 子节点 (Agent)"
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    StatusBadgeView(
+                        text: isMeshEnabled ? "已启用" : "未启用",
+                        tone: isMeshEnabled ? .positive : .neutral
+                    )
+                    if let config = viewModel.meshConfig {
+                        StatusBadgeView(text: config.normalizedMode.title, tone: .accent)
+                    }
+                    Spacer()
+                }
+
+                HStack {
+                    Text("设备角色")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Picker("设备角色", selection: $viewModel.selectedMeshMode) {
+                        ForEach(MeshMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 300)
+                }
+
+                if let resetIP = viewModel.lastMeshResetIP, !resetIP.isEmpty {
+                    KeyValueRow(label: "重置后管理 IP", value: resetIP, monospaced: true)
+                }
+
+                HStack {
+                    if isMeshEnabled {
+                        Button("关闭 / 重置 Mesh", role: .destructive) {
+                            showDisableConfirm = true
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(viewModel.isSavingMeshConfig)
+                    }
+
+                    Spacer()
+
+                    SaveActionButton(
+                        title: isMeshEnabled ? "应用角色设置" : "启用 EasyMesh",
+                        isSaving: viewModel.isSavingMeshConfig
+                    ) {
+                        _ = await viewModel.saveMeshConfig(enabled: true, mode: viewModel.selectedMeshMode)
+                    }
+                }
+            }
+        }
+    }
+
+    private func meshLANCard(_ lan: MeshLANStatusResponse) -> some View {
+        SectionCardView(
+            title: "LAN 网络信息",
+            systemImage: "network",
+            subtitle: "来自 mesh.get_lan_status"
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                if let ip = lan.ip, !ip.isEmpty {
+                    KeyValueRow(label: "LAN IP", value: ip, monospaced: true)
+                }
+                if let mask = lan.mask {
+                    KeyValueRow(label: "子网前缀", value: "/\(mask)", monospaced: true)
+                }
+                if let gateway = lan.gateway, !gateway.isEmpty {
+                    KeyValueRow(label: "网关", value: gateway, monospaced: true)
+                }
+                KeyValueRow(
+                    label: "DNS 服务器",
+                    value: lan.dns.isEmpty ? "无" : lan.dns.joined(separator: ", "),
+                    monospaced: true
+                )
+            }
+        }
+    }
+
+    private var disabledEmptyStateCard: some View {
+        SectionCardView(
+            title: "EasyMesh 当前未启用",
+            systemImage: "wifi.exclamationmark",
+            subtitle: "路由器尚未加入或创建 EasyMesh 网络"
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("选择上方的设备角色并点击“启用 EasyMesh”，即可作为主路由组建 Mesh 网络或作为子节点加入现有网络。")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var meshStatusCard: some View {
+        SectionCardView(
+            title: "组网运行状态",
+            systemImage: "waveform.path.ecg",
+            subtitle: "实时初始化、回程链路、配对与拓扑优化状态"
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                let status = viewModel.meshConnectionStatus
+                HStack(spacing: 8) {
+                    StatusBadgeView(
+                        text: status?.initialized == true ? "Mesh 服务已就绪" : "正在初始化",
+                        tone: status?.initialized == true ? .positive : .warning
+                    )
+                    if let optState = status?.topologyOptimization?.state, !optState.isEmpty {
+                        StatusBadgeView(
+                            text: "拓扑优化：\(optState)",
+                            tone: optState == "idle" ? .neutral : .accent
+                        )
+                    }
+                    if let pairing = status?.pairingStatus, !pairing.isEmpty {
+                        StatusBadgeView(text: "配对：\(pairing)", tone: .accent)
+                    }
+                }
+
+                if let conn = status?.connection {
+                    KeyValueRow(label: "回程连接状态", value: conn.status ?? "-")
+                    if let type = conn.type, !type.isEmpty {
+                        KeyValueRow(label: "回程链路类型", value: type)
+                    }
+                    if let signal = conn.signal {
+                        KeyValueRow(label: "回程信号强度", value: "\(signal) dBm", monospaced: true)
+                    }
+                }
+
+                if let code = status?.onbdCode?.code, !code.isEmpty {
+                    let remainText = status?.onbdCode?.remain.map { "（剩余 \($0) 秒）" } ?? ""
+                    KeyValueRow(label: "配对码", value: "\(code)\(remainText)", monospaced: true)
+                }
+
+                if let cntrMac = status?.cntrMac, !cntrMac.isEmpty {
+                    KeyValueRow(label: "主路由 MAC", value: cntrMac, monospaced: true)
+                }
+            }
+        }
+    }
+
+    private var meshTopologyCard: some View {
+        SectionCardView(
+            title: "Mesh 拓扑与节点管理",
+            systemImage: "square.grid.3x3.topleft.filled",
+            subtitle: "查看主从节点层级、客户端数、LED 灯控与固件升级"
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    if isControllerMode {
+                        Button {
+                            showOnboardingSheet = true
+                        } label: {
+                            Label("扫描添加节点", systemImage: "plus.circle")
+                        }
+                        .buttonStyle(.borderedProminent)
+
+                        if (viewModel.meshTopologyRoot?.sonNodesCount ?? 0) > 1 {
+                            Button {
+                                Task {
+                                    _ = await viewModel.startTopologyOptimization()
+                                }
+                            } label: {
+                                Label("优化拓扑", systemImage: "wand.and.stars")
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(viewModel.isRunningMeshAction)
+                        }
+                    }
+
+                    Button {
+                        Task {
+                            await viewModel.queryFirmwareVersions()
+                        }
+                    } label: {
+                        Label("检查节点固件", systemImage: "arrow.down.circle")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(viewModel.isRunningMeshAction)
+
+                    Spacer()
+                }
+
+                let flattened = viewModel.flattenedTopologyNodes
+                if flattened.isEmpty {
+                    Text("暂未获取到 Mesh 拓扑节点。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(flattened) { item in
+                            topologyNodeRow(item)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func topologyNodeRow(_ item: FlattenedMeshNode) -> some View {
+        let node = item.node
+        let upperMAC = node.mac.uppercased()
+        let fwItem = viewModel.meshFirmwareVersions[upperMAC]
+        let upgradeProgress = viewModel.meshConnectionStatus?.upgradeStatusByUpperMAC[upperMAC]
+        let isRoot = item.level == 0
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(node.displayName)
+                            .font(.body.weight(.semibold))
+                        StatusBadgeView(
+                            text: isRoot ? "主节点" : "子节点 L\(item.level)",
+                            tone: isRoot ? .accent : .neutral
+                        )
+                        StatusBadgeView(
+                            text: node.online ? "在线" : "离线",
+                            tone: node.online ? .positive : .critical
+                        )
+                        if let conn = node.connection, !conn.isEmpty {
+                            StatusBadgeView(text: conn, tone: .neutral)
+                        }
+                        if let signal = node.signal {
+                            StatusBadgeView(text: "\(signal) dBm", tone: .neutral)
+                        }
+                    }
+
+                    HStack(spacing: 12) {
+                        Text("MAC: \(node.mac)")
+                        if let ip = node.ip, !ip.isEmpty {
+                            Text("IP: \(ip)")
+                        }
+                        if let model = node.model, !model.isEmpty {
+                            Text("型号: \(model)")
+                        }
+                        if let fw = node.firmwareVersion, !fw.isEmpty {
+                            Text("固件: \(fw)")
+                        }
+                        Text("客户端: \(node.clients.count)")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                    if let parentName = item.parentName {
+                        Text("上级节点：\(parentName)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if let upgradeProgress {
+                        HStack(spacing: 8) {
+                            StatusBadgeView(
+                                text: "升级状态：\(upgradeProgress.statusDescription)",
+                                tone: upgradeProgress.isInProgress ? .warning : .accent
+                            )
+                            if let percent = upgradeProgress.percent {
+                                ProgressView(value: Double(min(max(percent, 0), 100)), total: 100)
+                                    .frame(width: 120)
+                            }
+                        }
+                    } else if let fwItem, fwItem.hasUpdate, let newVersion = fwItem.newVersion {
+                        HStack(spacing: 8) {
+                            StatusBadgeView(text: "发现新固件：\(newVersion)", tone: .warning)
+                            Button("升级固件") {
+                                Task {
+                                    _ = await viewModel.upgradeNodeFirmware(mac: node.mac)
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                            .disabled(viewModel.isRunningMeshAction)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    if let ledEnabled = node.ledEnabled {
+                        Toggle(
+                            "LED",
+                            isOn: Binding(
+                                get: { ledEnabled },
+                                set: { next in
+                                    Task {
+                                        _ = await viewModel.setNodeLED(mac: node.mac, enabled: next)
+                                    }
+                                }
+                            )
+                        )
+                        .toggleStyle(.switch)
+                        .disabled(viewModel.isRunningMeshAction || !node.online)
+                    }
+
+                    Button("重命名") {
+                        renameDraft = node.nodeName ?? node.displayName
+                        renamingNode = node
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(viewModel.isRunningMeshAction)
+
+                    if !isRoot {
+                        Button("重启") {
+                            rebootingNode = node
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(viewModel.isRunningMeshAction || !node.online)
+
+                        Button("移除", role: .destructive) {
+                            removingNode = node
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(viewModel.isRunningMeshAction)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .padding(.leading, CGFloat(min(item.level, 4) * 16))
+        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
+    }
+}

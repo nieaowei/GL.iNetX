@@ -2,28 +2,81 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var viewModel: RouterAppViewModel
+    @State private var expandedCategories: Set<SidebarCategory> = Set(SidebarCategory.allCases)
 
     var body: some View {
         NavigationSplitView {
-            List(SidebarItem.allCases, selection: $viewModel.selectedTab) { item in
-                Label(item.title, systemImage: item.systemImage)
-                    .tag(item)
+            List(selection: destinationSelectionBinding) {
+                ForEach(SidebarCategory.allCases) { category in
+                    let items = viewModel.visibleDestinations(for: category)
+                    if !items.isEmpty {
+                        Section(isExpanded: expansionBinding(for: category)) {
+                            ForEach(items) { destination in
+                                Label(destination.title, systemImage: destination.systemImage)
+                                    .tag(destination)
+                            }
+                        } header: {
+                            Label(category.title, systemImage: category.systemImage)
+                        }
+                    }
+                }
             }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 250)
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
             .safeAreaInset(edge: .bottom) {
                 sidebarStatusFooter
             }
         } detail: {
-            switch viewModel.selectedTab ?? .overview {
-            case .overview:
-                SystemOverviewView(viewModel: viewModel)
-            case .settings:
-                ConnectionSettingsView(viewModel: viewModel)
-            }
+            detailView(for: viewModel.selectedDestination)
         }
+        .toastOverlay(manager: viewModel.toastManager)
         .task {
             await viewModel.bootstrapIfNeeded()
         }
+    }
+
+    @ViewBuilder
+    private func detailView(for destination: SidebarDestination) -> some View {
+        switch destination.category {
+        case .internet:
+            InternetDetailContainer(destination: destination, appViewModel: viewModel)
+        case .wireless:
+            WirelessDetailContainer(destination: destination, appViewModel: viewModel)
+        case .clients:
+            ClientsDetailContainer(destination: destination, appViewModel: viewModel)
+        case .vpn:
+            VPNDetailContainer(destination: destination, appViewModel: viewModel)
+        case .applications:
+            ApplicationsDetailContainer(destination: destination, appViewModel: viewModel)
+        case .network:
+            NetworkDetailContainer(destination: destination, appViewModel: viewModel)
+        case .system:
+            SystemDetailContainer(destination: destination, appViewModel: viewModel)
+        }
+    }
+
+    private var destinationSelectionBinding: Binding<SidebarDestination?> {
+        Binding(
+            get: { viewModel.selectedDestination },
+            set: { newValue in
+                if let newValue {
+                    viewModel.selectedDestination = newValue
+                }
+            }
+        )
+    }
+
+    private func expansionBinding(for category: SidebarCategory) -> Binding<Bool> {
+        Binding(
+            get: { expandedCategories.contains(category) },
+            set: { isExpanded in
+                if isExpanded {
+                    expandedCategories.insert(category)
+                } else {
+                    expandedCategories.remove(category)
+                }
+            }
+        )
     }
 
     private var sidebarStatusFooter: some View {

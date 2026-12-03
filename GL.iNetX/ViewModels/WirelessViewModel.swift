@@ -1,0 +1,1094 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class WirelessViewModel {
+    struct BandRadioDraft: Equatable, Sendable {
+        var txpower: String
+        var hwmode: String
+        var htmode: String
+        var channel: Int
+    }
+
+    struct MLOFormDraft: Equatable, Sendable {
+        var isInitialized: Bool = false
+        var mloEnable: Bool = false
+        var selectedBands: Set<String> = ["2g", "5g"]
+        var ssid: String = ""
+        var encryption: String = "sae-mixed"
+        var key: String = ""
+        var hidden: Bool = false
+        var randomBssid: Bool = true
+    }
+
+    let rpcClient: RPCClient
+    let toastManager: ToastManager
+    let postSaveRefreshDelay: Duration
+    let onboardingPollInterval: Duration
+    let onboardingPollTimeout: Duration
+
+    // MARK: - F2.5 Wireless State
+
+    var isLoadingWireless = false
+    var wirelessErrorMessage: String?
+    var isSavingWireless = false
+
+    var bands: [WifiBandConfig] = []
+    var statusItems: [WifiStatusItem] = []
+    var bandMode: WifiBandMode?
+    var wirelessCountry: String?
+    var dfsSupport: Bool = false
+    var useEnvironment: Int = 0
+    var isWifiSleep: Bool = false
+    var mloResult: WifiMLOResult?
+    var bandDrafts: [String: BandRadioDraft] = [:]
+    var mloDraft = MLOFormDraft()
+
+    // MARK: - F2.6 EasyMesh State
+
+    var isLoadingMesh = false
+    var meshErrorMessage: String?
+    var isSavingMeshConfig = false
+    var isRunningMeshAction = false
+
+    var meshConfig: MeshConfigResponse?
+    var meshLANStatus: MeshLANStatusResponse?
+    var meshConnectionStatus: MeshConnectionStatusResponse?
+    var meshTopologyRoot: MeshTopologyNode?
+    var meshFirmwareVersions: [String: MeshFirmwareVersionItem] = [:]
+    var meshDisabledErrorObserved = false
+    var selectedMeshMode: MeshMode = .controller
+    var lastMeshResetIP: String?
+
+    // Onboarding Scan State
+    var isScanningOnboarding = false
+    var onboardingScanStatus: String = "idle"
+    var onboardingScannedNodes: [MeshScanNode] = []
+    var onboardingErrorMessage: String?
+    var isAddingNodes = false
+    private let onboardingScanBox = WirelessPollingTaskBox()
+    private var onboardingScanGeneration = 0
+
+    init(
+        rpcClient: RPCClient,
+        toastManager: ToastManager,
+        postSaveRefreshDelay: Duration = .seconds(5),
+        onboardingPollInterval: Duration = .seconds(1),
+        onboardingPollTimeout: Duration = .seconds(60)
+    ) {
+        self.rpcClient = rpcClient
+        self.toastManager = toastManager
+        self.postSaveRefreshDelay = postSaveRefreshDelay
+        self.onboardingPollInterval = onboardingPollInterval
+        self.onboardingPollTimeout = onboardingPollTimeout
+    }
+
+    deinit {
+        onboardingScanBox.cancel()
+    }
+
+    // MARK: - F2.5 Wireless Loading & Helpers
+
+    func loadWireless(systemInfo: SystemInfoResponse? = nil) async {
+        isLoadingWireless = true
+        wirelessErrorMessage = nil
+        defer { isLoadingWireless = false }
+
+        do {
+            let configResponse: WifiGetConfigResponse = try await rpcClient.call(
+                module: "wifi",
+                method: "get_config"
+            )
+            applyWirelessConfig(configResponse)
+
+            await refreshWirelessStatusOnly()
+            await refreshEnvironmentConfig()
+            await refreshLPMStatus()
+
+            let shouldLoadMLO = systemInfo?.supportsMLO ?? true
+            if shouldLoadMLO {
+                await refreshMLOConfig()
+            } else {
+                mloResult = nil
+            }
+        } catch {
+            wirelessErrorMessage = error.localizedDescription
+        }
+    }
+
+    func refreshWirelessStatusOnly() async {
+        do {
+            let statusResponse: WifiStatusResponse = try await rpcClient.call(
+                module: "wifi",
+                method: "get_status"
+            )
+            let supportedDevices = Set(bands.map(\.device))
+            statusItems = statusResponse.filteredItems(supportedDevices: supportedDevices)
+        } catch {
+            // Keep prior status if transient refresh fails.
+        }
+    }
+
+    func statusItem(for band: WifiBandConfig) -> WifiStatusItem? {
+        if let byDevice = statusItems.first(where: { $0.name == band.device }) {
+            return byDevice
+        }
+        return statusItems.first(where: { $0.normalizedBand == band.normalizedBand })
+    }
+
+    func draft(for band: WifiBandConfig) -> BandRadioDraft {
+        bandDrafts[band.id] ?? normalizedDraft(for: band, dfsSupport: dfsSupport)
+    }
+
+    func updateDraft(for band: WifiBandConfig, _ mutate: (inout BandRadioDraft) -> Void) {
+        var current = draft(for: band)
+        mutate(&current)
+
+        let validHtmodes = band.htmodeOptions(for: current.hwmode)
+        if !validHtmodes.isEmpty && !validHtmodes.contains(current.htmode) {
+            current.htmode = validHtmodes.last ?? current.htmode
+        }
+
+        let validChannels = band.channelOptions(for: current.htmode, dfsSupport: dfsSupport)
+        if !validChannels.contains(where: { $0.channel == current.channel }) {
+            current.channel = 0
+        }
+
+        bandDrafts[band.id] = current
+    }
+
+    func needsDFSConfirmation(band: WifiBandConfig, draft: BandRadioDraft) -> Bool {
+        guard band.normalizedBand == "5g", dfsSupport, band.htmode != "160" else {
+            return false
+        }
+        let oldIsDFS = band.channels.first(where: { $0.channel == band.channel })?.dfs ?? false
+        let newIsDFS = band.channels.first(where: { $0.channel == draft.channel })?.dfs ?? false
+        return (!oldIsDFS && newIsDFS) || draft.htmode == "160"
+    }
+
+    // MARK: - F2.5 Wireless Mutations
+
+    func saveBandRadioSettings(band: WifiBandConfig) async -> Bool {
+        guard let mainIface = band.mainIface else {
+            toastManager.showError("未找到 \(band.displayBandTitle) 主网络接口。")
+            return false
+        }
+
+        let currentDraft = draft(for: band)
+        isSavingWireless = true
+        defer { isSavingWireless = false }
+
+        do {
+            let params = WifiSetConfigParams(
+                init: mainIface.`init`,
+                ifaceName: mainIface.name,
+                ssid: mainIface.ssid,
+                encryption: mainIface.encryption,
+                key: mainIface.encryption.lowercased() == "none" ? nil : mainIface.key,
+                hidden: mainIface.hidden,
+                randomBssid: mainIface.randomBssid,
+                device: band.device,
+                txpower: currentDraft.txpower,
+                hwmode: currentDraft.hwmode,
+                htmode: currentDraft.htmode,
+                channel: currentDraft.channel,
+                usemode: bandMode?.usemode
+            )
+            try await rpcClient.callVoid(
+                module: "wifi",
+                method: "set_config",
+                params: params,
+                timeoutInterval: 60
+            )
+            await sleepPostSaveDelay()
+            await reloadWirelessAfterSave()
+            toastManager.showSuccess("已保存 \(band.displayBandTitle) 射频设置")
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func setTxPower(device: String, txpower: String) async -> Bool {
+        isSavingWireless = true
+        defer { isSavingWireless = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "wifi",
+                method: "set_txpower",
+                params: WifiSetTxPowerParams(device: device, txpower: txpower),
+                timeoutInterval: 20
+            )
+            await reloadWirelessAfterSave()
+            toastManager.showSuccess("已更新发射功率")
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func toggleIfaceEnabled(iface: WifiIfaceConfig, enabled: Bool) async -> Bool {
+        isSavingWireless = true
+        defer { isSavingWireless = false }
+
+        do {
+            let params = WifiSetConfigParams(
+                init: iface.`init`,
+                ifaceName: iface.name,
+                enabled: enabled
+            )
+            try await rpcClient.callVoid(
+                module: "wifi",
+                method: "set_config",
+                params: params,
+                timeoutInterval: 60
+            )
+            await sleepPostSaveDelay()
+            await reloadWirelessAfterSave()
+            toastManager.showSuccess(enabled ? "已启用 \(iface.ssid)" : "已关闭 \(iface.ssid)")
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func saveIfaceConfig(
+        iface: WifiIfaceConfig,
+        enabled: Bool,
+        ssid: String,
+        encryption: String,
+        key: String,
+        hidden: Bool,
+        randomBssid: Bool
+    ) async -> Bool {
+        if let ssidError = WifiValidation.validateSSID(ssid) {
+            toastManager.showError(ssidError)
+            return false
+        }
+        if let keyError = WifiValidation.validateKey(key, encryption: encryption) {
+            toastManager.showError(keyError)
+            return false
+        }
+
+        isSavingWireless = true
+        defer { isSavingWireless = false }
+
+        do {
+            let params = WifiSetConfigParams(
+                init: true,
+                ifaceName: iface.name,
+                enabled: enabled,
+                ssid: ssid,
+                encryption: encryption,
+                key: encryption.lowercased() == "none" ? nil : key,
+                hidden: hidden,
+                randomBssid: randomBssid
+            )
+            try await rpcClient.callVoid(
+                module: "wifi",
+                method: "set_config",
+                params: params,
+                timeoutInterval: 60
+            )
+            await sleepPostSaveDelay()
+            await reloadWirelessAfterSave()
+            toastManager.showSuccess("已保存 \(ssid) 配置")
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func deleteGuestOrIoTIface(iface: WifiIfaceConfig) async -> Bool {
+        guard iface.guest || iface.iot else {
+            toastManager.showError("主网络接口不支持删除。")
+            return false
+        }
+
+        isSavingWireless = true
+        defer { isSavingWireless = false }
+
+        do {
+            let params = WifiSetConfigParams(
+                init: false,
+                ifaceName: iface.name,
+                enabled: false
+            )
+            try await rpcClient.callVoid(
+                module: "wifi",
+                method: "set_config",
+                params: params,
+                timeoutInterval: 60
+            )
+            await sleepPostSaveDelay()
+            await reloadWirelessAfterSave()
+            toastManager.showSuccess("已重置 \(iface.role.title)")
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func saveMLOConfig() async -> Bool {
+        let isInit = mloResult?.primaryIface?.`init` ?? mloDraft.isInitialized
+        if isInit && !mloDraft.mloEnable {
+            return await toggleMLOEnabled(false)
+        }
+
+        let supportedBands = Set(mloResult?.supportedMT3600BEBands ?? ["2g", "5g"])
+        let filteredSelection = mloDraft.selectedBands
+            .map { $0.lowercased() }
+            .filter { supportedBands.contains($0) }
+        let sortedBands = WifiMLOResult.sortedBands(Array(Set(filteredSelection)))
+
+        if mloDraft.mloEnable && sortedBands.count < 2 {
+            toastManager.showError("启用 Wi-Fi 7 MLO 至少需要选择 2 个频段。")
+            return false
+        }
+        if let ssidError = WifiValidation.validateSSID(mloDraft.ssid) {
+            toastManager.showError(ssidError)
+            return false
+        }
+        if let keyError = WifiValidation.validateKey(mloDraft.key, encryption: mloDraft.encryption) {
+            toastManager.showError(keyError)
+            return false
+        }
+
+        isSavingWireless = true
+        defer { isSavingWireless = false }
+
+        do {
+            let ifaceName = mloResult?.primaryIface?.name ?? "mld0"
+            let params = WifiSetMLOConfigParams(
+                init: true,
+                name: ifaceName,
+                mloEnable: mloDraft.mloEnable,
+                mloBand: sortedBands,
+                ssid: mloDraft.ssid,
+                encryption: mloDraft.encryption,
+                key: mloDraft.encryption.lowercased() == "none" ? nil : mloDraft.key,
+                hidden: mloDraft.hidden,
+                randomBssid: mloDraft.randomBssid
+            )
+            try await rpcClient.callVoid(
+                module: "wifi",
+                method: "set_mlo_config",
+                params: params,
+                timeoutInterval: 20
+            )
+            await sleepPostSaveDelay()
+            await refreshMLOConfig()
+            toastManager.showSuccess("已保存 Wi-Fi 7 MLO 设置")
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func toggleMLOEnabled(_ enabled: Bool) async -> Bool {
+        let ifaceName = mloResult?.primaryIface?.name ?? "mld0"
+        let isInit = mloResult?.primaryIface?.`init` ?? mloDraft.isInitialized
+
+        if enabled && !isInit {
+            mloDraft.mloEnable = true
+            return await saveMLOConfig()
+        }
+
+        isSavingWireless = true
+        defer { isSavingWireless = false }
+
+        do {
+            let params = WifiSetMLOConfigParams(
+                init: isInit,
+                name: ifaceName,
+                mloEnable: enabled
+            )
+            try await rpcClient.callVoid(
+                module: "wifi",
+                method: "set_mlo_config",
+                params: params,
+                timeoutInterval: 20
+            )
+            await sleepPostSaveDelay()
+            await refreshMLOConfig()
+            toastManager.showSuccess(enabled ? "已启用 Wi-Fi 7 MLO" : "已关闭 Wi-Fi 7 MLO")
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func deleteMLOConfig() async -> Bool {
+        let ifaceName = mloResult?.primaryIface?.name ?? "mld0"
+        isSavingWireless = true
+        defer { isSavingWireless = false }
+
+        do {
+            let params = WifiSetMLOConfigParams(
+                init: false,
+                name: ifaceName,
+                mloEnable: false
+            )
+            try await rpcClient.callVoid(
+                module: "wifi",
+                method: "set_mlo_config",
+                params: params,
+                timeoutInterval: 20
+            )
+            await sleepPostSaveDelay()
+            await refreshMLOConfig()
+            toastManager.showSuccess("已重置 Wi-Fi 7 MLO 配置")
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func saveEnvironmentConfig(_ environment: Int) async -> Bool {
+        let normalized = environment == 1 ? 1 : 0
+        isSavingWireless = true
+        defer { isSavingWireless = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "wifi",
+                method: "set_environment_config",
+                params: WifiEnvironmentConfig(useEnvironment: normalized)
+            )
+            useEnvironment = normalized
+            if normalized == 1 {
+                await reloadWirelessAfterSave()
+            }
+            toastManager.showSuccess(normalized == 1 ? "已切换为室内模式 (Indoor)" : "已切换为室外模式 (Outdoor)")
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    // MARK: - F2.5 Private Helpers
+
+    private func applyWirelessConfig(_ configResponse: WifiGetConfigResponse) {
+        let supported = configResponse.res
+            .filter(\.isSupportedMT3600BEBand)
+            .sorted { $0.bandSortRank < $1.bandSortRank }
+        let nextDFSSupport = configResponse.dfsSupport ?? false
+        bands = supported
+        bandMode = configResponse.bandmode
+        wirelessCountry = configResponse.wirelessCountry
+        dfsSupport = nextDFSSupport
+
+        var nextDrafts: [String: BandRadioDraft] = [:]
+        for band in supported {
+            nextDrafts[band.id] = normalizedDraft(for: band, dfsSupport: nextDFSSupport)
+        }
+        bandDrafts = nextDrafts
+    }
+
+    private func normalizedDraft(for band: WifiBandConfig, dfsSupport: Bool) -> BandRadioDraft {
+        let resolvedTxPower = band.txpower.isEmpty ? "Max" : band.txpower
+        let resolvedHwmode: String
+        if !band.hwmodes.isEmpty, !band.hwmodes.contains(band.hwmode) {
+            resolvedHwmode = band.hwmodes.last ?? band.hwmode
+        } else {
+            resolvedHwmode = band.hwmode
+        }
+
+        let validHtmodes = band.htmodeOptions(for: resolvedHwmode)
+        let resolvedHtmode: String
+        if !validHtmodes.isEmpty, !validHtmodes.contains(band.htmode) {
+            resolvedHtmode = validHtmodes.last ?? band.htmode
+        } else {
+            resolvedHtmode = band.htmode
+        }
+
+        let validChannels = band.channelOptions(for: resolvedHtmode, dfsSupport: dfsSupport)
+        let resolvedChannel = validChannels.contains(where: { $0.channel == band.channel }) ? band.channel : 0
+
+        return BandRadioDraft(
+            txpower: resolvedTxPower,
+            hwmode: resolvedHwmode,
+            htmode: resolvedHtmode,
+            channel: resolvedChannel
+        )
+    }
+
+    private func reloadWirelessAfterSave() async {
+        if let configResponse: WifiGetConfigResponse = try? await rpcClient.call(
+            module: "wifi",
+            method: "get_config"
+        ) {
+            applyWirelessConfig(configResponse)
+        }
+        await refreshWirelessStatusOnly()
+    }
+
+    private func refreshEnvironmentConfig() async {
+        do {
+            let env: WifiEnvironmentConfig = try await rpcClient.call(
+                module: "wifi",
+                method: "get_environment_config"
+            )
+            useEnvironment = env.useEnvironment
+        } catch {
+            // Optional on firmware variants without environment_support.
+        }
+    }
+
+    private func refreshLPMStatus() async {
+        do {
+            let lpm: LPMStatusResponse = try await rpcClient.call(
+                module: "lpm",
+                method: "get_status"
+            )
+            isWifiSleep = lpm.isWifiSleep
+        } catch let error where Self.isMethodNotFoundError(error) {
+            isWifiSleep = false
+        } catch {
+            // Do not fail Wireless page if optional LPM check fails.
+            isWifiSleep = false
+        }
+    }
+
+    private func refreshMLOConfig() async {
+        do {
+            let mloResponse: WifiMLOConfigResponse = try await rpcClient.call(
+                module: "wifi",
+                method: "get_mlo_config"
+            )
+            mloResult = mloResponse.res
+            if let res = mloResponse.res, let iface = res.primaryIface {
+                let supported = Set(res.supportedMT3600BEBands)
+                let initialBands = Set(iface.mloBand.map { $0.lowercased() }.filter { supported.contains($0) })
+                mloDraft = MLOFormDraft(
+                    isInitialized: iface.`init`,
+                    mloEnable: iface.mloEnable,
+                    selectedBands: initialBands.isEmpty ? supported : initialBands,
+                    ssid: iface.ssid,
+                    encryption: iface.encryption.isEmpty ? "sae-mixed" : iface.encryption,
+                    key: iface.key,
+                    hidden: iface.hidden,
+                    randomBssid: res.effectiveRandomBssid(for: iface)
+                )
+            } else {
+                let supported = Set(mloResponse.res?.supportedMT3600BEBands ?? ["2g", "5g"])
+                mloDraft = MLOFormDraft(
+                    selectedBands: supported.isEmpty ? ["2g", "5g"] : supported,
+                    randomBssid: mloResponse.res?.randomBssid ?? true
+                )
+            }
+        } catch let error where Self.isMethodNotFoundError(error) || Self.isUnsupportedFeatureError(error) {
+            mloResult = nil
+            mloDraft = MLOFormDraft()
+        } catch {
+            // Preserve page load even if MLO query is unavailable.
+        }
+    }
+
+    private func sleepPostSaveDelay() async {
+        if postSaveRefreshDelay > .zero {
+            try? await Task.sleep(for: postSaveRefreshDelay)
+        }
+    }
+
+    static func isMethodNotFoundError(_ error: Error) -> Bool {
+        switch error {
+        case RPCError.rpcError(let code, _), RPCError.apiError(let code, _):
+            return code == -32601
+        default:
+            return false
+        }
+    }
+
+    static func isUnsupportedFeatureError(_ error: Error) -> Bool {
+        switch error {
+        case RPCError.rpcError(let code, _), RPCError.apiError(let code, _):
+            return code == -4
+        default:
+            return false
+        }
+    }
+
+    // MARK: - F2.6 EasyMesh Loading & Error Classification
+
+    static func isMeshDisabledError(_ error: Error) -> Bool {
+        switch error {
+        case RPCError.apiError(let code, _), RPCError.rpcError(let code, _):
+            return code == 20026001 || code == 20026007 || code == 20026012
+        default:
+            return false
+        }
+    }
+
+    static func isMeshOperationInProgressError(_ error: Error) -> Bool {
+        switch error {
+        case RPCError.apiError(let code, _), RPCError.rpcError(let code, _):
+            return code == 20026021
+        default:
+            return false
+        }
+    }
+
+    var isMeshGracefullyDisabled: Bool {
+        if let meshConfig {
+            return !meshConfig.enabled
+        }
+        return meshDisabledErrorObserved && meshConnectionStatus == nil && meshTopologyRoot == nil
+    }
+
+    var flattenedTopologyNodes: [FlattenedMeshNode] {
+        meshTopologyRoot?.flattenedNodes() ?? []
+    }
+
+    func loadEasyMesh(systemStatusMode: Int? = nil) async {
+        isLoadingMesh = true
+        meshErrorMessage = nil
+        meshDisabledErrorObserved = false
+        defer { isLoadingMesh = false }
+
+        do {
+            var config: MeshConfigResponse = try await rpcClient.call(
+                module: "mesh",
+                method: "get_config"
+            )
+            var resolvedMode = systemStatusMode
+            if resolvedMode == nil && config.mode.isEmpty {
+                let sysStatus: SystemStatusResponse? = try? await rpcClient.call(
+                    module: "system",
+                    method: "get_status"
+                )
+                resolvedMode = sysStatus?.system?.mode
+            }
+            if resolvedMode == 7 && config.mode.isEmpty {
+                config = MeshConfigResponse(enabled: true, mode: MeshMode.agent.rawValue)
+            }
+            meshConfig = config
+            selectedMeshMode = config.normalizedMode
+
+            await refreshMeshLANStatus()
+
+            guard config.enabled else {
+                meshConnectionStatus = nil
+                meshTopologyRoot = nil
+                meshFirmwareVersions = [:]
+                return
+            }
+
+            await refreshEnabledMeshDetails()
+        } catch let error where Self.isMeshDisabledError(error) {
+            meshDisabledErrorObserved = true
+            meshConfig = nil
+            meshConnectionStatus = nil
+            meshTopologyRoot = nil
+            meshFirmwareVersions = [:]
+            meshErrorMessage = nil
+        } catch {
+            meshErrorMessage = error.localizedDescription
+        }
+    }
+
+    func refreshEnabledMeshDetails() async {
+        do {
+            let status: MeshConnectionStatusResponse = try await rpcClient.call(
+                module: "mesh",
+                method: "get_connection_status"
+            )
+            meshConnectionStatus = status
+        } catch let error where Self.isMeshDisabledError(error) {
+            meshDisabledErrorObserved = true
+            meshConnectionStatus = nil
+        } catch {
+            // Non-fatal partial fetch
+        }
+
+        do {
+            let topology: MeshTopologyNode = try await rpcClient.call(
+                module: "mesh",
+                method: "get_topology"
+            )
+            meshTopologyRoot = topology
+        } catch let error where Self.isMeshDisabledError(error) {
+            meshDisabledErrorObserved = true
+            meshTopologyRoot = nil
+        } catch {
+            // Non-fatal partial fetch
+        }
+
+        await queryFirmwareVersions(showToastOnError: false)
+    }
+
+    func refreshMeshLANStatus() async {
+        do {
+            let lan: MeshLANStatusResponse = try await rpcClient.call(
+                module: "mesh",
+                method: "get_lan_status"
+            )
+            meshLANStatus = lan
+        } catch {
+            // Optional diagnostic readout
+        }
+    }
+
+    // MARK: - F2.6 EasyMesh Actions
+
+    @discardableResult
+    func saveMeshConfig(enabled: Bool, mode: MeshMode) async -> MeshSetConfigResponse? {
+        isSavingMeshConfig = true
+        defer { isSavingMeshConfig = false }
+
+        do {
+            let response: MeshSetConfigResponse = try await rpcClient.call(
+                module: "mesh",
+                method: "set_config",
+                params: MeshSetConfigParams(enabled: enabled, mode: mode.rawValue),
+                timeoutInterval: 15
+            )
+            lastMeshResetIP = response.ip
+            meshConfig = MeshConfigResponse(enabled: enabled, mode: mode.rawValue)
+            selectedMeshMode = mode
+
+            if enabled {
+                toastManager.showSuccess("已启用 EasyMesh（\(mode.title)）")
+                await loadEasyMesh()
+            } else {
+                meshConnectionStatus = nil
+                meshTopologyRoot = nil
+                meshFirmwareVersions = [:]
+                if let ip = response.ip, !ip.isEmpty {
+                    toastManager.showSuccess("已关闭 EasyMesh，管理 IP：\(ip)")
+                } else {
+                    toastManager.showSuccess("已关闭 EasyMesh")
+                }
+            }
+            return response
+        } catch let error where Self.isMeshOperationInProgressError(error) {
+            toastManager.showInfo("当前 EasyMesh 操作尚未完成，请稍后再试。")
+            return nil
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return nil
+        }
+    }
+
+    func startTopologyOptimization() async -> Bool {
+        isRunningMeshAction = true
+        defer { isRunningMeshAction = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "mesh",
+                method: "start_topology_optimization"
+            )
+            toastManager.showSuccess("已触发 EasyMesh 拓扑优化")
+            await refreshEnabledMeshDetails()
+            return true
+        } catch let error where Self.isMeshOperationInProgressError(error) {
+            toastManager.showInfo("当前 EasyMesh 操作尚未完成，请稍后再试。")
+            return false
+        } catch let error where Self.isMeshDisabledError(error) {
+            meshDisabledErrorObserved = true
+            return false
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func startOnboardingScan() {
+        onboardingScanGeneration &+= 1
+        let generation = onboardingScanGeneration
+        onboardingScanBox.cancel()
+        isScanningOnboarding = true
+        onboardingErrorMessage = nil
+        onboardingScanStatus = "scanning"
+        onboardingScannedNodes = []
+        let task = Task<Void, Never> { [weak self] in
+            await self?.runOnboardingScanLoop(generation: generation)
+        }
+        onboardingScanBox.setTask(task)
+    }
+
+    func cancelOnboardingScan() {
+        onboardingScanGeneration &+= 1
+        onboardingScanBox.cancel()
+        isScanningOnboarding = false
+    }
+
+    func runOnboardingScanLoop() async {
+        onboardingScanGeneration &+= 1
+        let generation = onboardingScanGeneration
+        await runOnboardingScanLoop(generation: generation)
+    }
+
+    private func runOnboardingScanLoop(generation: Int) async {
+        guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
+        isScanningOnboarding = true
+        onboardingErrorMessage = nil
+        onboardingScanStatus = "scanning"
+        onboardingScannedNodes = []
+        defer {
+            if generation == onboardingScanGeneration {
+                isScanningOnboarding = false
+            }
+        }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "mesh",
+                method: "trigger_onbd_scan"
+            )
+            guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
+        } catch let error where Self.isMeshDisabledError(error) {
+            guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
+            meshDisabledErrorObserved = true
+            onboardingScanStatus = "disabled"
+            return
+        } catch {
+            guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
+            onboardingScanStatus = "failed"
+            onboardingErrorMessage = error.localizedDescription
+            toastManager.showError(error.localizedDescription)
+            return
+        }
+
+        let deadline = ContinuousClock.now + onboardingPollTimeout
+        while !Task.isCancelled && generation == onboardingScanGeneration {
+            do {
+                let status: MeshOnboardingScanStatusResponse = try await rpcClient.call(
+                    module: "mesh",
+                    method: "get_onbd_scan_status"
+                )
+                guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
+                onboardingScanStatus = status.status
+                onboardingScannedNodes = status.nodes
+
+                let normalized = status.status.lowercased()
+                if normalized == "succ" || normalized == "failed" {
+                    if normalized == "failed" && status.nodes.isEmpty {
+                        onboardingErrorMessage = "未发现可用的 Mesh 子节点。"
+                    }
+                    return
+                }
+            } catch let error where Self.isMeshDisabledError(error) {
+                guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
+                meshDisabledErrorObserved = true
+                onboardingScanStatus = "disabled"
+                return
+            } catch {
+                guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
+                onboardingScanStatus = "failed"
+                onboardingErrorMessage = error.localizedDescription
+                return
+            }
+
+            if ContinuousClock.now >= deadline {
+                guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
+                onboardingScanStatus = "timeout"
+                onboardingErrorMessage = "扫描附近节点超时，请重试。"
+                return
+            }
+
+            try? await Task.sleep(for: onboardingPollInterval)
+        }
+    }
+
+    func addNodes(macs: [String]) async -> Bool {
+        let cleaned = macs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !cleaned.isEmpty else {
+            toastManager.showError("请选择至少一个待添加节点。")
+            return false
+        }
+
+        isAddingNodes = true
+        defer { isAddingNodes = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "mesh",
+                method: "add_nodes",
+                params: MeshMacListParams(maclist: cleaned),
+                timeoutInterval: 180
+            )
+            toastManager.showSuccess("已添加 \(cleaned.count) 个 Mesh 节点")
+            await loadEasyMesh()
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func removeNodes(macs: [String]) async -> Bool {
+        let cleaned = macs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !cleaned.isEmpty else { return false }
+
+        isRunningMeshAction = true
+        defer { isRunningMeshAction = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "mesh",
+                method: "remove_nodes",
+                params: MeshMacListParams(maclist: cleaned),
+                timeoutInterval: 30
+            )
+            toastManager.showSuccess("已移除选中节点")
+            await loadEasyMesh()
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func rebootNodes(macs: [String]) async -> Bool {
+        let cleaned = macs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !cleaned.isEmpty else { return false }
+
+        isRunningMeshAction = true
+        defer { isRunningMeshAction = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "mesh",
+                method: "reboot_nodes",
+                params: MeshMacListParams(maclist: cleaned)
+            )
+            toastManager.showSuccess("已向节点发送重启指令")
+            await refreshEnabledMeshDetails()
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func setNodeLED(mac: String, enabled: Bool) async -> Bool {
+        isRunningMeshAction = true
+        defer { isRunningMeshAction = false }
+
+        do {
+            let params = MeshNodeOptParams(
+                mac: mac,
+                opts: [
+                    MeshNodeOptFunction(
+                        function: "set_led",
+                        params: MeshNodeLEDParams(enabled: enabled)
+                    )
+                ]
+            )
+            try await rpcClient.callVoid(
+                module: "mesh",
+                method: "node_opt",
+                params: params,
+                timeoutInterval: 30
+            )
+            toastManager.showSuccess(enabled ? "已开启节点 LED" : "已关闭节点 LED")
+            await refreshEnabledMeshDetails()
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func setNodeName(mac: String, name: String) async -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let byteCount = trimmed.utf8.count
+        guard (1...32).contains(byteCount) else {
+            toastManager.showError("节点名称长度需为 1 到 32 个字节（当前 \(byteCount) 字节）。")
+            return false
+        }
+
+        isRunningMeshAction = true
+        defer { isRunningMeshAction = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "mesh",
+                method: "set_node_name",
+                params: MeshSetNodeNameParams(mac: mac, nodeName: trimmed)
+            )
+            toastManager.showSuccess("已更新节点名称")
+            await refreshEnabledMeshDetails()
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    func queryFirmwareVersions(showToastOnError: Bool = true) async {
+        do {
+            let response: MeshFirmwareVersionsResponse = try await rpcClient.call(
+                module: "mesh",
+                method: "query_firmware_versions",
+                timeoutInterval: 30
+            )
+            var map: [String: MeshFirmwareVersionItem] = [:]
+            for item in response.versions {
+                map[item.mac.uppercased()] = item
+            }
+            meshFirmwareVersions = map
+        } catch {
+            if showToastOnError {
+                toastManager.showError(error.localizedDescription)
+            }
+        }
+    }
+
+    func upgradeNodeFirmware(mac: String) async -> Bool {
+        isRunningMeshAction = true
+        defer { isRunningMeshAction = false }
+
+        do {
+            try await rpcClient.callVoid(
+                module: "mesh",
+                method: "upgrade_start_req",
+                params: MeshUpgradeStartParams(mac: mac)
+            )
+            toastManager.showSuccess("已启动节点固件升级")
+            await refreshEnabledMeshDetails()
+            return true
+        } catch {
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+}
+
+private final class WirelessPollingTaskBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: Task<Void, Never>?
+
+    func setTask(_ newTask: Task<Void, Never>) {
+        lock.lock()
+        let previous = task
+        task = newTask
+        lock.unlock()
+        previous?.cancel()
+    }
+
+    func cancel() {
+        lock.lock()
+        let existing = task
+        task = nil
+        lock.unlock()
+        existing?.cancel()
+    }
+
+    deinit {
+        cancel()
+    }
+}

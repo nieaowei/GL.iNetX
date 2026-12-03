@@ -1,31 +1,6 @@
 import Foundation
 import Observation
 
-enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
-    case overview
-    case settings
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .overview:
-            return "系统概览"
-        case .settings:
-            return "连接设置"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .overview:
-            return "cpu"
-        case .settings:
-            return "network"
-        }
-    }
-}
-
 enum ConnectionState: Equatable, Sendable {
     case disconnected
     case connecting
@@ -56,7 +31,7 @@ enum ConnectionState: Equatable, Sendable {
 @MainActor
 @Observable
 final class RouterAppViewModel {
-    var selectedTab: SidebarItem? = .overview
+    var selectedDestination: SidebarDestination = .overview
     var connectionState: ConnectionState = .disconnected
 
     // Form fields
@@ -65,24 +40,35 @@ final class RouterAppViewModel {
     var username: String = "root"
     var password: String = ""
 
-    // Overview state
+    // Overview & capability state
     var overview: SystemOverviewSnapshot?
+    var systemInfo: SystemInfoResponse?
+    var installedSDK4Plugins: [UIMenuEntry] = []
+    var hasUSBPowerPlugin: Bool = false
     var lastUpdated: Date?
     var isRefreshing: Bool = false
     var isAutoRefreshEnabled: Bool = true
     var statusBannerMessage: String?
     var hasSavedCredentials: Bool = false
 
-    private let rpcClient: RPCClient
+    let rpcClient: RPCClient
+    let toastManager: ToastManager
     private let keychain: any CredentialsStoring
     private var hasBootstrapped = false
+    private var refreshGeneration: Int = 0
+
+    var storageModuleName: String {
+        systemInfo?.nasModuleName ?? "nas-web"
+    }
 
     init(
         rpcClient: RPCClient = RPCClient(),
-        keychain: any CredentialsStoring = KeychainStore()
+        keychain: any CredentialsStoring = KeychainStore(),
+        toastManager: ToastManager = ToastManager()
     ) {
         self.rpcClient = rpcClient
         self.keychain = keychain
+        self.toastManager = toastManager
         loadSavedCredentialsIntoForm()
     }
 
@@ -93,7 +79,7 @@ final class RouterAppViewModel {
         if hasSavedCredentials, !password.isEmpty {
             await connectAndSave(persistToKeychain: false)
         } else {
-            selectedTab = .settings
+            selectedDestination = .connectionSettings
         }
     }
 
@@ -117,54 +103,82 @@ final class RouterAppViewModel {
     func saveCredentialsOnly() {
         let credentials = makeCredentials()
         guard credentials.rpcURL != nil else {
-            connectionState = .error("请输入有效的路由器 IP 或域名。")
+            let message = "请输入有效的路由器 IP 或域名。"
+            connectionState = .error(message)
+            toastManager.showError(message)
             return
         }
         do {
             try keychain.save(credentials)
             hasSavedCredentials = true
-            statusBannerMessage = "凭据已安全保存至 macOS Keychain。"
+            let message = "凭据已安全保存至 macOS Keychain。"
+            statusBannerMessage = message
+            toastManager.showSuccess(message)
         } catch {
             connectionState = .error(error.localizedDescription)
+            toastManager.showError(error.localizedDescription)
         }
     }
 
     func connectAndSave(persistToKeychain: Bool = true) async {
         let credentials = makeCredentials()
         guard credentials.rpcURL != nil else {
-            connectionState = .error("请输入有效的路由器 IP 或域名。")
+            let message = "请输入有效的路由器 IP 或域名。"
+            connectionState = .error(message)
+            toastManager.showError(message)
             return
         }
         guard !credentials.username.isEmpty, !credentials.password.isEmpty else {
-            connectionState = .error("请输入用户名和密码。")
+            let message = "请输入用户名和密码。"
+            connectionState = .error(message)
+            toastManager.showError(message)
             return
         }
 
         statusBannerMessage = nil
         connectionState = .connecting
+        overview = nil
+        systemInfo = nil
+        installedSDK4Plugins = []
+        hasUSBPowerPlugin = false
+        lastUpdated = nil
+        refreshGeneration &+= 1
+        let generation = refreshGeneration
 
         do {
             _ = try await rpcClient.login(credentials: credentials)
+            guard generation == refreshGeneration else { return }
             if persistToKeychain {
                 try keychain.save(credentials)
                 hasSavedCredentials = true
             }
+            try await performSystemStatusRefresh(generation: generation)
+            guard generation == refreshGeneration else { return }
             connectionState = .connected
-            await refreshOverview()
-            if selectedTab == .settings {
-                selectedTab = .overview
+            if selectedDestination == .connectionSettings {
+                selectedDestination = .overview
             }
+            toastManager.showSuccess("已连接至 \(credentials.host)")
         } catch {
+            guard generation == refreshGeneration else { return }
             connectionState = .error(error.localizedDescription)
+            toastManager.showError(error.localizedDescription)
         }
     }
 
     func disconnect() async {
+        refreshGeneration &+= 1
+        isRefreshing = false
         await rpcClient.disconnect()
         connectionState = .disconnected
         overview = nil
+        systemInfo = nil
+        installedSDK4Plugins = []
+        hasUSBPowerPlugin = false
         lastUpdated = nil
-        statusBannerMessage = "已断开与路由器的连接。"
+        let message = "已断开与路由器的连接。"
+        statusBannerMessage = message
+        toastManager.showInfo(message)
     }
 
     func clearSavedCredentials() async {
@@ -173,34 +187,212 @@ final class RouterAppViewModel {
             try keychain.delete()
             hasSavedCredentials = false
             password = ""
-            statusBannerMessage = "已清除 Keychain 中保存的路由器凭据。"
+            let message = "已清除 Keychain 中保存的路由器凭据。"
+            statusBannerMessage = message
+            toastManager.showInfo(message)
         } catch {
             connectionState = .error(error.localizedDescription)
+            toastManager.showError(error.localizedDescription)
         }
     }
 
     func refreshOverview() async {
+        await refreshSystemStatus()
+    }
+
+    func refreshSystemStatus() async {
         guard !isRefreshing else { return }
-        isRefreshing = true
-        defer { isRefreshing = false }
+        refreshGeneration &+= 1
+        let generation = refreshGeneration
 
         do {
-            async let infoTask = rpcClient.getSystemInfo()
-            async let statusTask = rpcClient.getSystemStatus()
-            async let loadTask: SystemLoadResponse? = try? await rpcClient.getSystemLoad()
-
-            let info = try await infoTask
-            let status = try await statusTask
-            let load = await loadTask
-
-            overview = SystemOverviewSnapshot(info: info, status: status, load: load)
-            lastUpdated = Date()
+            try await performSystemStatusRefresh(generation: generation)
+            guard generation == refreshGeneration else { return }
             if !connectionState.isConnected {
                 connectionState = .connected
             }
         } catch {
+            guard generation == refreshGeneration else { return }
             connectionState = .error(error.localizedDescription)
         }
+    }
+
+    private func performSystemStatusRefresh(generation: Int) async throws {
+        isRefreshing = true
+        defer {
+            if generation == refreshGeneration {
+                isRefreshing = false
+            }
+        }
+
+        async let infoTask = rpcClient.getSystemInfo()
+        async let statusTask: SystemStatusResponse? = try? await rpcClient.getSystemStatus()
+        async let loadTask: SystemLoadResponse? = try? await rpcClient.getSystemLoad()
+        async let menuTask: UIMenuListResponse? = try? await rpcClient.getMenuList()
+
+        let info = try await infoTask
+        let status = await statusTask
+        let load = await loadTask
+        let menuResponse = await menuTask
+
+        guard generation == refreshGeneration else { return }
+
+        systemInfo = info
+        overview = SystemOverviewSnapshot(
+            info: info,
+            status: status ?? SystemStatusResponse(system: nil),
+            load: load
+        )
+        let menus = menuResponse?.menus ?? []
+        let activeMode = Self.routerModeName(for: status?.system?.mode)
+        installedSDK4Plugins = Self.extractInstalledSDK4Plugins(
+            from: menus,
+            systemInfo: info,
+            routerMode: activeMode
+        )
+        hasUSBPowerPlugin = menus.contains { $0.view.trimmingCharacters(in: .whitespacesAndNewlines) == "usbpower" }
+        lastUpdated = Date()
+    }
+
+    /// Returns visible destinations for a sidebar category based on hardware/software capabilities.
+    /// Note: Never applies WebUI `lang_hide: ["zh-cn"]` / `countryCode == "CN"` censorship to
+    /// VPN, AdGuard Home, DDNS, or Tor.
+    func visibleDestinations(for category: SidebarCategory) -> [SidebarDestination] {
+        var destinations = SidebarDestination.staticDestinations(for: category).filter { destination in
+            guard let info = systemInfo else { return true }
+            let hw = info.hardwareFeature
+            let sw = info.softwareFeature
+
+            switch destination {
+            case .networkStorage:
+                return sw?.nas != false
+            case .switchButton:
+                guard let hw else { return true }
+                return !(hw.switchButton ?? "").isEmpty
+            case .vlan:
+                return hw?.novlan != true
+            case .vpnDashboard, .vpnClient, .wireGuardServer, .openVPNServer:
+                return sw?.vpn != false
+            case .adGuardHome:
+                return sw?.adguard != false
+            case .tor:
+                return sw?.tor != false
+            case .ipv6:
+                return sw?.ipv6 != false
+            case .multiWAN:
+                return sw?.nomwan != true
+            default:
+                return true
+            }
+        }
+
+        if category == .applications {
+            destinations.append(contentsOf: installedSDK4Plugins.map { .sdk4Plugin($0) })
+        }
+
+        return destinations
+    }
+
+    static func routerModeName(for mode: Int?) -> String {
+        switch mode {
+        case 0, nil: return "router"
+        case 1: return "wds"
+        case 2: return "relay"
+        case 3: return "mesh"
+        case 4: return "ap"
+        case 6: return "passthrough"
+        case 7: return "agent"
+        default: return "unknown"
+        }
+    }
+
+    /// Extracts installed SDK4 plugins while enforcing `country`, `firmwareCategories`,
+    /// `showMode`, `hiddenMode`, `hardware`, and `systemInfo.hiddenFeatures`.
+    /// Note: Strictly ignores `langHide` so CN users retain VPN/AdGuard/DDNS/Tor/SDK4 plugins (e.g. `momo`).
+    static func extractInstalledSDK4Plugins(
+        from menus: [UIMenuEntry],
+        systemInfo: SystemInfoResponse? = nil,
+        routerMode: String = "router"
+    ) -> [UIMenuEntry] {
+        var seenViews: Set<String> = []
+        let hiddenSet: Set<String> = Set(
+            (systemInfo?.hiddenFeatures ?? []).map {
+                $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        )
+        let normalizedMode = routerMode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedCountry = systemInfo?.countryCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let normalizedFWCategory = systemInfo?.firmwareCategory?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return menus
+            .filter { entry in
+                let viewName = entry.view.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !viewName.isEmpty else { return false }
+                let normalizedParent = entry.parent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if normalizedParent == "applications" {
+                    if let level = entry.level {
+                        guard level == 1 || level == 2 else { return false }
+                    }
+                } else if normalizedParent.isEmpty {
+                    guard entry.level == 1 else { return false }
+                } else {
+                    return false
+                }
+                guard !SidebarDestination.knownBuiltInViews.contains(viewName) else { return false }
+                guard !SidebarDestination.excludedUnsupportedViews.contains(viewName) else { return false }
+
+                if hiddenSet.contains(viewName) {
+                    return false
+                }
+                if let fwCat = normalizedFWCategory, !fwCat.isEmpty,
+                   let allowedCategories = entry.firmwareCategories {
+                    guard allowedCategories.contains(where: {
+                        $0.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(fwCat) == .orderedSame
+                    }) else {
+                        return false
+                    }
+                }
+                if let hw = systemInfo?.hardwareFeature,
+                   let requiredHW = entry.hardware?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !requiredHW.isEmpty {
+                    guard hw.supportsHardwareKey(requiredHW) else { return false }
+                }
+                if let hiddenModes = entry.hiddenMode,
+                   hiddenModes.contains(where: {
+                       $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedMode
+                   }) {
+                    return false
+                }
+                if let showModes = entry.showMode,
+                   !showModes.contains(where: {
+                       $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedMode
+                   }) {
+                    return false
+                }
+                if let countryCode = normalizedCountry, !countryCode.isEmpty,
+                   let rule = entry.country?.value,
+                   let codes = rule.codes {
+                    let normalizedCodes = Set(codes.map {
+                        $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                    })
+                    let isExcluded = rule.exclude ?? false
+                    if isExcluded {
+                        if normalizedCodes.contains(countryCode) { return false }
+                    } else {
+                        if !normalizedCodes.contains(countryCode) { return false }
+                    }
+                }
+
+                return seenViews.insert(viewName).inserted
+            }
+            .sorted { lhs, rhs in
+                let lhsIndex = lhs.index ?? Int.max
+                let rhsIndex = rhs.index ?? Int.max
+                if lhsIndex != rhsIndex {
+                    return lhsIndex < rhsIndex
+                }
+                return lhs.view < rhs.view
+            }
     }
 
     private func makeCredentials() -> RouterCredentials {

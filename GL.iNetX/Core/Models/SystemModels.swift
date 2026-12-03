@@ -1,5 +1,181 @@
 import Foundation
 
+// MARK: - Tolerant Codable Primitives
+
+private struct AnyCodingKey: CodingKey {
+    var stringValue: String
+    var intValue: Int?
+
+    init?(stringValue: String) {
+        self.stringValue = stringValue
+        self.intValue = nil
+    }
+
+    init?(intValue: Int) {
+        self.stringValue = String(intValue)
+        self.intValue = intValue
+    }
+}
+
+/// Marker protocol for RPC `Result` types that can be synthesized from a JSON `"result": null` response.
+protocol NullResultRepresentable {
+    static var nullResultValue: Self { get }
+}
+
+/// Decodes `{}` / `[]` / `null` cleanly for void/mutating JSON-RPC methods.
+struct EmptyRPCResult: Codable, Equatable, Hashable, Sendable, NullResultRepresentable {
+    static var nullResultValue: EmptyRPCResult { EmptyRPCResult() }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        if let single = try? decoder.singleValueContainer(), single.decodeNil() {
+            return
+        }
+        if (try? decoder.container(keyedBy: AnyCodingKey.self)) != nil {
+            return
+        }
+        if (try? decoder.unkeyedContainer()) != nil {
+            return
+        }
+        throw DecodingError.dataCorrupted(
+            DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Expected object, array, or null for EmptyRPCResult")
+        )
+    }
+
+    func encode(to encoder: Encoder) throws {
+        _ = encoder.container(keyedBy: AnyCodingKey.self)
+    }
+}
+
+/// Decodes a value `T` when JSON is `{...}` or returns `nil` when router returns `[]` or `null`.
+struct EmptyArrayOrObject<T: Decodable & Sendable>: Decodable, Sendable, NullResultRepresentable {
+    static var nullResultValue: EmptyArrayOrObject<T> { EmptyArrayOrObject(nil) }
+
+    let value: T?
+
+    init(_ value: T? = nil) {
+        self.value = value
+    }
+
+    init(from decoder: Decoder) throws {
+        if let single = try? decoder.singleValueContainer(), single.decodeNil() {
+            self.value = nil
+            return
+        }
+        if let unkeyed = try? decoder.unkeyedContainer(), unkeyed.isAtEnd {
+            self.value = nil
+            return
+        }
+        self.value = try T(from: decoder)
+    }
+}
+
+extension Optional: NullResultRepresentable where Wrapped: Decodable {
+    static var nullResultValue: Self { nil }
+}
+
+extension EmptyArrayOrObject: Equatable where T: Equatable {}
+extension EmptyArrayOrObject: Hashable where T: Hashable {}
+
+/// Decodes `Int64`, `Double`, or numeric `String` (e.g. `"130604476"` in `clients.get_list`).
+struct FlexibleInt64: Codable, Equatable, Hashable, Sendable, ExpressibleByIntegerLiteral {
+    let value: Int64
+
+    init(_ value: Int64) {
+        self.value = value
+    }
+
+    init(integerLiteral value: Int64) {
+        self.value = value
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let intVal = try? container.decode(Int64.self) {
+            self.value = intVal
+            return
+        }
+        if let doubleVal = try? container.decode(Double.self),
+           let safeVal = Self.safeInt64(from: doubleVal) {
+            self.value = safeVal
+            return
+        }
+        if let strVal = try? container.decode(String.self) {
+            let trimmed = strVal.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let intVal = Int64(trimmed) {
+                self.value = intVal
+                return
+            }
+            if let doubleVal = Double(trimmed),
+               let safeVal = Self.safeInt64(from: doubleVal) {
+                self.value = safeVal
+                return
+            }
+        }
+        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Expected Int64, Double, or numeric String")
+    }
+
+    private static func safeInt64(from doubleVal: Double) -> Int64? {
+        // Double(Int64.max) rounds up to 2^63 (9223372036854775808.0), which traps in Int64(doubleVal).
+        guard doubleVal.isFinite,
+              doubleVal >= -9223372036854775808.0,
+              doubleVal < 9223372036854775808.0
+        else {
+            return nil
+        }
+        return Int64(doubleVal)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
+}
+
+/// Decodes `Bool`, `0`/`1` `Int`, or `"true"`/`"false"`/`"1"`/`"0"` `String`.
+struct FlexibleBool: Codable, Equatable, Hashable, Sendable, ExpressibleByBooleanLiteral {
+    let value: Bool
+
+    init(_ value: Bool) {
+        self.value = value
+    }
+
+    init(booleanLiteral value: Bool) {
+        self.value = value
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let boolVal = try? container.decode(Bool.self) {
+            self.value = boolVal
+            return
+        }
+        if let intVal = try? container.decode(Int.self) {
+            self.value = intVal != 0
+            return
+        }
+        if let strVal = try? container.decode(String.self) {
+            switch strVal.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            case "true", "1", "yes", "on":
+                self.value = true
+                return
+            case "false", "0", "no", "off", "":
+                self.value = false
+                return
+            default:
+                break
+            }
+        }
+        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Expected Bool, Int, or Bool-like String")
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
+}
+
 // MARK: - Auth Models
 
 struct ChallengeResponse: Decodable, Sendable {
@@ -52,6 +228,12 @@ struct SystemInfoResponse: Decodable, Equatable, Sendable {
     let ddns: String?
     let cpuNum: Int?
     let boardInfo: BoardInfo?
+    let countryCode: String?
+    let firmwareCategory: String?
+    let hiddenFeatures: [String]?
+    let switchableWanPorts: Int?
+    let hardwareFeature: HardwareFeature?
+    let softwareFeature: SoftwareFeature?
 
     enum CodingKeys: String, CodingKey {
         case model
@@ -63,6 +245,599 @@ struct SystemInfoResponse: Decodable, Equatable, Sendable {
         case ddns
         case cpuNum = "cpu_num"
         case boardInfo = "board_info"
+        case countryCode = "country_code"
+        case firmwareCategory = "firmware_category"
+        case hiddenFeatures = "hidden_features"
+        case switchableWanPorts = "switchable_wan_ports"
+        case hardwareFeature = "hardware_feature"
+        case softwareFeature = "software_feature"
+    }
+
+    init(
+        model: String? = nil,
+        firmwareVersion: String? = nil,
+        firmwareType: String? = nil,
+        firmwareDate: String? = nil,
+        mac: String? = nil,
+        sn: String? = nil,
+        ddns: String? = nil,
+        cpuNum: Int? = nil,
+        boardInfo: BoardInfo? = nil,
+        countryCode: String? = nil,
+        firmwareCategory: String? = nil,
+        hiddenFeatures: [String]? = nil,
+        switchableWanPorts: Int? = nil,
+        hardwareFeature: HardwareFeature? = nil,
+        softwareFeature: SoftwareFeature? = nil
+    ) {
+        self.model = model
+        self.firmwareVersion = firmwareVersion
+        self.firmwareType = firmwareType
+        self.firmwareDate = firmwareDate
+        self.mac = mac
+        self.sn = sn
+        self.ddns = ddns
+        self.cpuNum = cpuNum
+        self.boardInfo = boardInfo
+        self.countryCode = countryCode
+        self.firmwareCategory = firmwareCategory
+        self.hiddenFeatures = hiddenFeatures
+        self.switchableWanPorts = switchableWanPorts
+        self.hardwareFeature = hardwareFeature
+        self.softwareFeature = softwareFeature
+    }
+
+    // MARK: - Capability Helpers
+
+    var nasModuleName: String {
+        softwareFeature?.ksmbd == true ? "ksmbd" : "nas-web"
+    }
+
+    var supportsFan: Bool {
+        hardwareFeature?.fan ?? false
+    }
+
+    var supportsLED: Bool {
+        hardwareFeature?.noled != true
+    }
+
+    var supportsLCDSchedule: Bool {
+        (hardwareFeature?.screen ?? false) || (hardwareFeature?.lcdSched ?? false)
+    }
+
+    var supportsUSB: Bool {
+        !(hardwareFeature?.usb?.isEmpty ?? true)
+    }
+
+    var supportsUSB3: Bool {
+        !(hardwareFeature?.usb3?.isEmpty ?? true)
+    }
+
+    var supportsPhysicalSwitch: Bool {
+        !(hardwareFeature?.switchButton?.isEmpty ?? true)
+    }
+
+    var supportsBuiltInModem: Bool {
+        !(hardwareFeature?.buildInModem?.isEmpty ?? true)
+    }
+
+    var supportsMLO: Bool {
+        softwareFeature?.mlo ?? false
+    }
+
+    var supportsSecondWAN: Bool {
+        softwareFeature?.secondwan ?? false
+    }
+
+    var supportsMultiWAN: Bool {
+        softwareFeature?.nomwan != true
+    }
+
+    var supportsPassthrough: Bool {
+        softwareFeature?.passthrough ?? false
+    }
+
+    var supportsBark: Bool {
+        softwareFeature?.bark ?? false
+    }
+
+    var supportsAstroWarpLite: Bool {
+        softwareFeature?.astrowarpLite ?? false
+    }
+
+    var supportsVPN: Bool {
+        softwareFeature?.vpn != false
+    }
+
+    var supportsAdGuard: Bool {
+        softwareFeature?.adguard != false
+    }
+
+    var supportsTor: Bool {
+        softwareFeature?.tor != false
+    }
+
+    var supportsNAS: Bool {
+        softwareFeature?.nas != false
+    }
+
+    var supportsIPv6: Bool {
+        softwareFeature?.ipv6 != false
+    }
+
+    var supportsVLAN: Bool {
+        hardwareFeature?.novlan != true
+    }
+}
+
+private extension KeyedDecodingContainer {
+    func decodeFlexibleBoolIfPresent(forKey key: Key) throws -> Bool? {
+        try decodeIfPresent(FlexibleBool.self, forKey: key)?.value
+    }
+}
+
+struct HardwareFeature: Decodable, Equatable, Sendable {
+    let wan: String?
+    let lan: String?
+    let radio: String?
+    let wifiType: String?
+    let usb: String?
+    let usb3: String?
+    let usbPower: String?
+    let microsd: String?
+    let buildInModem: String?
+    let simo: Bool?
+    let fan: Bool?
+    let noled: Bool?
+    let novlan: Bool?
+    let nowds: Bool?
+    let hwnat: Bool?
+    let screen: Bool?
+    let lcdSched: Bool?
+    let mcu: Bool?
+    let bluetooth: Bool?
+    let gps: Bool?
+    let rs485: Bool?
+    let nand: Bool?
+    let meshButton: Bool?
+    let modemReset: Bool?
+    let switchButton: String?
+    let resetButton: String?
+    let cellularUpgrade: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case wan
+        case lan
+        case radio
+        case wifiType = "wifi_type"
+        case usb
+        case usb3
+        case usbPower = "usb_power"
+        case microsd
+        case buildInModem = "build_in_modem"
+        case simo
+        case fan
+        case noled
+        case novlan
+        case nowds
+        case hwnat
+        case screen
+        case lcdSched = "lcd_sched"
+        case mcu
+        case bluetooth
+        case gps
+        case rs485
+        case nand
+        case meshButton = "mesh_button"
+        case modemReset = "modem_reset"
+        case switchButton = "switch_button"
+        case resetButton = "reset_button"
+        case cellularUpgrade = "cellular_upgrade"
+    }
+
+    init(
+        wan: String? = nil,
+        lan: String? = nil,
+        radio: String? = nil,
+        wifiType: String? = nil,
+        usb: String? = nil,
+        usb3: String? = nil,
+        usbPower: String? = nil,
+        microsd: String? = nil,
+        buildInModem: String? = nil,
+        simo: Bool? = nil,
+        fan: Bool? = nil,
+        noled: Bool? = nil,
+        novlan: Bool? = nil,
+        nowds: Bool? = nil,
+        hwnat: Bool? = nil,
+        screen: Bool? = nil,
+        lcdSched: Bool? = nil,
+        mcu: Bool? = nil,
+        bluetooth: Bool? = nil,
+        gps: Bool? = nil,
+        rs485: Bool? = nil,
+        nand: Bool? = nil,
+        meshButton: Bool? = nil,
+        modemReset: Bool? = nil,
+        switchButton: String? = nil,
+        resetButton: String? = nil,
+        cellularUpgrade: Bool? = nil
+    ) {
+        self.wan = wan
+        self.lan = lan
+        self.radio = radio
+        self.wifiType = wifiType
+        self.usb = usb
+        self.usb3 = usb3
+        self.usbPower = usbPower
+        self.microsd = microsd
+        self.buildInModem = buildInModem
+        self.simo = simo
+        self.fan = fan
+        self.noled = noled
+        self.novlan = novlan
+        self.nowds = nowds
+        self.hwnat = hwnat
+        self.screen = screen
+        self.lcdSched = lcdSched
+        self.mcu = mcu
+        self.bluetooth = bluetooth
+        self.gps = gps
+        self.rs485 = rs485
+        self.nand = nand
+        self.meshButton = meshButton
+        self.modemReset = modemReset
+        self.switchButton = switchButton
+        self.resetButton = resetButton
+        self.cellularUpgrade = cellularUpgrade
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        wan = try container.decodeIfPresent(String.self, forKey: .wan)
+        lan = try container.decodeIfPresent(String.self, forKey: .lan)
+        radio = try container.decodeIfPresent(String.self, forKey: .radio)
+        wifiType = try container.decodeIfPresent(String.self, forKey: .wifiType)
+        usb = try container.decodeIfPresent(String.self, forKey: .usb)
+        usb3 = try container.decodeIfPresent(String.self, forKey: .usb3)
+        usbPower = try container.decodeIfPresent(String.self, forKey: .usbPower)
+        microsd = try container.decodeIfPresent(String.self, forKey: .microsd)
+        buildInModem = try container.decodeIfPresent(String.self, forKey: .buildInModem)
+        simo = try container.decodeFlexibleBoolIfPresent(forKey: .simo)
+        fan = try container.decodeFlexibleBoolIfPresent(forKey: .fan)
+        noled = try container.decodeFlexibleBoolIfPresent(forKey: .noled)
+        novlan = try container.decodeFlexibleBoolIfPresent(forKey: .novlan)
+        nowds = try container.decodeFlexibleBoolIfPresent(forKey: .nowds)
+        hwnat = try container.decodeFlexibleBoolIfPresent(forKey: .hwnat)
+        screen = try container.decodeFlexibleBoolIfPresent(forKey: .screen)
+        lcdSched = try container.decodeFlexibleBoolIfPresent(forKey: .lcdSched)
+        mcu = try container.decodeFlexibleBoolIfPresent(forKey: .mcu)
+        bluetooth = try container.decodeFlexibleBoolIfPresent(forKey: .bluetooth)
+        gps = try container.decodeFlexibleBoolIfPresent(forKey: .gps)
+        rs485 = try container.decodeFlexibleBoolIfPresent(forKey: .rs485)
+        nand = try container.decodeFlexibleBoolIfPresent(forKey: .nand)
+        meshButton = try container.decodeFlexibleBoolIfPresent(forKey: .meshButton)
+        modemReset = try container.decodeFlexibleBoolIfPresent(forKey: .modemReset)
+        switchButton = try container.decodeIfPresent(String.self, forKey: .switchButton)
+        resetButton = try container.decodeIfPresent(String.self, forKey: .resetButton)
+        cellularUpgrade = try container.decodeFlexibleBoolIfPresent(forKey: .cellularUpgrade)
+    }
+
+    func supportsHardwareKey(_ rawKey: String) -> Bool {
+        let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch key {
+        case "wan": return !(wan ?? "").isEmpty
+        case "lan": return !(lan ?? "").isEmpty
+        case "radio": return !(radio ?? "").isEmpty
+        case "wifi_type": return !(wifiType ?? "").isEmpty
+        case "usb": return !(usb ?? "").isEmpty
+        case "usb3": return !(usb3 ?? "").isEmpty
+        case "usb_power": return !(usbPower ?? "").isEmpty
+        case "microsd": return !(microsd ?? "").isEmpty
+        case "build_in_modem": return !(buildInModem ?? "").isEmpty
+        case "simo": return simo == true
+        case "fan": return fan == true
+        case "noled": return noled == true
+        case "novlan": return novlan == true
+        case "nowds": return nowds == true
+        case "hwnat": return hwnat == true
+        case "screen": return screen == true
+        case "lcd_sched": return lcdSched == true
+        case "mcu": return mcu == true
+        case "bluetooth": return bluetooth == true
+        case "gps": return gps == true
+        case "rs485": return rs485 == true
+        case "nand": return nand == true
+        case "mesh_button": return meshButton == true
+        case "modem_reset": return modemReset == true
+        case "switch_button": return !(switchButton ?? "").isEmpty
+        case "reset_button": return !(resetButton ?? "").isEmpty
+        case "cellular_upgrade": return cellularUpgrade == true
+        default: return false
+        }
+    }
+}
+
+struct SoftwareFeature: Decodable, Equatable, Sendable {
+    let vpn: Bool?
+    let obfuscation: Bool?
+    let adguard: Bool?
+    let tor: Bool?
+    let mlo: Bool?
+    let ipv6: Bool?
+    let vlan: Bool?
+    let nas: Bool?
+    let ksmbd: Bool?
+    let secondwan: Bool?
+    let dfsSupport: Bool?
+    let repeaterEap: Bool?
+    let smsForward: Bool?
+    let bark: Bool?
+    let idsIps: Bool?
+    let passthrough: Bool?
+    let astrowarpLite: Bool?
+    let nomwan: Bool?
+    let cellularUpgrade: Bool?
+    let minimumTemperature: Int?
+    let cellularRef: String?
+
+    enum CodingKeys: String, CodingKey {
+        case vpn
+        case obfuscation
+        case adguard
+        case tor
+        case mlo
+        case ipv6
+        case vlan
+        case nas
+        case ksmbd
+        case secondwan
+        case dfsSupport = "dfs_support"
+        case repeaterEap = "repeater_eap"
+        case smsForward = "sms_forward"
+        case bark
+        case idsIps = "ids_ips"
+        case passthrough
+        case astrowarpLite = "astrowarp_lite"
+        case nomwan
+        case cellularUpgrade = "cellular_upgrade"
+        case minimumTemperature = "minimum_temperature"
+        case cellularRef = "cellular_ref"
+    }
+
+    init(
+        vpn: Bool? = nil,
+        obfuscation: Bool? = nil,
+        adguard: Bool? = nil,
+        tor: Bool? = nil,
+        mlo: Bool? = nil,
+        ipv6: Bool? = nil,
+        vlan: Bool? = nil,
+        nas: Bool? = nil,
+        ksmbd: Bool? = nil,
+        secondwan: Bool? = nil,
+        dfsSupport: Bool? = nil,
+        repeaterEap: Bool? = nil,
+        smsForward: Bool? = nil,
+        bark: Bool? = nil,
+        idsIps: Bool? = nil,
+        passthrough: Bool? = nil,
+        astrowarpLite: Bool? = nil,
+        nomwan: Bool? = nil,
+        cellularUpgrade: Bool? = nil,
+        minimumTemperature: Int? = nil,
+        cellularRef: String? = nil
+    ) {
+        self.vpn = vpn
+        self.obfuscation = obfuscation
+        self.adguard = adguard
+        self.tor = tor
+        self.mlo = mlo
+        self.ipv6 = ipv6
+        self.vlan = vlan
+        self.nas = nas
+        self.ksmbd = ksmbd
+        self.secondwan = secondwan
+        self.dfsSupport = dfsSupport
+        self.repeaterEap = repeaterEap
+        self.smsForward = smsForward
+        self.bark = bark
+        self.idsIps = idsIps
+        self.passthrough = passthrough
+        self.astrowarpLite = astrowarpLite
+        self.nomwan = nomwan
+        self.cellularUpgrade = cellularUpgrade
+        self.minimumTemperature = minimumTemperature
+        self.cellularRef = cellularRef
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        vpn = try container.decodeFlexibleBoolIfPresent(forKey: .vpn)
+        obfuscation = try container.decodeFlexibleBoolIfPresent(forKey: .obfuscation)
+        adguard = try container.decodeFlexibleBoolIfPresent(forKey: .adguard)
+        tor = try container.decodeFlexibleBoolIfPresent(forKey: .tor)
+        mlo = try container.decodeFlexibleBoolIfPresent(forKey: .mlo)
+        ipv6 = try container.decodeFlexibleBoolIfPresent(forKey: .ipv6)
+        vlan = try container.decodeFlexibleBoolIfPresent(forKey: .vlan)
+        nas = try container.decodeFlexibleBoolIfPresent(forKey: .nas)
+        ksmbd = try container.decodeFlexibleBoolIfPresent(forKey: .ksmbd)
+        secondwan = try container.decodeFlexibleBoolIfPresent(forKey: .secondwan)
+        dfsSupport = try container.decodeFlexibleBoolIfPresent(forKey: .dfsSupport)
+        repeaterEap = try container.decodeFlexibleBoolIfPresent(forKey: .repeaterEap)
+        smsForward = try container.decodeFlexibleBoolIfPresent(forKey: .smsForward)
+        bark = try container.decodeFlexibleBoolIfPresent(forKey: .bark)
+        idsIps = try container.decodeFlexibleBoolIfPresent(forKey: .idsIps)
+        passthrough = try container.decodeFlexibleBoolIfPresent(forKey: .passthrough)
+        astrowarpLite = try container.decodeFlexibleBoolIfPresent(forKey: .astrowarpLite)
+        nomwan = try container.decodeFlexibleBoolIfPresent(forKey: .nomwan)
+        cellularUpgrade = try container.decodeFlexibleBoolIfPresent(forKey: .cellularUpgrade)
+        minimumTemperature = try container.decodeIfPresent(Int.self, forKey: .minimumTemperature)
+        cellularRef = try container.decodeIfPresent(String.self, forKey: .cellularRef)
+    }
+}
+
+// MARK: - UI Menu List Models (`ui.get_menu_list`)
+
+struct UIMenuCountryRule: Decodable, Equatable, Hashable, Sendable {
+    let exclude: Bool?
+    let codes: [String]?
+}
+
+struct UIMenuEntry: Decodable, Identifiable, Hashable, Sendable {
+    var id: String { view }
+
+    let view: String
+    let alias: String?
+    let parent: String?
+    let level: Int?
+    let index: Int?
+    let parentIndex: Int?
+    let icon: String?
+    let title: String?
+    let langHide: [String]?
+    let hardware: String?
+    let firmwareCategories: [String]?
+    let showMode: [String]?
+    let hiddenMode: [String]?
+    let country: EmptyArrayOrObject<UIMenuCountryRule>?
+    let globalSockets: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case view
+        case alias
+        case parent
+        case level
+        case index
+        case parentIndex = "parent_index"
+        case icon
+        case title
+        case langHide = "lang_hide"
+        case hardware
+        case firmwareCategories = "firmware_categories"
+        case showMode = "show_mode"
+        case hiddenMode = "hidden_mode"
+        case country
+        case globalSockets = "global_sockets"
+    }
+
+    private struct TitleObject: Decodable {
+        let translate: String?
+        let zhCN: String?
+        let en: String?
+
+        enum CodingKeys: String, CodingKey {
+            case translate
+            case zhCN = "zh-cn"
+            case en
+        }
+    }
+
+    init(
+        view: String,
+        alias: String? = nil,
+        parent: String? = nil,
+        level: Int? = nil,
+        index: Int? = nil,
+        parentIndex: Int? = nil,
+        icon: String? = nil,
+        title: String? = nil,
+        langHide: [String]? = nil,
+        hardware: String? = nil,
+        firmwareCategories: [String]? = nil,
+        showMode: [String]? = nil,
+        hiddenMode: [String]? = nil,
+        country: EmptyArrayOrObject<UIMenuCountryRule>? = nil,
+        globalSockets: [String]? = nil
+    ) {
+        self.view = view
+        self.alias = alias
+        self.parent = parent
+        self.level = level
+        self.index = index
+        self.parentIndex = parentIndex
+        self.icon = icon
+        self.title = title
+        self.langHide = langHide
+        self.hardware = hardware
+        self.firmwareCategories = firmwareCategories
+        self.showMode = showMode
+        self.hiddenMode = hiddenMode
+        self.country = country
+        self.globalSockets = globalSockets
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        view = try container.decode(String.self, forKey: .view)
+        alias = try container.decodeIfPresent(String.self, forKey: .alias)
+        parent = try container.decodeIfPresent(String.self, forKey: .parent)
+        level = try container.decodeIfPresent(Int.self, forKey: .level)
+        index = try container.decodeIfPresent(Int.self, forKey: .index)
+        parentIndex = try container.decodeIfPresent(Int.self, forKey: .parentIndex)
+        icon = try container.decodeIfPresent(String.self, forKey: .icon)
+
+        if let strTitle = try? container.decodeIfPresent(String.self, forKey: .title) {
+            title = strTitle
+        } else if let objTitle = try? container.decodeIfPresent(TitleObject.self, forKey: .title) {
+            title = objTitle.zhCN ?? objTitle.translate ?? objTitle.en
+        } else {
+            title = nil
+        }
+
+        langHide = try container.decodeIfPresent([String].self, forKey: .langHide)
+        hardware = try container.decodeIfPresent(String.self, forKey: .hardware)
+        firmwareCategories = try container.decodeIfPresent([String].self, forKey: .firmwareCategories)
+        showMode = try container.decodeIfPresent([String].self, forKey: .showMode)
+        hiddenMode = try container.decodeIfPresent([String].self, forKey: .hiddenMode)
+        country = try container.decodeIfPresent(EmptyArrayOrObject<UIMenuCountryRule>.self, forKey: .country)
+        globalSockets = try container.decodeIfPresent([String].self, forKey: .globalSockets)
+    }
+
+    var displayTitle: String {
+        if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return title
+        }
+        switch view {
+        case "momo":
+            return "Momo"
+        case "avahi-daemon":
+            return "Avahi mDNS"
+        case "udp-discovery-relay":
+            return "UDP 发现中继"
+        default:
+            if let alias, !alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return alias
+            }
+            return view
+        }
+    }
+}
+
+private struct LossyMenuEntry: Decodable {
+    let entry: UIMenuEntry?
+
+    init(from decoder: Decoder) throws {
+        entry = try? UIMenuEntry(from: decoder)
+    }
+}
+
+struct UIMenuListResponse: Decodable, Equatable, Sendable {
+    let menus: [UIMenuEntry]
+
+    enum CodingKeys: String, CodingKey {
+        case menus
+    }
+
+    init(menus: [UIMenuEntry] = []) {
+        self.menus = menus
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decoded = (try? container.decodeIfPresent([LossyMenuEntry].self, forKey: .menus)) ?? []
+        menus = decoded.compactMap(\.entry)
     }
 }
 
@@ -145,6 +920,7 @@ struct SystemOverviewSnapshot: Equatable, Sendable {
     let cpuCoreCount: Int?
     let cpuTemperature: Double?
     let uptimeSeconds: Int
+    let systemMode: Int?
     let loadAverage: [Double]
     let memoryTotalBytes: Int64?
     let memoryFreeBytes: Int64?
@@ -170,6 +946,7 @@ struct SystemOverviewSnapshot: Equatable, Sendable {
         self.cpuCoreCount = info.cpuNum
         self.cpuTemperature = status.system?.cpu?.temperature
         self.uptimeSeconds = max(0, Int((status.system?.uptime ?? 0).rounded(.down)))
+        self.systemMode = status.system?.mode
         self.loadAverage = load?.loadAverage ?? status.system?.loadAverage ?? []
         self.memoryTotalBytes = load?.memoryTotal ?? status.system?.memoryTotal
         self.memoryFreeBytes = load?.memoryFree ?? status.system?.memoryFree

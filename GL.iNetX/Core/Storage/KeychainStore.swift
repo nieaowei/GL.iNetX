@@ -27,17 +27,231 @@ protocol CredentialsStoring: Sendable {
     func delete() throws
 }
 
+struct KeychainItemQuery: Sendable, Equatable, Hashable {
+    let service: String
+    let account: String
+}
+
+enum KeychainLookupOutcome: Sendable, Equatable {
+    case foundData(Data)
+    case foundUnexpectedItem
+    case notFound
+    case error(OSStatus)
+}
+
+protocol KeychainBackend: Sendable {
+    func update(query: KeychainItemQuery, data: Data) -> OSStatus
+    func add(query: KeychainItemQuery, data: Data) -> OSStatus
+    func copyMatching(query: KeychainItemQuery) -> KeychainLookupOutcome
+    func delete(query: KeychainItemQuery) -> OSStatus
+}
+
+final class InMemoryKeychainBackend: KeychainBackend, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [KeychainItemQuery: Data] = [:]
+
+    private var _nextUpdateStatus: OSStatus?
+    private var _nextAddStatus: OSStatus?
+    private var _nextCopyOutcome: KeychainLookupOutcome?
+    private var _nextDeleteStatus: OSStatus?
+
+    private var _updateCount = 0
+    private var _addCount = 0
+    private var _copyMatchingCount = 0
+    private var _deleteCount = 0
+
+    var nextUpdateStatus: OSStatus? {
+        get { lock.withLock { _nextUpdateStatus } }
+        set { lock.withLock { _nextUpdateStatus = newValue } }
+    }
+
+    var nextAddStatus: OSStatus? {
+        get { lock.withLock { _nextAddStatus } }
+        set { lock.withLock { _nextAddStatus = newValue } }
+    }
+
+    var nextCopyOutcome: KeychainLookupOutcome? {
+        get { lock.withLock { _nextCopyOutcome } }
+        set { lock.withLock { _nextCopyOutcome = newValue } }
+    }
+
+    var nextDeleteStatus: OSStatus? {
+        get { lock.withLock { _nextDeleteStatus } }
+        set { lock.withLock { _nextDeleteStatus = newValue } }
+    }
+
+    var updateCount: Int { lock.withLock { _updateCount } }
+    var addCount: Int { lock.withLock { _addCount } }
+    var copyMatchingCount: Int { lock.withLock { _copyMatchingCount } }
+    var deleteCount: Int { lock.withLock { _deleteCount } }
+
+    func seedRawData(_ data: Data, for query: KeychainItemQuery) {
+        lock.withLock {
+            storage[query] = data
+        }
+    }
+
+    func update(query: KeychainItemQuery, data: Data) -> OSStatus {
+        lock.withLock {
+            _updateCount += 1
+            if let injected = _nextUpdateStatus {
+                _nextUpdateStatus = nil
+                return injected
+            }
+            guard storage[query] != nil else {
+                return errSecItemNotFound
+            }
+            storage[query] = data
+            return errSecSuccess
+        }
+    }
+
+    func add(query: KeychainItemQuery, data: Data) -> OSStatus {
+        lock.withLock {
+            _addCount += 1
+            if let injected = _nextAddStatus {
+                _nextAddStatus = nil
+                return injected
+            }
+            guard storage[query] == nil else {
+                return errSecDuplicateItem
+            }
+            storage[query] = data
+            return errSecSuccess
+        }
+    }
+
+    func copyMatching(query: KeychainItemQuery) -> KeychainLookupOutcome {
+        lock.withLock {
+            _copyMatchingCount += 1
+            if let injected = _nextCopyOutcome {
+                _nextCopyOutcome = nil
+                return injected
+            }
+            if let data = storage[query] {
+                return .foundData(data)
+            }
+            return .notFound
+        }
+    }
+
+    func delete(query: KeychainItemQuery) -> OSStatus {
+        lock.withLock {
+            _deleteCount += 1
+            if let injected = _nextDeleteStatus {
+                _nextDeleteStatus = nil
+                return injected
+            }
+            return storage.removeValue(forKey: query) != nil ? errSecSuccess : errSecItemNotFound
+        }
+    }
+}
+
+private final class SecItemCallCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _count = 0
+
+    var count: Int {
+        lock.withLock { _count }
+    }
+
+    func increment() {
+        lock.withLock {
+            _count += 1
+        }
+    }
+}
+
+private final class SecurityKeychainBackend: KeychainBackend, Sendable {
+    func update(query: KeychainItemQuery, data: Data) -> OSStatus {
+        KeychainStore.recordSecItemCall()
+        precondition(!KeychainStore.isRunningXCTest, "SecItem* APIs must never execute during XCTest")
+        let attributes: [String: Any] = [
+            kSecValueData as String: data
+        ]
+        return SecItemUpdate(baseQuery(for: query) as CFDictionary, attributes as CFDictionary)
+    }
+
+    func add(query: KeychainItemQuery, data: Data) -> OSStatus {
+        KeychainStore.recordSecItemCall()
+        precondition(!KeychainStore.isRunningXCTest, "SecItem* APIs must never execute during XCTest")
+        var addQuery = baseQuery(for: query)
+        addQuery[kSecValueData as String] = data
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        return SecItemAdd(addQuery as CFDictionary, nil)
+    }
+
+    func copyMatching(query: KeychainItemQuery) -> KeychainLookupOutcome {
+        KeychainStore.recordSecItemCall()
+        precondition(!KeychainStore.isRunningXCTest, "SecItem* APIs must never execute during XCTest")
+        var lookupQuery = baseQuery(for: query)
+        lookupQuery[kSecReturnData as String] = true
+        lookupQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(lookupQuery as CFDictionary, &item)
+        if status == errSecItemNotFound {
+            return .notFound
+        }
+        guard status == errSecSuccess else {
+            return .error(status)
+        }
+        guard let data = item as? Data else {
+            return .foundUnexpectedItem
+        }
+        return .foundData(data)
+    }
+
+    func delete(query: KeychainItemQuery) -> OSStatus {
+        KeychainStore.recordSecItemCall()
+        precondition(!KeychainStore.isRunningXCTest, "SecItem* APIs must never execute during XCTest")
+        return SecItemDelete(baseQuery(for: query) as CFDictionary)
+    }
+
+    private func baseQuery(for query: KeychainItemQuery) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: query.service,
+            kSecAttrAccount as String: query.account
+        ]
+    }
+}
+
 /// Persists router connection settings and password in macOS Keychain using Security.framework.
 final class KeychainStore: CredentialsStoring, Sendable {
+    static var isRunningXCTest: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
+    }
+
+    private static let secItemCallCounter = SecItemCallCounter()
+
+    static var secItemCallCount: Int {
+        secItemCallCounter.count
+    }
+
+    fileprivate static func recordSecItemCall() {
+        secItemCallCounter.increment()
+    }
+
     private let service: String
     private let account: String
+    private let backend: any KeychainBackend
 
     init(
         service: String = "com.glinetx.router.credentials",
-        account: String = "default_router"
+        account: String = "default_router",
+        backend: (any KeychainBackend)? = nil
     ) {
         self.service = service
         self.account = account
+        if let backend {
+            self.backend = backend
+        } else {
+            self.backend = Self.isRunningXCTest
+                ? InMemoryKeychainBackend()
+                : SecurityKeychainBackend()
+        }
     }
 
     func save(_ credentials: RouterCredentials) throws {
@@ -45,12 +259,8 @@ final class KeychainStore: CredentialsStoring, Sendable {
             throw KeychainError.encodingFailed
         }
 
-        let query = baseQuery()
-        let attributes: [String: Any] = [
-            kSecValueData as String: data
-        ]
-
-        let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        let query = KeychainItemQuery(service: service, account: account)
+        let updateStatus = backend.update(query: query, data: data)
         if updateStatus == errSecSuccess {
             return
         }
@@ -58,49 +268,34 @@ final class KeychainStore: CredentialsStoring, Sendable {
             throw KeychainError.unexpectedStatus(updateStatus)
         }
 
-        var addQuery = query
-        addQuery[kSecValueData as String] = data
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-
-        let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
+        let addStatus = backend.add(query: query, data: data)
         guard addStatus == errSecSuccess else {
             throw KeychainError.unexpectedStatus(addStatus)
         }
     }
 
     func load() throws -> RouterCredentials? {
-        var query = baseQuery()
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecItemNotFound {
+        let query = KeychainItemQuery(service: service, account: account)
+        switch backend.copyMatching(query: query) {
+        case .notFound:
             return nil
-        }
-        guard status == errSecSuccess else {
-            throw KeychainError.unexpectedStatus(status)
-        }
-        guard let data = item as? Data,
-              let credentials = try? JSONDecoder().decode(RouterCredentials.self, from: data)
-        else {
+        case .foundUnexpectedItem:
             throw KeychainError.decodingFailed
+        case .error(let status):
+            throw KeychainError.unexpectedStatus(status)
+        case .foundData(let data):
+            guard let credentials = try? JSONDecoder().decode(RouterCredentials.self, from: data) else {
+                throw KeychainError.decodingFailed
+            }
+            return credentials
         }
-        return credentials
     }
 
     func delete() throws {
-        let status = SecItemDelete(baseQuery() as CFDictionary)
+        let query = KeychainItemQuery(service: service, account: account)
+        let status = backend.delete(query: query)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError.unexpectedStatus(status)
         }
-    }
-
-    private func baseQuery() -> [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
     }
 }
