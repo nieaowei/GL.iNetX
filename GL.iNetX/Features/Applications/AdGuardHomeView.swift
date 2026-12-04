@@ -76,7 +76,40 @@ struct AdGuardHomeView: View {
         SectionCardView(
             title: "AdGuard Home 服务设置",
             systemImage: "checkmark.shield",
-            subtitle: "全网广告与追踪器拦截 DNS 服务器；启用后可通过上游规则过滤恶意域名"
+            subtitle: "全网广告与追踪器拦截 DNS 服务器；启用后可通过上游规则过滤恶意域名",
+            showsContent: enabled,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingAdGuard {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用 AdGuard Home",
+                        isOn: Binding(
+                            get: { enabled },
+                            set: { newValue in
+                                enabled = newValue
+                                if !newValue && viewModel.adGuardConfig.enabled {
+                                    Task {
+                                        let saved = await viewModel.saveAdGuardHomeConfig(
+                                            enabled: false,
+                                            dnsEnabled: dnsEnabled,
+                                            overrideVPN: overrideVPN
+                                        )
+                                        if !saved {
+                                            syncFormFromConfig()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingAdGuard)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
@@ -96,16 +129,12 @@ struct AdGuardHomeView: View {
 
                 Divider()
 
-                Toggle("启用 AdGuard Home", isOn: $enabled)
+                Toggle("AdGuard Home 处理来自 VPN 客户端的请求", isOn: $overrideVPN)
+                Toggle("AdGuard Home 处理客户端 DNS 请求", isOn: $dnsEnabled)
 
-                if enabled {
-                    Toggle("AdGuard Home 处理来自 VPN 客户端的请求", isOn: $overrideVPN)
-                    Toggle("AdGuard Home 处理客户端 DNS 请求", isOn: $dnsEnabled)
-
-                    Text("开启“处理客户端 DNS 请求”后，路由器将把局域网 DNS 请求交由 AdGuard Home 解析与过滤。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text("开启“处理客户端 DNS 请求”后，路由器将把局域网 DNS 请求交由 AdGuard Home 解析与过滤。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
 
                 if !viewModel.adGuardConfig.dns.isEmpty {
                     KeyValueRow(
@@ -181,7 +210,7 @@ struct AdGuardHomeView: View {
                     subtitle: "\(intervalText) · 平均处理耗时 \(String(format: "%.2f", stats.avgProcessingTimeMs)) ms"
                 ) {
                     LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 180), spacing: 12)],
+                        columns: [GridItem(.adaptive(minimum: 180), spacing: 12, alignment: .topLeading)],
                         spacing: 12
                     ) {
                         adGuardKPICell(
@@ -222,7 +251,7 @@ struct AdGuardHomeView: View {
                 }
 
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 320), spacing: 16)],
+                    columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .topLeading)],
                     alignment: .leading,
                     spacing: 16
                 ) {

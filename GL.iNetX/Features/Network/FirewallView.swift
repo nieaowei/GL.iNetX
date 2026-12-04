@@ -146,12 +146,45 @@ struct FirewallView: View {
         SectionCardView(
             title: "DMZ 主机",
             systemImage: "shield.lefthalf.filled",
-            subtitle: "将指定局域网主机完全暴露至公网（未匹配到端口转发规则的入站流量将直接转发到该主机）。"
+            subtitle: "将指定局域网主机完全暴露至公网（未匹配到端口转发规则的入站流量将直接转发到该主机）。",
+            showsContent: draftDMZEnabled,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingDMZ {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用 DMZ",
+                        isOn: Binding(
+                            get: { draftDMZEnabled },
+                            set: { newValue in
+                                draftDMZEnabled = newValue
+                                if !newValue {
+                                    dmzValidationError = nil
+                                    if viewModel.dmzConfig.enabled {
+                                        Task {
+                                            let ok = await viewModel.saveDMZ(
+                                                enabled: false,
+                                                destIP: draftDMZIP,
+                                                priority: draftDMZPriority
+                                            )
+                                            if !ok {
+                                                syncDMZDraft()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(isOperationLocked)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Toggle("启用 DMZ", isOn: $draftDMZEnabled)
-                    .disabled(isOperationLocked)
-
                 if draftDMZEnabled {
                     HStack(spacing: 10) {
                         TextField("DMZ 主机 IPv4 地址 (例如 192.168.8.50)", text: $draftDMZIP)

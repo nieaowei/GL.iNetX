@@ -78,15 +78,43 @@ struct NATAccelerationView: View {
                         SectionCardView(
                             title: "网络加速 (NAT Offload)",
                             systemImage: "bolt.horizontal",
-                            subtitle: "通过硬件或软件路径卸载 NAT 转发计算，显著提升千兆及以上带宽吞吐并降低 CPU 占用。"
+                            subtitle: "通过硬件或软件路径卸载 NAT 转发计算，显著提升千兆及以上带宽吞吐并降低 CPU 占用。",
+                            showsContent: draftEnable,
+                            headerAccessory: {
+                                HStack(spacing: 8) {
+                                    if viewModel.isSavingNetNAT {
+                                        ProgressView()
+                                            .controlSize(.small)
+                                    }
+                                    Toggle(
+                                        "启用网络加速",
+                                        isOn: Binding(
+                                            get: { draftEnable },
+                                            set: { newValue in
+                                                draftEnable = newValue
+                                                if !newValue && viewModel.netNATConfig.enable {
+                                                    Task {
+                                                        let ok = await viewModel.saveNetNATConfig(
+                                                            enable: false,
+                                                            actype: draftActype,
+                                                            wifiReload: draftWiFiReload
+                                                        )
+                                                        if !ok {
+                                                            syncDraftFromConfig()
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    )
+                                    .labelsHidden()
+                                    .toggleStyle(.switch)
+                                    .disabled(isToggleDisabled)
+                                }
+                            }
                         ) {
                             VStack(alignment: .leading, spacing: 14) {
-                                Toggle("启用网络加速", isOn: $draftEnable)
-                                    .disabled(isToggleDisabled)
-
                                 if draftEnable {
-                                    Divider()
-
                                     let types = viewModel.netNATConfig.availableTypes
                                     if types.count > 1 {
                                         Picker("加速方式", selection: $draftActype) {

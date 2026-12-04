@@ -70,21 +70,23 @@ struct ContentProtectionView: View {
                     }
 
                     statsAndMasterCard
-                    standaloneCategoriesCard
-                    appsFilterCard
-                    domainListCard
+                    if draftEnable {
+                        standaloneCategoriesCard
+                        appsFilterCard
+                        domainListCard
 
-                    HStack {
-                        Spacer()
-                        SaveActionButton(
-                            title: "应用",
-                            isSaving: viewModel.isSavingContentProtection,
-                            isDisabled: domainValidation.error != nil
-                        ) {
-                            if draftEnable && viewModel.systemStatus?.netnatEnabled == true && !viewModel.contentProtectionConfig.enable {
-                                isShowingNetNatAlert = true
-                            } else {
-                                await submitSave()
+                        HStack {
+                            Spacer()
+                            SaveActionButton(
+                                title: "应用",
+                                isSaving: viewModel.isSavingContentProtection,
+                                isDisabled: domainValidation.error != nil
+                            ) {
+                                if draftEnable && viewModel.systemStatus?.netnatEnabled == true && !viewModel.contentProtectionConfig.enable {
+                                    isShowingNetNatAlert = true
+                                } else {
+                                    await submitSave()
+                                }
                             }
                         }
                     }
@@ -152,40 +154,63 @@ struct ContentProtectionView: View {
         SectionCardView(
             title: "内容过滤总览",
             systemImage: "hand.raised.shield",
-            subtitle: "按危险网站分类、特定应用及自定义域名/IP 黑名单进行拦截"
-        ) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    StatusBadgeView(
-                        text: "今日已拦截 \(viewModel.dpiStats.contentProtectionDay.value) 次",
-                        tone: .accent,
-                        systemImage: "shield.checkered"
+            subtitle: "按危险网站分类、特定应用及自定义域名/IP 黑名单进行拦截",
+            showsContent: draftEnable,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingContentProtection {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用内容过滤",
+                        isOn: Binding(
+                            get: { draftEnable },
+                            set: { newValue in
+                                draftEnable = newValue
+                                if !newValue && viewModel.contentProtectionConfig.enable {
+                                    Task {
+                                        let ok = await viewModel.saveContentProtection(
+                                            enable: false,
+                                            categories: draftCategories,
+                                            apps: draftApps,
+                                            domainText: draftDomainText,
+                                            systemInfo: appViewModel.systemInfo
+                                        )
+                                        if !ok {
+                                            syncDraftFromConfig()
+                                        }
+                                    }
+                                }
+                            }
+                        )
                     )
-                    StatusBadgeView(
-                        text: "累计已拦截 \(viewModel.dpiStats.contentProtectionAll.value) 次",
-                        tone: .neutral
-                    )
-                    Spacer()
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingContentProtection)
                 }
-
-                Divider()
-
-                HStack {
-                    Toggle("启用内容过滤", isOn: $draftEnable)
-                        .toggleStyle(.switch)
-
-                    Spacer()
-
-                    SaveActionButton(
-                        title: "应用",
-                        isSaving: viewModel.isSavingContentProtection,
-                        isDisabled: domainValidation.error != nil
-                    ) {
-                        if draftEnable && viewModel.systemStatus?.netnatEnabled == true && !viewModel.contentProtectionConfig.enable {
-                            isShowingNetNatAlert = true
-                        } else {
-                            await submitSave()
-                        }
+            }
+        ) {
+            HStack(spacing: 12) {
+                StatusBadgeView(
+                    text: "今日已拦截 \(viewModel.dpiStats.contentProtectionDay.value) 次",
+                    tone: .accent,
+                    systemImage: "shield.checkered"
+                )
+                StatusBadgeView(
+                    text: "累计已拦截 \(viewModel.dpiStats.contentProtectionAll.value) 次",
+                    tone: .neutral
+                )
+                Spacer()
+                SaveActionButton(
+                    title: "应用",
+                    isSaving: viewModel.isSavingContentProtection,
+                    isDisabled: domainValidation.error != nil
+                ) {
+                    if draftEnable && viewModel.systemStatus?.netnatEnabled == true && !viewModel.contentProtectionConfig.enable {
+                        isShowingNetNatAlert = true
+                    } else {
+                        await submitSave()
                     }
                 }
             }

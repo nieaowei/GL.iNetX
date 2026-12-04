@@ -187,14 +187,39 @@ struct QoSSettingsView: View {
         SectionCardView(
             title: "QoS 智能优先级配置",
             systemImage: "speedometer",
-            subtitle: "设置外网上下行带宽上限，并按设备、应用或五元组规则分配优先级。"
+            subtitle: "设置外网上下行带宽上限，并按设备、应用或五元组规则分配优先级。",
+            showsContent: draftEnable,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingQoS {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用 QoS",
+                        isOn: Binding(
+                            get: { draftEnable },
+                            set: { newValue in
+                                draftEnable = newValue
+                                if !newValue && viewModel.qosConfig.enable {
+                                    validationError = nil
+                                    Task {
+                                        let ok = await submitQoS()
+                                        if !ok {
+                                            syncDraftFromConfig()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(isOperationLocked)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 16) {
-                Toggle("启用 QoS", isOn: $draftEnable)
-                    .disabled(isOperationLocked)
-
-                Divider()
-
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("链路带宽参考 (Mbps)")
@@ -512,7 +537,8 @@ struct QoSSettingsView: View {
         await submitQoS()
     }
 
-    private func submitQoS() async {
+    @discardableResult
+    private func submitQoS() async -> Bool {
         let params = NetworkSetQoSParams(
             enable: draftEnable,
             upload: NetworkBandwidthSettingValue(fromString: draftUpload),
@@ -522,7 +548,7 @@ struct QoSSettingsView: View {
             appPriority: draftAppPriority,
             advancedRules: draftAdvancedRules
         )
-        await viewModel.saveQoSConfig(params)
+        return await viewModel.saveQoSConfig(params)
     }
 }
 
@@ -790,14 +816,39 @@ struct SQMSettingsView: View {
                     SectionCardView(
                         title: "SQM (Smart Queue Management)",
                         systemImage: "waveform.path.ecg",
-                        subtitle: "通过 CAKE / FQ_CoDel 队列调度降低高负载下的缓冲膨胀 (Bufferbloat) 与网络抖动。"
+                        subtitle: "通过 CAKE / FQ_CoDel 队列调度降低高负载下的缓冲膨胀 (Bufferbloat) 与网络抖动。",
+                        showsContent: draftEnable,
+                        headerAccessory: {
+                            HStack(spacing: 8) {
+                                if viewModel.isSavingSQM {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                }
+                                Toggle(
+                                    "启用 SQM",
+                                    isOn: Binding(
+                                        get: { draftEnable },
+                                        set: { newValue in
+                                            draftEnable = newValue
+                                            if !newValue && viewModel.sqmConfig.enable {
+                                                validationError = nil
+                                                Task {
+                                                    let ok = await submitSQM()
+                                                    if !ok {
+                                                        syncDraftFromConfig()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                )
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .disabled(isOperationLocked)
+                            }
+                        }
                     ) {
                         VStack(alignment: .leading, spacing: 16) {
-                            Toggle("启用 SQM", isOn: $draftEnable)
-                                .disabled(isOperationLocked)
-
-                            Divider()
-
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
                                     Text("目标上下行带宽 (Mbps)")
@@ -1082,7 +1133,8 @@ struct SQMSettingsView: View {
         await submitSQM()
     }
 
-    private func submitSQM() async {
+    @discardableResult
+    private func submitSQM() async -> Bool {
         let params = NetworkSQMSetConfigParams(
             enable: draftEnable,
             qdisc: draftQdisc.rawValue,
@@ -1096,6 +1148,6 @@ struct SQMSettingsView: View {
             dlDelayThr: Int(draftDLDelayThr.trimmingCharacters(in: .whitespacesAndNewlines)) ?? viewModel.sqmConfig.dlDelayThr,
             ulDelayThr: Int(draftULDelayThr.trimmingCharacters(in: .whitespacesAndNewlines)) ?? viewModel.sqmConfig.ulDelayThr
         )
-        await viewModel.saveSQMConfig(params)
+        return await viewModel.saveSQMConfig(params)
     }
 }

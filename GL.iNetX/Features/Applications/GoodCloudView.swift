@@ -91,7 +91,40 @@ struct GoodCloudView: View {
         return SectionCardView(
             title: "GoodCloud 云服务设置",
             systemImage: "cloud",
-            subtitle: "通过 GoodCloud 云平台实现设备分组管理、实时状态监控、批量配置与远程诊断"
+            subtitle: "通过 GoodCloud 云平台实现设备分组管理、实时状态监控、批量配置与远程诊断",
+            showsContent: cloudEnable,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingGoodCloud {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用 GoodCloud 云服务",
+                        isOn: Binding(
+                            get: { cloudEnable },
+                            set: { newValue in
+                                cloudEnable = newValue
+                                if !newValue && viewModel.goodCloudConfig.cloudEnable {
+                                    Task {
+                                        let saved = await viewModel.saveGoodCloud(
+                                            enabled: false,
+                                            serverURL: selectedServerURL,
+                                            countryCode: appViewModel.systemInfo?.countryCode
+                                        )
+                                        if !saved {
+                                            syncFormFromConfig()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingGoodCloud)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
@@ -110,23 +143,19 @@ struct GoodCloudView: View {
 
                 Divider()
 
-                Toggle("启用 GoodCloud 云服务", isOn: $cloudEnable)
-
-                if cloudEnable {
-                    Picker("数据服务器", selection: $selectedServerURL) {
-                        ForEach(GoodCloudConfigResponse.serverPresets, id: \.url) { preset in
-                            Text(preset.label).tag(preset.url)
-                        }
-                        if !GoodCloudConfigResponse.serverPresets.contains(where: { $0.url == selectedServerURL }) {
-                            Text("自定义 (\(selectedServerURL))").tag(selectedServerURL)
-                        }
+                Picker("数据服务器", selection: $selectedServerURL) {
+                    ForEach(GoodCloudConfigResponse.serverPresets, id: \.url) { preset in
+                        Text(preset.label).tag(preset.url)
                     }
-                    .pickerStyle(.menu)
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        KeyValueRow(label: "远程 Web 访问 (RTTY)", value: cfg.rttyWeb ? "支持" : "关闭")
-                        KeyValueRow(label: "远程 SSH (RTTY)", value: cfg.rttySSH ? "支持" : "关闭")
+                    if !GoodCloudConfigResponse.serverPresets.contains(where: { $0.url == selectedServerURL }) {
+                        Text("自定义 (\(selectedServerURL))").tag(selectedServerURL)
                     }
+                }
+                .pickerStyle(.menu)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    KeyValueRow(label: "远程 Web 访问 (RTTY)", value: cfg.rttyWeb ? "支持" : "关闭")
+                    KeyValueRow(label: "远程 SSH (RTTY)", value: cfg.rttySSH ? "支持" : "关闭")
                 }
 
                 HStack {

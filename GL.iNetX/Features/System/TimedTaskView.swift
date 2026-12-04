@@ -57,56 +57,81 @@ struct TimedTaskView: View {
         SectionCardView(
             title: "LED 定时开关",
             systemImage: "lightbulb.led",
-            subtitle: "按星期和时段自动开启或熄灭设备指示灯"
+            subtitle: "按星期和时段自动开启或熄灭设备指示灯",
+            showsContent: viewModel.ledTimerConfigDraft.enable,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingLEDTimer {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用 LED 定时任务",
+                        isOn: Binding(
+                            get: { viewModel.ledTimerConfigDraft.enable },
+                            set: { newValue in
+                                viewModel.ledTimerConfigDraft.enable = newValue
+                                if !newValue && viewModel.ledTimerConfig?.enable == true {
+                                    let draft = viewModel.ledTimerConfigDraft
+                                    Task {
+                                        let ok = await viewModel.saveLEDTimer(draft)
+                                        if !ok, let saved = viewModel.ledTimerConfig {
+                                            viewModel.ledTimerConfigDraft = saved
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingLEDTimer)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Toggle("启用 LED 定时任务", isOn: $viewModel.ledTimerConfigDraft.enable)
-                    .toggleStyle(.switch)
+                FlowLayout(spacing: 16) {
+                    DatePicker(
+                        "开启时间",
+                        selection: Binding(
+                            get: {
+                                SystemAdminValidation.dateFromHourMinute(
+                                    hour: viewModel.ledTimerConfigDraft.turnonHour,
+                                    min: viewModel.ledTimerConfigDraft.turnonMin
+                                )
+                            },
+                            set: { newDate in
+                                let parts = SystemAdminValidation.hourMinuteStrings(from: newDate)
+                                viewModel.ledTimerConfigDraft.turnonHour = parts.hour
+                                viewModel.ledTimerConfigDraft.turnonMin = parts.min
+                            }
+                        ),
+                        displayedComponents: .hourAndMinute
+                    )
 
-                if viewModel.ledTimerConfigDraft.enable {
-                    FlowLayout(spacing: 16) {
-                        DatePicker(
-                            "开启时间",
-                            selection: Binding(
-                                get: {
-                                    SystemAdminValidation.dateFromHourMinute(
-                                        hour: viewModel.ledTimerConfigDraft.turnonHour,
-                                        min: viewModel.ledTimerConfigDraft.turnonMin
-                                    )
-                                },
-                                set: { newDate in
-                                    let parts = SystemAdminValidation.hourMinuteStrings(from: newDate)
-                                    viewModel.ledTimerConfigDraft.turnonHour = parts.hour
-                                    viewModel.ledTimerConfigDraft.turnonMin = parts.min
-                                }
-                            ),
-                            displayedComponents: .hourAndMinute
-                        )
+                    DatePicker(
+                        "关闭时间",
+                        selection: Binding(
+                            get: {
+                                SystemAdminValidation.dateFromHourMinute(
+                                    hour: viewModel.ledTimerConfigDraft.turnoffHour,
+                                    min: viewModel.ledTimerConfigDraft.turnoffMin
+                                )
+                            },
+                            set: { newDate in
+                                let parts = SystemAdminValidation.hourMinuteStrings(from: newDate)
+                                viewModel.ledTimerConfigDraft.turnoffHour = parts.hour
+                                viewModel.ledTimerConfigDraft.turnoffMin = parts.min
+                            }
+                        ),
+                        displayedComponents: .hourAndMinute
+                    )
+                }
 
-                        DatePicker(
-                            "关闭时间",
-                            selection: Binding(
-                                get: {
-                                    SystemAdminValidation.dateFromHourMinute(
-                                        hour: viewModel.ledTimerConfigDraft.turnoffHour,
-                                        min: viewModel.ledTimerConfigDraft.turnoffMin
-                                    )
-                                },
-                                set: { newDate in
-                                    let parts = SystemAdminValidation.hourMinuteStrings(from: newDate)
-                                    viewModel.ledTimerConfigDraft.turnoffHour = parts.hour
-                                    viewModel.ledTimerConfigDraft.turnoffMin = parts.min
-                                }
-                            ),
-                            displayedComponents: .hourAndMinute
-                        )
-                    }
+                weekdayPicker(selection: $viewModel.ledTimerConfigDraft.week)
 
-                    weekdayPicker(selection: $viewModel.ledTimerConfigDraft.week)
-
-                    if !viewModel.ledTimerConfigDraft.hasDistinctOnOffTimes {
-                        InlineBannerView(tone: .critical, title: "", message: "开启时间与关闭时间不能相同")
-                    }
+                if !viewModel.ledTimerConfigDraft.hasDistinctOnOffTimes {
+                    InlineBannerView(tone: .critical, title: "", message: "开启时间与关闭时间不能相同")
                 }
 
                 HStack {
@@ -114,8 +139,8 @@ struct TimedTaskView: View {
                     SaveActionButton(
                         title: "保存 LED 定时",
                         isSaving: viewModel.isSavingLEDTimer,
-                        isDisabled: viewModel.ledTimerConfigDraft.enable
-                            && (!viewModel.ledTimerConfigDraft.hasDistinctOnOffTimes || viewModel.ledTimerConfigDraft.week.isEmpty)
+                        isDisabled: !viewModel.ledTimerConfigDraft.hasDistinctOnOffTimes
+                            || viewModel.ledTimerConfigDraft.week.isEmpty
                     ) {
                         await viewModel.saveLEDTimer(viewModel.ledTimerConfigDraft)
                     }
@@ -130,40 +155,65 @@ struct TimedTaskView: View {
         SectionCardView(
             title: "定时重启",
             systemImage: "arrow.clockwise.circle",
-            subtitle: "按指定时间自动重启路由器以保持最佳运行状态"
+            subtitle: "按指定时间自动重启路由器以保持最佳运行状态",
+            showsContent: viewModel.rebootTimerConfigDraft.enable,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingRebootTimer {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用定时重启",
+                        isOn: Binding(
+                            get: { viewModel.rebootTimerConfigDraft.enable },
+                            set: { newValue in
+                                viewModel.rebootTimerConfigDraft.enable = newValue
+                                if !newValue && viewModel.rebootTimerConfig?.enable == true {
+                                    let draft = viewModel.rebootTimerConfigDraft
+                                    Task {
+                                        let ok = await viewModel.saveRebootTimer(draft)
+                                        if !ok, let saved = viewModel.rebootTimerConfig {
+                                            viewModel.rebootTimerConfigDraft = saved
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingRebootTimer)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Toggle("启用定时重启", isOn: $viewModel.rebootTimerConfigDraft.enable)
-                    .toggleStyle(.switch)
+                DatePicker(
+                    "重启时间",
+                    selection: Binding(
+                        get: {
+                            SystemAdminValidation.dateFromHourMinute(
+                                hour: viewModel.rebootTimerConfigDraft.hour,
+                                min: viewModel.rebootTimerConfigDraft.min
+                            )
+                        },
+                        set: { newDate in
+                            let parts = SystemAdminValidation.hourMinuteStrings(from: newDate)
+                            viewModel.rebootTimerConfigDraft.hour = parts.hour
+                            viewModel.rebootTimerConfigDraft.min = parts.min
+                        }
+                    ),
+                    displayedComponents: .hourAndMinute
+                )
 
-                if viewModel.rebootTimerConfigDraft.enable {
-                    DatePicker(
-                        "重启时间",
-                        selection: Binding(
-                            get: {
-                                SystemAdminValidation.dateFromHourMinute(
-                                    hour: viewModel.rebootTimerConfigDraft.hour,
-                                    min: viewModel.rebootTimerConfigDraft.min
-                                )
-                            },
-                            set: { newDate in
-                                let parts = SystemAdminValidation.hourMinuteStrings(from: newDate)
-                                viewModel.rebootTimerConfigDraft.hour = parts.hour
-                                viewModel.rebootTimerConfigDraft.min = parts.min
-                            }
-                        ),
-                        displayedComponents: .hourAndMinute
-                    )
-
-                    weekdayPicker(selection: $viewModel.rebootTimerConfigDraft.week)
-                }
+                weekdayPicker(selection: $viewModel.rebootTimerConfigDraft.week)
 
                 HStack {
                     Spacer()
                     SaveActionButton(
                         title: "保存定时重启",
                         isSaving: viewModel.isSavingRebootTimer,
-                        isDisabled: viewModel.rebootTimerConfigDraft.enable && viewModel.rebootTimerConfigDraft.week.isEmpty
+                        isDisabled: viewModel.rebootTimerConfigDraft.week.isEmpty
                     ) {
                         await viewModel.saveRebootTimer(viewModel.rebootTimerConfigDraft)
                     }

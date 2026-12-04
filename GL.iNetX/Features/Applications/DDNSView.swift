@@ -106,17 +106,56 @@ struct DDNSView: View {
     }
 
     private var configCard: some View {
-        SectionCardView(
+        let needsTermsApply = requiresTermsAgreement && enableDDNS && !viewModel.ddnsConfig.enableDDNS
+        return SectionCardView(
             title: "动态 DNS (GL.iNet DDNS)",
             systemImage: "globe.badge.chevron.backward",
-            subtitle: "启用动态 DNS 后，可通过固定域名远程访问此路由器；DNS 记录同步通常最多延迟 10 分钟"
+            subtitle: "启用动态 DNS 后，可通过固定域名远程访问此路由器；DNS 记录同步通常最多延迟 10 分钟",
+            showsContent: enableDDNS,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingDDNS {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用 DDNS",
+                        isOn: Binding(
+                            get: { enableDDNS },
+                            set: { newValue in
+                                enableDDNS = newValue
+                                if !newValue {
+                                    if viewModel.ddnsConfig.enableDDNS {
+                                        Task {
+                                            let saved = await viewModel.saveDDNS(enableDDNS: false)
+                                            if !saved {
+                                                syncFormFromConfig()
+                                            }
+                                        }
+                                    }
+                                } else if !requiresTermsAgreement && !viewModel.ddnsConfig.enableDDNS {
+                                    Task {
+                                        let saved = await viewModel.saveDDNS(enableDDNS: true)
+                                        if !saved {
+                                            syncFormFromConfig()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingDDNS)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: viewModel.ddnsConfig.enableDDNS ? "已启用" : "未启用",
-                        tone: viewModel.ddnsConfig.enableDDNS ? .positive : .neutral,
-                        systemImage: viewModel.ddnsConfig.enableDDNS ? "checkmark.circle.fill" : "pause.circle"
+                        text: viewModel.ddnsConfig.enableDDNS ? "已启用" : "待确认启用",
+                        tone: viewModel.ddnsConfig.enableDDNS ? .positive : .warning,
+                        systemImage: viewModel.ddnsConfig.enableDDNS ? "checkmark.circle.fill" : "clock"
                     )
                     Spacer()
                     if viewModel.ddnsConfig.enableDDNS {
@@ -130,7 +169,9 @@ struct DDNSView: View {
                     }
                 }
 
-                Divider()
+                if !fullDomain.isEmpty || needsTermsApply {
+                    Divider()
+                }
 
                 if !fullDomain.isEmpty {
                     HStack(alignment: .center, spacing: 8) {
@@ -144,9 +185,7 @@ struct DDNSView: View {
                     }
                 }
 
-                Toggle("启用 DDNS", isOn: $enableDDNS)
-
-                if requiresTermsAgreement && enableDDNS {
+                if needsTermsApply {
                     VStack(alignment: .leading, spacing: 6) {
                         Toggle(isOn: $agreedTerms) {
                             Text("我已阅读并同意 GL.iNet 动态 DNS 服务条款与隐私政策")
@@ -168,23 +207,23 @@ struct DDNSView: View {
                 }
 
                 HStack {
-                    if enableDDNS {
-                        Button("查看远程访问安全设置") {
-                            Task { await viewModel.refreshDDNSWANAccess() }
-                            showRemoteAccessSheet = true
-                        }
-                        .buttonStyle(.bordered)
+                    Button("查看远程访问安全设置") {
+                        Task { await viewModel.refreshDDNSWANAccess() }
+                        showRemoteAccessSheet = true
                     }
+                    .buttonStyle(.bordered)
                     Spacer()
-                    SaveActionButton(
-                        title: "应用",
-                        savingTitle: "正在应用...",
-                        isSaving: viewModel.isSavingDDNS,
-                        isDisabled: applyDisabled
-                    ) {
-                        let saved = await viewModel.saveDDNS(enableDDNS: enableDDNS)
-                        if !saved {
-                            syncFormFromConfig()
+                    if needsTermsApply {
+                        SaveActionButton(
+                            title: "应用",
+                            savingTitle: "正在应用...",
+                            isSaving: viewModel.isSavingDDNS,
+                            isDisabled: applyDisabled
+                        ) {
+                            let saved = await viewModel.saveDDNS(enableDDNS: enableDDNS)
+                            if !saved {
+                                syncFormFromConfig()
+                            }
                         }
                     }
                 }

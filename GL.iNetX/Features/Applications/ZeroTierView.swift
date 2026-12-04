@@ -189,14 +189,44 @@ struct ZeroTierView: View {
     private var configCard: some View {
         SectionCardView(
             title: "ZeroTier 配置",
-            systemImage: "network"
+            systemImage: "network",
+            showsContent: enabled,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingZeroTier {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用 ZeroTier",
+                        isOn: Binding(
+                            get: { enabled },
+                            set: { newValue in
+                                enabled = newValue
+                                if !newValue && viewModel.zeroTierConfig.enabled {
+                                    Task {
+                                        let ok = await viewModel.saveZeroTierConfig(
+                                            enabled: false,
+                                            networkID: networkID,
+                                            lanEnabled: lanEnabled,
+                                            wanEnabled: wanEnabled
+                                        )
+                                        if !ok {
+                                            syncFormFromConfig()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingZeroTier)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                Toggle("启用 ZeroTier", isOn: $enabled)
-
                 if enabled {
-                    Divider()
-
                     Toggle("允许远程访问广域网 (WAN)", isOn: $wanEnabled)
                     Toggle("允许远程访问局域网 (LAN)", isOn: $lanEnabled)
 

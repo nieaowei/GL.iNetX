@@ -83,41 +83,37 @@ struct ParentalControlView: View {
     }
 
     private var masterControlCard: some View {
-        SectionCardView(
+        let netnatEnabled = viewModel.systemStatus?.netnatEnabled == true
+        return SectionCardView(
             title: "家长控制总开关",
             systemImage: "figure.2.and.child.holdinghands",
-            subtitle: "按设备分组设置上网时段、应用拦截与域名规则（最多 \(ClientsValidation.maxParentalGroups) 个分组）"
-        ) {
-            VStack(alignment: .leading, spacing: 12) {
-                if viewModel.systemStatus?.netnatEnabled == true {
-                    InlineBannerView(
-                        tone: .warning,
-                        title: "",
-                        message: "路由器当前启用了网络加速 (NetNat)，无法开启家长控制。请先前往「网络 -> 网络加速」关闭 NetNat。"
-                    )
-                }
-
-                HStack {
-                    Toggle(
-                        "启用家长控制",
-                        isOn: Binding(
-                            get: { viewModel.parentalControlConfig.enable },
-                            set: { newVal in
-                                Task {
-                                    _ = await viewModel.setParentalControlEnabled(
-                                        newVal,
-                                        systemInfo: appViewModel.systemInfo
-                                    )
-                                }
+            subtitle: "按设备分组设置上网时段、应用拦截与域名规则（最多 \(ClientsValidation.maxParentalGroups) 个分组）",
+            showsContent: netnatEnabled,
+            headerAccessory: {
+                Toggle(
+                    "启用家长控制",
+                    isOn: Binding(
+                        get: { viewModel.parentalControlConfig.enable },
+                        set: { newVal in
+                            Task {
+                                _ = await viewModel.setParentalControlEnabled(
+                                    newVal,
+                                    systemInfo: appViewModel.systemInfo
+                                )
                             }
-                        )
+                        }
                     )
-                    .toggleStyle(.switch)
-                    .disabled(viewModel.isSavingParentalControl || (viewModel.systemStatus?.netnatEnabled == true && !viewModel.parentalControlConfig.enable))
-
-                    Spacer()
-                }
+                )
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .disabled(viewModel.isSavingParentalControl || (netnatEnabled && !viewModel.parentalControlConfig.enable))
             }
+        ) {
+            InlineBannerView(
+                tone: .warning,
+                title: "",
+                message: "路由器当前启用了网络加速 (NetNat)，无法开启家长控制。请先前往「网络 -> 网络加速」关闭 NetNat。"
+            )
         }
     }
 
@@ -550,11 +546,15 @@ struct ParentalGroupEditorSheet: View {
     private var scheduleSection: some View {
         SectionCardView(
             title: "休息/断网时段限制",
-            systemImage: "clock.badge.xmark"
+            systemImage: "clock.badge.xmark",
+            showsContent: draft.schedulesEnabled,
+            headerAccessory: {
+                Toggle("启用定时断网", isOn: $draft.schedulesEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
         ) {
             VStack(alignment: .leading, spacing: 10) {
-                Toggle("启用定时断网", isOn: $draft.schedulesEnabled)
-
                 if draft.schedulesEnabled {
                     Picker("重复模式", selection: $draft.scheduleMode) {
                         ForEach(ParentalScheduleMode.allCases) { mode in

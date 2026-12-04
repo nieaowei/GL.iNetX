@@ -147,6 +147,7 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
     let subtitle: String?
     let minHeight: CGFloat?
     let compact: Bool
+    let showsContent: Bool
     @ViewBuilder let headerAccessory: () -> HeaderAccessory
     @ViewBuilder let content: () -> Content
 
@@ -156,6 +157,7 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
         subtitle: String? = nil,
         minHeight: CGFloat? = nil,
         compact: Bool = false,
+        showsContent: Bool = true,
         @ViewBuilder headerAccessory: @escaping () -> HeaderAccessory,
         @ViewBuilder content: @escaping () -> Content
     ) {
@@ -164,6 +166,7 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
         self.subtitle = subtitle
         self.minHeight = minHeight
         self.compact = compact
+        self.showsContent = showsContent
         self.headerAccessory = headerAccessory
         self.content = content
     }
@@ -171,7 +174,7 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
     var body: some View {
         let cornerRadius: CGFloat = compact ? 10 : 12
         VStack(alignment: .leading, spacing: compact ? 8 : 12) {
-            HStack(alignment: compact ? .center : .top, spacing: compact ? 8 : 12) {
+            HStack(alignment: .center, spacing: compact ? 8 : 12) {
                 VStack(alignment: .leading, spacing: compact ? 2 : 4) {
                     if let systemImage, !systemImage.isEmpty {
                         Label {
@@ -200,9 +203,11 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
                 headerAccessory()
             }
 
-            Divider()
+            if showsContent {
+                Divider()
 
-            content()
+                content()
+            }
 
             if minHeight != nil || compact {
                 Spacer(minLength: 0)
@@ -234,6 +239,7 @@ extension SectionCardView where HeaderAccessory == EmptyView {
         subtitle: String? = nil,
         minHeight: CGFloat? = nil,
         compact: Bool = false,
+        showsContent: Bool = true,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.init(
@@ -242,6 +248,7 @@ extension SectionCardView where HeaderAccessory == EmptyView {
             subtitle: subtitle,
             minHeight: minHeight,
             compact: compact,
+            showsContent: showsContent,
             headerAccessory: { EmptyView() },
             content: content
         )
@@ -287,6 +294,34 @@ struct KeyValueRow: View {
                 .lineLimit(1)
             Spacer(minLength: compact ? 8 : 16)
             HStack(spacing: compact ? 4 : 6) {
+                if allowsCopy {
+                    Color.clear
+                        .frame(width: 16, height: 1)
+                        .overlay {
+                            if isHovered || didCopy {
+                                Button {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(value, forType: .string)
+                                    didCopy = true
+                                    Task {
+                                        try? await Task.sleep(for: .seconds(1.5))
+                                        didCopy = false
+                                    }
+                                } label: {
+                                    Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(didCopy ? Color.green : Color.secondary)
+                                        .frame(width: 16, height: 16)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help("复制 \(label)")
+                                .accessibilityLabel("复制 \(label)")
+                                .transition(.opacity)
+                            }
+                        }
+                }
+
                 if monospaced {
                     Text(value)
                         .font(valueFont)
@@ -301,30 +336,13 @@ struct KeyValueRow: View {
                         .multilineTextAlignment(.trailing)
                         .lineLimit(compact ? 1 : nil)
                 }
-
-                if allowsCopy {
-                    Button {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(value, forType: .string)
-                        didCopy = true
-                        Task {
-                            try? await Task.sleep(for: .seconds(1.5))
-                            didCopy = false
-                        }
-                    } label: {
-                        Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(didCopy ? Color.green : Color.secondary)
-                            .frame(width: 16, height: 16)
-                    }
-                    .buttonStyle(.plain)
-                    .help("复制 \(label)")
-                    .opacity(isHovered || didCopy ? 1 : 0)
-                }
             }
         }
+        .contentShape(Rectangle())
         .onHover { hovering in
-            isHovered = hovering
+            withAnimation(.easeInOut(duration: 0.12)) {
+                isHovered = hovering
+            }
         }
     }
 }
@@ -488,21 +506,24 @@ struct ToolbarRefreshControls: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            if isRefreshing {
-                ProgressView()
-                    .controlSize(.small)
+        Button {
+            Task {
+                await action()
             }
-            Button {
-                Task {
-                    await action()
+        } label: {
+            ZStack {
+                Image(systemName: "arrow.clockwise")
+                    .opacity(isRefreshing ? 0 : 1)
+                if isRefreshing {
+                    ProgressView()
+                        .controlSize(.small)
                 }
-            } label: {
-                Label("刷新", systemImage: "arrow.clockwise")
             }
-            .disabled(isRefreshing || isDisabled)
-            .help(helpText)
+            .frame(width: 16, height: 16)
         }
+        .accessibilityLabel("刷新")
+        .disabled(isRefreshing || isDisabled)
+        .help(helpText)
     }
 }
 

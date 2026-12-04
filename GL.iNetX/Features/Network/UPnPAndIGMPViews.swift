@@ -68,32 +68,44 @@ struct UPnPSettingsView: View {
                     SectionCardView(
                         title: "UPnP 服务设置",
                         systemImage: "arrow.left.arrow.right.circle",
-                        subtitle: "自动响应局域网设备的 IGD 端口映射请求（每 5 秒自动刷新映射列表）。"
-                    ) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Toggle("启用 UPnP", isOn: $draftEnabled)
-                                .disabled(isOperationLocked || viewModel.isSavingUPnP)
-
-                            HStack {
-                                StatusBadgeView(
-                                    text: viewModel.upnpConfig.enabled ? "已开启" : "已关闭",
-                                    tone: viewModel.upnpConfig.enabled ? .positive : .neutral
+                        subtitle: "自动响应局域网设备的 IGD 端口映射请求（每 5 秒自动刷新映射列表）。",
+                        showsContent: viewModel.upnpConfig.enabled,
+                        headerAccessory: {
+                            HStack(spacing: 8) {
+                                if viewModel.isSavingUPnP {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                }
+                                Toggle(
+                                    "启用 UPnP",
+                                    isOn: Binding(
+                                        get: { draftEnabled },
+                                        set: { newValue in
+                                            draftEnabled = newValue
+                                            Task {
+                                                let ok = await viewModel.saveUPnPConfig(enabled: newValue)
+                                                if !ok {
+                                                    syncDraftFromConfig()
+                                                }
+                                            }
+                                        }
+                                    )
                                 )
-                                if viewModel.upnpConfig.enabled {
-                                    Text("策略模式：\(viewModel.upnpConfig.policyMode)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                SaveActionButton(
-                                    title: "应用",
-                                    savingTitle: "正在保存...",
-                                    isSaving: viewModel.isSavingUPnP,
-                                    isDisabled: isOperationLocked || draftEnabled == viewModel.upnpConfig.enabled
-                                ) {
-                                    await viewModel.saveUPnPConfig(enabled: draftEnabled)
-                                }
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .disabled(isOperationLocked || viewModel.isSavingUPnP)
                             }
+                        }
+                    ) {
+                        HStack {
+                            StatusBadgeView(
+                                text: "已开启",
+                                tone: .positive
+                            )
+                            Text("策略模式：\(viewModel.upnpConfig.policyMode)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
                         }
                     }
 
@@ -314,12 +326,38 @@ struct IGMPSettingsView: View {
                     SectionCardView(
                         title: "IGMP Snooping / 组播代理",
                         systemImage: "dot.radiowaves.left.and.right",
-                        subtitle: "优化 IPTV 与局域网组播流分发，避免组播数据包向未订阅设备泛洪。"
+                        subtitle: "优化 IPTV 与局域网组播流分发，避免组播数据包向未订阅设备泛洪。",
+                        showsContent: draftEnable,
+                        headerAccessory: {
+                            HStack(spacing: 8) {
+                                if viewModel.isSavingIGMP || viewModel.isSettlingIGMP {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                }
+                                Toggle(
+                                    "启用 IGMP Snooping",
+                                    isOn: Binding(
+                                        get: { draftEnable },
+                                        set: { newValue in
+                                            draftEnable = newValue
+                                            if !newValue && viewModel.igmpConfig.enable {
+                                                Task {
+                                                    let ok = await viewModel.saveIGMPConfig(enable: false, version: draftVersion)
+                                                    if !ok {
+                                                        syncDraftFromConfig()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                )
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .disabled(isOperationLocked || viewModel.isSavingIGMP)
+                            }
+                        }
                     ) {
                         VStack(alignment: .leading, spacing: 14) {
-                            Toggle("启用 IGMP Snooping", isOn: $draftEnable)
-                                .disabled(isOperationLocked || viewModel.isSavingIGMP)
-
                             Picker("IGMP 协议版本", selection: $draftVersion) {
                                 Text("IGMP v1").tag(1)
                                 Text("IGMP v2").tag(2)

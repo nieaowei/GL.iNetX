@@ -68,15 +68,39 @@ struct IPv6SettingsView: View {
                     SectionCardView(
                         title: "IPv6 基础配置",
                         systemImage: "6.circle",
-                        subtitle: "配置局域网 IPv6 地址分配方式与 IPv6 DNS 解析策略。"
+                        subtitle: "配置局域网 IPv6 地址分配方式与 IPv6 DNS 解析策略。",
+                        showsContent: draftEnable,
+                        headerAccessory: {
+                            HStack(spacing: 8) {
+                                if viewModel.isSavingIPv6 || viewModel.isReloadingIPv6 {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                }
+                                Toggle(
+                                    "启用 IPv6",
+                                    isOn: Binding(
+                                        get: { draftEnable },
+                                        set: { newValue in
+                                            if !newValue {
+                                                if viewModel.ipv6Config.enable {
+                                                    showDisableConfirmation = true
+                                                } else {
+                                                    draftEnable = false
+                                                }
+                                            } else {
+                                                draftEnable = true
+                                            }
+                                        }
+                                    )
+                                )
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .disabled(isOperationLocked)
+                            }
+                        }
                     ) {
                         VStack(alignment: .leading, spacing: 14) {
-                            Toggle("启用 IPv6", isOn: $draftEnable)
-                                .disabled(isOperationLocked)
-
                             if draftEnable {
-                                Divider()
-
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("LAN IPv6 模式")
                                         .font(.callout.weight(.medium))
@@ -195,8 +219,12 @@ struct IPv6SettingsView: View {
             titleVisibility: .visible
         ) {
             Button("确认关闭 IPv6", role: .destructive) {
+                draftEnable = false
                 Task {
-                    await submitConfig()
+                    let ok = await submitConfig()
+                    if !ok {
+                        syncDraftFromConfig()
+                    }
                 }
             }
             Button("取消", role: .cancel) {}
@@ -236,7 +264,8 @@ struct IPv6SettingsView: View {
         await submitConfig()
     }
 
-    private func submitConfig() async {
+    @discardableResult
+    private func submitConfig() async -> Bool {
         let effectiveAutoDNS = draftLANMode == .relay ? true : draftAutoDNS
         if let err = NetworkF211Validation.validateIPv6(
             enable: draftEnable,
@@ -247,7 +276,7 @@ struct IPv6SettingsView: View {
             lanDNS2: draftDNS2
         ) {
             validationError = err
-            return
+            return false
         }
 
         let params = NetworkIPv6SetParams(
@@ -258,6 +287,6 @@ struct IPv6SettingsView: View {
             lanDNS1: (!effectiveAutoDNS && draftLANMode != .relay) ? draftDNS1.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
             lanDNS2: (!effectiveAutoDNS && draftLANMode != .relay) ? draftDNS2.trimmingCharacters(in: .whitespacesAndNewlines) : nil
         )
-        await viewModel.saveIPv6Config(params)
+        return await viewModel.saveIPv6Config(params)
     }
 }

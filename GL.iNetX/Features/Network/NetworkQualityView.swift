@@ -38,14 +38,45 @@ struct NetworkQualityView: View {
                     SectionCardView(
                         title: "持续网络质量监测设置",
                         systemImage: "antenna.radiowaves.left.and.right",
-                        subtitle: "配置外网连通性探测目标与 DNS 解析探针域名。"
+                        subtitle: "配置外网连通性探测目标与 DNS 解析探针域名。",
+                        showsContent: draftEnabled,
+                        headerAccessory: {
+                            HStack(spacing: 8) {
+                                if viewModel.isSavingNetworkQuality {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                }
+                                Toggle(
+                                    "启用网络质量持续监测",
+                                    isOn: Binding(
+                                        get: { draftEnabled },
+                                        set: { newValue in
+                                            draftEnabled = newValue
+                                            if !newValue && viewModel.networkQualityConfig.enabled {
+                                                validationError = nil
+                                                let params = NetworkQualitySetConfigParams(
+                                                    enabled: false,
+                                                    ethernetPingAddress: draftPingAddress.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                    dnsProbeDomain: draftDNSProbeDomain.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                    presetTargets: viewModel.networkQualityConfig.presetTargets
+                                                )
+                                                Task {
+                                                    let ok = await viewModel.saveNetworkQualityConfig(params)
+                                                    if !ok {
+                                                        syncDraftFromConfig()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                )
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .disabled(isOperationLocked)
+                            }
+                        }
                     ) {
                         VStack(alignment: .leading, spacing: 14) {
-                            Toggle("启用网络质量持续监测", isOn: $draftEnabled)
-                                .disabled(isOperationLocked)
-
-                            Divider()
-
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
                                     Text("连通性探测地址 (Ping Target)")

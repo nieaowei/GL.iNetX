@@ -41,6 +41,7 @@ struct WirelessMLOSectionView: View {
             title: "Wi-Fi 7 多链路操作 (MLO)",
             systemImage: "wifi.router",
             subtitle: "合并多个射频频段提供更高吞吐量与更低时延 (mld0)",
+            showsContent: viewModel.mloDraft.mloEnable,
             headerAccessory: {
                 HStack(spacing: 10) {
                     StatusBadgeView(
@@ -50,17 +51,30 @@ struct WirelessMLOSectionView: View {
                     if viewModel.mloDraft.isInitialized {
                         StatusBadgeView(text: "已初始化", tone: .accent)
                     }
+                    if viewModel.isSavingWireless {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
                     Toggle(
                         "启用 MLO",
                         isOn: Binding(
                             get: { viewModel.mloDraft.mloEnable },
                             set: { newValue in
                                 viewModel.mloDraft.mloEnable = newValue
+                                if !newValue && viewModel.mloResult?.primaryIface?.mloEnable == true {
+                                    Task {
+                                        let ok = await viewModel.toggleMLOEnabled(false)
+                                        if !ok {
+                                            viewModel.mloDraft.mloEnable = viewModel.mloResult?.primaryIface?.mloEnable ?? true
+                                        }
+                                    }
+                                }
                             }
                         )
                     )
                     .labelsHidden()
                     .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingWireless)
                 }
             }
         ) {

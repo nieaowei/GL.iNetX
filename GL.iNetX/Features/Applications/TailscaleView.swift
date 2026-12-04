@@ -234,14 +234,39 @@ struct TailscaleView: View {
     private var configCard: some View {
         SectionCardView(
             title: "Tailscale 配置",
-            systemImage: "slider.horizontal.3"
+            systemImage: "slider.horizontal.3",
+            showsContent: form.enabled,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingTailscale {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用 Tailscale",
+                        isOn: Binding(
+                            get: { form.enabled },
+                            set: { newValue in
+                                form.enabled = newValue
+                                if !newValue && viewModel.tailscaleConfig.enabled {
+                                    Task {
+                                        let ok = await viewModel.saveTailscaleConfig(TailscaleSetConfigParams(enabled: false))
+                                        if !ok {
+                                            syncFormFromConfig()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingTailscale)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                Toggle("启用 Tailscale", isOn: $form.enabled)
-
                 if form.enabled {
-                    Divider()
-
                     Text("出口节点 (Exit Node)")
                         .font(.subheadline.weight(.semibold))
 

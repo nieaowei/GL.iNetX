@@ -30,6 +30,7 @@ final class SystemAdminViewModel {
     var fanTemperatureDraft: Int = 75
     var ledConfig: LEDConfigResponse?
     var ledTimerConfig: LEDPowerTimerConfig?
+    var rebootTimerConfig: RebootTimerConfig?
     var ledEnableDraft: Bool = true
     var usbOptions: [USBInfoOption] = []
     var usbConfig: USBConfigResponse?
@@ -1021,12 +1022,14 @@ final class SystemAdminViewModel {
             let (rebootCfg, wifiResp, ledCfg) = try await (rebootTask, wifiTask, ledTask)
             guard generation == timedTaskGeneration, !Task.isCancelled else { return }
 
+            rebootTimerConfig = rebootCfg
             rebootTimerConfigDraft = rebootCfg
             wifiBandTimerDrafts = wifiResp.bandDrafts()
             wifiFunc2G = wifiResp.wifiFunc2G
             wifiFunc5G = wifiResp.wifiFunc5G
             wifiFuncMLD = wifiResp.wifiFuncMLD
             if let ledCfg {
+                ledTimerConfig = ledCfg
                 ledTimerConfigDraft = ledCfg
             }
             hasLoadedTimedTasks = true
@@ -1089,8 +1092,10 @@ final class SystemAdminViewModel {
             )
             if let updated: RebootTimerConfig = try? await rpcClient.call(module: "timer", method: "get_reboot") {
                 rebootTimerConfigDraft = updated
+                rebootTimerConfig = updated
             } else {
                 rebootTimerConfigDraft = config
+                rebootTimerConfig = config
             }
             toastManager.showSuccess("定时重启任务已保存")
             return true

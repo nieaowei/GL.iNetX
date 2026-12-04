@@ -98,10 +98,37 @@ struct FirmwareUpgradeView: View {
     }
 
     private var autoUpgradeCard: some View {
-        SectionCardView(
+        let hasFirmwareInfo = appViewModel.systemInfo?.firmwareVersion != nil
+            || !(appViewModel.systemInfo?.firmwareType?.isEmpty ?? true)
+            || !(appViewModel.systemInfo?.firmwareDate?.isEmpty ?? true)
+
+        return SectionCardView(
             title: "自动更新检测",
             systemImage: "arrow.triangle.2.circlepath",
-            subtitle: "定期检查 GL.iNet 官方服务器的新版本固件"
+            subtitle: "定期检查 GL.iNet 官方服务器的新版本固件",
+            showsContent: hasFirmwareInfo,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingUpgradeConfig {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用自动检查固件更新",
+                        isOn: Binding(
+                            get: { viewModel.upgradeAutoCheckDraft },
+                            set: { newValue in
+                                Task {
+                                    await viewModel.saveUpgradeAutoCheck(newValue)
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingUpgradeConfig)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if let current = appViewModel.systemInfo?.firmwareVersion {
@@ -112,21 +139,6 @@ struct FirmwareUpgradeView: View {
                 }
                 if let date = appViewModel.systemInfo?.firmwareDate, !date.isEmpty {
                     KeyValueRow(label: "编译日期", value: date, monospaced: true)
-                }
-
-                Divider()
-
-                Toggle("启用自动检查固件更新", isOn: $viewModel.upgradeAutoCheckDraft)
-                    .toggleStyle(.switch)
-
-                HStack {
-                    Spacer()
-                    SaveActionButton(
-                        title: "保存设置",
-                        isSaving: viewModel.isSavingUpgradeConfig
-                    ) {
-                        await viewModel.saveUpgradeAutoCheck(viewModel.upgradeAutoCheckDraft)
-                    }
                 }
             }
         }

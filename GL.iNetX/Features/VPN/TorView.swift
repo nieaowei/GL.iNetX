@@ -99,11 +99,42 @@ struct TorView: View {
         SectionCardView(
             title: "Tor 配置",
             systemImage: "globe",
-            subtitle: "启用后请注意 VPN 策略与 Tor 的互斥提示，修改后点击“应用”"
+            subtitle: "启用后请注意 VPN 策略与 Tor 的互斥提示，修改后点击“应用”",
+            showsContent: enable,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingTor {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用 Tor 洋葱网络",
+                        isOn: Binding(
+                            get: { enable },
+                            set: { newValue in
+                                enable = newValue
+                                if !newValue && viewModel.torConfig.enable {
+                                    Task {
+                                        let ok = await viewModel.saveTorConfig(
+                                            enable: false,
+                                            manual: manual,
+                                            countries: selectedCountries.sorted()
+                                        )
+                                        if !ok {
+                                            syncFormFromConfig()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingTor)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                Toggle("启用 Tor 洋葱网络", isOn: $enable)
-
                 Picker("出口节点模式", selection: $manual) {
                     Text("自动选择").tag(false)
                     Text("手动指定国家/地区").tag(true)
@@ -144,7 +175,7 @@ struct TorView: View {
                         } else {
                             ScrollView {
                                 LazyVGrid(
-                                    columns: [GridItem(.adaptive(minimum: 180), spacing: 10)],
+                                    columns: [GridItem(.adaptive(minimum: 180), spacing: 10, alignment: .topLeading)],
                                     alignment: .leading,
                                     spacing: 6
                                 ) {

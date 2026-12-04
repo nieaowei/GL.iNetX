@@ -223,7 +223,7 @@ struct VLANSettingsView: View {
                 }
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 16)],
+                    columns: [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 16, alignment: .topLeading)],
                     spacing: 16
                 ) {
                     ForEach(viewModel.subnets) { subnet in
@@ -707,15 +707,22 @@ private struct NetworkVLANEditorSheet: View {
     }
 
     private var dhcpSettingsCard: some View {
-        SectionCardView(title: "DHCP 服务器", systemImage: "server.rack") {
-            VStack(alignment: .leading, spacing: 12) {
+        SectionCardView(
+            title: "DHCP 服务器",
+            systemImage: "server.rack",
+            showsContent: dhcpEnable,
+            headerAccessory: {
                 Toggle("启用 DHCP 服务器", isOn: $dhcpEnable)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
                     .onChange(of: dhcpEnable) { _, enabledNow in
                         if enabledNow {
                             syncDHCPPoolIfNeeded(forceIfEmptyOrInvalid: true)
                         }
                     }
-
+            }
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
                 if dhcpEnable {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {

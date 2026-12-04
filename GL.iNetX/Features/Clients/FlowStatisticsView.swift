@@ -151,12 +151,42 @@ struct FlowStatisticsView: View {
         SectionCardView(
             title: "流量统计配置",
             systemImage: "chart.bar.xaxis",
-            subtitle: "开启后每 15 秒自动刷新应用流量统计"
+            subtitle: "开启后每 15 秒自动刷新应用流量统计",
+            showsContent: draftEnable,
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if viewModel.isSavingFlowStats {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Toggle(
+                        "启用应用流量统计",
+                        isOn: Binding(
+                            get: { draftEnable },
+                            set: { newValue in
+                                draftEnable = newValue
+                                if !newValue && viewModel.flowRule.enable {
+                                    Task {
+                                        let ok = await viewModel.saveFlowStatisticsRule(
+                                            enable: false,
+                                            timeframe: draftTimeframe,
+                                            systemInfo: appViewModel.systemInfo
+                                        )
+                                        if !ok {
+                                            syncDraftFromRule()
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(viewModel.isSavingFlowStats)
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Toggle("启用应用流量统计", isOn: $draftEnable)
-                    .toggleStyle(.switch)
-
                 FlowLayout(spacing: 16, lineSpacing: 10) {
                     Picker("统计周期", selection: $draftTimeframe) {
                         ForEach(FlowTimeframe.allCases) { tf in

@@ -243,7 +243,18 @@ private struct MomoPluginView: View {
         return SectionCardView(
             title: "Momo (sing-box) 服务状态",
             systemImage: "puzzlepiece",
-            subtitle: "“启用 Momo”开关立即生效；其他配置修改后请点击“保存并应用”"
+            subtitle: "右上角启用开关立即生效；其他配置修改后请点击“保存并应用”",
+            headerAccessory: {
+                Toggle("启用 Momo", isOn: Binding(
+                    get: { viewModel.momoStatus.enabled },
+                    set: { newVal in
+                        Task { await viewModel.setMomoEnabled(newVal) }
+                    }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .disabled(viewModel.isBusyMomo)
+            }
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -261,14 +272,6 @@ private struct MomoPluginView: View {
                 Divider()
 
                 FlowLayout(spacing: 10, lineSpacing: 8) {
-                    Toggle("启用 Momo", isOn: Binding(
-                        get: { viewModel.momoStatus.enabled },
-                        set: { newVal in
-                            Task { await viewModel.setMomoEnabled(newVal) }
-                        }
-                    ))
-                    .disabled(viewModel.isBusyMomo)
-
                     Button("重启服务") {
                         Task { await viewModel.performMomoServiceAction("restart") }
                     }
@@ -1017,7 +1020,7 @@ private struct MomoPluginView: View {
                             }
 
                             LazyVGrid(
-                                columns: [GridItem(.adaptive(minimum: 170), spacing: 8)],
+                                columns: [GridItem(.adaptive(minimum: 170), spacing: 8, alignment: .topLeading)],
                                 spacing: 8
                             ) {
                                 ForEach(filteredNodes, id: \.self) { nodeName in
@@ -1945,7 +1948,7 @@ private struct UDPDiscoveryRelayPluginView: View {
             ) {
                 VStack(alignment: .leading, spacing: 12) {
                     LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 160), spacing: 10)],
+                        columns: [GridItem(.adaptive(minimum: 160), spacing: 10, alignment: .topLeading)],
                         spacing: 10
                     ) {
                         metricCell(title: "接收报文", value: m?.received.map(String.init) ?? "—", tint: .blue)
@@ -1978,9 +1981,16 @@ private struct UDPDiscoveryRelayPluginView: View {
                 }
             }
 
-            SectionCardView(title: "全局中继设置", systemImage: "gearshape") {
-                VStack(alignment: .leading, spacing: 12) {
+            SectionCardView(
+                title: "全局中继设置",
+                systemImage: "gearshape",
+                headerAccessory: {
                     Toggle("启用中继配置", isOn: $draftSettings.enabled)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                }
+            ) {
+                VStack(alignment: .leading, spacing: 12) {
                     Toggle("循环过滤 (Loop Protection)", isOn: $draftSettings.loopProtection)
 
                     HStack {

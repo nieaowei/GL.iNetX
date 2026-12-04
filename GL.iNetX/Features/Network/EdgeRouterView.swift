@@ -55,15 +55,40 @@ struct EdgeRouterView: View {
                     SectionCardView(
                         title: "旁路由 (Drop-in Gateway) 模式",
                         systemImage: "rectangle.connected.to.line.below",
-                        subtitle: "在不替换现有主路由器的情况下，作为旁路网关接管内网流量、广告过滤或 VPN 转发。"
+                        subtitle: "在不替换现有主路由器的情况下，作为旁路网关接管内网流量、广告过滤或 VPN 转发。",
+                        showsContent: draftEnable,
+                        headerAccessory: {
+                            HStack(spacing: 8) {
+                                if viewModel.isSavingEdgeRouter {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                }
+                                Toggle(
+                                    "启用旁路由模式",
+                                    isOn: Binding(
+                                        get: { draftEnable },
+                                        set: { newValue in
+                                            draftEnable = newValue
+                                            if !newValue && viewModel.edgeRouterConfig.enable {
+                                                validationError = nil
+                                                Task {
+                                                    let ok = await viewModel.saveEdgeRouterConfig(.disabled())
+                                                    if !ok {
+                                                        syncDraftFromConfig()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                )
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .disabled(isOperationLocked)
+                            }
+                        }
                     ) {
                         VStack(alignment: .leading, spacing: 14) {
-                            Toggle("启用旁路由模式", isOn: $draftEnable)
-                                .disabled(isOperationLocked)
-
                             if draftEnable {
-                                Divider()
-
                                 Picker("流量引导方式", selection: $draftIgnore) {
                                     Text("修改客户端设备网关/DNS（推荐，不改动主路由）").tag(true)
                                     Text("修改上级主路由器 DHCP 网关指向本设备").tag(false)
