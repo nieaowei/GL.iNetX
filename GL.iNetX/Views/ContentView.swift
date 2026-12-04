@@ -40,7 +40,7 @@ struct ContentView: View {
             sidebarContent
                 .listStyle(.sidebar)
                 .navigationSplitViewColumnWidth(min: 215, ideal: 245, max: 300)
-                .safeAreaInset(edge: .top, spacing: 0) {
+                .safeAreaInset(edge: .top, spacing: 8) {
                     sidebarSearchBar
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {

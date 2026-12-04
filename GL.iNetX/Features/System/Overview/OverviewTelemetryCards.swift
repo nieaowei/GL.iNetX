@@ -609,17 +609,9 @@ struct OverviewStorageCard: View {
 
     var body: some View {
         SectionCardView(title: "闪存与外置存储", systemImage: "internaldrive", compact: true) {
-            HStack(spacing: 6) {
-                if let total = overview.flashTotalBytes, let free = overview.flashFreeBytes {
-                    Text("余 \(OverviewFormatters.formatFileBytes(free)) / \(OverviewFormatters.formatFileBytes(total))")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-                if canOpenPlugins {
-                    OverviewDestinationLinkButton("软件包") {
-                        onNavigate(.plugins)
-                    }
+            if canOpenPlugins {
+                OverviewDestinationLinkButton("软件包") {
+                    onNavigate(.plugins)
                 }
             }
         } content: {

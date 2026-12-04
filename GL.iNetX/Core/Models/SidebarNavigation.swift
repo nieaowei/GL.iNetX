@@ -453,7 +453,8 @@ enum SidebarHubGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
     case networkTraffic
     case securityControl
     case vpnRemote
-    case extensionsSystem
+    case extensions
+    case system
 
     static let defaultExpanded: Set<SidebarHubGroup> = Set(allCases)
     static let compactExpanded: Set<SidebarHubGroup> = [.connectivity, .networkTraffic, .securityControl]
@@ -466,7 +467,8 @@ enum SidebarHubGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .networkTraffic: return "局域网与流量"
         case .securityControl: return "安全与管控"
         case .vpnRemote: return "VPN 与远程访问"
-        case .extensionsSystem: return "扩展与系统"
+        case .extensions: return "扩展"
+        case .system: return "系统"
         }
     }
 
@@ -476,7 +478,8 @@ enum SidebarHubGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .networkTraffic: return "network"
         case .securityControl: return "checkmark.shield"
         case .vpnRemote: return "lock.shield"
-        case .extensionsSystem: return "gearshape"
+        case .extensions: return "puzzlepiece.extension"
+        case .system: return "gearshape"
         }
     }
 }
@@ -508,10 +511,12 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
     case vpnServerAndTorHub
     case remoteAccessHub
 
-    // 5. 扩展与系统 (7 static + dynamic SDK4 plugins)
+    // 5. 扩展 (2 static + dynamic SDK4 plugins)
     case networkStorage
     case plugins
     case sdk4Plugin(UIMenuEntry)
+
+    // 6. 系统 (5)
     case generalSettingsHub
     case firmwareMaintenanceHub
     case logView
@@ -594,9 +599,10 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
             return .securityControl
         case .vpnDashboard, .vpnClient, .vpnServerAndTorHub, .remoteAccessHub:
             return .vpnRemote
-        case .networkStorage, .plugins, .sdk4Plugin, .generalSettingsHub,
-             .firmwareMaintenanceHub, .logView, .advancedLuCI, .connectionSettings:
-            return .extensionsSystem
+        case .networkStorage, .plugins, .sdk4Plugin:
+            return .extensions
+        case .generalSettingsHub, .firmwareMaintenanceHub, .logView, .advancedLuCI, .connectionSettings:
+            return .system
         }
     }
 

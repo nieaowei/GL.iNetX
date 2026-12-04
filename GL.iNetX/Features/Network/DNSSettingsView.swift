@@ -87,7 +87,7 @@ struct DNSSettingsView: View {
                 manualDNSConfigCard
 
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 340), spacing: 16)],
+                    columns: [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .topLeading)],
                     alignment: .leading,
                     spacing: 16
                 ) {

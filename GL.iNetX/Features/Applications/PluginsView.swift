@@ -230,7 +230,7 @@ struct PluginsView: View {
                 Divider()
 
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 180), spacing: 14)],
+                    columns: [GridItem(.adaptive(minimum: 180), spacing: 14, alignment: .topLeading)],
                     alignment: .leading,
                     spacing: 10
                 ) {

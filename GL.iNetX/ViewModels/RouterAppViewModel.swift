@@ -320,7 +320,7 @@ final class RouterAppViewModel {
             if hub.orderedDestinations.contains(where: { visibleSet.contains($0) }) {
                 hubs.append(hub)
             }
-            if hub == .plugins && group == .extensionsSystem {
+            if hub == .plugins && group == .extensions {
                 hubs.append(contentsOf: installedSDK4Plugins.map { .sdk4Plugin($0) })
             }
         }

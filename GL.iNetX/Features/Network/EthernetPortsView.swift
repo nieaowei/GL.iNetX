@@ -122,7 +122,7 @@ struct EthernetPortsView: View {
                 }
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 16)],
+                    columns: [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 16, alignment: .topLeading)],
                     spacing: 16
                 ) {
                     ForEach(viewModel.ethernetPorts) { port in

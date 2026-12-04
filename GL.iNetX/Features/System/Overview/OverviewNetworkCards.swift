@@ -7,7 +7,7 @@ struct OverviewEthernetPortsCard: View {
     let onNavigate: (SidebarDestination) -> Void
 
     private let portColumns = [
-        GridItem(.adaptive(minimum: 118, maximum: 190), spacing: 8)
+        GridItem(.adaptive(minimum: 118, maximum: 190), spacing: 8, alignment: .topLeading)
     ]
 
     var body: some View {
@@ -107,8 +107,8 @@ struct OverviewClientsCard: View {
     let onNavigate: (SidebarDestination) -> Void
 
     private let bucketColumns = [
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8)
+        GridItem(.flexible(), spacing: 8, alignment: .topLeading),
+        GridItem(.flexible(), spacing: 8, alignment: .topLeading)
     ]
 
     var body: some View {
@@ -279,7 +279,7 @@ struct OverviewServicesMatrixCard: View {
     let onNavigate: (SidebarDestination) -> Void
 
     private let tileColumns = [
-        GridItem(.adaptive(minimum: 112), spacing: 6)
+        GridItem(.adaptive(minimum: 112), spacing: 6, alignment: .topLeading)
     ]
 
     var body: some View {

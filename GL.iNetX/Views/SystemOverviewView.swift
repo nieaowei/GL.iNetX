@@ -7,23 +7,23 @@ struct SystemOverviewView: View {
     @State private var showUSBSwitchConfirmation = false
 
     private let primaryDualColumns = [
-        GridItem(.adaptive(minimum: 340), spacing: 10)
+        GridItem(.adaptive(minimum: 340), spacing: 10, alignment: .topLeading)
     ]
 
     private let resourceColumns = [
-        GridItem(.adaptive(minimum: 215), spacing: 10)
+        GridItem(.adaptive(minimum: 215), spacing: 10, alignment: .topLeading)
     ]
 
     private let networkColumns = [
-        GridItem(.adaptive(minimum: 235), spacing: 10)
+        GridItem(.adaptive(minimum: 235), spacing: 10, alignment: .topLeading)
     ]
 
     private let deviceInfoColumns = [
-        GridItem(.adaptive(minimum: 195), spacing: 12)
+        GridItem(.adaptive(minimum: 195), spacing: 12, alignment: .topLeading)
     ]
 
     private let controlColumns = [
-        GridItem(.adaptive(minimum: 220), spacing: 10)
+        GridItem(.adaptive(minimum: 220), spacing: 10, alignment: .topLeading)
     ]
 
     init(

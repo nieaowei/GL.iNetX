@@ -239,7 +239,7 @@ final class RouterAppViewModelTests: XCTestCase {
     }
 
     func testSidebarHubsPartitionAllStaticDestinationsAndRespectGating() {
-        XCTAssertEqual(SidebarHubGroup.allCases.count, 5)
+        XCTAssertEqual(SidebarHubGroup.allCases.count, 6)
         XCTAssertEqual(SidebarHub.pinnedHubs, [.overview, .clientsHub])
         XCTAssertEqual(SidebarHub.staticHubs.count, 23)
         XCTAssertEqual(SidebarHubGroup.defaultExpanded, Set(SidebarHubGroup.allCases))
@@ -296,10 +296,18 @@ final class RouterAppViewModelTests: XCTestCase {
         XCTAssertFalse(generalTabs.contains(.switchButton))
         XCTAssertEqual(generalTabs, [.timezone, .timedTask])
 
-        // Dynamic SDK4 plugin appears inside extensionsSystem while NAS is hidden
-        let extHubs = viewModel.visibleHubs(for: .extensionsSystem)
+        // Dynamic SDK4 plugin appears inside extensions while NAS is hidden; system hubs remain separated
+        let extHubs = viewModel.visibleHubs(for: .extensions)
         XCTAssertFalse(extHubs.contains(.networkStorage))
+        XCTAssertTrue(extHubs.contains(.plugins))
         XCTAssertTrue(extHubs.contains(.sdk4Plugin(viewModel.installedSDK4Plugins[0])))
+        XCTAssertFalse(extHubs.contains(.generalSettingsHub))
+
+        let systemHubs = viewModel.visibleHubs(for: .system)
+        XCTAssertEqual(
+            systemHubs,
+            [.generalSettingsHub, .firmwareMaintenanceHub, .logView, .advancedLuCI, .connectionSettings]
+        )
     }
 
     private func makeTestViewModel() -> RouterAppViewModel {
