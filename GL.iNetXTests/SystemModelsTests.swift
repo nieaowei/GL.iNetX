@@ -419,4 +419,96 @@ final class SystemModelsTests: XCTestCase {
         let load = try JSONDecoder().decode(SystemLoadResponse.self, from: Data(loadJSON.utf8))
         XCTAssertEqual(load.memoryTotal, 506_126_336)
     }
+
+    func testSystemStatusAndOverviewSnapshotDecodeFlashServicesAndNetworkFlags() throws {
+        let infoJSON = """
+        {
+          "model": "mt3600be",
+          "firmware_version": "4.11.0",
+          "firmware_date": "2026-11-13 18:17:08",
+          "cpu_num": 4,
+          "ddns": "xk4cc6a.glddns.com",
+          "board_info": {
+            "hostname": "GL-MT3600BE",
+            "model": "GL.iNet GL-MT3600BE",
+            "architecture": "ARMv8",
+            "openwrt_version": "OpenWrt 25.12",
+            "kernel_version": "6.12.94"
+          }
+        }
+        """
+        let statusJSON = """
+        {
+          "system": {
+            "uptime": 86460,
+            "mode": 0,
+            "cpu": { "temperature": 62.5 },
+            "load_average": [0.25, 0.30, 0.28],
+            "memory_total": 500000000,
+            "memory_free": 200000000,
+            "memory_buff_cache": 100000000,
+            "flash_total": 100000000,
+            "flash_free": 40000000,
+            "flash_app": 15000000,
+            "lan_ip": "192.168.8.1",
+            "guest_ip": "192.168.9.1",
+            "netnat_enabled": 1,
+            "prio_enabled": true,
+            "qos_enabled": false,
+            "sqm_enabled": 1,
+            "flow_statistics_enabled": true,
+            "content_protection_enabled": false,
+            "ipv6_enabled": "1",
+            "network_quality_enabled": true,
+            "time_sync_status": 1,
+            "dpi_info": { "status": 1, "lib_version": "1.2.3" }
+          },
+          "service": [
+            { "name": "adguard", "status": 1 },
+            { "name": "tor", "status": 0 },
+            { "name": "wg_server", "status": 1 }
+          ],
+          "vpnclient_status": [
+            { "tunnel_id": 1, "name": "HK-WG", "type": "wireguard", "status": 1, "enabled": true }
+          ],
+          "network": [
+            { "interface": "wan", "online": true, "up": true }
+          ]
+        }
+        """
+
+        let info = try JSONDecoder().decode(SystemInfoResponse.self, from: Data(infoJSON.utf8))
+        let status = try JSONDecoder().decode(SystemStatusResponse.self, from: Data(statusJSON.utf8))
+        let snapshot = SystemOverviewSnapshot(info: info, status: status, load: nil)
+
+        XCTAssertEqual(snapshot.systemModeTitle, "路由模式")
+        XCTAssertTrue(snapshot.isNetworkOnline)
+        XCTAssertEqual(snapshot.lanIP, "192.168.8.1")
+        XCTAssertEqual(snapshot.guestIP, "192.168.9.1")
+        XCTAssertEqual(snapshot.timeSyncStatus, true)
+        XCTAssertTrue(snapshot.netnatEnabled)
+        XCTAssertTrue(snapshot.qosEnabled)
+        XCTAssertFalse(snapshot.clientSpeedLimitEnabled)
+        XCTAssertTrue(snapshot.sqmEnabled)
+        XCTAssertTrue(snapshot.ipv6Enabled)
+        XCTAssertTrue(snapshot.dpiActivated)
+        XCTAssertFalse(snapshot.contentProtectionEnabled)
+        XCTAssertTrue(snapshot.flowStatisticsEnabled)
+        XCTAssertTrue(snapshot.networkQualityEnabled)
+
+        XCTAssertEqual(snapshot.memoryActiveBytes, 200_000_000)
+        XCTAssertEqual(snapshot.memoryActiveRatio ?? 0, 0.4, accuracy: 0.0001)
+        XCTAssertEqual(snapshot.memoryCacheRatio ?? 0, 0.2, accuracy: 0.0001)
+
+        XCTAssertEqual(snapshot.flashUsedBytes, 60_000_000)
+        XCTAssertEqual(snapshot.flashSystemBytes, 45_000_000)
+        XCTAssertEqual(snapshot.flashUsedRatio ?? 0, 0.6, accuracy: 0.0001)
+        XCTAssertEqual(snapshot.flashAppRatio ?? 0, 0.15, accuracy: 0.0001)
+        XCTAssertEqual(snapshot.flashSystemRatio ?? 0, 0.45, accuracy: 0.0001)
+
+        XCTAssertEqual(snapshot.serviceStatus(named: "adguard"), 1)
+        XCTAssertEqual(snapshot.serviceStatus(named: "tor"), 0)
+        XCTAssertEqual(snapshot.vpnClientStatuses.first?.name, "HK-WG")
+        XCTAssertEqual(snapshot.networkInterfaces.first?.interface, "wan")
+    }
 }

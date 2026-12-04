@@ -859,6 +859,36 @@ struct BoardInfo: Decodable, Equatable, Sendable {
 
 struct SystemStatusResponse: Decodable, Equatable, Sendable {
     let system: SystemStatusDetail?
+    let service: [NetworkSystemServiceStatus]
+    let vpnclientStatus: [NetworkVPNClientStatusItem]
+    let network: [NetworkStatusInterfaceItem]
+
+    enum CodingKeys: String, CodingKey {
+        case system
+        case service
+        case vpnclientStatus = "vpnclient_status"
+        case network
+    }
+
+    init(
+        system: SystemStatusDetail? = nil,
+        service: [NetworkSystemServiceStatus] = [],
+        vpnclientStatus: [NetworkVPNClientStatusItem] = [],
+        network: [NetworkStatusInterfaceItem] = []
+    ) {
+        self.system = system
+        self.service = service
+        self.vpnclientStatus = vpnclientStatus
+        self.network = network
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        system = try? c.decodeIfPresent(SystemStatusDetail.self, forKey: .system)
+        service = (try? c.decodeIfPresent([NetworkSystemServiceStatus].self, forKey: .service)) ?? []
+        vpnclientStatus = (try? c.decodeIfPresent([NetworkVPNClientStatusItem].self, forKey: .vpnclientStatus)) ?? []
+        network = (try? c.decodeIfPresent([NetworkStatusInterfaceItem].self, forKey: .network)) ?? []
+    }
 }
 
 struct SystemStatusDetail: Decodable, Equatable, Sendable {
@@ -871,6 +901,21 @@ struct SystemStatusDetail: Decodable, Equatable, Sendable {
     let memoryTotal: Int64?
     let memoryFree: Int64?
     let memoryBuffCache: Int64?
+    let flashTotal: Int64?
+    let flashFree: Int64?
+    let flashApp: Int64?
+    let lanIP: String?
+    let guestIP: String?
+    let netnatEnabled: Bool?
+    let prioEnabled: Bool?
+    let qosEnabled: Bool?
+    let sqmEnabled: Bool?
+    let flowStatisticsEnabled: Bool?
+    let contentProtectionEnabled: Bool?
+    let ipv6Enabled: Bool?
+    let networkQualityEnabled: Bool?
+    let timeSyncStatus: Bool?
+    let dpiInfo: DPIBaseServiceInfo?
 
     enum CodingKeys: String, CodingKey {
         case uptime
@@ -882,6 +927,101 @@ struct SystemStatusDetail: Decodable, Equatable, Sendable {
         case memoryTotal = "memory_total"
         case memoryFree = "memory_free"
         case memoryBuffCache = "memory_buff_cache"
+        case flashTotal = "flash_total"
+        case flashFree = "flash_free"
+        case flashApp = "flash_app"
+        case lanIP = "lan_ip"
+        case guestIP = "guest_ip"
+        case netnatEnabled = "netnat_enabled"
+        case prioEnabled = "prio_enabled"
+        case qosEnabled = "qos_enabled"
+        case sqmEnabled = "sqm_enabled"
+        case flowStatisticsEnabled = "flow_statistics_enabled"
+        case contentProtectionEnabled = "content_protection_enabled"
+        case ipv6Enabled = "ipv6_enabled"
+        case networkQualityEnabled = "network_quality_enabled"
+        case timeSyncStatus = "time_sync_status"
+        case dpiInfo = "dpi_info"
+    }
+
+    init(
+        uptime: Double? = nil,
+        timestamp: Int? = nil,
+        tzoffset: String? = nil,
+        mode: Int? = nil,
+        cpu: CPUStatus? = nil,
+        loadAverage: [Double]? = nil,
+        memoryTotal: Int64? = nil,
+        memoryFree: Int64? = nil,
+        memoryBuffCache: Int64? = nil,
+        flashTotal: Int64? = nil,
+        flashFree: Int64? = nil,
+        flashApp: Int64? = nil,
+        lanIP: String? = nil,
+        guestIP: String? = nil,
+        netnatEnabled: Bool? = nil,
+        prioEnabled: Bool? = nil,
+        qosEnabled: Bool? = nil,
+        sqmEnabled: Bool? = nil,
+        flowStatisticsEnabled: Bool? = nil,
+        contentProtectionEnabled: Bool? = nil,
+        ipv6Enabled: Bool? = nil,
+        networkQualityEnabled: Bool? = nil,
+        timeSyncStatus: Bool? = nil,
+        dpiInfo: DPIBaseServiceInfo? = nil
+    ) {
+        self.uptime = uptime
+        self.timestamp = timestamp
+        self.tzoffset = tzoffset
+        self.mode = mode
+        self.cpu = cpu
+        self.loadAverage = loadAverage
+        self.memoryTotal = memoryTotal
+        self.memoryFree = memoryFree
+        self.memoryBuffCache = memoryBuffCache
+        self.flashTotal = flashTotal
+        self.flashFree = flashFree
+        self.flashApp = flashApp
+        self.lanIP = lanIP
+        self.guestIP = guestIP
+        self.netnatEnabled = netnatEnabled
+        self.prioEnabled = prioEnabled
+        self.qosEnabled = qosEnabled
+        self.sqmEnabled = sqmEnabled
+        self.flowStatisticsEnabled = flowStatisticsEnabled
+        self.contentProtectionEnabled = contentProtectionEnabled
+        self.ipv6Enabled = ipv6Enabled
+        self.networkQualityEnabled = networkQualityEnabled
+        self.timeSyncStatus = timeSyncStatus
+        self.dpiInfo = dpiInfo
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        uptime = try? c.decodeIfPresent(Double.self, forKey: .uptime)
+        timestamp = c.decodeNetworkLossyOptionalInt(forKey: .timestamp)
+        tzoffset = c.decodeNetworkLossyOptionalString(forKey: .tzoffset)
+        mode = c.decodeNetworkLossyOptionalInt(forKey: .mode)
+        cpu = try? c.decodeIfPresent(CPUStatus.self, forKey: .cpu)
+        loadAverage = try? c.decodeIfPresent([Double].self, forKey: .loadAverage)
+        memoryTotal = (try? c.decodeIfPresent(FlexibleInt64.self, forKey: .memoryTotal))?.value
+        memoryFree = (try? c.decodeIfPresent(FlexibleInt64.self, forKey: .memoryFree))?.value
+        memoryBuffCache = (try? c.decodeIfPresent(FlexibleInt64.self, forKey: .memoryBuffCache))?.value
+        flashTotal = (try? c.decodeIfPresent(FlexibleInt64.self, forKey: .flashTotal))?.value
+        flashFree = (try? c.decodeIfPresent(FlexibleInt64.self, forKey: .flashFree))?.value
+        flashApp = (try? c.decodeIfPresent(FlexibleInt64.self, forKey: .flashApp))?.value
+        lanIP = c.decodeNetworkLossyOptionalString(forKey: .lanIP)
+        guestIP = c.decodeNetworkLossyOptionalString(forKey: .guestIP)
+        netnatEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .netnatEnabled)
+        prioEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .prioEnabled)
+        qosEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .qosEnabled)
+        sqmEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .sqmEnabled)
+        flowStatisticsEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .flowStatisticsEnabled)
+        contentProtectionEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .contentProtectionEnabled)
+        ipv6Enabled = try? c.decodeFlexibleBoolIfPresent(forKey: .ipv6Enabled)
+        networkQualityEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .networkQualityEnabled)
+        timeSyncStatus = try? c.decodeFlexibleBoolIfPresent(forKey: .timeSyncStatus)
+        dpiInfo = try? c.decodeIfPresent(EmptyArrayOrObject<DPIBaseServiceInfo>.self, forKey: .dpiInfo)?.value
     }
 }
 
@@ -925,6 +1065,26 @@ struct SystemOverviewSnapshot: Equatable, Sendable {
     let memoryTotalBytes: Int64?
     let memoryFreeBytes: Int64?
     let memoryBuffCacheBytes: Int64?
+    let flashTotalBytes: Int64?
+    let flashFreeBytes: Int64?
+    let flashAppBytes: Int64?
+    let lanIP: String?
+    let guestIP: String?
+    let timeSyncStatus: Bool?
+    let netnatEnabled: Bool
+    /// Critical GL.iNet mapping: `prio_enabled` = QoS active.
+    let qosEnabled: Bool
+    /// Critical GL.iNet mapping: `qos_enabled` = Per-client speed limit active.
+    let clientSpeedLimitEnabled: Bool
+    let sqmEnabled: Bool
+    let ipv6Enabled: Bool
+    let dpiActivated: Bool
+    let contentProtectionEnabled: Bool
+    let flowStatisticsEnabled: Bool
+    let networkQualityEnabled: Bool
+    let services: [NetworkSystemServiceStatus]
+    let vpnClientStatuses: [NetworkVPNClientStatusItem]
+    let networkInterfaces: [NetworkStatusInterfaceItem]
 
     init(
         info: SystemInfoResponse,
@@ -951,6 +1111,41 @@ struct SystemOverviewSnapshot: Equatable, Sendable {
         self.memoryTotalBytes = load?.memoryTotal ?? status.system?.memoryTotal
         self.memoryFreeBytes = load?.memoryFree ?? status.system?.memoryFree
         self.memoryBuffCacheBytes = load?.memoryBuffCache ?? status.system?.memoryBuffCache
+        self.flashTotalBytes = status.system?.flashTotal
+        self.flashFreeBytes = status.system?.flashFree
+        self.flashAppBytes = status.system?.flashApp
+        self.lanIP = status.system?.lanIP
+        self.guestIP = status.system?.guestIP
+        self.timeSyncStatus = status.system?.timeSyncStatus
+        self.netnatEnabled = status.system?.netnatEnabled ?? false
+        self.qosEnabled = status.system?.prioEnabled ?? false
+        self.clientSpeedLimitEnabled = status.system?.qosEnabled ?? false
+        self.sqmEnabled = status.system?.sqmEnabled ?? false
+        self.ipv6Enabled = status.system?.ipv6Enabled ?? false
+        self.dpiActivated = status.system?.dpiInfo?.isActivated ?? false
+        self.contentProtectionEnabled = status.system?.contentProtectionEnabled ?? false
+        self.flowStatisticsEnabled = status.system?.flowStatisticsEnabled ?? false
+        self.networkQualityEnabled = status.system?.networkQualityEnabled ?? false
+        self.services = status.service
+        self.vpnClientStatuses = status.vpnclientStatus
+        self.networkInterfaces = status.network
+    }
+
+    var systemModeTitle: String {
+        switch systemMode ?? 0 {
+        case 0: return "路由模式"
+        case 1: return "WDS 模式"
+        case 2: return "中继模式"
+        case 3: return "Mesh / AP"
+        case 4: return "AP / 节点"
+        case 6: return "旁路由模式"
+        case 7: return "Mesh 节点"
+        default: return "模式 \(systemMode ?? 0)"
+        }
+    }
+
+    var isNetworkOnline: Bool {
+        networkInterfaces.contains { $0.online && $0.up }
     }
 
     var formattedUptime: String {
@@ -971,13 +1166,54 @@ struct SystemOverviewSnapshot: Equatable, Sendable {
         return max(0, total - free)
     }
 
+    var memoryActiveBytes: Int64? {
+        guard let total = memoryTotalBytes, let free = memoryFreeBytes else { return nil }
+        let cache = max(0, memoryBuffCacheBytes ?? 0)
+        return max(0, total - free - cache)
+    }
+
     var memoryUsedRatio: Double? {
         guard let total = memoryTotalBytes, total > 0, let used = memoryUsedBytes else { return nil }
         return min(1.0, max(0.0, Double(used) / Double(total)))
     }
 
+    var memoryActiveRatio: Double? {
+        guard let total = memoryTotalBytes, total > 0, let active = memoryActiveBytes else { return nil }
+        return min(1.0, max(0.0, Double(active) / Double(total)))
+    }
+
     var memoryCacheRatio: Double? {
         guard let total = memoryTotalBytes, total > 0, let cache = memoryBuffCacheBytes else { return nil }
         return min(1.0, max(0.0, Double(cache) / Double(total)))
+    }
+
+    var flashUsedBytes: Int64? {
+        guard let total = flashTotalBytes, let free = flashFreeBytes else { return nil }
+        return max(0, total - free)
+    }
+
+    var flashSystemBytes: Int64? {
+        guard let used = flashUsedBytes else { return nil }
+        let app = max(0, flashAppBytes ?? 0)
+        return max(0, used - app)
+    }
+
+    var flashUsedRatio: Double? {
+        guard let total = flashTotalBytes, total > 0, let used = flashUsedBytes else { return nil }
+        return min(1.0, max(0.0, Double(used) / Double(total)))
+    }
+
+    var flashAppRatio: Double? {
+        guard let total = flashTotalBytes, total > 0, let app = flashAppBytes else { return nil }
+        return min(1.0, max(0.0, Double(app) / Double(total)))
+    }
+
+    var flashSystemRatio: Double? {
+        guard let total = flashTotalBytes, total > 0, let sys = flashSystemBytes else { return nil }
+        return min(1.0, max(0.0, Double(sys) / Double(total)))
+    }
+
+    func serviceStatus(named name: String) -> Int? {
+        services.first { $0.name == name }?.status
     }
 }

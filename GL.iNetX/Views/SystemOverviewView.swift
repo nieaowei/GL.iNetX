@@ -3,13 +3,34 @@ import SwiftUI
 struct SystemOverviewView: View {
     @Bindable var viewModel: RouterAppViewModel
     @State private var adminViewModel: SystemAdminViewModel
+    @State private var dashboardViewModel: SystemOverviewDashboardViewModel
     @State private var showUSBSwitchConfirmation = false
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 300, maximum: 480), spacing: 16)
+    private let primaryDualColumns = [
+        GridItem(.adaptive(minimum: 340), spacing: 10)
     ]
 
-    init(viewModel: RouterAppViewModel, adminViewModel: SystemAdminViewModel? = nil) {
+    private let resourceColumns = [
+        GridItem(.adaptive(minimum: 215), spacing: 10)
+    ]
+
+    private let networkColumns = [
+        GridItem(.adaptive(minimum: 235), spacing: 10)
+    ]
+
+    private let deviceInfoColumns = [
+        GridItem(.adaptive(minimum: 195), spacing: 12)
+    ]
+
+    private let controlColumns = [
+        GridItem(.adaptive(minimum: 220), spacing: 10)
+    ]
+
+    init(
+        viewModel: RouterAppViewModel,
+        adminViewModel: SystemAdminViewModel? = nil,
+        dashboardViewModel: SystemOverviewDashboardViewModel? = nil
+    ) {
         self._viewModel = Bindable(viewModel)
         self._adminViewModel = State(
             initialValue: adminViewModel ?? SystemAdminViewModel(
@@ -17,22 +38,109 @@ struct SystemOverviewView: View {
                 toastManager: viewModel.toastManager
             )
         )
+        self._dashboardViewModel = State(
+            initialValue: dashboardViewModel ?? SystemOverviewDashboardViewModel(
+                rpcClient: viewModel.rpcClient
+            )
+        )
     }
 
     var body: some View {
         Group {
             if let overview = viewModel.overview {
-                PageScrollContainer(maxWidth: .wide, spacing: 20) {
-                    headerBar(overview: overview)
-                    quickActionsBar
+                let visibleDestinations = Set(viewModel.allVisibleDestinations())
+                let uplink = dashboardViewModel.uplinkSummary(overview: overview)
 
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                        deviceInfoCard(overview: overview)
-                        uptimeCard(overview: overview)
-                        cpuCard(overview: overview)
-                        memoryCard(overview: overview)
+                PageScrollContainer(
+                    maxWidth: .wide,
+                    spacing: 10,
+                    horizontalPadding: 16,
+                    verticalPadding: 12
+                ) {
+                    // L1: Hero status bar
+                    OverviewHeroStatusBar(
+                        overview: overview,
+                        uplinkOnline: uplink.isOnline,
+                        lastUpdated: viewModel.lastUpdated,
+                        toastManager: viewModel.toastManager,
+                        onNavigate: navigate
+                    )
 
-                        if let systemInfo = viewModel.systemInfo {
+                    // L2: Internet/WAN & Real-Time Throughput
+                    LazyVGrid(columns: primaryDualColumns, alignment: .leading, spacing: 10) {
+                        OverviewInternetWANCard(
+                            summary: uplink,
+                            ddnsDomain: overview.ddnsDomain,
+                            onNavigate: navigate
+                        )
+
+                        OverviewThroughputCard(
+                            rxBytesPerSec: dashboardViewModel.totalRxBytesPerSec,
+                            txBytesPerSec: dashboardViewModel.totalTxBytesPerSec,
+                            history: dashboardViewModel.telemetryHistory,
+                            topClients: dashboardViewModel.topActiveClients,
+                            netnatEnabled: overview.netnatEnabled,
+                            canOpenFlowStats: visibleDestinations.contains(.flowStatistics),
+                            onNavigate: navigate
+                        )
+                    }
+
+                    // L3: System Resources (CPU / Memory / Flash + USB Storage)
+                    LazyVGrid(columns: resourceColumns, alignment: .leading, spacing: 10) {
+                        OverviewCPUCard(
+                            overview: overview,
+                            history: dashboardViewModel.telemetryHistory
+                        )
+
+                        OverviewMemoryCard(overview: overview)
+
+                        OverviewStorageCard(
+                            overview: overview,
+                            disks: dashboardViewModel.nasDisks,
+                            canOpenPlugins: visibleDestinations.contains(.plugins),
+                            canOpenNAS: visibleDestinations.contains(.networkStorage),
+                            onNavigate: navigate
+                        )
+                    }
+
+                    // L3.5: Physical Ethernet Ports Panel
+                    if !dashboardViewModel.ethernetPorts.isEmpty {
+                        OverviewEthernetPortsCard(
+                            ports: dashboardViewModel.ethernetPorts,
+                            onNavigate: navigate
+                        )
+                    }
+
+                    // L4: Clients Distribution / Wi-Fi / VPN & Core Services
+                    LazyVGrid(columns: networkColumns, alignment: .leading, spacing: 10) {
+                        OverviewClientsCard(
+                            onlineCount: dashboardViewModel.onlineClients.count,
+                            offlineCount: dashboardViewModel.offlineClientCount,
+                            buckets: dashboardViewModel.clientDistributionBuckets,
+                            onNavigate: navigate
+                        )
+
+                        OverviewWifiCard(
+                            bands: dashboardViewModel.wifiBandSummaries(systemInfo: viewModel.systemInfo),
+                            toastManager: viewModel.toastManager,
+                            onNavigate: navigate
+                        )
+
+                        OverviewServicesMatrixCard(
+                            tiles: dashboardViewModel.serviceTiles(
+                                overview: overview,
+                                systemInfo: viewModel.systemInfo,
+                                visibleDestinations: visibleDestinations
+                            ),
+                            onNavigate: navigate
+                        )
+                    }
+
+                    // L5: Hardware Controls & Device Profile
+                    if let systemInfo = viewModel.systemInfo,
+                       systemInfo.supportsFan || systemInfo.supportsLED || (systemInfo.supportsUSB3 && !viewModel.hasUSBPowerPlugin)
+                    {
+                        LazyVGrid(columns: controlColumns, alignment: .leading, spacing: 10) {
                             if systemInfo.supportsFan {
                                 fanControlCard(systemInfo: systemInfo)
                             }
@@ -44,6 +152,8 @@ struct SystemOverviewView: View {
                             }
                         }
                     }
+
+                    deviceInfoCard(overview: overview, visibleDestinations: visibleDestinations)
                 }
             } else {
                 emptyStateView
@@ -58,27 +168,27 @@ struct SystemOverviewView: View {
                     }
                     .help("每 5 秒自动刷新系统状态")
 
-                    Button {
-                        Task {
-                            await viewModel.refreshOverview()
-                            await adminViewModel.loadOverviewControls(
-                                systemInfo: viewModel.systemInfo,
-                                hasUSBPowerPlugin: viewModel.hasUSBPowerPlugin
-                            )
-                        }
-                    } label: {
-                        Label("刷新", systemImage: "arrow.clockwise")
+                    ToolbarRefreshControls(isRefreshing: viewModel.isRefreshing || dashboardViewModel.isLoadingDashboard) {
+                        await refreshAllFull()
                     }
-                    .disabled(viewModel.isRefreshing)
                 }
             }
         }
         .task(id: overviewControlsTrigger) {
-            guard viewModel.connectionState.isConnected else { return }
-            await adminViewModel.loadOverviewControls(
+            guard viewModel.connectionState.isConnected else {
+                dashboardViewModel.reset()
+                return
+            }
+            async let controlsTask: Void = adminViewModel.loadOverviewControls(
                 systemInfo: viewModel.systemInfo,
                 hasUSBPowerPlugin: viewModel.hasUSBPowerPlugin
             )
+            async let dashboardTask: Void = dashboardViewModel.loadFullDashboard(
+                overview: viewModel.overview,
+                systemInfo: viewModel.systemInfo,
+                storageModuleName: viewModel.storageModuleName
+            )
+            _ = await (controlsTask, dashboardTask)
         }
         .task(id: autoRefreshKey) {
             guard viewModel.connectionState.isConnected, viewModel.isAutoRefreshEnabled else { return }
@@ -86,6 +196,9 @@ struct SystemOverviewView: View {
                 try? await Task.sleep(for: .seconds(5))
                 if Task.isCancelled { break }
                 await viewModel.refreshOverview()
+                async let liveTask: Void = dashboardViewModel.refreshLiveTelemetry(overview: viewModel.overview)
+                async let fanTask: Void = adminViewModel.refreshFanStatusIfSupported(systemInfo: viewModel.systemInfo)
+                _ = await (liveTask, fanTask)
             }
         }
         .confirmationDialog(
@@ -102,6 +215,24 @@ struct SystemOverviewView: View {
         } message: {
             Text("切换 USB 2.0 / USB 3.0 协议将短暂重置外接 USB 设备连接（USB 3.0 可能会对部分 2.4GHz Wi-Fi 信道产生轻微干扰）。确定继续吗？")
         }
+    }
+
+    private func navigate(to destination: SidebarDestination) {
+        viewModel.selectedDestination = destination
+    }
+
+    private func refreshAllFull() async {
+        await viewModel.refreshOverview()
+        async let controlsTask: Void = adminViewModel.loadOverviewControls(
+            systemInfo: viewModel.systemInfo,
+            hasUSBPowerPlugin: viewModel.hasUSBPowerPlugin
+        )
+        async let dashboardTask: Void = dashboardViewModel.loadFullDashboard(
+            overview: viewModel.overview,
+            systemInfo: viewModel.systemInfo,
+            storageModuleName: viewModel.storageModuleName
+        )
+        _ = await (controlsTask, dashboardTask)
     }
 
     private var autoRefreshKey: String {
@@ -160,162 +291,54 @@ struct SystemOverviewView: View {
         }
     }
 
-    private func headerBar(overview: SystemOverviewSnapshot) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(overview.modelName)
-                        .font(.title.weight(.bold))
-                    StatusBadgeView(text: "v\(overview.firmwareVersion)", tone: .accent)
-                }
-                if let lastUpdated = viewModel.lastUpdated {
-                    Text("主机 \(overview.hostname) · 更新于 \(lastUpdated.formatted(date: .omitted, time: .standard))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            if viewModel.isRefreshing {
-                ProgressView()
-                    .controlSize(.small)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var quickActionsBar: some View {
-        let visibleSet = Set(SidebarCategory.allCases.flatMap { viewModel.visibleDestinations(for: $0) })
-        let candidates: [SidebarDestination] = [.internetAccess, .wireless, .clients, .vpnDashboard, .firewall, .logView]
-            .filter { visibleSet.contains($0) }
-
-        if !candidates.isEmpty {
-            FlowLayout(spacing: 8, lineSpacing: 8) {
-                ForEach(candidates) { destination in
-                    Button {
-                        viewModel.selectedDestination = destination
-                    } label: {
-                        Label(destination.title, systemImage: destination.systemImage)
+    private func deviceInfoCard(
+        overview: SystemOverviewSnapshot,
+        visibleDestinations: Set<SidebarDestination>
+    ) -> some View {
+        SectionCardView(title: "设备与系统档案", systemImage: "info.circle", compact: true) {
+            HStack(spacing: 6) {
+                if visibleDestinations.contains(.logView) {
+                    OverviewDestinationLinkButton("系统日志") {
+                        navigate(to: .logView)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                }
+                if visibleDestinations.contains(.reset) {
+                    OverviewDestinationLinkButton("重启与重置") {
+                        navigate(to: .reset)
+                    }
                 }
             }
-        }
-    }
-
-    private func deviceInfoCard(overview: SystemOverviewSnapshot) -> some View {
-        SectionCardView(title: "设备信息", systemImage: "info.circle", minHeight: 170) {
-            VStack(spacing: 8) {
-                KeyValueRow(label: "路由器型号", value: overview.modelName)
-                KeyValueRow(label: "主机名", value: overview.hostname)
-                KeyValueRow(label: "固件版本", value: overview.firmwareVersion)
+        } content: {
+            LazyVGrid(columns: deviceInfoColumns, alignment: .leading, spacing: 4) {
+                KeyValueRow(label: "路由器型号", value: overview.modelName, compact: true)
+                KeyValueRow(label: "主机名", value: overview.hostname, compact: true)
+                KeyValueRow(label: "固件版本", value: overview.firmwareVersion, compact: true)
+                if let date = overview.firmwareDate {
+                    KeyValueRow(label: "编译日期", value: date, monospaced: true, compact: true)
+                }
                 if let arch = overview.architecture {
-                    KeyValueRow(label: "硬件架构", value: arch)
+                    KeyValueRow(label: "硬件架构", value: arch, compact: true)
                 }
                 if let openwrt = overview.openwrtVersion {
-                    KeyValueRow(label: "OpenWrt", value: openwrt)
+                    KeyValueRow(label: "OpenWrt", value: openwrt, compact: true)
                 }
                 if let kernel = overview.kernelVersion {
-                    KeyValueRow(label: "内核版本", value: kernel)
+                    KeyValueRow(label: "内核版本", value: kernel, compact: true)
+                }
+                if let lanIP = overview.lanIP, !lanIP.isEmpty {
+                    KeyValueRow(label: "LAN 地址", value: lanIP, monospaced: true, copyable: true, compact: true)
+                }
+                if let guestIP = overview.guestIP, !guestIP.isEmpty {
+                    KeyValueRow(label: "访客网段", value: guestIP, monospaced: true, copyable: true, compact: true)
                 }
                 if let mac = overview.macAddress {
-                    KeyValueRow(label: "MAC 地址", value: mac, monospaced: true)
+                    KeyValueRow(label: "MAC 地址", value: mac, monospaced: true, copyable: true, compact: true)
                 }
                 if let sn = overview.serialNumber {
-                    KeyValueRow(label: "序列号", value: sn, monospaced: true)
-                }
-            }
-        }
-    }
-
-    private func uptimeCard(overview: SystemOverviewSnapshot) -> some View {
-        SectionCardView(title: "运行时间", systemImage: "clock", minHeight: 170) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(overview.formattedUptime)
-                    .font(.title2.weight(.semibold))
-                    .monospacedDigit()
-
-                Text("累计运行 \(overview.uptimeSeconds) 秒")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                if let date = overview.firmwareDate {
-                    Divider()
-                    KeyValueRow(label: "固件编译日期", value: date)
+                    KeyValueRow(label: "序列号", value: sn, monospaced: true, copyable: true, compact: true)
                 }
                 if let ddns = overview.ddnsDomain, !ddns.isEmpty {
-                    KeyValueRow(label: "设备 ID (DDNS)", value: ddns, monospaced: true)
-                }
-            }
-        }
-    }
-
-    private func cpuCard(overview: SystemOverviewSnapshot) -> some View {
-        SectionCardView(title: "CPU 负载", systemImage: "cpu", minHeight: 170) {
-            VStack(alignment: .leading, spacing: 12) {
-                let load1 = overview.loadAverage.first
-                let cores = max(1, overview.cpuCoreCount ?? 1)
-                let normalizedLoad = load1.map { min(1.0, max(0.0, $0 / Double(cores))) } ?? 0
-
-                HStack(alignment: .firstTextBaseline) {
-                    Text(load1.map { String(format: "%.2f", $0) } ?? "--")
-                        .font(.title2.weight(.semibold))
-                        .monospacedDigit()
-                    Text("1 分钟平均负载")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if let coresCount = overview.cpuCoreCount {
-                        StatusBadgeView(text: "\(coresCount) 核", tone: .neutral)
-                    }
-                }
-
-                ProgressView(value: normalizedLoad)
-                    .tint(normalizedLoad > 0.85 ? .red : .accentColor)
-
-                if !overview.loadAverage.isEmpty {
-                    let loadsText = overview.loadAverage.prefix(3).map { String(format: "%.2f", $0) }.joined(separator: " / ")
-                    KeyValueRow(label: "1m / 5m / 15m", value: loadsText, monospaced: true)
-                }
-
-                if let temp = overview.cpuTemperature {
-                    KeyValueRow(label: "CPU 温度", value: String(format: "%.1f °C", temp), monospaced: true)
-                }
-            }
-        }
-    }
-
-    private func memoryCard(overview: SystemOverviewSnapshot) -> some View {
-        SectionCardView(title: "内存占用", systemImage: "memorychip", minHeight: 170) {
-            VStack(alignment: .leading, spacing: 12) {
-                if let used = overview.memoryUsedBytes,
-                   let total = overview.memoryTotalBytes,
-                   let ratio = overview.memoryUsedRatio
-                {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(String(format: "%.1f%%", ratio * 100))
-                            .font(.title2.weight(.semibold))
-                            .monospacedDigit()
-                        Spacer()
-                        Text("\(formatBytes(used)) / \(formatBytes(total))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-
-                    ProgressView(value: ratio)
-                        .tint(ratio > 0.85 ? .orange : .accentColor)
-
-                    if let free = overview.memoryFreeBytes {
-                        KeyValueRow(label: "可用内存", value: formatBytes(free), monospaced: true)
-                    }
-                    if let cache = overview.memoryBuffCacheBytes {
-                        KeyValueRow(label: "缓存 (Buffers/Cache)", value: formatBytes(cache), monospaced: true)
-                    }
-                } else {
-                    Text("当前固件未返回内存统计信息。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    KeyValueRow(label: "DDNS 域名", value: ddns, monospaced: true, copyable: true, compact: true)
                 }
             }
         }
@@ -327,56 +350,25 @@ struct SystemOverviewView: View {
         let warnTemp = adminViewModel.fanConfig?.warnTemperature
         let isBelowWarn = warnTemp.map { clampedTemp <= $0 } ?? false
 
-        return SectionCardView(title: "散热风扇控制", systemImage: "fanblades", minHeight: 170) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("\(adminViewModel.fanStatus?.speed ?? 0) RPM")
-                        .font(.title2.weight(.semibold))
+        return SectionCardView(title: "散热风扇", systemImage: "fanblades", compact: true) {
+            HStack(spacing: 5) {
+                Text("\(adminViewModel.fanStatus?.speed ?? 0) RPM")
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                StatusBadgeView(
+                    text: adminViewModel.fanStatus?.status == true ? "运行中" : "已停转",
+                    tone: adminViewModel.fanStatus?.status == true ? .positive : .neutral
+                )
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text("启动阈值")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text("\(clampedTemp) °C")
+                        .font(.caption.weight(.medium))
                         .monospacedDigit()
-                    Spacer()
-                    StatusBadgeView(
-                        text: adminViewModel.fanStatus?.status == true ? "运行中" : "已停转",
-                        tone: adminViewModel.fanStatus?.status == true ? .positive : .neutral
-                    )
-                }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("启动温度阈值")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(clampedTemp) °C")
-                            .font(.callout.weight(.medium))
-                            .monospacedDigit()
-                    }
-
-                    Slider(
-                        value: Binding(
-                            get: { Double(min(90, max(minTemp, adminViewModel.fanTemperatureDraft))) },
-                            set: { adminViewModel.fanTemperatureDraft = min(90, max(minTemp, Int($0.rounded()))) }
-                        ),
-                        in: Double(minTemp)...90.0,
-                        step: 1
-                    )
-                    HStack {
-                        Text("\(minTemp) °C")
-                        Spacer()
-                        Text("90 °C")
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                }
-
-                if isBelowWarn, let warnTemp {
-                    StatusBadgeView(
-                        text: "阈值 ≤ \(warnTemp) °C，风扇可能持续高速运转",
-                        tone: .warning,
-                        systemImage: "exclamationmark.triangle"
-                    )
-                }
-
-                HStack {
                     Spacer()
                     SaveActionButton(
                         title: "应用",
@@ -388,32 +380,52 @@ struct SystemOverviewView: View {
                             minimumTemperature: minTemp
                         )
                     }
+                    .controlSize(.small)
+                }
+
+                Slider(
+                    value: Binding(
+                        get: { Double(min(90, max(minTemp, adminViewModel.fanTemperatureDraft))) },
+                        set: { adminViewModel.fanTemperatureDraft = min(90, max(minTemp, Int($0.rounded()))) }
+                    ),
+                    in: Double(minTemp)...90.0,
+                    step: 1
+                )
+
+                if isBelowWarn, let warnTemp {
+                    InlineBannerView(
+                        tone: .warning,
+                        title: "",
+                        message: "阈值 ≤ \(warnTemp) °C，风扇可能持续高速运转"
+                    )
                 }
             }
         }
     }
 
     private var ledControlCard: some View {
-        SectionCardView(title: "LED 指示灯", systemImage: "lightbulb", minHeight: 170) {
-            VStack(alignment: .leading, spacing: 12) {
-                Toggle(
-                    "开启设备 LED 指示灯",
-                    isOn: Binding(
-                        get: { adminViewModel.ledEnableDraft },
-                        set: { newValue in
-                            Task {
-                                await adminViewModel.setLEDEnabled(newValue)
-                            }
+        SectionCardView(title: "LED 指示灯", systemImage: "lightbulb", compact: true) {
+            Toggle(
+                "开启设备 LED 指示灯",
+                isOn: Binding(
+                    get: { adminViewModel.ledEnableDraft },
+                    set: { newValue in
+                        Task {
+                            await adminViewModel.setLEDEnabled(newValue)
                         }
-                    )
+                    }
                 )
-                .toggleStyle(.switch)
-                .disabled(adminViewModel.isSavingLED)
-
+            )
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .disabled(adminViewModel.isSavingLED)
+        } content: {
+            VStack(alignment: .leading, spacing: 6) {
                 if let timer = adminViewModel.ledTimerConfig {
                     HStack {
-                        Text("定时开关状态")
-                            .font(.callout)
+                        Text("定时开关")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
                         StatusBadgeView(
@@ -426,8 +438,8 @@ struct SystemOverviewView: View {
                     }
                 }
 
-                Text("关闭后路由器正面指示灯将熄灭（可在“系统 → 定时任务”中配置自动开关时段）。")
-                    .font(.caption)
+                Text("关闭后正面指示灯将熄灭，可在“定时任务”中设置自动开关时段。")
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
@@ -441,39 +453,37 @@ struct SystemOverviewView: View {
             ]
             : adminViewModel.usbOptions
 
-        return SectionCardView(title: "USB 接口模式", systemImage: "cable.connector", minHeight: 170) {
-            VStack(alignment: .leading, spacing: 12) {
-                if let current = adminViewModel.usbConfig?.protocolType, !current.isEmpty {
-                    KeyValueRow(label: "当前生效模式", value: current.uppercased(), monospaced: true)
-                }
-
-                Picker("工作协议", selection: $adminViewModel.usbProtocolDraft) {
-                    ForEach(options) { option in
-                        Text(option.label).tag(option.value)
+        return SectionCardView(title: "USB 接口模式", systemImage: "cable.connector", compact: true) {
+            if let current = adminViewModel.usbConfig?.protocolType, !current.isEmpty {
+                StatusBadgeView(text: current.uppercased(), tone: .neutral)
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Picker("工作协议", selection: $adminViewModel.usbProtocolDraft) {
+                        ForEach(options) { option in
+                            Text(option.label).tag(option.value)
+                        }
                     }
-                }
-                .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .controlSize(.small)
 
-                Text("USB 3.0 传输速率更高；若遇到 2.4GHz Wi-Fi 无线干扰，可切换至 USB 2.0。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                HStack {
-                    Spacer()
                     SaveActionButton(
-                        title: "切换模式",
+                        title: "切换",
                         isSaving: adminViewModel.isSavingUSB,
                         isDisabled: adminViewModel.usbProtocolDraft.isEmpty
                             || adminViewModel.usbProtocolDraft == adminViewModel.usbConfig?.protocolType
                     ) {
                         showUSBSwitchConfirmation = true
                     }
+                    .controlSize(.small)
                 }
+
+                Text("USB 3.0 速率更高；若干扰 2.4GHz Wi-Fi，可切回 USB 2.0。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
         }
-    }
-
-    private func formatBytes(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .memory)
     }
 }

@@ -308,6 +308,13 @@ final class SystemAdminViewModel {
         hasLoadedOverviewControls = true
     }
 
+    func refreshFanStatusIfSupported(systemInfo: SystemInfoResponse?) async {
+        guard systemInfo?.supportsFan == true else { return }
+        if let updated: FanStatusResponse = try? await rpcClient.call(module: "fan", method: "get_status") {
+            fanStatus = updated
+        }
+    }
+
     @discardableResult
     func saveFanConfig(temperature: Int, minimumTemperature: Int = 70) async -> Bool {
         guard !isSavingFan else { return false }

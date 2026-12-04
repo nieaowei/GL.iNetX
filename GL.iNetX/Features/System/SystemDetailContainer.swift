@@ -4,6 +4,7 @@ struct SystemDetailContainer: View {
     let destination: SidebarDestination
     @Bindable var appViewModel: RouterAppViewModel
     @State private var adminViewModel: SystemAdminViewModel
+    @State private var dashboardViewModel: SystemOverviewDashboardViewModel
 
     init(destination: SidebarDestination, appViewModel: RouterAppViewModel) {
         self.destination = destination
@@ -14,12 +15,21 @@ struct SystemDetailContainer: View {
                 toastManager: appViewModel.toastManager
             )
         )
+        self._dashboardViewModel = State(
+            initialValue: SystemOverviewDashboardViewModel(
+                rpcClient: appViewModel.rpcClient
+            )
+        )
     }
 
     var body: some View {
         switch destination {
         case .overview:
-            SystemOverviewView(viewModel: appViewModel, adminViewModel: adminViewModel)
+            SystemOverviewView(
+                viewModel: appViewModel,
+                adminViewModel: adminViewModel,
+                dashboardViewModel: dashboardViewModel
+            )
         case .upgrade:
             FirmwareUpgradeView(appViewModel: appViewModel, viewModel: adminViewModel)
         case .adminPassword:
@@ -41,7 +51,11 @@ struct SystemDetailContainer: View {
         case .advancedLuCI:
             LuCIContainerView(appViewModel: appViewModel, title: "高级设置 (LuCI)", subpath: nil)
         default:
-            SystemOverviewView(viewModel: appViewModel, adminViewModel: adminViewModel)
+            SystemOverviewView(
+                viewModel: appViewModel,
+                adminViewModel: adminViewModel,
+                dashboardViewModel: dashboardViewModel
+            )
         }
     }
 }

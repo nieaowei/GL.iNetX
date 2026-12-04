@@ -147,6 +147,10 @@
 		F1B50364216316BE77ECB25D /* MT3600BEFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB03A0B3018137D84D76A154 /* MT3600BEFixtures.swift */; };
 		F594F2A1BB4AD79C1169AA04 /* SectionCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA18A9D6ACEA9C67C0B37F89 /* SectionCardView.swift */; };
 		F82CD4C819FBC5092AAE1E6F /* SystemAdminViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90771B8A6A5CB701D807B255 /* SystemAdminViewModel.swift */; };
+		D01A00010001000100010001 /* SystemOverviewDashboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A00010001000100010001 /* SystemOverviewDashboardViewModel.swift */; };
+		D01A00020001000100010001 /* OverviewTelemetryCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A00020001000100010001 /* OverviewTelemetryCards.swift */; };
+		D01A00030001000100010001 /* OverviewNetworkCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A00030001000100010001 /* OverviewNetworkCards.swift */; };
+		D01A00040001000100010001 /* SystemOverviewDashboardViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A00040001000100010001 /* SystemOverviewDashboardViewModelTests.swift */; };
 		FA4E7AA0E3168CF6C5C73248 /* ApplicationsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 898E2EF1BDED81DD81FF7DFC /* ApplicationsViewModel.swift */; };
 		FB4B7237513AA6C8CC0ADBC6 /* SystemDetailContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AF87E8011CFF7482D42413D /* SystemDetailContainer.swift */; };
 		FC1E9CD3FE68B58F84D77453 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8EA84EDEC1525B41B1D749C /* ContentView.swift */; };
@@ -168,6 +172,10 @@
 		003824894288115B140D3124 /* MockRouterHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockRouterHarness.swift; sourceTree = "<group>"; };
 		0126B8DDECE5DB3D4B45CC41 /* AdminPasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminPasswordView.swift; sourceTree = "<group>"; };
 		01B95C3FA969D0891AE73C88 /* SystemModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemModelsTests.swift; sourceTree = "<group>"; };
+		D02A00010001000100010001 /* SystemOverviewDashboardViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemOverviewDashboardViewModel.swift; sourceTree = "<group>"; };
+		D02A00020001000100010001 /* OverviewTelemetryCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewTelemetryCards.swift; sourceTree = "<group>"; };
+		D02A00030001000100010001 /* OverviewNetworkCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewNetworkCards.swift; sourceTree = "<group>"; };
+		D02A00040001000100010001 /* SystemOverviewDashboardViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemOverviewDashboardViewModelTests.swift; sourceTree = "<group>"; };
 		0363225425281D3BCAF2CBD9 /* RouterCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouterCredentials.swift; sourceTree = "<group>"; };
 		099F8E402163F77739888A86 /* T1_NetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T1_NetworkTests.swift; sourceTree = "<group>"; };
 		0A811BD07E6E5A5DB07F5C97 /* VPNClientView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VPNClientView.swift; sourceTree = "<group>"; };
@@ -413,6 +421,7 @@
 		481762F2E60B5974B3E02773 /* System */ = {
 			isa = PBXGroup;
 			children = (
+				D03A00010001000100010001 /* Overview */,
 				0126B8DDECE5DB3D4B45CC41 /* AdminPasswordView.swift */,
 				6B3AD3466EABD0EDF681A5A2 /* FirmwareUpgradeView.swift */,
 				7F7ACED3C4EDFF1D710D6A3D /* ResetAndRebootView.swift */,
@@ -424,6 +433,15 @@
 				7B3F187E8D9B392BC31B0CBE /* TimezoneSettingsView.swift */,
 			);
 			path = System;
+			sourceTree = "<group>";
+		};
+		D03A00010001000100010001 /* Overview */ = {
+			isa = PBXGroup;
+			children = (
+				D02A00020001000100010001 /* OverviewTelemetryCards.swift */,
+				D02A00030001000100010001 /* OverviewNetworkCards.swift */,
+			);
+			path = Overview;
 			sourceTree = "<group>";
 		};
 		4CECB023FD4AA9286E8017A6 /* Features */ = {
@@ -520,6 +538,7 @@
 				DF85F968B996396888D75076 /* NetworkF211ViewModel.swift */,
 				9A84DE1DD58ECB3F1DEFBCB0 /* RouterAppViewModel.swift */,
 				90771B8A6A5CB701D807B255 /* SystemAdminViewModel.swift */,
+				D02A00010001000100010001 /* SystemOverviewDashboardViewModel.swift */,
 				4EBD401B1486EA4B5DFC6179 /* VPNServerViewModel.swift */,
 				AB1A96647BAB4784F9C810F8 /* VPNViewModel.swift */,
 				A07FBCB6DA7A57D15AFC33FE /* WirelessViewModel.swift */,
@@ -595,6 +614,7 @@
 				5F91C8395508510276ABF126 /* RPCClientTests.swift */,
 				9B36C1491ACE88429043DF2C /* SystemAdminTests.swift */,
 				01B95C3FA969D0891AE73C88 /* SystemModelsTests.swift */,
+				D02A00040001000100010001 /* SystemOverviewDashboardViewModelTests.swift */,
 				6DE2756F25F68DF23EABD969 /* ToastManagerTests.swift */,
 				FB258F3C4A0380F9952C7580 /* UnixCryptTests.swift */,
 				2CFCF0DA9F182423B9C9E5BA /* VPNTests.swift */,
@@ -849,6 +869,9 @@
 				8DF9D612B3A347433FD7B65C /* SwitchButtonView.swift in Sources */,
 				197036517F56ECAAB398926D /* SystemAdminModels.swift in Sources */,
 				F82CD4C819FBC5092AAE1E6F /* SystemAdminViewModel.swift in Sources */,
+				D01A00010001000100010001 /* SystemOverviewDashboardViewModel.swift in Sources */,
+				D01A00020001000100010001 /* OverviewTelemetryCards.swift in Sources */,
+				D01A00030001000100010001 /* OverviewNetworkCards.swift in Sources */,
 				FB4B7237513AA6C8CC0ADBC6 /* SystemDetailContainer.swift in Sources */,
 				50BE63B9658B583C86FCDCF2 /* SystemLogView.swift in Sources */,
 				935300B050AB09E778A30343 /* SystemModels.swift in Sources */,
@@ -906,6 +929,7 @@
 				9E1160365C2705F3B9770207 /* RouterAppViewModelTests.swift in Sources */,
 				C1A6DC3CCE2BA9AF38A4C671 /* SystemAdminTests.swift in Sources */,
 				973EBCF77E7ADC57CA635D9A /* SystemModelsTests.swift in Sources */,
+				D01A00040001000100010001 /* SystemOverviewDashboardViewModelTests.swift in Sources */,
 				D481BE6AD7D35AFE92CE669A /* T1_ApplicationsTests.swift in Sources */,
 				749FB4402234474C84542DFE /* T1_AuthAndCoreTests.swift in Sources */,
 				585221B4804C1A56D1AC301D /* T1_InternetTests.swift in Sources */,
