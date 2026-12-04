@@ -22,10 +22,6 @@ struct SystemOverviewView: View {
         GridItem(.adaptive(minimum: 195), spacing: 12, alignment: .topLeading)
     ]
 
-    private let controlColumns = [
-        GridItem(.adaptive(minimum: 220), spacing: 10, alignment: .topLeading)
-    ]
-
     init(
         viewModel: RouterAppViewModel,
         adminViewModel: SystemAdminViewModel? = nil,
@@ -80,7 +76,11 @@ struct SystemOverviewView: View {
                     LazyVGrid(columns: resourceColumns, alignment: .leading, spacing: 10) {
                         OverviewCPUCard(
                             overview: overview,
-                            history: dashboardViewModel.telemetryHistory
+                            history: dashboardViewModel.telemetryHistory,
+                            supportsFan: viewModel.systemInfo?.supportsFan ?? false,
+                            fanStatus: adminViewModel.fanStatus,
+                            canOpenHardwareSettings: visibleDestinations.contains(.switchButton),
+                            onNavigate: navigate
                         )
 
                         OverviewMemoryCard(overview: overview)
@@ -88,7 +88,9 @@ struct SystemOverviewView: View {
                         OverviewStorageCard(
                             overview: overview,
                             disks: dashboardViewModel.nasDisks,
-                            canOpenPlugins: visibleDestinations.contains(.plugins),
+                            supportsUSB: (viewModel.systemInfo?.supportsUSB3 ?? false) && !viewModel.hasUSBPowerPlugin,
+                            usbProtocol: adminViewModel.usbConfig?.protocolType,
+                            canOpenHardwareSettings: visibleDestinations.contains(.switchButton),
                             canOpenNAS: visibleDestinations.contains(.networkStorage),
                             onNavigate: navigate
                         )
@@ -127,26 +129,7 @@ struct SystemOverviewView: View {
                         )
                     }
 
-                    // L5: Hardware Controls & Device Profile
-                    if let systemInfo = viewModel.systemInfo,
-                       systemInfo.supportsFan || systemInfo.supportsLED || (systemInfo.supportsUSB3 && !viewModel.hasUSBPowerPlugin)
-                    {
-                        LazyVGrid(columns: controlColumns, alignment: .leading, spacing: 10) {
-                            if systemInfo.supportsFan {
-                                OverviewFanControlCard(
-                                    adminViewModel: adminViewModel,
-                                    minimumTemperature: systemInfo.softwareFeature?.minimumTemperature
-                                )
-                            }
-                            if systemInfo.supportsLED {
-                                OverviewLEDControlCard(adminViewModel: adminViewModel)
-                            }
-                            if systemInfo.supportsUSB3 && !viewModel.hasUSBPowerPlugin {
-                                OverviewUSBProtocolCard(adminViewModel: adminViewModel)
-                            }
-                        }
-                    }
-
+                    // L5: Device Profile
                     deviceInfoCard(overview: overview, visibleDestinations: visibleDestinations)
                 }
             } else {
@@ -174,7 +157,11 @@ struct SystemOverviewView: View {
                 return
             }
             if dashboardViewModel.hasLoadedDashboard && adminViewModel.hasLoadedOverviewControls {
-                async let liveTask: Void = dashboardViewModel.refreshLiveTelemetry(overview: viewModel.overview)
+                async let liveTask: Void = dashboardViewModel.refreshLiveTelemetry(
+                    overview: viewModel.overview,
+                    systemInfo: viewModel.systemInfo,
+                    storageModuleName: viewModel.storageModuleName
+                )
                 async let fanTask: Void = adminViewModel.refreshFanStatusIfSupported(systemInfo: viewModel.systemInfo)
                 _ = await (liveTask, fanTask)
             } else {
@@ -197,7 +184,11 @@ struct SystemOverviewView: View {
                 if Task.isCancelled { break }
                 guard Self.isAppWindowVisible else { continue }
                 await viewModel.refreshOverview(includeStaticMetadata: false)
-                async let liveTask: Void = dashboardViewModel.refreshLiveTelemetry(overview: viewModel.overview)
+                async let liveTask: Void = dashboardViewModel.refreshLiveTelemetry(
+                    overview: viewModel.overview,
+                    systemInfo: viewModel.systemInfo,
+                    storageModuleName: viewModel.storageModuleName
+                )
                 async let fanTask: Void = adminViewModel.refreshFanStatusIfSupported(systemInfo: viewModel.systemInfo)
                 _ = await (liveTask, fanTask)
             }
@@ -294,6 +285,11 @@ struct SystemOverviewView: View {
     ) -> some View {
         SectionCardView(title: "设备与系统档案", systemImage: "info.circle", compact: true) {
             HStack(spacing: 6) {
+                if visibleDestinations.contains(.switchButton) {
+                    OverviewDestinationLinkButton("硬件与外设") {
+                        navigate(to: .switchButton)
+                    }
+                }
                 if visibleDestinations.contains(.logView) {
                     OverviewDestinationLinkButton("系统日志") {
                         navigate(to: .logView)
@@ -338,181 +334,6 @@ struct SystemOverviewView: View {
                     KeyValueRow(label: "DDNS 域名", value: ddns, monospaced: true, copyable: true, compact: true)
                 }
             }
-        }
-    }
-}
-
-// MARK: - Isolated Overview Hardware Control Cards
-
-private struct OverviewFanControlCard: View {
-    @Bindable var adminViewModel: SystemAdminViewModel
-    let minimumTemperature: Int?
-
-    var body: some View {
-        let minTemp = min(90, max(30, minimumTemperature ?? 70))
-        let clampedTemp = min(90, max(minTemp, adminViewModel.fanTemperatureDraft))
-        let warnTemp = adminViewModel.fanConfig?.warnTemperature
-        let isBelowWarn = warnTemp.map { clampedTemp <= $0 } ?? false
-
-        SectionCardView(title: "散热风扇", systemImage: "fanblades", compact: true) {
-            HStack(spacing: 5) {
-                Text("\(adminViewModel.fanStatus?.speed ?? 0) RPM")
-                    .font(.caption.weight(.semibold))
-                    .monospacedDigit()
-                StatusBadgeView(
-                    text: adminViewModel.fanStatus?.status == true ? "运行中" : "已停转",
-                    tone: adminViewModel.fanStatus?.status == true ? .positive : .neutral
-                )
-            }
-        } content: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text("启动阈值")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text("\(clampedTemp) °C")
-                        .font(.caption.weight(.medium))
-                        .monospacedDigit()
-                    Spacer()
-                    SaveActionButton(
-                        title: "应用",
-                        isSaving: adminViewModel.isSavingFan,
-                        isDisabled: adminViewModel.isLoadingOverviewControls
-                    ) {
-                        await adminViewModel.saveFanConfig(
-                            temperature: adminViewModel.fanTemperatureDraft,
-                            minimumTemperature: minTemp
-                        )
-                    }
-                    .controlSize(.small)
-                }
-
-                Slider(
-                    value: Binding(
-                        get: { Double(min(90, max(minTemp, adminViewModel.fanTemperatureDraft))) },
-                        set: { adminViewModel.fanTemperatureDraft = min(90, max(minTemp, Int($0.rounded()))) }
-                    ),
-                    in: Double(minTemp)...90.0,
-                    step: 1
-                )
-
-                if isBelowWarn, let warnTemp {
-                    InlineBannerView(
-                        tone: .warning,
-                        title: "",
-                        message: "阈值 ≤ \(warnTemp) °C，风扇可能持续高速运转"
-                    )
-                }
-            }
-        }
-    }
-}
-
-private struct OverviewLEDControlCard: View {
-    let adminViewModel: SystemAdminViewModel
-
-    var body: some View {
-        SectionCardView(title: "LED 指示灯", systemImage: "lightbulb", compact: true) {
-            Toggle(
-                "开启设备 LED 指示灯",
-                isOn: Binding(
-                    get: { adminViewModel.ledEnableDraft },
-                    set: { newValue in
-                        Task {
-                            await adminViewModel.setLEDEnabled(newValue)
-                        }
-                    }
-                )
-            )
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .disabled(adminViewModel.isSavingLED)
-        } content: {
-            VStack(alignment: .leading, spacing: 6) {
-                if let timer = adminViewModel.ledTimerConfig {
-                    HStack {
-                        Text("定时开关")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        StatusBadgeView(
-                            text: timer.enable
-                                ? "已启用 (\(timer.turnonHour):\(timer.turnonMin)–\(timer.turnoffHour):\(timer.turnoffMin))"
-                                : "未启用",
-                            tone: timer.enable ? .accent : .neutral,
-                            systemImage: timer.enable ? "clock" : nil
-                        )
-                    }
-                }
-
-                Text("关闭后正面指示灯将熄灭，可在“定时任务”中设置自动开关时段。")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-}
-
-private struct OverviewUSBProtocolCard: View {
-    @Bindable var adminViewModel: SystemAdminViewModel
-    @State private var showUSBSwitchConfirmation = false
-
-    private static let defaultOptions: [USBInfoOption] = [
-        USBInfoOption(value: "usb2.0", label: "USB 2.0"),
-        USBInfoOption(value: "usb3.0", label: "USB 3.0")
-    ]
-
-    var body: some View {
-        let options: [USBInfoOption] = adminViewModel.usbOptions.isEmpty
-            ? Self.defaultOptions
-            : adminViewModel.usbOptions
-
-        SectionCardView(title: "USB 接口模式", systemImage: "cable.connector", compact: true) {
-            if let current = adminViewModel.usbConfig?.protocolType, !current.isEmpty {
-                StatusBadgeView(text: current.uppercased(), tone: .neutral)
-            }
-        } content: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Picker("工作协议", selection: $adminViewModel.usbProtocolDraft) {
-                        ForEach(options) { option in
-                            Text(option.label).tag(option.value)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .controlSize(.small)
-
-                    SaveActionButton(
-                        title: "切换",
-                        isSaving: adminViewModel.isSavingUSB,
-                        isDisabled: adminViewModel.usbProtocolDraft.isEmpty
-                            || adminViewModel.usbProtocolDraft == adminViewModel.usbConfig?.protocolType
-                    ) {
-                        showUSBSwitchConfirmation = true
-                    }
-                    .controlSize(.small)
-                }
-
-                Text("USB 3.0 速率更高；若干扰 2.4GHz Wi-Fi，可切回 USB 2.0。")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .confirmationDialog(
-            "确认切换 USB 接口模式",
-            isPresented: $showUSBSwitchConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("确认切换", role: .destructive) {
-                Task {
-                    await adminViewModel.saveUSBProtocol(adminViewModel.usbProtocolDraft)
-                }
-            }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("切换 USB 2.0 / USB 3.0 协议将短暂重置外接 USB 设备连接（USB 3.0 可能会对部分 2.4GHz Wi-Fi 信道产生轻微干扰）。确定继续吗？")
         }
     }
 }

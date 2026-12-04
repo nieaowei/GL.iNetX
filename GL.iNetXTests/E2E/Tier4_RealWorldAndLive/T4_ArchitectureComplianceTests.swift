@@ -45,7 +45,7 @@ final class T4_ArchitectureComplianceTests: XCTestCase {
             SidebarCategory.allCases,
             [.internet, .wireless, .clients, .vpn, .applications, .network, .system]
         )
-        XCTAssertEqual(SidebarDestination.staticDestinations.count, 47)
+        XCTAssertEqual(SidebarDestination.staticDestinations.count, 48)
         for category in SidebarCategory.allCases {
             XCTAssertFalse(
                 SidebarDestination.staticDestinations(for: category).isEmpty,
@@ -97,7 +97,7 @@ final class T4_ArchitectureComplianceTests: XCTestCase {
         {
           "model": "mt3600be",
           "country_code": "CN",
-          "hardware_feature": {"novlan": true, "switch_button": ""},
+          "hardware_feature": {"novlan": true, "fan": false, "noled": true, "switch_button": ""},
           "software_feature": {"vpn": false, "adguard": false, "tor": false, "nas": false, "ksmbd": true, "ipv6": false, "nomwan": true}
         }
         """)

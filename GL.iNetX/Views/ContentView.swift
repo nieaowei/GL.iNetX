@@ -50,14 +50,13 @@ struct ContentView: View {
                 .toolbar {
                     if shouldShowHubTabBar {
                         ToolbarItem(placement: .principal) {
-                            Picker("页面切换", selection: destinationTabBinding(for: activeHubTabs)) {
-                                ForEach(activeHubTabs) { tab in
-                                    Text(tab.shortTabTitle).tag(tab)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
-                            .fixedSize()
+                            ToolbarSegmentedPicker(
+                                "页面切换",
+                                selection: destinationTabBinding(for: activeHubTabs),
+                                data: activeHubTabs,
+                                title: \.shortTabTitle
+                            )
+                            .id(activeHubTabs.map(\.id))
                         }
                     }
                 }

@@ -47,7 +47,7 @@ struct RepeaterSectionView: View {
             systemImage: "wifi",
             subtitle: "连接上级 Wi-Fi 无线网络作为互联网出口",
             headerAccessory: {
-                FlowLayout(spacing: 6, lineSpacing: 6) {
+                FlowLayout(alignment: .trailing, spacing: 6, lineSpacing: 6) {
                     StatusBadgeView(text: statusBadge.text, tone: statusBadge.tone)
 
                     if viewModel.repeaterStatus?.dfs == true {

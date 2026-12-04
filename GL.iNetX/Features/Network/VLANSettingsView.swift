@@ -43,6 +43,16 @@ struct VLANSettingsView: View {
             }
         ) {
             PageScrollContainer(maxWidth: .wide) {
+                HStack {
+                    ToolbarSegmentedPicker(
+                        "视图切换",
+                        selection: $selectedTab,
+                        data: VLANSectionTab.allCases,
+                        title: \.rawValue
+                    )
+                    Spacer()
+                }
+
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
                     featureName: "局域网 / VLAN 与 DHCP"
@@ -58,17 +68,6 @@ struct VLANSettingsView: View {
         }
         .navigationTitle("局域网 / VLAN")
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("视图切换", selection: $selectedTab) {
-                    ForEach(VLANSectionTab.allCases) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
-
             ToolbarItemGroup(placement: .primaryAction) {
                 if selectedTab == .subnets && supportsVLAN {
                     Button {

@@ -461,7 +461,11 @@ final class RouterAppViewModel {
                 return sw?.nas != false
             case .switchButton:
                 guard let hw else { return true }
-                return !(hw.switchButton ?? "").isEmpty
+                let hasPhysicalSwitch = !(hw.switchButton ?? "").isEmpty
+                let hasFan = hw.fan == true
+                let hasLED = hw.noled != true
+                let hasUSB3 = !(hw.usb3 ?? "").isEmpty
+                return hasPhysicalSwitch || hasFan || hasLED || hasUSB3
             case .vlan:
                 return hw?.novlan != true
             case .vpnDashboard, .vpnClient, .wireGuardServer, .openVPNServer:

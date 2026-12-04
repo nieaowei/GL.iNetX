@@ -2021,7 +2021,7 @@ enum SecurityScanCatalog {
             fixButtonTitle: "关闭开放端口",
             category: .accessControl,
             confirmable: false,
-            jumpDestination: .managementControl
+            jumpDestination: .openPorts
         ),
         SecurityScanItemMetadata(
             id: "upnp",

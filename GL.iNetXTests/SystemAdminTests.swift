@@ -923,6 +923,7 @@ final class SystemAdminTests: XCTestCase {
             let meta = try XCTUnwrap(SecurityScanCatalog.metadata(for: id), "Missing catalog metadata for \(id)")
             XCTAssertNotNil(meta.jumpDestination)
         }
+        XCTAssertEqual(SecurityScanCatalog.metadata(for: "wan_open_ports")?.jumpDestination, .openPorts)
     }
 
     func testF45SecurityScanWebSocketStreamScanAndFixItem() async throws {
@@ -1237,7 +1238,7 @@ final class SystemAdminTests: XCTestCase {
 
     func testF45AllStaticDestinationsAndWebSocketURLBuilder() {
         XCTAssertEqual(SidebarCategory.allCases.count, 7)
-        XCTAssertEqual(SidebarDestination.staticDestinations.count, 47)
+        XCTAssertEqual(SidebarDestination.staticDestinations.count, 48)
 
         for category in SidebarCategory.allCases {
             let items = SidebarDestination.staticDestinations(for: category)

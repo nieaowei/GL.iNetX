@@ -107,7 +107,7 @@ final class T3_PairwiseCrossFeatureTests: XCTestCase {
         {
           "model": "mt3600be",
           "country_code": "CN",
-          "hardware_feature": {"novlan": true, "switch_button": ""},
+          "hardware_feature": {"novlan": true, "fan": false, "noled": true, "switch_button": ""},
           "software_feature": {"vpn": false, "adguard": false, "tor": false, "nas": false, "ksmbd": true, "ipv6": false, "nomwan": true}
         }
         """

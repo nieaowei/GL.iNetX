@@ -67,7 +67,7 @@ struct WirelessBandSectionView: View {
             systemImage: "wifi",
             subtitle: "射频设备：\(band.device)",
             headerAccessory: {
-                FlowLayout(spacing: 6, lineSpacing: 6) {
+                FlowLayout(alignment: .trailing, spacing: 6, lineSpacing: 6) {
                     if let statusItem {
                         StatusBadgeView(text: statusItem.stateTitle, tone: statusTone)
                         if let activeChannel = statusItem.channel {

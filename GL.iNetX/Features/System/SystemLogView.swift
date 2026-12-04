@@ -87,14 +87,13 @@ struct SystemLogView: View {
         .toolbar {
             if visibleTabs.count > 1 {
                 ToolbarItem(placement: .principal) {
-                    Picker("日志类别", selection: $viewModel.selectedLogTab) {
-                        ForEach(visibleTabs) { tab in
-                            Text(tab.shortTitle).tag(tab)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .fixedSize()
+                    ToolbarSegmentedPicker(
+                        "日志类别",
+                        selection: $viewModel.selectedLogTab,
+                        data: visibleTabs,
+                        title: \.shortTitle
+                    )
+                    .id(visibleTabs.map(\.id))
                 }
             }
 

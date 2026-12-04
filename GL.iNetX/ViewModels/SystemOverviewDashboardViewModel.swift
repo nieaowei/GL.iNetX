@@ -95,6 +95,8 @@ final class SystemOverviewDashboardViewModel {
 
     @ObservationIgnored private var portConfigs: [NetworkEthernetPortConfigItem] = []
     @ObservationIgnored private var loadGeneration: Int = 0
+    @ObservationIgnored private var lastShouldFetchStorage: Bool = false
+    @ObservationIgnored private var lastStorageModuleName: String = "nas-web"
     @ObservationIgnored private var cachedClientMetrics = ClientMetricsSnapshot.empty
 
     private struct ClientMetricsSnapshot {
@@ -265,6 +267,8 @@ final class SystemOverviewDashboardViewModel {
 
         let shouldFetchMLO = systemInfo?.supportsMLO == true
         let shouldFetchStorage = (systemInfo?.supportsNAS ?? true) || (systemInfo?.supportsUSB ?? false)
+        lastShouldFetchStorage = shouldFetchStorage
+        lastStorageModuleName = storageModuleName
         let activeInterfaces = Set((overview?.networkInterfaces ?? []).filter(\.up).compactMap { $0.interface?.lowercased() })
 
         async let cableTask: CableStatusResponse? = try? rpcClient.call(module: "cable", method: "get_status")
@@ -384,17 +388,31 @@ final class SystemOverviewDashboardViewModel {
         }
     }
 
-    func refreshLiveTelemetry(overview: SystemOverviewSnapshot?) async {
+    func refreshLiveTelemetry(
+        overview: SystemOverviewSnapshot?,
+        systemInfo: SystemInfoResponse? = nil,
+        storageModuleName: String? = nil
+    ) async {
         guard !isLoadingDashboard else { return }
         let generation = loadGeneration
+        let shouldFetchStorage = systemInfo.map { $0.supportsNAS || $0.supportsUSB } ?? lastShouldFetchStorage
+        let resolvedStorageModule = storageModuleName ?? lastStorageModuleName
 
         async let clientsTask: ClientsListResponse? = try? rpcClient.call(module: "clients", method: "get_list")
         async let portsStatusTask: NetworkEthernetPortsStatusResponse? = try? rpcClient.call(module: "cable", method: "get_ports_status")
         async let portsConfigTask: NetworkEthernetPortsConfigResponse? = portConfigs.isEmpty
             ? (try? rpcClient.call(module: "cable", method: "get_ports_config"))
             : nil
+        async let disksTask: NASDiskListResponse? = shouldFetchStorage
+            ? (try? rpcClient.call(module: resolvedStorageModule, method: "get_disk_list"))
+            : nil
 
-        let (clientsResp, portsStResp, portsCfgResp) = await (clientsTask, portsStatusTask, portsConfigTask)
+        let (clientsResp, portsStResp, portsCfgResp, disksResp) = await (
+            clientsTask,
+            portsStatusTask,
+            portsConfigTask,
+            disksTask
+        )
         guard generation == loadGeneration, !Task.isCancelled else { return }
 
         if let clientsResp, clients != clientsResp.clients {
@@ -408,6 +426,9 @@ final class SystemOverviewDashboardViewModel {
             if ethernetPorts != merged {
                 ethernetPorts = merged
             }
+        }
+        if let disksResp, nasDisks != disksResp.disk {
+            nasDisks = disksResp.disk
         }
 
         recordTelemetrySample(overview: overview)
@@ -426,6 +447,8 @@ final class SystemOverviewDashboardViewModel {
         wifiStatus = nil
         wifiMLOConfig = nil
         nasDisks = []
+        lastShouldFetchStorage = false
+        lastStorageModuleName = "nas-web"
         telemetryHistory = []
         hasLoadedDashboard = false
         isLoadingDashboard = false

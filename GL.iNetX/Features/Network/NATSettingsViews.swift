@@ -235,7 +235,7 @@ struct NATAdvancedView: View {
             PageScrollContainer(maxWidth: .standard) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "NAT 高级设置",
+                    featureName: "NAT 穿透",
                     checkTapS2s: false
                 )
 
@@ -297,7 +297,7 @@ struct NATAdvancedView: View {
                     }
             }
         }
-        .navigationTitle("NAT 设置")
+        .navigationTitle("NAT 穿透")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingNetAdvanced {

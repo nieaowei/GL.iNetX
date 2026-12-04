@@ -469,6 +469,10 @@ private struct OverviewThroughputChartView: View, Equatable {
 struct OverviewCPUCard: View {
     let overview: SystemOverviewSnapshot
     let history: [OverviewTelemetrySample]
+    let supportsFan: Bool
+    let fanStatus: FanStatusResponse?
+    let canOpenHardwareSettings: Bool
+    let onNavigate: (SidebarDestination) -> Void
 
     var body: some View {
         let load1 = overview.loadAverage.first
@@ -476,8 +480,30 @@ struct OverviewCPUCard: View {
         let normalizedLoad = load1.map { min(1.0, max(0.0, $0 / Double(cores))) } ?? 0
 
         SectionCardView(title: "CPU 负载与温度", systemImage: "cpu", compact: true) {
-            if let coresCount = overview.cpuCoreCount {
-                StatusBadgeView(text: "\(coresCount) 核", tone: .neutral)
+            HStack(spacing: 6) {
+                if supportsFan {
+                    let fanRunning = fanStatus?.status == true
+                    let badge = StatusBadgeView(
+                        text: "\(fanStatus?.speed ?? 0) RPM",
+                        tone: fanRunning ? .positive : .neutral,
+                        systemImage: "fanblades"
+                    )
+                    .monospacedDigit()
+                    if canOpenHardwareSettings {
+                        Button {
+                            onNavigate(.switchButton)
+                        } label: {
+                            badge
+                        }
+                        .buttonStyle(.plain)
+                        .help(fanRunning ? "散热风扇运行中（点击前往硬件与外设）" : "散热风扇已停转（点击前往硬件与外设）")
+                    } else {
+                        badge
+                    }
+                }
+                if let coresCount = overview.cpuCoreCount {
+                    StatusBadgeView(text: "\(coresCount) 核", tone: .neutral)
+                }
             }
         } content: {
             VStack(alignment: .leading, spacing: 6) {
@@ -633,15 +659,46 @@ struct OverviewMemoryCard: View {
 struct OverviewStorageCard: View {
     let overview: SystemOverviewSnapshot
     let disks: [NASDiskItem]
-    let canOpenPlugins: Bool
+    let supportsUSB: Bool
+    let usbProtocol: String?
+    let canOpenHardwareSettings: Bool
     let canOpenNAS: Bool
     let onNavigate: (SidebarDestination) -> Void
 
+    private var isUSB3Protocol: Bool {
+        usbProtocol?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("usb3") == true
+    }
+
+    private var formattedUSBProtocol: String? {
+        guard let raw = usbProtocol?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty
+        else { return nil }
+        switch raw.lowercased() {
+        case "usb3.0": return "USB 3.0"
+        case "usb2.0": return "USB 2.0"
+        default: return raw.uppercased()
+        }
+    }
+
     var body: some View {
         SectionCardView(title: "闪存与外置存储", systemImage: "internaldrive", compact: true) {
-            if canOpenPlugins {
-                OverviewDestinationLinkButton("软件包") {
-                    onNavigate(.plugins)
+            if supportsUSB, let usbLabel = formattedUSBProtocol {
+                let badge = StatusBadgeView(
+                    text: usbLabel,
+                    tone: isUSB3Protocol ? .blue : .neutral,
+                    systemImage: "cable.connector"
+                )
+                .monospacedDigit()
+                if canOpenHardwareSettings {
+                    Button {
+                        onNavigate(.switchButton)
+                    } label: {
+                        badge
+                    }
+                    .buttonStyle(.plain)
+                    .help("USB 接口协议模式（点击前往硬件与外设）")
+                } else {
+                    badge
                 }
             }
         } content: {
@@ -719,7 +776,7 @@ struct OverviewStorageCard: View {
                                         .font(.caption2.weight(.medium))
                                         .lineLimit(1)
                                     Spacer()
-                                    Text("\(OverviewFormatters.formatDiskMegabytes(part.freeSizeMB)) / \(OverviewFormatters.formatDiskMegabytes(total))")
+                                    Text("已用 \(OverviewFormatters.formatDiskMegabytes(used)) / \(OverviewFormatters.formatDiskMegabytes(total))")
                                         .font(.caption2.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                 }

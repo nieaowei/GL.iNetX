@@ -14,6 +14,8 @@ struct NetworkDetailContainer: View {
             EthernetPortsView(appViewModel: appViewModel, viewModel: appViewModel.networkF210ViewModel)
         case .firewall:
             FirewallView(appViewModel: appViewModel, viewModel: appViewModel.networkF210ViewModel)
+        case .openPorts:
+            OpenPortsView(appViewModel: appViewModel, viewModel: appViewModel.networkF210ViewModel)
         case .acl:
             ACLView(appViewModel: appViewModel, viewModel: appViewModel.networkF210ViewModel)
         case .managementControl:

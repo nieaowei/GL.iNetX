@@ -124,14 +124,14 @@ private struct MomoPluginView: View {
         .toolbar {
             if viewModel.hasLoadedMomo {
                 ToolbarItem(placement: .principal) {
-                    Picker("模块切换", selection: tabSelectionBinding) {
-                        ForEach(availableTabs, id: \.id) { tab in
-                            Text(tab.shortTitle).tag(tab.id)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    ToolbarSegmentedPicker(
+                        "模块切换",
+                        selection: tabSelectionBinding,
+                        data: availableTabs,
+                        value: \.id,
+                        title: \.shortTitle
+                    )
+                    .id(availableTabs.map(\.id))
                 }
             }
 
@@ -1372,14 +1372,14 @@ private struct AvahiDaemonPluginView: View {
         .toolbar {
             if viewModel.hasLoadedAvahi {
                 ToolbarItem(placement: .principal) {
-                    Picker("模块切换", selection: tabSelectionBinding) {
-                        ForEach(tabs, id: \.id) { tab in
-                            Text(tab.shortTitle).tag(tab.id)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    ToolbarSegmentedPicker(
+                        "模块切换",
+                        selection: tabSelectionBinding,
+                        data: tabs,
+                        value: \.id,
+                        title: \.shortTitle
+                    )
+                    .id(tabs.map(\.id))
                 }
             }
 
@@ -1755,14 +1755,15 @@ private struct UDPDiscoveryRelayPluginView: View {
         .toolbar {
             if viewModel.hasLoadedUDPRelay {
                 ToolbarItem(placement: .principal) {
-                    Picker("模块切换", selection: tabSelectionBinding) {
-                        Text("概览").tag("dashboard")
-                        Text("规则 (\(draftSettings.rules.count))").tag("rules")
-                        Text("日志").tag("logs")
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    ToolbarSegmentedPicker(
+                        "模块切换",
+                        selection: tabSelectionBinding,
+                        items: [
+                            .init(value: "dashboard", title: "概览"),
+                            .init(value: "rules", title: "规则 (\(draftSettings.rules.count))"),
+                            .init(value: "logs", title: "日志")
+                        ]
+                    )
                 }
             }
 

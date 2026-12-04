@@ -62,6 +62,13 @@ final class NetworkF210ViewModel {
     var managementErrorMessage: String?
     var isSavingLocalAccess: Bool = false
     var isSavingWANAccess: Bool = false
+
+    // MARK: - Open Ports State
+
+    var isLoadingOpenPorts: Bool = false
+    var isRefreshingOpenPorts: Bool = false
+    var hasLoadedOpenPorts: Bool = false
+    var openPortsErrorMessage: String?
     var isSavingOpenPort: Bool = false
 
     // MARK: - Per-Domain Generation Guards
@@ -70,6 +77,7 @@ final class NetworkF210ViewModel {
     private var firewallLoadGeneration: Int = 0
     private var aclLoadGeneration: Int = 0
     private var managementLoadGeneration: Int = 0
+    private var openPortsLoadGeneration: Int = 0
 
     init(rpcClient: RPCClient, toastManager: ToastManager) {
         self.rpcClient = rpcClient
@@ -779,6 +787,7 @@ final class NetworkF210ViewModel {
             )
             guard !Task.isCancelled, managementLoadGeneration == loadGeneration else { return }
             self.openPortRules = rulesResp.res
+            self.hasLoadedOpenPorts = true
 
             self.hasLoadedManagement = true
             self.managementErrorMessage = nil
@@ -865,6 +874,61 @@ final class NetworkF210ViewModel {
                 toastManager.showError("保存远程访问配置失败：\(error.localizedDescription)")
             }
             return false
+        }
+    }
+
+    // MARK: - Open Ports (`firewall.get_rule_list`, `add_rule`, `set_rule`, `remove_rule`)
+
+    func loadOpenPortsData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+        _ = systemInfo
+        openPortsLoadGeneration &+= 1
+        let loadGeneration = openPortsLoadGeneration
+
+        if isBackgroundRefresh {
+            isRefreshingOpenPorts = true
+        } else {
+            if !hasLoadedOpenPorts {
+                isLoadingOpenPorts = true
+            }
+            openPortsErrorMessage = nil
+        }
+
+        defer {
+            if openPortsLoadGeneration == loadGeneration {
+                isLoadingOpenPorts = false
+                isRefreshingOpenPorts = false
+            }
+        }
+
+        do {
+            let statusResp: NetworkSystemStatusResponse? = try? await rpcClient.call(
+                module: "system",
+                method: "get_status"
+            )
+            guard !Task.isCancelled, openPortsLoadGeneration == loadGeneration else { return }
+            if let statusResp {
+                self.systemStatus = statusResp
+            }
+
+            let rulesResp: NetworkFirewallRuleListResponse = try await rpcClient.call(
+                module: "firewall",
+                method: "get_rule_list"
+            )
+            guard !Task.isCancelled, openPortsLoadGeneration == loadGeneration else { return }
+            self.openPortRules = rulesResp.res
+            self.hasLoadedOpenPorts = true
+            self.openPortsErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  openPortsLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.openPortsErrorMessage = message
+            if isBackgroundRefresh || hasLoadedOpenPorts {
+                toastManager.showError("加载路由器开放端口失败：\(message)")
+            }
         }
     }
 
@@ -975,6 +1039,7 @@ final class NetworkF210ViewModel {
             method: "get_rule_list"
         ) {
             self.openPortRules = rulesResp.res
+            self.hasLoadedOpenPorts = true
         }
     }
 }

@@ -675,7 +675,11 @@ final class NetworkF210Tests: XCTestCase {
         XCTAssertTrue(addACLOK)
         XCTAssertEqual(recorder.calls(for: "firewall.add_acl_rule").first?.timeoutInterval, 30)
 
-        // 4. Management Control
+        // 4. Open Ports & Management Control
+        await vm.loadOpenPortsData(systemInfo: nil)
+        XCTAssertTrue(vm.hasLoadedOpenPorts)
+        XCTAssertEqual(vm.openPortRules.first?.glPrio, "2")
+
         await vm.loadManagementControlData(systemInfo: nil)
         XCTAssertTrue(vm.hasLoadedManagement)
         XCTAssertTrue(vm.luciStatus.isLuCIInstalled)

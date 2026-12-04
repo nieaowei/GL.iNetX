@@ -67,14 +67,12 @@ struct PluginsView: View {
         .toolbar {
             if viewModel.hasLoadedPlugins {
                 ToolbarItem(placement: .principal) {
-                    Picker("状态筛选", selection: pluginFilterBinding) {
-                        ForEach(PluginsFilterStatus.allCases) { option in
-                            Text(option.title).tag(option)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    ToolbarSegmentedPicker(
+                        "状态筛选",
+                        selection: pluginFilterBinding,
+                        data: PluginsFilterStatus.allCases,
+                        title: \.title
+                    )
                     .disabled(viewModel.repoStatus.isUpdating)
                 }
             }

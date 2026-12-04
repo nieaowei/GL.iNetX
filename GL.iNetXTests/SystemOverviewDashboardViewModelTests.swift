@@ -129,6 +129,84 @@ final class SystemOverviewDashboardViewModelTests: XCTestCase {
         XCTAssertFalse(dashboardVM.onlineClients.isEmpty)
     }
 
+    func testRefreshLiveTelemetryDetectsHotPluggedUSBDisk() async throws {
+        let harness = MockRouterHarness()
+        defer { harness.cleanup() }
+
+        // Start with no USB disk attached
+        harness.setNASDisksMounted(false)
+
+        let (client, _) = harness.makeClient()
+        try await client.login(
+            credentials: RouterCredentials(
+                host: "192.168.8.1",
+                useHTTPS: false,
+                username: harness.validUsername,
+                password: harness.validPassword
+            )
+        )
+
+        let overview = try await makeSnapshot(client: client)
+        let info = try await client.getSystemInfo()
+        let dashboardVM = SystemOverviewDashboardViewModel(rpcClient: client)
+
+        await dashboardVM.loadFullDashboard(
+            overview: overview,
+            systemInfo: info,
+            storageModuleName: info.nasModuleName
+        )
+        XCTAssertTrue(dashboardVM.nasDisks.isEmpty)
+
+        // Simulate USB drive hot-plug
+        harness.setNASDisksMounted(true)
+        await dashboardVM.refreshLiveTelemetry(
+            overview: overview,
+            systemInfo: info,
+            storageModuleName: info.nasModuleName
+        )
+        XCTAssertFalse(dashboardVM.nasDisks.flatMap(\.part).isEmpty)
+
+        // Simulate USB drive hot-unplug
+        harness.setNASDisksMounted(false)
+        await dashboardVM.refreshLiveTelemetry(
+            overview: overview,
+            systemInfo: info,
+            storageModuleName: info.nasModuleName
+        )
+        XCTAssertTrue(dashboardVM.nasDisks.isEmpty)
+
+        // Also verify verbatim live MT3600BE exFAT disk payload decoding
+        let livePayload = Data("""
+        {
+          "disk": [
+            {
+              "part": [
+                {
+                  "uid": "B206-4170",
+                  "free_size": 29406,
+                  "disk_name": "disk1_part1",
+                  "fs_type": "EXFAT",
+                  "total_len": 29499,
+                  "label": "新加卷",
+                  "dev_name": "sda1"
+                }
+              ],
+              "sd_card": 0,
+              "part_num": 1
+            }
+          ],
+          "disk_number": 1
+        }
+        """.utf8)
+        let decoded = try JSONDecoder().decode(NASDiskListResponse.self, from: livePayload)
+        XCTAssertEqual(decoded.diskNumber, 1)
+        XCTAssertEqual(decoded.disk.first?.sdCard, false)
+        XCTAssertEqual(decoded.disk.first?.part.first?.label, "新加卷")
+        XCTAssertEqual(decoded.disk.first?.part.first?.devName, "sda1")
+        XCTAssertEqual(decoded.disk.first?.part.first?.freeSizeMB, 29406)
+        XCTAssertEqual(decoded.disk.first?.part.first?.totalLenMB, 29499)
+    }
+
     private func makeSnapshot(client: RPCClient) async throws -> SystemOverviewSnapshot {
         async let infoTask = client.getSystemInfo()
         async let statusTask = client.getSystemStatus()

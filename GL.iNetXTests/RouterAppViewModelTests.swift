@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import XCTest
 @testable import GL_iNetX
 
@@ -14,8 +16,8 @@ final class RouterAppViewModelTests: XCTestCase {
             SidebarCategory.allCases.map(\.title),
             ["互联网", "无线", "客户端", "VPN", "应用程序", "网络", "系统"]
         )
-        XCTAssertEqual(SidebarDestination.staticDestinations.count, 47)
-        XCTAssertEqual(Set(SidebarDestination.staticDestinations.map(\.id)).count, 47)
+        XCTAssertEqual(SidebarDestination.staticDestinations.count, 48)
+        XCTAssertEqual(Set(SidebarDestination.staticDestinations.map(\.id)).count, 48)
     }
 
     func testChinaCountryCodeNeverCensorsVPNAdGuardDDNSOrTor() {
@@ -61,6 +63,8 @@ final class RouterAppViewModelTests: XCTestCase {
         viewModel.systemInfo = SystemInfoResponse(
             model: "custom",
             hardwareFeature: HardwareFeature(
+                fan: false,
+                noled: true,
                 novlan: true,
                 switchButton: ""
             ),
@@ -88,21 +92,29 @@ final class RouterAppViewModelTests: XCTestCase {
     func testSwitchButtonGatingConsistencyBetweenNilAndEmptyHardwareSwitchButton() {
         let viewModel = makeTestViewModel()
 
-        let nilSwitchInfo = SystemInfoResponse(
+        let nilSwitchNoHardwareInfo = SystemInfoResponse(
             model: "custom",
-            hardwareFeature: HardwareFeature(switchButton: nil)
+            hardwareFeature: HardwareFeature(fan: false, noled: true, switchButton: nil)
         )
-        viewModel.systemInfo = nilSwitchInfo
-        XCTAssertFalse(nilSwitchInfo.supportsPhysicalSwitch)
+        viewModel.systemInfo = nilSwitchNoHardwareInfo
+        XCTAssertFalse(nilSwitchNoHardwareInfo.supportsPhysicalSwitch)
         XCTAssertFalse(viewModel.visibleDestinations(for: .system).contains(.switchButton))
 
-        let emptySwitchInfo = SystemInfoResponse(
+        let emptySwitchNoHardwareInfo = SystemInfoResponse(
             model: "custom",
-            hardwareFeature: HardwareFeature(switchButton: "")
+            hardwareFeature: HardwareFeature(fan: false, noled: true, switchButton: "")
         )
-        viewModel.systemInfo = emptySwitchInfo
-        XCTAssertFalse(emptySwitchInfo.supportsPhysicalSwitch)
+        viewModel.systemInfo = emptySwitchNoHardwareInfo
+        XCTAssertFalse(emptySwitchNoHardwareInfo.supportsPhysicalSwitch)
         XCTAssertFalse(viewModel.visibleDestinations(for: .system).contains(.switchButton))
+
+        let fanOnlyInfo = SystemInfoResponse(
+            model: "custom-fan",
+            hardwareFeature: HardwareFeature(fan: true, noled: true, switchButton: "")
+        )
+        viewModel.systemInfo = fanOnlyInfo
+        XCTAssertFalse(fanOnlyInfo.supportsPhysicalSwitch)
+        XCTAssertTrue(viewModel.visibleDestinations(for: .system).contains(.switchButton))
 
         let enabledSwitchInfo = SystemInfoResponse(
             model: "mt3600be",
@@ -241,12 +253,12 @@ final class RouterAppViewModelTests: XCTestCase {
     func testSidebarHubsPartitionAllStaticDestinationsAndRespectGating() {
         XCTAssertEqual(SidebarHubGroup.allCases.count, 6)
         XCTAssertEqual(SidebarHub.pinnedHubs, [.overview, .clientsHub])
-        XCTAssertEqual(SidebarHub.staticHubs.count, 23)
+        XCTAssertEqual(SidebarHub.staticHubs.count, 22)
         XCTAssertEqual(SidebarHubGroup.defaultExpanded, Set(SidebarHubGroup.allCases))
 
         let allPartitioned = SidebarHub.staticHubs.flatMap(\.orderedDestinations)
-        XCTAssertEqual(allPartitioned.count, 47)
-        XCTAssertEqual(Set(allPartitioned.map(\.id)).count, 47)
+        XCTAssertEqual(allPartitioned.count, 48)
+        XCTAssertEqual(Set(allPartitioned.map(\.id)).count, 48)
         XCTAssertEqual(Set(allPartitioned), Set(SidebarDestination.staticDestinations))
 
         for hub in SidebarHub.staticHubs {
@@ -254,12 +266,17 @@ final class RouterAppViewModelTests: XCTestCase {
                 XCTAssertEqual(destination.sidebarHub, hub)
             }
         }
+        XCTAssertEqual(SidebarHub.internetHub.orderedDestinations, [.internetAccess, .multiWAN, .networkMode, .edgeRouter])
+        XCTAssertEqual(SidebarHub.vlan.orderedDestinations, [.vlan, .igmp])
+        XCTAssertEqual(SidebarHub.firewallPortsHub.orderedDestinations, [.firewall, .openPorts, .natAdvanced, .upnp, .acl])
         XCTAssertEqual(SidebarHub.systemSecurityHub.orderedDestinations, [.managementControl, .adminPassword, .securityScan])
+        XCTAssertEqual(SidebarHub.vpnClient.orderedDestinations, [.vpnClient, .tor])
+        XCTAssertEqual(SidebarHub.vpnServerHub.orderedDestinations, [.wireGuardServer, .openVPNServer])
 
         let viewModel = makeTestViewModel()
         viewModel.systemInfo = SystemInfoResponse(
             model: "custom",
-            hardwareFeature: HardwareFeature(novlan: true, switchButton: ""),
+            hardwareFeature: HardwareFeature(fan: false, noled: true, novlan: true, switchButton: ""),
             softwareFeature: SoftwareFeature(
                 vpn: false,
                 adguard: false,
@@ -278,7 +295,7 @@ final class RouterAppViewModelTests: XCTestCase {
         let vpnGroupHubs = viewModel.visibleHubs(for: .vpnRemote)
         XCTAssertFalse(vpnGroupHubs.contains(.vpnDashboard))
         XCTAssertFalse(vpnGroupHubs.contains(.vpnClient))
-        XCTAssertFalse(vpnGroupHubs.contains(.vpnServerAndTorHub))
+        XCTAssertFalse(vpnGroupHubs.contains(.vpnServerHub))
         XCTAssertTrue(vpnGroupHubs.contains(.remoteAccessHub))
 
         // Multi-WAN hidden inside internetHub
@@ -335,6 +352,59 @@ final class RouterAppViewModelTests: XCTestCase {
             }
         }
         return data
+    }
+
+    func testToolbarSegmentedPickerUsesFitDistributionInsteadOfFixedEqualSegmentWidths() {
+        let tabs = SidebarHub.firewallPortsHub.orderedDestinations
+        let items = tabs.map {
+            ToolbarSegmentedPicker<SidebarDestination>.SegmentItem(value: $0, title: $0.shortTabTitle)
+        }
+
+        let fitControl = NSSegmentedControl()
+        fitControl.trackingMode = .selectOne
+        fitControl.segmentStyle = .automatic
+        fitControl.segmentDistribution = .fit
+        fitControl.controlSize = .regular
+        ToolbarSegmentedPicker.configure(
+            fitControl,
+            items: items,
+            selection: .openPorts,
+            isEnabled: true,
+            accessibilityLabel: "页面切换"
+        )
+
+        XCTAssertEqual(fitControl.segmentCount, tabs.count)
+        XCTAssertEqual(fitControl.selectedSegment, 1)
+        XCTAssertEqual(fitControl.segmentDistribution, .fit)
+        for index in 0..<tabs.count {
+            XCTAssertEqual(fitControl.width(forSegment: index), 0)
+            XCTAssertEqual(fitControl.label(forSegment: index), tabs[index].shortTabTitle)
+        }
+
+        let equalWidthControl = NSSegmentedControl()
+        equalWidthControl.trackingMode = .selectOne
+        equalWidthControl.segmentStyle = .automatic
+        equalWidthControl.segmentDistribution = .fillEqually
+        equalWidthControl.controlSize = .regular
+        equalWidthControl.segmentCount = tabs.count
+        for (index, item) in items.enumerated() {
+            equalWidthControl.setLabel(item.title, forSegment: index)
+        }
+
+        XCTAssertLessThan(
+            fitControl.fittingSize.width,
+            equalWidthControl.fittingSize.width,
+            "Fit-distributed toolbar tabs should be narrower and more balanced than equal-width segments"
+        )
+
+        var selected: SidebarDestination = .firewall
+        let coordinator = ToolbarSegmentedPicker<SidebarDestination>.Coordinator(
+            items: items,
+            selection: Binding(get: { selected }, set: { selected = $0 })
+        )
+        fitControl.selectedSegment = 3 // UPnP
+        coordinator.selectionChanged(fitControl)
+        XCTAssertEqual(selected, .upnp)
     }
 }
 

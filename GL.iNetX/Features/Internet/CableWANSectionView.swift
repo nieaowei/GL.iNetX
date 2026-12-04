@@ -73,7 +73,7 @@ struct CableWANSectionView: View {
             systemImage: "cable.connector",
             subtitle: "配置有线 WAN、WAN 2 与 USB 以太网拨号参数",
             headerAccessory: {
-                FlowLayout(spacing: 6, lineSpacing: 6) {
+                FlowLayout(alignment: .trailing, spacing: 6, lineSpacing: 6) {
                     StatusBadgeView(text: statusBadge.text, tone: statusBadge.tone)
 
                     if let check = viewModel.cableCheckStates[viewModel.selectedCableWAN] {

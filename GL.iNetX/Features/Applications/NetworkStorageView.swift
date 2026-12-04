@@ -97,14 +97,12 @@ struct NetworkStorageView: View {
         .toolbar {
             if viewModel.hasLoadedNAS && viewModel.nasServiceRunning {
                 ToolbarItem(placement: .principal) {
-                    Picker("管理模块", selection: $selectedTab) {
-                        ForEach(NASSectionTab.allCases) { tab in
-                            Text(tab.rawValue).tag(tab)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    ToolbarSegmentedPicker(
+                        "管理模块",
+                        selection: $selectedTab,
+                        data: NASSectionTab.allCases,
+                        title: \.rawValue
+                    )
                 }
             }
 

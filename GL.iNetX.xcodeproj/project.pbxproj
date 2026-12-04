@@ -151,6 +151,8 @@
 		D01A00020001000100010001 /* OverviewTelemetryCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A00020001000100010001 /* OverviewTelemetryCards.swift */; };
 		D01A00030001000100010001 /* OverviewNetworkCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A00030001000100010001 /* OverviewNetworkCards.swift */; };
 		D01A00040001000100010001 /* SystemOverviewDashboardViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A00040001000100010001 /* SystemOverviewDashboardViewModelTests.swift */; };
+		D01A00050001000100010001 /* OpenPortsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A00050001000100010001 /* OpenPortsView.swift */; };
+		D01A00060001000100010001 /* ToolbarSegmentedPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02A00060001000100010001 /* ToolbarSegmentedPicker.swift */; };
 		FA4E7AA0E3168CF6C5C73248 /* ApplicationsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 898E2EF1BDED81DD81FF7DFC /* ApplicationsViewModel.swift */; };
 		FB4B7237513AA6C8CC0ADBC6 /* SystemDetailContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AF87E8011CFF7482D42413D /* SystemDetailContainer.swift */; };
 		FC1E9CD3FE68B58F84D77453 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8EA84EDEC1525B41B1D749C /* ContentView.swift */; };
@@ -176,6 +178,8 @@
 		D02A00020001000100010001 /* OverviewTelemetryCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewTelemetryCards.swift; sourceTree = "<group>"; };
 		D02A00030001000100010001 /* OverviewNetworkCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewNetworkCards.swift; sourceTree = "<group>"; };
 		D02A00040001000100010001 /* SystemOverviewDashboardViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemOverviewDashboardViewModelTests.swift; sourceTree = "<group>"; };
+		D02A00050001000100010001 /* OpenPortsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenPortsView.swift; sourceTree = "<group>"; };
+		D02A00060001000100010001 /* ToolbarSegmentedPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarSegmentedPicker.swift; sourceTree = "<group>"; };
 		0363225425281D3BCAF2CBD9 /* RouterCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouterCredentials.swift; sourceTree = "<group>"; };
 		099F8E402163F77739888A86 /* T1_NetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T1_NetworkTests.swift; sourceTree = "<group>"; };
 		0A811BD07E6E5A5DB07F5C97 /* VPNClientView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VPNClientView.swift; sourceTree = "<group>"; };
@@ -640,6 +644,7 @@
 				91E2FF92FC19C0A0497778D3 /* NetworkCommonComponents.swift */,
 				C4EF552E9B4FC061B6EB5275 /* NetworkDetailContainer.swift */,
 				7D2E3D08978C89CFC4C53541 /* NetworkQualityView.swift */,
+				D02A00050001000100010001 /* OpenPortsView.swift */,
 				3AE3D8D3960EEC7047F8A136 /* QoSAndSQMViews.swift */,
 				BF0E3874F40D3F7C5BE7723B /* UPnPAndIGMPViews.swift */,
 				C682BE0F2C016018FFCE7067 /* VLANSettingsView.swift */,
@@ -686,6 +691,7 @@
 				FA18A9D6ACEA9C67C0B37F89 /* SectionCardView.swift */,
 				39D7D42A5FD7872C1D1F219D /* ToastBannerView.swift */,
 				5FEFEEC32C6E286435CD826A /* ToastManager.swift */,
+				D02A00060001000100010001 /* ToolbarSegmentedPicker.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -852,6 +858,7 @@
 				041E436C2700E9EDE96B4A90 /* NetworkModels.swift in Sources */,
 				F048A4441AC26547E87D9210 /* NetworkQualityView.swift in Sources */,
 				019E9153F4A748F223277674 /* NetworkStorageView.swift in Sources */,
+				D01A00050001000100010001 /* OpenPortsView.swift in Sources */,
 				26A6C846095C2E395DAEB74A /* OpenVPNServerView.swift in Sources */,
 				2485BE7D1990DE6812BFFA1D /* ParentalControlView.swift in Sources */,
 				A6B7054661CD29E73AC1A728 /* PluginsView.swift in Sources */,
@@ -882,6 +889,7 @@
 				45D576A6D20E1B6F5EF6BC0C /* TimezoneSettingsView.swift in Sources */,
 				17A82C366D8DCC56CC803DEB /* ToastBannerView.swift in Sources */,
 				9AA1B8238A8582CED66C0F8C /* ToastManager.swift in Sources */,
+				D01A00060001000100010001 /* ToolbarSegmentedPicker.swift in Sources */,
 				80AA7667719ED379D99C3C63 /* TorView.swift in Sources */,
 				53DCBE9D750546BC85D41201 /* UPnPAndIGMPViews.swift in Sources */,
 				14AD3F447A091A482FED77F8 /* UnixCrypt.swift in Sources */,

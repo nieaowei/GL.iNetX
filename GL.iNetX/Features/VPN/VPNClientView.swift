@@ -88,17 +88,6 @@ struct VPNClientView: View {
         }
         .navigationTitle("VPN 客户端")
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("客户端协议", selection: $activeTab) {
-                    ForEach(VPNClientTab.allCases) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
-
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     newGroupName = ""
@@ -318,6 +307,20 @@ struct VPNClientView: View {
         }
     }
 
+    // MARK: - Protocol Switcher Bar
+
+    private var protocolSwitcherBar: some View {
+        HStack {
+            ToolbarSegmentedPicker(
+                "客户端协议",
+                selection: $activeTab,
+                data: VPNClientTab.allCases,
+                title: \.rawValue
+            )
+            Spacer()
+        }
+    }
+
     // MARK: - WireGuard Client View
 
     private var wireGuardBody: some View {
@@ -328,6 +331,7 @@ struct VPNClientView: View {
             retryAction: { await viewModel.loadWGClientData() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                protocolSwitcherBar
                 wgGroupsCard
                 if let group = viewModel.selectedWGGroup {
                     if group.isProvider {
@@ -603,6 +607,7 @@ struct VPNClientView: View {
             retryAction: { await viewModel.loadOVPNClientData() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
+                protocolSwitcherBar
                 ovpnGroupsCard
                 if let group = viewModel.selectedOVPNGroup {
                     ovpnConfigsCard(group)

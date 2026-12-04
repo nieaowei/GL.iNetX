@@ -45,6 +45,7 @@ struct PageScrollContainer<Content: View>: View {
 }
 
 struct FlowLayout: Layout {
+    var alignment: HorizontalAlignment = .leading
     var spacing: CGFloat = 8
     var lineSpacing: CGFloat = 8
 
@@ -84,6 +85,7 @@ struct FlowLayout: Layout {
         var rows: [Row] = []
         var currentRow = Row()
         let itemProposal = ProposedViewSize(width: maxWidth.isFinite ? maxWidth : nil, height: nil)
+        let wrapTolerance: CGFloat = 0.01
 
         for (index, subview) in subviews.enumerated() {
             let measured = subview.sizeThatFits(itemProposal)
@@ -95,7 +97,7 @@ struct FlowLayout: Layout {
                 ? itemSize.width
                 : currentRow.width + spacing + itemSize.width
 
-            if !currentRow.items.isEmpty && neededWidth > maxWidth {
+            if !currentRow.items.isEmpty && neededWidth > maxWidth + wrapTolerance {
                 rows.append(currentRow)
                 currentRow = Row(
                     items: [RowItem(index: index, size: itemSize)],
@@ -116,7 +118,7 @@ struct FlowLayout: Layout {
         let totalHeight = rows.reduce(CGFloat(0)) { $0 + $1.height }
             + CGFloat(max(0, rows.count - 1)) * lineSpacing
         let totalSize = CGSize(
-            width: maxWidth.isFinite ? maxWidth : maxRowWidth,
+            width: maxWidth.isFinite ? min(maxRowWidth, maxWidth) : maxRowWidth,
             height: totalHeight
         )
         return (rows, totalSize)
@@ -154,7 +156,15 @@ struct FlowLayout: Layout {
         var currentY = bounds.minY
 
         for row in cache.rows {
-            var currentX = bounds.minX
+            var currentX: CGFloat
+            switch alignment {
+            case .trailing:
+                currentX = bounds.maxX - row.width
+            case .center:
+                currentX = bounds.minX + (bounds.width - row.width) / 2
+            default:
+                currentX = bounds.minX
+            }
             for item in row.items {
                 let centeredY = currentY + (row.height - item.size.height) / 2
                 subviews[item.index].place(
@@ -398,6 +408,7 @@ struct StatusBadgeView: View {
         case critical
         case neutral
         case accent
+        case blue
 
         var color: Color {
             switch self {
@@ -411,6 +422,8 @@ struct StatusBadgeView: View {
                 return .secondary
             case .accent:
                 return .accentColor
+            case .blue:
+                return .blue
             }
         }
     }

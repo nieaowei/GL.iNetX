@@ -83,11 +83,12 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
     case plugins
     case sdk4Plugin(UIMenuEntry)
 
-    // 网络 (15)
+    // 网络 (16)
     case vlan
     case dns
     case ethernetPorts
     case firewall
+    case openPorts
     case acl
     case upnp
     case ipv6
@@ -145,6 +146,7 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         .dns,
         .ethernetPorts,
         .firewall,
+        .openPorts,
         .acl,
         .upnp,
         .ipv6,
@@ -211,7 +213,7 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
             return .vpn
         case .adGuardHome, .tailscale, .zeroTier, .networkStorage, .dynamicDNS, .goodCloud, .plugins, .sdk4Plugin:
             return .applications
-        case .vlan, .dns, .ethernetPorts, .firewall, .acl, .upnp, .ipv6, .igmp, .edgeRouter,
+        case .vlan, .dns, .ethernetPorts, .firewall, .openPorts, .acl, .upnp, .ipv6, .igmp, .edgeRouter,
              .natAcceleration, .natAdvanced, .qos, .sqm, .networkQuality, .managementControl:
             return .network
         case .overview, .upgrade, .adminPassword, .timezone, .timedTask, .switchButton,
@@ -248,6 +250,7 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         case .dns: return "dnsview"
         case .ethernetPorts: return "ethernet-port"
         case .firewall: return "firewallview"
+        case .openPorts: return "open-ports"
         case .acl: return "acl-view"
         case .upnp: return "upnp"
         case .ipv6: return "ipv6"
@@ -301,13 +304,14 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         case .dns: return "DNS"
         case .ethernetPorts: return "网络端口"
         case .firewall: return "防火墙与端口转发"
+        case .openPorts: return "路由器开放端口"
         case .acl: return "访问控制 (ACL)"
         case .upnp: return "UPnP"
         case .ipv6: return "IPv6"
         case .igmp: return "IGMP Snooping"
         case .edgeRouter: return "旁路由"
         case .natAcceleration: return "网络加速"
-        case .natAdvanced: return "NAT 设置"
+        case .natAdvanced: return "NAT 穿透"
         case .qos: return "QoS"
         case .sqm: return "SQM"
         case .networkQuality: return "网络质量"
@@ -317,7 +321,7 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         case .adminPassword: return "管理员密码"
         case .timezone: return "时区"
         case .timedTask: return "定时任务"
-        case .switchButton: return "拨动开关设置"
+        case .switchButton: return "硬件与外设"
         case .logView: return "系统日志"
         case .securityScan: return "安全扫描"
         case .reset: return "重启与重置"
@@ -354,6 +358,7 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         case .dns: return "magnifyingglass.circle"
         case .ethernetPorts: return "cable.connector"
         case .firewall: return "flame"
+        case .openPorts: return "network.badge.shield.half.filled"
         case .acl: return "checklist.checked"
         case .upnp: return "arrow.left.arrow.right.circle"
         case .ipv6: return "6.circle"
@@ -386,9 +391,11 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
     var shortTabTitle: String {
         switch self {
         case .firewall: return "端口转发与 DMZ"
+        case .openPorts: return "开放端口"
         case .wireGuardServer: return "WireGuard"
         case .openVPNServer: return "OpenVPN"
-        case .switchButton: return "拨动开关"
+        case .switchButton: return "硬件与外设"
+        case .igmp: return "IGMP 组播"
         case .acl: return "ACL 访问控制"
         default: return title
         }
@@ -400,21 +407,19 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
             return .overview
         case .clients, .flowStatistics:
             return .clientsHub
-        case .internetAccess, .multiWAN, .networkMode:
+        case .internetAccess, .multiWAN, .networkMode, .edgeRouter:
             return .internetHub
         case .wireless, .easyMesh:
             return .wirelessHub
         case .ethernetPorts:
             return .ethernetPorts
-        case .vlan:
+        case .vlan, .igmp:
             return .vlan
         case .dns, .ipv6:
             return .dnsAndIPv6Hub
         case .natAcceleration, .qos, .sqm, .networkQuality:
             return .trafficAccelerationHub
-        case .edgeRouter, .igmp:
-            return .edgeAndMulticastHub
-        case .firewall, .natAdvanced, .upnp, .acl:
+        case .firewall, .openPorts, .natAdvanced, .upnp, .acl:
             return .firewallPortsHub
         case .parentalControl, .contentProtection, .adGuardHome:
             return .accessProtectionHub
@@ -422,10 +427,10 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
             return .systemSecurityHub
         case .vpnDashboard:
             return .vpnDashboard
-        case .vpnClient:
+        case .vpnClient, .tor:
             return .vpnClient
-        case .wireGuardServer, .openVPNServer, .tor:
-            return .vpnServerAndTorHub
+        case .wireGuardServer, .openVPNServer:
+            return .vpnServerHub
         case .tailscale, .zeroTier, .dynamicDNS, .goodCloud:
             return .remoteAccessHub
         case .networkStorage:
@@ -494,11 +499,10 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
     case wirelessHub
     case ethernetPorts
 
-    // 2. 局域网与流量 (4)
+    // 2. 局域网与流量 (3)
     case vlan
     case dnsAndIPv6Hub
     case trafficAccelerationHub
-    case edgeAndMulticastHub
 
     // 3. 安全与管控 (3)
     case firewallPortsHub
@@ -508,7 +512,7 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
     // 4. VPN 与远程访问 (4)
     case vpnDashboard
     case vpnClient
-    case vpnServerAndTorHub
+    case vpnServerHub
     case remoteAccessHub
 
     // 5. 扩展 (2 static + dynamic SDK4 plugins)
@@ -537,13 +541,12 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         .vlan,
         .dnsAndIPv6Hub,
         .trafficAccelerationHub,
-        .edgeAndMulticastHub,
         .firewallPortsHub,
         .accessProtectionHub,
         .systemSecurityHub,
         .vpnDashboard,
         .vpnClient,
-        .vpnServerAndTorHub,
+        .vpnServerHub,
         .remoteAccessHub,
         .networkStorage,
         .plugins,
@@ -568,13 +571,12 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .vlan: return "hub.vlan"
         case .dnsAndIPv6Hub: return "hub.dnsAndIPv6"
         case .trafficAccelerationHub: return "hub.trafficAcceleration"
-        case .edgeAndMulticastHub: return "hub.edgeAndMulticast"
         case .firewallPortsHub: return "hub.firewallPorts"
         case .accessProtectionHub: return "hub.accessProtection"
         case .systemSecurityHub: return "hub.systemSecurity"
         case .vpnDashboard: return "hub.vpnDashboard"
         case .vpnClient: return "hub.vpnClient"
-        case .vpnServerAndTorHub: return "hub.vpnServerAndTor"
+        case .vpnServerHub: return "hub.vpnServer"
         case .remoteAccessHub: return "hub.remoteAccess"
         case .networkStorage: return "hub.networkStorage"
         case .plugins: return "hub.plugins"
@@ -593,11 +595,11 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
             return nil
         case .internetHub, .wirelessHub, .ethernetPorts:
             return .connectivity
-        case .vlan, .dnsAndIPv6Hub, .trafficAccelerationHub, .edgeAndMulticastHub:
+        case .vlan, .dnsAndIPv6Hub, .trafficAccelerationHub:
             return .networkTraffic
         case .firewallPortsHub, .accessProtectionHub, .systemSecurityHub:
             return .securityControl
-        case .vpnDashboard, .vpnClient, .vpnServerAndTorHub, .remoteAccessHub:
+        case .vpnDashboard, .vpnClient, .vpnServerHub, .remoteAccessHub:
             return .vpnRemote
         case .networkStorage, .plugins, .sdk4Plugin:
             return .extensions
@@ -616,13 +618,12 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .vlan: return "局域网 / VLAN"
         case .dnsAndIPv6Hub: return "DNS 与 IPv6"
         case .trafficAccelerationHub: return "流量与加速"
-        case .edgeAndMulticastHub: return "旁路由与组播"
         case .firewallPortsHub: return "防火墙与端口"
         case .accessProtectionHub: return "上网管控"
         case .systemSecurityHub: return "系统安全"
         case .vpnDashboard: return "VPN 仪表盘"
         case .vpnClient: return "VPN 客户端"
-        case .vpnServerAndTorHub: return "VPN 服务器与 Tor"
+        case .vpnServerHub: return "VPN 服务器"
         case .remoteAccessHub: return "远程与组网"
         case .networkStorage: return "网络存储"
         case .plugins: return "软件包"
@@ -645,13 +646,12 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .vlan: return "square.split.2x2"
         case .dnsAndIPv6Hub: return "magnifyingglass.circle"
         case .trafficAccelerationHub: return "speedometer"
-        case .edgeAndMulticastHub: return "rectangle.connected.to.line.below"
         case .firewallPortsHub: return "flame"
         case .accessProtectionHub: return "hand.raised.fill"
         case .systemSecurityHub: return "shield.checkered"
         case .vpnDashboard: return "shield.lefthalf.filled"
         case .vpnClient: return "network.badge.shield.half.filled"
-        case .vpnServerAndTorHub: return "lock.laptopcomputer"
+        case .vpnServerHub: return "lock.laptopcomputer"
         case .remoteAccessHub: return "link.circle"
         case .networkStorage: return "externaldrive.connected.to.line.below"
         case .plugins: return "puzzlepiece.extension"
@@ -671,21 +671,19 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .clientsHub:
             return [.clients, .flowStatistics]
         case .internetHub:
-            return [.internetAccess, .multiWAN, .networkMode]
+            return [.internetAccess, .multiWAN, .networkMode, .edgeRouter]
         case .wirelessHub:
             return [.wireless, .easyMesh]
         case .ethernetPorts:
             return [.ethernetPorts]
         case .vlan:
-            return [.vlan]
+            return [.vlan, .igmp]
         case .dnsAndIPv6Hub:
             return [.dns, .ipv6]
         case .trafficAccelerationHub:
             return [.natAcceleration, .qos, .sqm, .networkQuality]
-        case .edgeAndMulticastHub:
-            return [.edgeRouter, .igmp]
         case .firewallPortsHub:
-            return [.firewall, .natAdvanced, .upnp, .acl]
+            return [.firewall, .openPorts, .natAdvanced, .upnp, .acl]
         case .accessProtectionHub:
             return [.parentalControl, .contentProtection, .adGuardHome]
         case .systemSecurityHub:
@@ -693,9 +691,9 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .vpnDashboard:
             return [.vpnDashboard]
         case .vpnClient:
-            return [.vpnClient]
-        case .vpnServerAndTorHub:
-            return [.wireGuardServer, .openVPNServer, .tor]
+            return [.vpnClient, .tor]
+        case .vpnServerHub:
+            return [.wireGuardServer, .openVPNServer]
         case .remoteAccessHub:
             return [.tailscale, .zeroTier, .dynamicDNS, .goodCloud]
         case .networkStorage:
