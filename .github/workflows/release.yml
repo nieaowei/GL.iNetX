@@ -35,7 +35,7 @@ jobs:
       - name: Build Universal macOS App (Release)
         run: |
           xcodebuild \
-            -project GL.iNetX.xcodeproj \
+            -project macos/GL.iNetX.xcodeproj \
             -target GL.iNetX \
             -configuration Release \
             -derivedDataPath build/DerivedData \

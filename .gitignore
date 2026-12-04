@@ -1,8 +1,37 @@
+# macOS & Xcode
 .DS_Store
 DerivedData/
 .build/
 build/
-.codegraph/
-AGENTS.md
 xcuserdata/
 *.xcworkspace/xcuserdata/
+
+# Windows / .NET / WinUI 3 / Visual Studio / Rider
+[Bb]in/
+[Oo]bj/
+AppPackages/
+BundleArtifacts/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.nupkg
+*.snupkg
+*.msix
+*.msixbundle
+*.appx
+*.appxbundle
+*.appxsym
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+publish/
+Thumbs.db
+
+# Tooling & Local
+.codegraph/
+AGENTS.md
+dist/
