@@ -7,7 +7,6 @@ struct WirelessBandSectionView: View {
     @State private var editingIface: WifiIfaceConfig?
     @State private var deletingIface: WifiIfaceConfig?
     @State private var showDFSConfirmation = false
-    @State private var hoveredIfaceID: String?
 
     private var statusItem: WifiStatusItem? {
         viewModel.statusItem(for: band)
@@ -245,8 +244,31 @@ struct WirelessBandSectionView: View {
     }
 
     private func ifaceRow(_ iface: WifiIfaceConfig) -> some View {
-        let isHovered = hoveredIfaceID == iface.id
-        return HStack(spacing: 12) {
+        WirelessIfaceRowView(
+            iface: iface,
+            isSaving: viewModel.isSavingWireless,
+            onToggleEnabled: { newValue in
+                Task {
+                    _ = await viewModel.toggleIfaceEnabled(iface: iface, enabled: newValue)
+                }
+            },
+            onEdit: { editingIface = iface },
+            onDelete: { deletingIface = iface }
+        )
+    }
+}
+
+private struct WirelessIfaceRowView: View {
+    let iface: WifiIfaceConfig
+    let isSaving: Bool
+    let onToggleEnabled: (Bool) -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 FlowLayout(spacing: 6, lineSpacing: 4) {
                     Text(iface.ssid.isEmpty ? iface.name : iface.ssid)
@@ -285,30 +307,22 @@ struct WirelessBandSectionView: View {
                     "启用",
                     isOn: Binding(
                         get: { iface.enabled },
-                        set: { newValue in
-                            Task {
-                                _ = await viewModel.toggleIfaceEnabled(iface: iface, enabled: newValue)
-                            }
-                        }
+                        set: { onToggleEnabled($0) }
                     )
                 )
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .disabled(viewModel.isSavingWireless)
+                .disabled(isSaving)
             }
 
-            Button(iface.`init` || iface.role == .main ? "编辑" : "创建") {
-                editingIface = iface
-            }
-            .buttonStyle(.bordered)
-            .disabled(viewModel.isSavingWireless)
+            Button(iface.`init` || iface.role == .main ? "编辑" : "创建", action: onEdit)
+                .buttonStyle(.bordered)
+                .disabled(isSaving)
 
             if iface.`init` && (iface.guest || iface.iot) {
-                Button("重置", role: .destructive) {
-                    deletingIface = iface
-                }
-                .buttonStyle(.bordered)
-                .disabled(viewModel.isSavingWireless)
+                Button("重置", role: .destructive, action: onDelete)
+                    .buttonStyle(.bordered)
+                    .disabled(isSaving)
             }
         }
         .padding(10)
@@ -317,7 +331,9 @@ struct WirelessBandSectionView: View {
             in: RoundedRectangle(cornerRadius: 8)
         )
         .onHover { hovering in
-            hoveredIfaceID = hovering ? iface.id : (hoveredIfaceID == iface.id ? nil : hoveredIfaceID)
+            if isHovered != hovering {
+                isHovered = hovering
+            }
         }
     }
 }

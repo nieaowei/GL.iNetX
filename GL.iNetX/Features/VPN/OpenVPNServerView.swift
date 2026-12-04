@@ -144,9 +144,13 @@ struct OpenVPNServerView: View {
             }
         }
         .task(id: reloadTrigger) {
-            if case .connecting = appViewModel.connectionState { return }
-            await viewModel.loadOVPNServerData()
+            guard appViewModel.connectionState.isConnected else {
+                viewModel.stopOVPNServerPolling()
+                return
+            }
+            await viewModel.loadOVPNServerData(isBackgroundRefresh: viewModel.hasLoadedOVPNServer)
             syncFormFromConfig()
+            guard !Task.isCancelled else { return }
             viewModel.startOVPNServerPolling()
         }
         .onChange(of: viewModel.ovpnConfig) { _, _ in
@@ -538,20 +542,24 @@ struct OpenVPNServerView: View {
                 if viewModel.ovpnUsers.isEmpty {
                     EmptyInlineStateView(title: "暂无 OpenVPN 用户", systemImage: "person.badge.shield.checkmark")
                 } else {
-                    ForEach(viewModel.ovpnUsers) { user in
-                        HStack {
-                            Text(user.username)
-                                .font(.headline)
-                            Spacer()
-                            Button("删除", role: .destructive) {
-                                confirmDeleteUser = user
+                    let users = viewModel.ovpnUsers
+                    let lastUserID = users.last?.id
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(users) { user in
+                            HStack {
+                                Text(user.username)
+                                    .font(.headline)
+                                Spacer()
+                                Button("删除", role: .destructive) {
+                                    confirmDeleteUser = user
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(viewModel.isSavingOVPNServer)
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(viewModel.isSavingOVPNServer)
-                        }
-                        if user.id != viewModel.ovpnUsers.last?.id {
-                            Divider()
+                            if user.id != lastUserID {
+                                Divider()
+                            }
                         }
                     }
                 }
@@ -611,12 +619,16 @@ struct OpenVPNServerView: View {
         .frame(minWidth: 440, minHeight: 320)
     }
 
-    private var allowedPEMTypes: [UTType] {
+    private static let cachedPEMTypes: [UTType] = {
         var types: [UTType] = [.plainText, .data]
         for ext in ["pem", "crt", "cer", "key"] {
             if let t = UTType(filenameExtension: ext) { types.append(t) }
         }
         return types
+    }()
+
+    private var allowedPEMTypes: [UTType] {
+        Self.cachedPEMTypes
     }
 
     private func handlePEMImport(_ result: Result<[URL], Error>) {

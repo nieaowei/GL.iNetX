@@ -429,11 +429,27 @@ enum ClientsValidation {
 
     static func normalizeMAC(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pattern = #"^([0-9a-fA-F]{2})(([:-][0-9a-fA-F]{2}){5})$"#
-        guard trimmed.range(of: pattern, options: .regularExpression) != nil else {
-            return nil
+        let utf8 = Array(trimmed.utf8)
+        guard utf8.count == 17 else { return nil }
+        var normalized = [UInt8](repeating: 0, count: 17)
+        for index in 0..<17 {
+            let byte = utf8[index]
+            if index % 3 == 2 {
+                guard byte == 0x3A || byte == 0x2D else { return nil } // ':' or '-'
+                normalized[index] = 0x3A // ':'
+            } else {
+                if byte >= 0x30 && byte <= 0x39 { // '0'...'9'
+                    normalized[index] = byte
+                } else if byte >= 0x41 && byte <= 0x46 { // 'A'...'F'
+                    normalized[index] = byte
+                } else if byte >= 0x61 && byte <= 0x66 { // 'a'...'f'
+                    normalized[index] = byte - 32
+                } else {
+                    return nil
+                }
+            }
         }
-        return trimmed.replacingOccurrences(of: "-", with: ":").uppercased()
+        return String(decoding: normalized, as: UTF8.self)
     }
 
     static func isValidMAC(_ raw: String) -> Bool {
@@ -1393,7 +1409,7 @@ struct StaticBindListResponse: Decodable, Equatable, Sendable {
 }
 
 struct VLANSubnetEntry: Decodable, Equatable, Hashable, Identifiable, Sendable {
-    var id: String { displayName ?? name ?? ip ?? UUID().uuidString }
+    var id: String { displayName ?? name ?? ip ?? network ?? "\(vlanID ?? -1)" }
 
     let displayName: String?
     let name: String?

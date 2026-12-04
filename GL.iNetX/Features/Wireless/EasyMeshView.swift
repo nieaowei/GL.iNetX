@@ -11,7 +11,6 @@ struct EasyMeshView: View {
     @State private var removingNode: MeshTopologyNode?
     @State private var rebootingNode: MeshTopologyNode?
     @State private var upgradingNode: MeshTopologyNode?
-    @State private var hoveredNodeID: String?
 
     private var hasConfig: Bool {
         viewModel.meshConfig != nil
@@ -325,7 +324,7 @@ struct EasyMeshView: View {
                         }
                         .buttonStyle(.borderedProminent)
 
-                        if (viewModel.meshTopologyRoot?.sonNodesCount ?? 0) > 1 {
+                        if viewModel.topologySonNodesCount > 1 {
                             Button {
                                 Task {
                                     _ = await viewModel.startTopologyOptimization()
@@ -354,30 +353,59 @@ struct EasyMeshView: View {
                 }
 
                 let flattened = viewModel.flattenedTopologyNodes
+                let upgradeMap = viewModel.upgradeStatusByUpperMAC
                 if flattened.isEmpty {
                     Text("暂未获取到 Mesh 拓扑节点。")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
-                    VStack(alignment: .leading, spacing: 10) {
+                    LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(flattened) { item in
-                            topologyNodeRow(item)
+                            let upperMAC = item.node.mac.uppercased()
+                            MeshTopologyNodeRowView(
+                                item: item,
+                                fwItem: viewModel.meshFirmwareVersions[upperMAC],
+                                upgradeProgress: upgradeMap[upperMAC],
+                                isRunningMeshAction: viewModel.isRunningMeshAction,
+                                onToggleLED: { next in
+                                    Task {
+                                        _ = await viewModel.setNodeLED(mac: item.node.mac, enabled: next)
+                                    }
+                                },
+                                onUpgrade: { upgradingNode = item.node },
+                                onRename: {
+                                    renameDraft = item.node.nodeName ?? item.node.displayName
+                                    renamingNode = item.node
+                                },
+                                onReboot: { rebootingNode = item.node },
+                                onRemove: { removingNode = item.node }
+                            )
                         }
                     }
                 }
             }
         }
     }
+}
 
-    private func topologyNodeRow(_ item: FlattenedMeshNode) -> some View {
+private struct MeshTopologyNodeRowView: View {
+    let item: FlattenedMeshNode
+    let fwItem: MeshFirmwareVersionItem?
+    let upgradeProgress: MeshUpgradeProgressItem?
+    let isRunningMeshAction: Bool
+    let onToggleLED: (Bool) -> Void
+    let onUpgrade: () -> Void
+    let onRename: () -> Void
+    let onReboot: () -> Void
+    let onRemove: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
         let node = item.node
-        let upperMAC = node.mac.uppercased()
-        let fwItem = viewModel.meshFirmwareVersions[upperMAC]
-        let upgradeProgress = viewModel.meshConnectionStatus?.upgradeStatusByUpperMAC[upperMAC]
         let isRoot = item.level == 0
-        let isHovered = hoveredNodeID == node.mac
 
-        return VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     FlowLayout(spacing: 6, lineSpacing: 4) {
@@ -441,12 +469,10 @@ struct EasyMeshView: View {
                     } else if let fwItem, fwItem.hasUpdate, let newVersion = fwItem.newVersion {
                         HStack(spacing: 8) {
                             StatusBadgeView(text: "发现新固件：\(newVersion)", tone: .warning)
-                            Button("升级固件") {
-                                upgradingNode = node
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                            .disabled(viewModel.isRunningMeshAction)
+                            Button("升级固件", action: onUpgrade)
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                .disabled(isRunningMeshAction)
                         }
                     }
                 }
@@ -459,39 +485,28 @@ struct EasyMeshView: View {
                             "LED",
                             isOn: Binding(
                                 get: { ledEnabled },
-                                set: { next in
-                                    Task {
-                                        _ = await viewModel.setNodeLED(mac: node.mac, enabled: next)
-                                    }
-                                }
+                                set: { onToggleLED($0) }
                             )
                         )
                         .toggleStyle(.switch)
-                        .disabled(viewModel.isRunningMeshAction || !node.online)
+                        .disabled(isRunningMeshAction || !node.online)
                     }
 
-                    Button("重命名") {
-                        renameDraft = node.nodeName ?? node.displayName
-                        renamingNode = node
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(viewModel.isRunningMeshAction)
+                    Button("重命名", action: onRename)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(isRunningMeshAction)
 
                     if !isRoot {
-                        Button("重启") {
-                            rebootingNode = node
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(viewModel.isRunningMeshAction || !node.online)
+                        Button("重启", action: onReboot)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(isRunningMeshAction || !node.online)
 
-                        Button("移除", role: .destructive) {
-                            removingNode = node
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(viewModel.isRunningMeshAction)
+                        Button("移除", role: .destructive, action: onRemove)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(isRunningMeshAction)
                     }
                 }
             }
@@ -503,7 +518,9 @@ struct EasyMeshView: View {
             in: RoundedRectangle(cornerRadius: 8)
         )
         .onHover { hovering in
-            hoveredNodeID = hovering ? node.mac : (hoveredNodeID == node.mac ? nil : hoveredNodeID)
+            if isHovered != hovering {
+                isHovered = hovering
+            }
         }
         .contextMenu {
             Button("复制 MAC 地址") {
@@ -517,15 +534,12 @@ struct EasyMeshView: View {
                 }
             }
             Divider()
-            Button("重命名") {
-                renameDraft = node.nodeName ?? node.displayName
-                renamingNode = node
-            }
+            Button("重命名", action: onRename)
             if !isRoot {
                 if node.online {
-                    Button("重启节点") { rebootingNode = node }
+                    Button("重启节点", action: onReboot)
                 }
-                Button("移除节点", role: .destructive) { removingNode = node }
+                Button("移除节点", role: .destructive, action: onRemove)
             }
         }
     }

@@ -51,9 +51,13 @@ struct TorView: View {
             }
         }
         .task(id: reloadTrigger) {
-            if case .connecting = appViewModel.connectionState { return }
-            await viewModel.loadTorData()
+            guard appViewModel.connectionState.isConnected else {
+                viewModel.stopTorPolling()
+                return
+            }
+            await viewModel.loadTorData(isBackgroundRefresh: viewModel.hasLoadedTor)
             syncFormFromConfig()
+            guard !Task.isCancelled else { return }
             viewModel.startTorPolling()
         }
         .onChange(of: viewModel.torConfig) { _, _ in
@@ -160,7 +164,8 @@ struct TorView: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        if filteredCountries.isEmpty {
+                        let countries = filteredCountries
+                        if countries.isEmpty {
                             EmptyInlineStateView(
                                 title: "未找到匹配的国家/地区",
                                 systemImage: "magnifyingglass",
@@ -179,7 +184,7 @@ struct TorView: View {
                                     alignment: .leading,
                                     spacing: 6
                                 ) {
-                                    ForEach(filteredCountries) { country in
+                                    ForEach(countries) { country in
                                         Toggle("\(country.localizedName) (\(country.code))", isOn: Binding(
                                             get: { selectedCountries.contains(country.code) },
                                             set: { isOn in

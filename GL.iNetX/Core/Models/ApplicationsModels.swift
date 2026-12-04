@@ -1050,7 +1050,7 @@ struct NASDiskItem: Decodable, Identifiable, Equatable, Sendable {
         self.sdCard = sdCard
         self.part = part
         let joined = part.map(\.id).joined(separator: "|")
-        self.id = joined.isEmpty ? UUID().uuidString : joined
+        self.id = joined.isEmpty ? "disk-\(sdCard ? "sd" : "usb")" : joined
     }
 
     init(from decoder: Decoder) throws {
@@ -1059,7 +1059,7 @@ struct NASDiskItem: Decodable, Identifiable, Equatable, Sendable {
         let decodedParts = (try? c.decodeIfPresent([NASDiskPartition].self, forKey: .part)) ?? []
         part = decodedParts
         let joined = decodedParts.map(\.id).joined(separator: "|")
-        id = joined.isEmpty ? UUID().uuidString : joined
+        id = joined.isEmpty ? "disk-\(sdCard ? "sd" : "usb")" : joined
     }
 }
 

@@ -36,7 +36,7 @@ struct FirmwareUpgradeView: View {
             await viewModel.loadUpgradeState()
         }
         .onDisappear {
-            viewModel.onDisappear()
+            viewModel.stopUpgradePolling()
         }
         .fileImporter(
             isPresented: $showFirmwareFileImporter,

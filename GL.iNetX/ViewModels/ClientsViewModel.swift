@@ -78,13 +78,65 @@ final class ClientsViewModel {
     var lastBackgroundRefreshError: String?
     var isSavingClientAction = false
 
-    var rawClients: [ClientInfo] = []
+    var rawClients: [ClientInfo] = [] {
+        didSet { rebuildClientSnapshotCache() }
+    }
     var clientsStatus: ClientsStatusResponse = ClientsStatusResponse()
-    var accessControlConfig: BlackWhiteListConfigResponse = BlackWhiteListConfigResponse()
-    var staticBindEntries: [StaticBindEntry] = []
+    var accessControlConfig: BlackWhiteListConfigResponse = BlackWhiteListConfigResponse() {
+        didSet { rebuildAccessControlCache() }
+    }
+    var staticBindEntries: [StaticBindEntry] = [] {
+        didSet { rebuildStaticBindCache() }
+    }
     var vlanSubnets: [VLANSubnetEntry] = []
     var vpnUsingStatuses: [String: VPNClientUsingStatusItem] = [:]
     var vpnTunnelConfig: VPNTunnelListResponse = VPNTunnelListResponse()
+
+    @ObservationIgnored private var cachedVisibleClients: [ClientInfo] = []
+    @ObservationIgnored private var cachedOnlineTotalCount: Int = 0
+    @ObservationIgnored private var cachedOfflineTotalCount: Int = 0
+    @ObservationIgnored private var cachedSelfClientMAC: String?
+    @ObservationIgnored private var cachedActiveAccessMACSet: Set<String> = []
+    @ObservationIgnored private var cachedStaticBindByMAC: [String: StaticBindEntry] = [:]
+
+    private func rebuildClientSnapshotCache() {
+        var visible: [ClientInfo] = []
+        visible.reserveCapacity(rawClients.count)
+        var onlineCount = 0
+        var offlineCount = 0
+        var remoteMAC: String?
+        for client in rawClients where !client.isExcludedType {
+            visible.append(client)
+            if client.online {
+                onlineCount += 1
+            } else {
+                offlineCount += 1
+            }
+            if remoteMAC == nil && client.remote {
+                remoteMAC = client.normalizedMAC
+            }
+        }
+        cachedVisibleClients = visible
+        cachedOnlineTotalCount = onlineCount
+        cachedOfflineTotalCount = offlineCount
+        cachedSelfClientMAC = remoteMAC
+    }
+
+    private func rebuildAccessControlCache() {
+        cachedActiveAccessMACSet = Set(accessControlConfig.activeMACList)
+    }
+
+    private func rebuildStaticBindCache() {
+        var map: [String: StaticBindEntry] = [:]
+        map.reserveCapacity(staticBindEntries.count)
+        for entry in staticBindEntries {
+            let mac = entry.normalizedMAC
+            if map[mac] == nil {
+                map[mac] = entry
+            }
+        }
+        cachedStaticBindByMAC = map
+    }
 
     var searchQuery: String = ""
     var sortField: ClientSortField = .onlineTime
@@ -163,19 +215,21 @@ final class ClientsViewModel {
     // MARK: - Derived Capability & Grouping Computed Properties
 
     var visibleClients: [ClientInfo] {
-        rawClients.filter { !$0.isExcludedType }
+        _ = rawClients
+        return cachedVisibleClients
     }
 
     var filteredClients: [ClientInfo] {
-        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !query.isEmpty else { return visibleClients }
-        return visibleClients.filter { client in
-            client.displayName.lowercased().contains(query)
-                || client.name.lowercased().contains(query)
-                || (client.alias?.lowercased().contains(query) ?? false)
-                || client.normalizedMAC.lowercased().contains(query)
-                || client.ip.lowercased().contains(query)
-                || client.ipv6.contains(where: { $0.lowercased().contains(query) })
+        let visible = visibleClients
+        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return visible }
+        return visible.filter { client in
+            client.displayName.localizedCaseInsensitiveContains(query)
+                || client.name.localizedCaseInsensitiveContains(query)
+                || (client.alias?.localizedCaseInsensitiveContains(query) ?? false)
+                || client.normalizedMAC.localizedCaseInsensitiveContains(query)
+                || client.ip.localizedCaseInsensitiveContains(query)
+                || client.ipv6.contains(where: { $0.localizedCaseInsensitiveContains(query) })
         }
     }
 
@@ -194,15 +248,18 @@ final class ClientsViewModel {
     }
 
     var selfClientMAC: String? {
-        visibleClients.first(where: \.remote)?.normalizedMAC
+        _ = rawClients
+        return cachedSelfClientMAC
     }
 
     var onlineTotalCount: Int {
-        visibleClients.filter(\.online).count
+        _ = rawClients
+        return cachedOnlineTotalCount
     }
 
     var offlineTotalCount: Int {
-        visibleClients.filter { !$0.online }.count
+        _ = rawClients
+        return cachedOfflineTotalCount
     }
 
     var isDPIActivated: Bool {
@@ -248,11 +305,16 @@ final class ClientsViewModel {
     }
 
     func staticBindEntry(for client: ClientInfo) -> StaticBindEntry? {
-        staticBindEntries.first { $0.normalizedMAC == client.normalizedMAC }
+        _ = staticBindEntries
+        return cachedStaticBindByMAC[client.normalizedMAC]
     }
 
     func staticBindWarning(for client: ClientInfo) -> StaticBindWarning? {
-        if let reserved = staticBindEntry(for: client) {
+        staticBindWarning(for: client, bindEntry: staticBindEntry(for: client))
+    }
+
+    func staticBindWarning(for client: ClientInfo, bindEntry: StaticBindEntry?) -> StaticBindWarning? {
+        if let reserved = bindEntry {
             if let lanIP = systemStatus?.system?.lanIP,
                let lanNetmask = systemStatus?.system?.lanNetmask,
                !lanIP.isEmpty,
@@ -271,15 +333,15 @@ final class ClientsViewModel {
     }
 
     func isAccessBlocked(client: ClientInfo) -> Bool {
-        let mac = client.normalizedMAC
-        return accessControlConfig.activeMACList.contains(mac)
+        _ = accessControlConfig
+        return cachedActiveAccessMACSet.contains(client.normalizedMAC)
     }
 
-    func isAccessSwitchDisabled(client: ClientInfo) -> Bool {
+    func isAccessSwitchDisabled(client: ClientInfo, isBlocked: Bool? = nil) -> Bool {
         if client.remote {
             return true
         }
-        let isCurrentlyInList = isAccessBlocked(client: client)
+        let isCurrentlyInList = isBlocked ?? isAccessBlocked(client: client)
         let overLimit = accessControlConfig.activeMACList.count >= ClientsValidation.maxAccessControlMACCount
         return overLimit && !isCurrentlyInList
     }
@@ -335,7 +397,9 @@ final class ClientsViewModel {
     }
 
     func runClientsPollingLoop(systemInfo: SystemInfoResponse?, generation: Int) async {
-        await loadClients(systemInfo: systemInfo, isBackgroundRefresh: hasLoadedClients)
+        if !hasLoadedClients || isAutoRefreshEnabled {
+            await loadClients(systemInfo: systemInfo, isBackgroundRefresh: hasLoadedClients)
+        }
         while !Task.isCancelled && generation == clientsPollingGeneration && isAutoRefreshEnabled {
             try? await Task.sleep(for: pollInterval)
             guard !Task.isCancelled,
@@ -352,115 +416,136 @@ final class ClientsViewModel {
         clientsLoadGeneration &+= 1
         let loadGeneration = clientsLoadGeneration
 
-        if isBackgroundRefresh {
-            isRefreshingClients = true
-        } else {
+        if !isBackgroundRefresh {
             if !hasLoadedClients {
                 isLoadingClients = true
+            } else {
+                isRefreshingClients = true
             }
-            clientsErrorMessage = nil
+            if clientsErrorMessage != nil {
+                clientsErrorMessage = nil
+            }
         }
 
         defer {
             if clientsLoadGeneration == loadGeneration {
-                isRefreshingClients = false
-                isLoadingClients = false
+                if isRefreshingClients { isRefreshingClients = false }
+                if isLoadingClients { isLoadingClients = false }
             }
         }
 
         do {
-            let statusResp: ClientsSystemStatusResponse? = try? await rpcClient.call(
+            let bindModule = staticBindModuleName(systemInfo: systemInfo)
+            let fetchSubnets = bindModule == "vlan_subnet"
+
+            async let statusTask: ClientsSystemStatusResponse? = try? rpcClient.call(
                 module: "system",
                 method: "get_status"
             )
-            guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-            if let statusResp {
-                self.systemStatus = statusResp
-            }
-
-            let listResponse: ClientsListResponse = try await rpcClient.call(
+            async let listTask: ClientsListResponse = rpcClient.call(
                 module: "clients",
                 method: "get_list"
             )
-            guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-            self.rawClients = listResponse.clients
-
-            let cStatus: ClientsStatusResponse? = try? await rpcClient.call(
+            async let cStatusTask: ClientsStatusResponse? = try? rpcClient.call(
                 module: "clients",
                 method: "get_status"
             )
-            guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-            if let cStatus {
-                self.clientsStatus = cStatus
-            }
-
-            let aclConfig: BlackWhiteListConfigResponse? = try? await rpcClient.call(
+            async let aclTask: BlackWhiteListConfigResponse? = try? rpcClient.call(
                 module: "black_white_list",
                 method: "get_config"
             )
-            guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-            if let aclConfig {
-                self.accessControlConfig = aclConfig
-            }
-
-            let bindModule = staticBindModuleName(systemInfo: systemInfo)
-            let bindResp: StaticBindListResponse? = try? await rpcClient.call(
+            async let bindTask: StaticBindListResponse? = try? rpcClient.call(
                 module: bindModule,
                 method: "get_static_bind_list"
             )
+            async let subnetsTask: VLANSubnetsResponse? = fetchSubnets
+                ? (try? rpcClient.call(module: "vlan_subnet", method: "get_subnets"))
+                : nil
+
+            let (statusResp, listResponse, cStatus, aclConfig, bindResp, subnetsResp) = try await (
+                statusTask,
+                listTask,
+                cStatusTask,
+                aclTask,
+                bindTask,
+                subnetsTask
+            )
             guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-            if let bindResp {
-                self.staticBindEntries = bindResp.staticBindList
-            }
 
-            if bindModule == "vlan_subnet" {
-                let subnetsResp: VLANSubnetsResponse? = try? await rpcClient.call(
-                    module: "vlan_subnet",
-                    method: "get_subnets"
-                )
-                guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-                if let subnetsResp {
-                    self.vlanSubnets = subnetsResp.subnets
-                }
-            }
+            let effectiveMode = statusResp?.systemMode ?? systemStatus?.systemMode ?? 0
+            let vpnEnabled = (systemInfo?.supportsVPN ?? true) && effectiveMode == 0
 
-            if supportsVPNFeature(systemInfo: systemInfo) {
-                let vpnList: [VPNClientUsingStatusItem]? = try? await rpcClient.call(
+            let vpnList: [VPNClientUsingStatusItem]?
+            let tunnelsResp: VPNTunnelListResponse?
+            if vpnEnabled {
+                async let vpnListTask: [VPNClientUsingStatusItem]? = try? rpcClient.call(
                     module: "vpn-client",
                     method: "get_vpn_using_status"
                 )
-                guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-                if let vpnList {
-                    self.vpnUsingStatuses = Dictionary(
-                        vpnList.map { ($0.normalizedMAC, $0) },
-                        uniquingKeysWith: { _, latest in latest }
-                    )
-                }
-
-                let tunnelsResp: VPNTunnelListResponse? = try? await rpcClient.call(
+                async let tunnelsTask: VPNTunnelListResponse? = try? rpcClient.call(
                     module: "vpn-client",
                     method: "get_tunnel"
                 )
-                guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-                if let tunnelsResp {
+                (vpnList, tunnelsResp) = await (vpnListTask, tunnelsTask)
+            } else {
+                vpnList = nil
+                tunnelsResp = nil
+            }
+            guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
+
+            // Commit all @Observable mutations in one single synchronous batch with equality guards.
+            if let statusResp, self.systemStatus != statusResp {
+                self.systemStatus = statusResp
+            }
+            if self.rawClients != listResponse.clients {
+                self.rawClients = listResponse.clients
+            }
+            if let cStatus, self.clientsStatus != cStatus {
+                self.clientsStatus = cStatus
+            }
+            if let aclConfig, self.accessControlConfig != aclConfig {
+                self.accessControlConfig = aclConfig
+            }
+            if let bindResp, self.staticBindEntries != bindResp.staticBindList {
+                self.staticBindEntries = bindResp.staticBindList
+            }
+            if let subnetsResp, self.vlanSubnets != subnetsResp.subnets {
+                self.vlanSubnets = subnetsResp.subnets
+            }
+            if vpnEnabled {
+                if let vpnList {
+                    let nextMap = Dictionary(
+                        vpnList.map { ($0.normalizedMAC, $0) },
+                        uniquingKeysWith: { _, latest in latest }
+                    )
+                    if self.vpnUsingStatuses != nextMap {
+                        self.vpnUsingStatuses = nextMap
+                    }
+                }
+                if let tunnelsResp, self.vpnTunnelConfig != tunnelsResp {
                     self.vpnTunnelConfig = tunnelsResp
                 }
             } else {
-                guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-                self.vpnUsingStatuses = [:]
-                self.vpnTunnelConfig = VPNTunnelListResponse()
+                if !self.vpnUsingStatuses.isEmpty {
+                    self.vpnUsingStatuses = [:]
+                }
+                let emptyTunnels = VPNTunnelListResponse()
+                if self.vpnTunnelConfig != emptyTunnels {
+                    self.vpnTunnelConfig = emptyTunnels
+                }
             }
 
-            guard !Task.isCancelled, clientsLoadGeneration == loadGeneration else { return }
-            self.hasLoadedClients = true
-            self.clientsErrorMessage = nil
-            self.lastBackgroundRefreshError = nil
+            if !self.hasLoadedClients { self.hasLoadedClients = true }
+            if self.clientsErrorMessage != nil { self.clientsErrorMessage = nil }
+            if self.lastBackgroundRefreshError != nil { self.lastBackgroundRefreshError = nil }
         } catch {
             guard !isCancellationError(error), clientsLoadGeneration == loadGeneration else {
                 return
             }
             if isBackgroundRefresh {
-                self.lastBackgroundRefreshError = error.localizedDescription
+                if self.lastBackgroundRefreshError != error.localizedDescription {
+                    self.lastBackgroundRefreshError = error.localizedDescription
+                }
             } else if !hasLoadedClients {
                 self.clientsErrorMessage = error.localizedDescription
             } else {
@@ -984,92 +1069,103 @@ final class ClientsViewModel {
         flowLoadGeneration &+= 1
         let loadGeneration = flowLoadGeneration
 
-        if isBackgroundRefresh {
-            isRefreshingFlowStats = true
-        } else {
+        if !isBackgroundRefresh {
             if !hasLoadedFlowStats {
                 isLoadingFlowStats = true
+            } else {
+                isRefreshingFlowStats = true
             }
-            flowErrorMessage = nil
+            if flowErrorMessage != nil {
+                flowErrorMessage = nil
+            }
         }
 
         defer {
             if flowLoadGeneration == loadGeneration {
-                isRefreshingFlowStats = false
-                isLoadingFlowStats = false
+                if isRefreshingFlowStats { isRefreshingFlowStats = false }
+                if isLoadingFlowStats { isLoadingFlowStats = false }
             }
         }
 
         do {
-            let statusResp: ClientsSystemStatusResponse = try await rpcClient.call(
+            let needsClients = rawClients.isEmpty
+            async let statusTask: ClientsSystemStatusResponse = rpcClient.call(
                 module: "system",
                 method: "get_status"
             )
-            guard !Task.isCancelled, flowLoadGeneration == loadGeneration else { return }
-            self.systemStatus = statusResp
+            async let clientsTask: ClientsListResponse? = needsClients
+                ? (try? rpcClient.call(module: "clients", method: "get_list"))
+                : nil
 
-            // Load client list for client filter dropdown if not loaded yet.
-            if rawClients.isEmpty {
-                let listResp: ClientsListResponse? = try? await rpcClient.call(
-                    module: "clients",
-                    method: "get_list"
-                )
-                guard !Task.isCancelled, flowLoadGeneration == loadGeneration else { return }
-                if let listResp {
-                    self.rawClients = listResp.clients
-                }
+            let (statusResp, listResp) = try await (statusTask, clientsTask)
+            guard !Task.isCancelled, flowLoadGeneration == loadGeneration else { return }
+
+            if self.systemStatus != statusResp {
+                self.systemStatus = statusResp
+            }
+            if let listResp, self.rawClients != listResp.clients {
+                self.rawClients = listResp.clients
             }
 
             guard statusResp.isDPIActivated else {
-                self.hasLoadedFlowStats = true
-                self.flowErrorMessage = nil
+                if !self.hasLoadedFlowStats { self.hasLoadedFlowStats = true }
+                if self.flowErrorMessage != nil { self.flowErrorMessage = nil }
                 return
             }
 
             let targetClientMAC = selectedFlowClientMAC
-            let ruleResp: FlowStatisticsRuleResponse = try await rpcClient.call(
+            async let ruleTask: FlowStatisticsRuleResponse = rpcClient.call(
                 module: "flow_statistics",
                 method: "get_statistics_rule",
                 params: FlowStatisticsSearchParams(searchClient: targetClientMAC)
             )
-            guard !Task.isCancelled, flowLoadGeneration == loadGeneration else { return }
-            self.flowRule = ruleResp
-            self.selectedFlowTimeframe = ruleResp.timeframe
-
-            let topResp: EmptyArrayOrObject<TopAppFlowStatsResponse> = try await rpcClient.call(
+            async let topTask: EmptyArrayOrObject<TopAppFlowStatsResponse> = rpcClient.call(
                 module: "flow_statistics",
                 method: "get_top_app_flow_statistics",
                 params: FlowTopAppsParams(top: "10", searchClient: targetClientMAC)
             )
-            guard !Task.isCancelled, flowLoadGeneration == loadGeneration else { return }
-            self.topAppStats = topResp.value ?? TopAppFlowStatsResponse()
-
-            let appsResp: EmptyArrayOrObject<FlowStatsResponse> = try await rpcClient.call(
+            async let appsTask: EmptyArrayOrObject<FlowStatsResponse> = rpcClient.call(
                 module: "flow_statistics",
                 method: "get_flow_statistics",
                 params: FlowStatisticsSearchParams(searchClient: targetClientMAC)
             )
-            guard !Task.isCancelled, flowLoadGeneration == loadGeneration else { return }
-            self.flowStats = appsResp.value ?? FlowStatsResponse()
-
-            let statsResp: DPIStatsResponse? = try? await rpcClient.call(
+            async let statsTask: DPIStatsResponse? = try? rpcClient.call(
                 module: "dpi",
                 method: "get_dpi_stats"
             )
+
+            let (ruleResp, topResp, appsResp, statsResp) = try await (ruleTask, topTask, appsTask, statsTask)
             guard !Task.isCancelled, flowLoadGeneration == loadGeneration else { return }
-            if let statsResp {
+
+            if self.flowRule != ruleResp {
+                self.flowRule = ruleResp
+            }
+            if self.selectedFlowTimeframe != ruleResp.timeframe {
+                self.selectedFlowTimeframe = ruleResp.timeframe
+            }
+            let nextTop = topResp.value ?? TopAppFlowStatsResponse()
+            if self.topAppStats != nextTop {
+                self.topAppStats = nextTop
+            }
+            let nextFlow = appsResp.value ?? FlowStatsResponse()
+            if self.flowStats != nextFlow {
+                self.flowStats = nextFlow
+            }
+            if let statsResp, self.dpiStats != statsResp {
                 self.dpiStats = statsResp
             }
 
-            self.hasLoadedFlowStats = true
-            self.flowErrorMessage = nil
-            self.lastFlowBackgroundError = nil
+            if !self.hasLoadedFlowStats { self.hasLoadedFlowStats = true }
+            if self.flowErrorMessage != nil { self.flowErrorMessage = nil }
+            if self.lastFlowBackgroundError != nil { self.lastFlowBackgroundError = nil }
         } catch {
             guard !isCancellationError(error), flowLoadGeneration == loadGeneration else {
                 return
             }
             if isBackgroundRefresh {
-                self.lastFlowBackgroundError = error.localizedDescription
+                if self.lastFlowBackgroundError != error.localizedDescription {
+                    self.lastFlowBackgroundError = error.localizedDescription
+                }
             } else if !hasLoadedFlowStats {
                 self.flowErrorMessage = error.localizedDescription
             } else {

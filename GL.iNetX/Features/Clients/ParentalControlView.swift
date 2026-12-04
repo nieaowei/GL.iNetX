@@ -7,7 +7,6 @@ struct ParentalControlView: View {
     @State private var isAddingGroup = false
     @State private var editingGroup: ParentalControlGroup?
     @State private var deletingGroup: ParentalControlGroup?
-    @State private var hoveredGroupID: String?
 
     private var reloadTrigger: ClientsReloadTrigger {
         ClientsReloadTrigger(
@@ -140,97 +139,115 @@ struct ParentalControlView: View {
                     description: "点击右上角「新建分组」开始配置设备上网规则。"
                 )
             } else {
+                let groups = viewModel.parentalControlConfig.groups
+                let lastGroupID = groups.last?.id
                 VStack(spacing: 10) {
-                    ForEach(viewModel.parentalControlConfig.groups) { group in
-                        let isHovered = hoveredGroupID == group.id
-                        HStack(alignment: .top, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                FlowLayout(spacing: 8, lineSpacing: 4) {
-                                    Text(group.name)
-                                        .font(.headline)
-                                    StatusBadgeView(
-                                        text: group.enabled ? "已启用" : "已停用",
-                                        tone: group.enabled ? .positive : .neutral
+                    ForEach(groups) { group in
+                        ParentalControlGroupRow(
+                            group: group,
+                            isSaving: viewModel.isSavingParentalControl,
+                            onToggleEnabled: { newValue in
+                                Task {
+                                    await viewModel.toggleParentalControlGroupEnabled(
+                                        id: group.groupID,
+                                        enabled: newValue,
+                                        systemInfo: appViewModel.systemInfo
                                     )
-                                    if group.schedulesEnabled {
-                                        StatusBadgeView(
-                                            text: group.scheduleMode.title,
-                                            tone: .accent,
-                                            systemImage: "moon.stars"
-                                        )
-                                    }
                                 }
-
-                                Text(
-                                    "设备数：\(group.macs.count) · 拦截分类：\(group.category.count) · 拦截应用：\(group.apps.count) · 黑名单规则：\(group.blacklist.count)"
-                                )
-                                .font(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-
-                                if !group.macs.isEmpty {
-                                    Text("设备 MAC：\(group.macs.prefix(4).joined(separator: ", "))\(group.macs.count > 4 ? " 等" : "")")
-                                        .font(.caption)
-                                        .monospaced()
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-
-                            Spacer()
-
-                            HStack(spacing: 8) {
-                                Toggle(
-                                    "启用",
-                                    isOn: Binding(
-                                        get: { group.enabled },
-                                        set: { newValue in
-                                            Task {
-                                                await viewModel.toggleParentalControlGroupEnabled(
-                                                    id: group.groupID,
-                                                    enabled: newValue,
-                                                    systemInfo: appViewModel.systemInfo
-                                                )
-                                            }
-                                        }
-                                    )
-                                )
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .disabled(viewModel.isSavingParentalControl)
-
-                                Button("编辑") {
-                                    editingGroup = group
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-
-                                Button("删除", role: .destructive) {
-                                    deletingGroup = group
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                .disabled(viewModel.isSavingParentalControl)
-                            }
-                        }
-                        .padding(8)
-                        .background(
-                            isHovered ? Color.primary.opacity(0.035) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 8)
+                            },
+                            onEdit: { editingGroup = group },
+                            onDelete: { deletingGroup = group }
                         )
-                        .onHover { hovering in
-                            hoveredGroupID = hovering ? group.id : (hoveredGroupID == group.id ? nil : hoveredGroupID)
-                        }
-                        .contextMenu {
-                            Button("编辑分组") { editingGroup = group }
-                            Button("删除分组", role: .destructive) { deletingGroup = group }
-                        }
 
-                        if group.id != viewModel.parentalControlConfig.groups.last?.id {
+                        if group.id != lastGroupID {
                             Divider()
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+private struct ParentalControlGroupRow: View {
+    let group: ParentalControlGroup
+    let isSaving: Bool
+    let onToggleEnabled: (Bool) -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                FlowLayout(spacing: 8, lineSpacing: 4) {
+                    Text(group.name)
+                        .font(.headline)
+                    StatusBadgeView(
+                        text: group.enabled ? "已启用" : "已停用",
+                        tone: group.enabled ? .positive : .neutral
+                    )
+                    if group.schedulesEnabled {
+                        StatusBadgeView(
+                            text: group.scheduleMode.title,
+                            tone: .accent,
+                            systemImage: "moon.stars"
+                        )
+                    }
+                }
+
+                Text(
+                    "设备数：\(group.macs.count) · 拦截分类：\(group.category.count) · 拦截应用：\(group.apps.count) · 黑名单规则：\(group.blacklist.count)"
+                )
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+
+                if !group.macs.isEmpty {
+                    Text("设备 MAC：\(group.macs.prefix(4).joined(separator: ", "))\(group.macs.count > 4 ? " 等" : "")")
+                        .font(.caption)
+                        .monospaced()
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer()
+
+            HStack(spacing: 8) {
+                Toggle(
+                    "启用",
+                    isOn: Binding(
+                        get: { group.enabled },
+                        set: { onToggleEnabled($0) }
+                    )
+                )
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .disabled(isSaving)
+
+                Button("编辑", action: onEdit)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                Button("删除", role: .destructive, action: onDelete)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(isSaving)
+            }
+        }
+        .padding(8)
+        .background(
+            isHovered ? Color.primary.opacity(0.035) : Color.clear,
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+        .onHover { hovering in
+            if isHovered != hovering {
+                isHovered = hovering
+            }
+        }
+        .contextMenu {
+            Button("编辑分组", action: onEdit)
+            Button("删除分组", role: .destructive, action: onDelete)
         }
     }
 }

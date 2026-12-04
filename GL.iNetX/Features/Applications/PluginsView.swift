@@ -212,8 +212,8 @@ struct PluginsView: View {
                    let total = flash.flashTotal,
                    total > 0 {
                     let percent = Double(free) / Double(total) * 100.0
-                    let freeStr = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
-                    let totalStr = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+                    let freeStr = OverviewFormatters.formatFileBytes(free)
+                    let totalStr = OverviewFormatters.formatFileBytes(total)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text("可用闪存空间")
@@ -261,8 +261,10 @@ struct PluginsView: View {
                 .controlSize(.small)
             }
         ) {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(viewModel.installedLuCIApps) { pkg in
+            let luciApps = viewModel.installedLuCIApps
+            let lastLuCIID = luciApps.last?.id
+            LazyVStack(alignment: .leading, spacing: 10) {
+                ForEach(luciApps) { pkg in
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(pkg.name)
@@ -282,7 +284,7 @@ struct PluginsView: View {
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
                     }
-                    if pkg.id != viewModel.installedLuCIApps.last?.id {
+                    if pkg.id != lastLuCIID {
                         Divider()
                     }
                 }
@@ -365,10 +367,12 @@ struct PluginsView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 24)
                 } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(viewModel.pluginPackages) { pkg in
+                    let packages = viewModel.pluginPackages
+                    let lastPkgID = packages.last?.id
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(packages) { pkg in
                             packageRow(pkg)
-                            if pkg.id != viewModel.pluginPackages.last?.id {
+                            if pkg.id != lastPkgID {
                                 Divider()
                             }
                         }

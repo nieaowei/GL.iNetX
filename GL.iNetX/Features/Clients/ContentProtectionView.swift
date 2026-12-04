@@ -45,11 +45,13 @@ struct ContentProtectionView: View {
         return result
     }
 
-    private var domainValidation: (entries: [String], error: String?) {
+    private var bodyDomainValidation: (entries: [String], error: String?) {
         ClientsValidation.validateContentProtectionDomains(draftDomainText)
     }
 
     var body: some View {
+        let domainCheck = draftEnable ? bodyDomainValidation : (entries: [], error: nil)
+
         LoadingStateView(
             isLoading: viewModel.isLoadingContentProtection && !viewModel.hasLoadedContentProtection,
             errorMessage: viewModel.hasLoadedContentProtection ? nil : viewModel.contentProtectionErrorMessage,
@@ -69,18 +71,18 @@ struct ContentProtectionView: View {
                         netNatWarningCard
                     }
 
-                    statsAndMasterCard
+                    statsAndMasterCard(hasDomainError: domainCheck.error != nil)
                     if draftEnable {
                         standaloneCategoriesCard
                         appsFilterCard
-                        domainListCard
+                        domainListCard(validation: domainCheck)
 
                         HStack {
                             Spacer()
                             SaveActionButton(
                                 title: "应用",
                                 isSaving: viewModel.isSavingContentProtection,
-                                isDisabled: domainValidation.error != nil
+                                isDisabled: domainCheck.error != nil
                             ) {
                                 if draftEnable && viewModel.systemStatus?.netnatEnabled == true && !viewModel.contentProtectionConfig.enable {
                                     isShowingNetNatAlert = true
@@ -150,7 +152,7 @@ struct ContentProtectionView: View {
         }
     }
 
-    private var statsAndMasterCard: some View {
+    private func statsAndMasterCard(hasDomainError: Bool) -> some View {
         SectionCardView(
             title: "内容过滤总览",
             systemImage: "hand.raised.shield",
@@ -205,7 +207,7 @@ struct ContentProtectionView: View {
                 SaveActionButton(
                     title: "应用",
                     isSaving: viewModel.isSavingContentProtection,
-                    isDisabled: domainValidation.error != nil
+                    isDisabled: hasDomainError
                 ) {
                     if draftEnable && viewModel.systemStatus?.netnatEnabled == true && !viewModel.contentProtectionConfig.enable {
                         isShowingNetNatAlert = true
@@ -248,10 +250,13 @@ struct ContentProtectionView: View {
     }
 
     private var appsFilterCard: some View {
-        SectionCardView(
+        let populated = populatedCategories
+        let apps = filteredApps
+
+        return SectionCardView(
             title: "应用拦截列表 (已选 \(draftApps.count) 个)",
             systemImage: "app.badge.checkmark",
-            subtitle: "支持全部 \(populatedCategories.count) 个应用分类检索"
+            subtitle: "支持全部 \(populated.count) 个应用分类检索"
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 FlowLayout(spacing: 12, lineSpacing: 8) {
@@ -261,7 +266,7 @@ struct ContentProtectionView: View {
 
                     Picker("应用分类", selection: $selectedCategoryFilter) {
                         Text("全部分类").tag("")
-                        ForEach(populatedCategories) { cat in
+                        ForEach(populated) { cat in
                             Text("\(cat.displayTitle) (\(cat.apps.count))").tag(cat.categoryName)
                         }
                     }
@@ -283,11 +288,11 @@ struct ContentProtectionView: View {
                     }
                 }
 
-                if filteredApps.isEmpty {
+                if apps.isEmpty {
                     EmptyInlineStateView(title: "没有匹配的应用", systemImage: "magnifyingglass")
                 } else {
                     LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(Array(filteredApps.prefix(120)), id: \.app.name) { item in
+                        ForEach(apps.prefix(120), id: \.app.name) { item in
                             Toggle(
                                 isOn: Binding(
                                     get: { draftApps.contains(item.app.name) },
@@ -312,8 +317,8 @@ struct ContentProtectionView: View {
                     }
                     .padding(4)
 
-                    if filteredApps.count > 120 {
-                        Text("当前匹配 \(filteredApps.count) 项，已显示前 120 项；请输入关键字或选择分类缩小范围。")
+                    if apps.count > 120 {
+                        Text("当前匹配 \(apps.count) 项，已显示前 120 项；请输入关键字或选择分类缩小范围。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -322,7 +327,7 @@ struct ContentProtectionView: View {
         }
     }
 
-    private var domainListCard: some View {
+    private func domainListCard(validation: (entries: [String], error: String?)) -> some View {
         SectionCardView(
             title: "自定义域名 / IP / CIDR 黑名单",
             systemImage: "globe.badge.chevron.backward",
@@ -330,7 +335,7 @@ struct ContentProtectionView: View {
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("已解析有效规则：\(domainValidation.entries.count) 条")
+                    Text("已解析有效规则：\(validation.entries.count) 条")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -349,7 +354,7 @@ struct ContentProtectionView: View {
                             .stroke(Color.primary.opacity(0.15), lineWidth: 1)
                     )
 
-                if let error = domainValidation.error {
+                if let error = validation.error {
                     Text(error)
                         .font(.caption)
                         .foregroundStyle(.red)

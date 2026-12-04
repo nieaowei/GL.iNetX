@@ -2,59 +2,41 @@ import SwiftUI
 
 struct SystemDetailContainer: View {
     let destination: SidebarDestination
-    @Bindable var appViewModel: RouterAppViewModel
-    @State private var adminViewModel: SystemAdminViewModel
-    @State private var dashboardViewModel: SystemOverviewDashboardViewModel
-
-    init(destination: SidebarDestination, appViewModel: RouterAppViewModel) {
-        self.destination = destination
-        self._appViewModel = Bindable(appViewModel)
-        self._adminViewModel = State(
-            initialValue: SystemAdminViewModel(
-                rpcClient: appViewModel.rpcClient,
-                toastManager: appViewModel.toastManager
-            )
-        )
-        self._dashboardViewModel = State(
-            initialValue: SystemOverviewDashboardViewModel(
-                rpcClient: appViewModel.rpcClient
-            )
-        )
-    }
+    let appViewModel: RouterAppViewModel
 
     var body: some View {
         switch destination {
         case .overview:
             SystemOverviewView(
                 viewModel: appViewModel,
-                adminViewModel: adminViewModel,
-                dashboardViewModel: dashboardViewModel
+                adminViewModel: appViewModel.systemAdminViewModel,
+                dashboardViewModel: appViewModel.systemOverviewDashboardViewModel
             )
         case .upgrade:
-            FirmwareUpgradeView(appViewModel: appViewModel, viewModel: adminViewModel)
+            FirmwareUpgradeView(appViewModel: appViewModel, viewModel: appViewModel.systemAdminViewModel)
         case .adminPassword:
-            AdminPasswordView(appViewModel: appViewModel, viewModel: adminViewModel)
+            AdminPasswordView(appViewModel: appViewModel, viewModel: appViewModel.systemAdminViewModel)
         case .timezone:
-            TimezoneSettingsView(appViewModel: appViewModel, viewModel: adminViewModel)
+            TimezoneSettingsView(appViewModel: appViewModel, viewModel: appViewModel.systemAdminViewModel)
         case .timedTask:
-            TimedTaskView(appViewModel: appViewModel, viewModel: adminViewModel)
+            TimedTaskView(appViewModel: appViewModel, viewModel: appViewModel.systemAdminViewModel)
         case .switchButton:
-            SwitchButtonView(appViewModel: appViewModel, viewModel: adminViewModel)
+            SwitchButtonView(appViewModel: appViewModel, viewModel: appViewModel.systemAdminViewModel)
         case .connectionSettings:
             ConnectionSettingsView(viewModel: appViewModel)
         case .logView:
-            SystemLogView(appViewModel: appViewModel, viewModel: adminViewModel)
+            SystemLogView(appViewModel: appViewModel, viewModel: appViewModel.systemAdminViewModel)
         case .securityScan:
-            SecurityScanView(appViewModel: appViewModel, viewModel: adminViewModel)
+            SecurityScanView(appViewModel: appViewModel, viewModel: appViewModel.systemAdminViewModel)
         case .reset:
-            ResetAndRebootView(appViewModel: appViewModel, viewModel: adminViewModel)
+            ResetAndRebootView(appViewModel: appViewModel, viewModel: appViewModel.systemAdminViewModel)
         case .advancedLuCI:
             LuCIContainerView(appViewModel: appViewModel, title: "高级设置 (LuCI)", subpath: nil)
         default:
             SystemOverviewView(
                 viewModel: appViewModel,
-                adminViewModel: adminViewModel,
-                dashboardViewModel: dashboardViewModel
+                adminViewModel: appViewModel.systemAdminViewModel,
+                dashboardViewModel: appViewModel.systemOverviewDashboardViewModel
             )
         }
     }

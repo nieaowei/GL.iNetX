@@ -76,7 +76,13 @@ final class ApplicationsViewModel {
     var nasDiskCount: Int = 0
     var nasProtos: [NASProtoConfigItem] = []
     var nasUsers: [NASUserItem] = []
-    var nasShares: [NASShareItem] = []
+    var nasShares: [NASShareItem] = [] {
+        didSet {
+            cachedNASFlattenedShares = NASShareListResponse(share: nasShares).flattenedShares
+        }
+    }
+    @ObservationIgnored private var cachedNASFlattenedShares: [NASShareFlatItem] = []
+    @ObservationIgnored private let statsJSONDecoder = JSONDecoder()
     var nasDirectoryCache: [String: [NASFileEntry]] = [:]
     var nasLoadingDirectories: Set<String> = []
     var nasAdminUsername: String = "root"
@@ -93,7 +99,8 @@ final class ApplicationsViewModel {
     var isEjectingNASDisk: Bool = false
 
     var nasFlattenedShares: [NASShareFlatItem] {
-        NASShareListResponse(share: nasShares).flattenedShares
+        _ = nasShares
+        return cachedNASFlattenedShares
     }
 
     var nasShareSupportingProtos: [NASProtoConfigItem] {
@@ -325,19 +332,23 @@ final class ApplicationsViewModel {
             let (infoData, statsData) = try await (infoDataTask, statsDataTask)
             guard !Task.isCancelled else { return }
 
-            let info = try JSONDecoder().decode(AdGuardHomeStatsInfo.self, from: infoData)
-            let stats = try JSONDecoder().decode(AdGuardHomeStats.self, from: statsData)
-            self.adGuardStatsIntervalDays = max(1, info.interval)
-            self.adGuardStats = stats
-            self.adGuardStatsUnavailable = false
+            let info = try statsJSONDecoder.decode(AdGuardHomeStatsInfo.self, from: infoData)
+            let stats = try statsJSONDecoder.decode(AdGuardHomeStats.self, from: statsData)
+            let nextDays = max(1, info.interval)
+            if self.adGuardStatsIntervalDays != nextDays {
+                self.adGuardStatsIntervalDays = nextDays
+            }
+            if self.adGuardStats != stats {
+                self.adGuardStats = stats
+            }
+            if self.adGuardStatsUnavailable {
+                self.adGuardStatsUnavailable = false
+            }
         } catch {
             guard !AppsErrorMapper.isCancellationError(error) else { return }
-            if AppsErrorMapper.httpStatusCode(from: error) == 502 {
-                // Router nginx returns HTTP 502 while AdGuard Home is stopped or warming up.
+            if !self.adGuardStatsUnavailable {
                 self.adGuardStatsUnavailable = true
-                return
             }
-            self.adGuardStatsUnavailable = true
         }
     }
 
@@ -462,7 +473,9 @@ final class ApplicationsViewModel {
                 method: "get_status"
             )
             guard !Task.isCancelled else { return }
-            self.tailscaleStatus = status
+            if self.tailscaleStatus != status {
+                self.tailscaleStatus = status
+            }
         } catch {
             // Keep existing status during background polling.
         }
@@ -685,7 +698,9 @@ final class ApplicationsViewModel {
                 method: "get_status"
             )
             guard !Task.isCancelled else { return }
-            self.zeroTierStatus = response.value
+            if self.zeroTierStatus != response.value {
+                self.zeroTierStatus = response.value
+            }
         } catch {
             // Keep prior status during background polling.
         }
@@ -902,8 +917,12 @@ final class ApplicationsViewModel {
         do {
             let diskResp: NASDiskListResponse = try await rpcClient.call(module: module, method: "get_disk_list")
             guard !Task.isCancelled else { return }
-            self.nasDisks = diskResp.disk
-            self.nasDiskCount = diskResp.diskNumber
+            if self.nasDisks != diskResp.disk {
+                self.nasDisks = diskResp.disk
+            }
+            if self.nasDiskCount != diskResp.diskNumber {
+                self.nasDiskCount = diskResp.diskNumber
+            }
         } catch {
             // Keep prior disk list on transient background refresh error.
         }

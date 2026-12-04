@@ -7,28 +7,16 @@ struct WirelessReloadTrigger: Equatable, Sendable {
 
 struct WirelessDetailContainer: View {
     let destination: SidebarDestination
-    @Bindable var appViewModel: RouterAppViewModel
-    @State private var wirelessViewModel: WirelessViewModel
-
-    init(destination: SidebarDestination, appViewModel: RouterAppViewModel) {
-        self.destination = destination
-        self._appViewModel = Bindable(appViewModel)
-        self._wirelessViewModel = State(
-            initialValue: WirelessViewModel(
-                rpcClient: appViewModel.rpcClient,
-                toastManager: appViewModel.toastManager
-            )
-        )
-    }
+    let appViewModel: RouterAppViewModel
 
     var body: some View {
         switch destination {
         case .wireless:
-            WirelessSettingsView(appViewModel: appViewModel, viewModel: wirelessViewModel)
+            WirelessSettingsView(appViewModel: appViewModel, viewModel: appViewModel.wirelessViewModel)
         case .easyMesh:
-            EasyMeshView(appViewModel: appViewModel, viewModel: wirelessViewModel)
+            EasyMeshView(appViewModel: appViewModel, viewModel: appViewModel.wirelessViewModel)
         default:
-            WirelessSettingsView(appViewModel: appViewModel, viewModel: wirelessViewModel)
+            WirelessSettingsView(appViewModel: appViewModel, viewModel: appViewModel.wirelessViewModel)
         }
     }
 }

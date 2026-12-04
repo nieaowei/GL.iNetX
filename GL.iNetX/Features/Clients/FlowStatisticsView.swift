@@ -10,7 +10,6 @@ struct FlowStatisticsView: View {
     @State private var isConfirmingClear = false
     @State private var activeAppEntry: FlowAppEntry?
     @State private var appSearchQuery = ""
-    @State private var hoveredAppID: String?
 
     private var filteredApplications: [FlowAppEntry] {
         let q = appSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -295,12 +294,17 @@ struct FlowStatisticsView: View {
     }
 
     private var allAppsCard: some View {
-        SectionCardView(
+        let allApps = viewModel.flowStats.applications
+        let filtered = filteredApplications
+        let totalBytes = totalFlowBytes
+        let lastID = filtered.last?.id
+
+        return SectionCardView(
             title: "全部应用流量明细",
             systemImage: "list.bullet.rectangle",
             subtitle: "点击具体应用查看设备流量分布或快捷屏蔽",
             headerAccessory: {
-                if !viewModel.flowStats.applications.isEmpty {
+                if !allApps.isEmpty {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass")
                             .foregroundStyle(.secondary)
@@ -327,86 +331,98 @@ struct FlowStatisticsView: View {
                 }
             }
         ) {
-            if viewModel.flowStats.applications.isEmpty {
+            if allApps.isEmpty {
                 EmptyInlineStateView(title: "暂无应用流量记录", systemImage: "chart.bar.xaxis")
-            } else if filteredApplications.isEmpty {
+            } else if filtered.isEmpty {
                 EmptyInlineStateView(
                     title: "未找到匹配的应用",
                     systemImage: "magnifyingglass",
                     description: "没有符合“\(appSearchQuery)”的应用记录。"
                 )
             } else {
-                VStack(spacing: 6) {
-                    ForEach(filteredApplications) { entry in
-                        let percentage = Double(entry.total.value) / Double(totalFlowBytes) * 100.0
-                        let isHovered = !entry.isTotalRow && hoveredAppID == entry.id
-                        Button {
+                LazyVStack(spacing: 6) {
+                    ForEach(filtered) { entry in
+                        FlowApplicationRowView(
+                            entry: entry,
+                            percentage: Double(entry.total.value) / Double(totalBytes) * 100.0
+                        ) {
                             if !entry.isTotalRow {
                                 activeAppEntry = entry
                                 Task {
                                     await viewModel.loadAppFlowDetail(entry: entry)
                                 }
                             }
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(entry.isTotalRow ? "总流量合计" : entry.label)
-                                            .font(.callout.weight(entry.isTotalRow ? .bold : .medium))
-                                        if !entry.isTotalRow {
-                                            Text(String(format: "%.1f%%", percentage))
-                                                .font(.caption)
-                                                .monospacedDigit()
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                    Text(
-                                        "设备数：\(entry.displayTotalClient) · 最近活跃：\(entry.displayLastClient)"
-                                    )
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                }
-
-                                Spacer()
-
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text(ClientsValidation.formatBytes(entry.total.value))
-                                        .font(.callout.weight(.medium))
-                                        .monospacedDigit()
-                                    Text(
-                                        "↓ \(ClientsValidation.formatBytes(entry.download.value)) · ↑ \(ClientsValidation.formatBytes(entry.upload.value))"
-                                    )
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
-                                }
-
-                                if !entry.isTotalRow {
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption)
-                                        .foregroundStyle(.tertiary)
-                                }
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .background(
-                                isHovered ? Color.primary.opacity(0.05) : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 6)
-                            )
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .onHover { hovering in
-                            guard !entry.isTotalRow else { return }
-                            hoveredAppID = hovering ? entry.id : (hoveredAppID == entry.id ? nil : hoveredAppID)
                         }
 
-                        if entry.id != filteredApplications.last?.id {
+                        if entry.id != lastID {
                             Divider()
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+private struct FlowApplicationRowView: View {
+    let entry: FlowAppEntry
+    let percentage: Double
+    let onTap: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(entry.isTotalRow ? "总流量合计" : entry.label)
+                            .font(.callout.weight(entry.isTotalRow ? .bold : .medium))
+                        if !entry.isTotalRow {
+                            Text(String(format: "%.1f%%", percentage))
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(
+                        "设备数：\(entry.displayTotalClient) · 最近活跃：\(entry.displayLastClient)"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(ClientsValidation.formatBytes(entry.total.value))
+                        .font(.callout.weight(.medium))
+                        .monospacedDigit()
+                    Text(
+                        "↓ \(ClientsValidation.formatBytes(entry.download.value)) · ↑ \(ClientsValidation.formatBytes(entry.upload.value))"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                }
+
+                if !entry.isTotalRow {
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                (!entry.isTotalRow && isHovered) ? Color.primary.opacity(0.05) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 6)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            guard !entry.isTotalRow, isHovered != hovering else { return }
+            isHovered = hovering
         }
     }
 }
@@ -483,24 +499,26 @@ struct AppFlowDetailSheet: View {
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         } else {
-                            ForEach(detail.clients) { client in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(client.hostname.isEmpty ? "未知设备" : client.hostname)
-                                            .font(.callout.weight(.medium))
-                                        if !client.mac.isEmpty {
-                                            Text(client.mac)
-                                                .font(.caption)
-                                                .monospaced()
-                                                .foregroundStyle(.secondary)
+                            LazyVStack(alignment: .leading, spacing: 10) {
+                                ForEach(detail.clients) { client in
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(client.hostname.isEmpty ? "未知设备" : client.hostname)
+                                                .font(.callout.weight(.medium))
+                                            if !client.mac.isEmpty {
+                                                Text(client.mac)
+                                                    .font(.caption)
+                                                    .monospaced()
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
+                                        Spacer()
+                                        Text(
+                                            "总 \(ClientsValidation.formatBytes(client.total.value)) (↓\(ClientsValidation.formatBytes(client.download.value)) / ↑\(ClientsValidation.formatBytes(client.upload.value)))"
+                                        )
+                                        .font(.caption)
+                                        .monospacedDigit()
                                     }
-                                    Spacer()
-                                    Text(
-                                        "总 \(ClientsValidation.formatBytes(client.total.value)) (↓\(ClientsValidation.formatBytes(client.download.value)) / ↑\(ClientsValidation.formatBytes(client.upload.value)))"
-                                    )
-                                    .font(.caption)
-                                    .monospacedDigit()
                                 }
                             }
                         }

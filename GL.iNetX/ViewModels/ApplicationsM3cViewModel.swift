@@ -455,10 +455,16 @@ final class ApplicationsM3cViewModel {
         }
     }
 
-    func refreshGoodCloudLogs() async {
+    func refreshGoodCloudLogs(isBackgroundPoll: Bool = false) async {
         guard !isLoadingGoodCloudLogs else { return }
-        isLoadingGoodCloudLogs = true
-        defer { isLoadingGoodCloudLogs = false }
+        if !isBackgroundPoll {
+            isLoadingGoodCloudLogs = true
+        }
+        defer {
+            if isLoadingGoodCloudLogs {
+                isLoadingGoodCloudLogs = false
+            }
+        }
 
         do {
             let resp: GoodCloudSystemLogResponse = try await rpcClient.call(
@@ -466,9 +472,12 @@ final class ApplicationsM3cViewModel {
                 method: "get_system_log",
                 params: GoodCloudGetLogParams(module: "gl-cloud")
             )
-            goodCloudLogs = resp.parsedEntries
+            let parsed = resp.parsedEntries
+            if goodCloudLogs != parsed {
+                goodCloudLogs = parsed
+            }
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !AppsM3cErrorMapper.isCancellationError(error) && !goodCloudLogs.isEmpty {
                 goodCloudLogs = []
             }
         }
@@ -488,7 +497,7 @@ final class ApplicationsM3cViewModel {
                       let self,
                       self.goodCloudPollBox.isCurrent(token),
                       self.isGoodCloudViewActive != false else { break }
-                await self.refreshGoodCloudLogs()
+                await self.refreshGoodCloudLogs(isBackgroundPoll: true)
             }
         }
         goodCloudPollBox.setTask(task)
@@ -859,7 +868,9 @@ final class ApplicationsM3cViewModel {
                 ) {
                     guard self.pluginsRepoPollBox.isCurrent(token),
                           self.isPluginsViewActive != false else { break }
-                    self.repoStatus = repo
+                    if self.repoStatus != repo {
+                        self.repoStatus = repo
+                    }
                     if !repo.isUpdating {
                         await self.loadPluginList(resetPage: true)
                         guard !Task.isCancelled,
@@ -933,7 +944,9 @@ final class ApplicationsM3cViewModel {
     func refreshMomoStatus() async {
         guard isMomoViewActive != false else { return }
         if let status: MomoStatusResponse = try? await rpcClient.call(module: "momo", method: "get_status", timeoutInterval: 30) {
-            momoStatus = status
+            if momoStatus != status {
+                momoStatus = status
+            }
             if !status.clashAPI {
                 momoProxyTestGeneration &+= 1
             }
@@ -1597,7 +1610,9 @@ final class ApplicationsM3cViewModel {
             method: "get_status",
             timeoutInterval: 65
         ) {
-            avahiStatus = status
+            if avahiStatus != status {
+                avahiStatus = status
+            }
         }
     }
 
@@ -1808,7 +1823,9 @@ final class ApplicationsM3cViewModel {
             method: "get_status",
             timeoutInterval: 30
         ) {
-            udpRelayStatus = status
+            if udpRelayStatus != status {
+                udpRelayStatus = status
+            }
         }
     }
 

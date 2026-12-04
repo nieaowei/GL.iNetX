@@ -54,12 +54,23 @@ final class WirelessViewModel {
 
     var meshConfig: MeshConfigResponse?
     var meshLANStatus: MeshLANStatusResponse?
-    var meshConnectionStatus: MeshConnectionStatusResponse?
-    var meshTopologyRoot: MeshTopologyNode?
+    var meshConnectionStatus: MeshConnectionStatusResponse? {
+        didSet { cachedUpgradeStatusByUpperMAC = meshConnectionStatus?.upgradeStatusByUpperMAC ?? [:] }
+    }
+    var meshTopologyRoot: MeshTopologyNode? {
+        didSet {
+            cachedFlattenedTopologyNodes = meshTopologyRoot?.flattenedNodes() ?? []
+            cachedSonNodesCount = meshTopologyRoot?.sonNodesCount ?? 0
+        }
+    }
     var meshFirmwareVersions: [String: MeshFirmwareVersionItem] = [:]
     var meshDisabledErrorObserved = false
     var selectedMeshMode: MeshMode = .controller
     var lastMeshResetIP: String?
+
+    @ObservationIgnored private(set) var cachedFlattenedTopologyNodes: [FlattenedMeshNode] = []
+    @ObservationIgnored private(set) var cachedSonNodesCount: Int = 0
+    @ObservationIgnored private(set) var cachedUpgradeStatusByUpperMAC: [String: MeshUpgradeProgressItem] = [:]
 
     // Onboarding Scan State
     var isScanningOnboarding = false
@@ -96,20 +107,32 @@ final class WirelessViewModel {
         defer { isLoadingWireless = false }
 
         do {
-            let configResponse: WifiGetConfigResponse = try await rpcClient.call(
+            let shouldLoadMLO = systemInfo?.supportsMLO ?? true
+            async let configTask: WifiGetConfigResponse = rpcClient.call(
                 module: "wifi",
                 method: "get_config"
             )
+            async let statusTask: WifiStatusResponse? = try? rpcClient.call(
+                module: "wifi",
+                method: "get_status"
+            )
+            async let envTask: Void = refreshEnvironmentConfig()
+            async let lpmTask: Void = refreshLPMStatus()
+            async let mloTask: Void = shouldLoadMLO ? refreshMLOConfig() : ()
+
+            let configResponse = try await configTask
+            let statusResponse = await statusTask
+            _ = await (envTask, lpmTask, mloTask)
+
             applyWirelessConfig(configResponse)
-
-            await refreshWirelessStatusOnly()
-            await refreshEnvironmentConfig()
-            await refreshLPMStatus()
-
-            let shouldLoadMLO = systemInfo?.supportsMLO ?? true
-            if shouldLoadMLO {
-                await refreshMLOConfig()
-            } else {
+            if let statusResponse {
+                let supportedDevices = Set(bands.map(\.device))
+                let filtered = statusResponse.filteredItems(supportedDevices: supportedDevices)
+                if statusItems != filtered {
+                    statusItems = filtered
+                }
+            }
+            if !shouldLoadMLO && mloResult != nil {
                 mloResult = nil
             }
         } catch {
@@ -648,7 +671,18 @@ final class WirelessViewModel {
     }
 
     var flattenedTopologyNodes: [FlattenedMeshNode] {
-        meshTopologyRoot?.flattenedNodes() ?? []
+        _ = meshTopologyRoot
+        return cachedFlattenedTopologyNodes
+    }
+
+    var topologySonNodesCount: Int {
+        _ = meshTopologyRoot
+        return cachedSonNodesCount
+    }
+
+    var upgradeStatusByUpperMAC: [String: MeshUpgradeProgressItem] {
+        _ = meshConnectionStatus
+        return cachedUpgradeStatusByUpperMAC
     }
 
     func loadEasyMesh(systemStatusMode: Int? = nil) async {
@@ -699,33 +733,62 @@ final class WirelessViewModel {
     }
 
     func refreshEnabledMeshDetails() async {
-        do {
-            let status: MeshConnectionStatusResponse = try await rpcClient.call(
-                module: "mesh",
-                method: "get_connection_status"
-            )
-            meshConnectionStatus = status
-        } catch let error where Self.isMeshDisabledError(error) {
-            meshDisabledErrorObserved = true
-            meshConnectionStatus = nil
-        } catch {
-            // Non-fatal partial fetch
+        enum MeshFetchResult<T: Sendable>: Sendable {
+            case success(T)
+            case failed(Error)
         }
 
-        do {
-            let topology: MeshTopologyNode = try await rpcClient.call(
-                module: "mesh",
-                method: "get_topology"
-            )
-            meshTopologyRoot = topology
-        } catch let error where Self.isMeshDisabledError(error) {
-            meshDisabledErrorObserved = true
-            meshTopologyRoot = nil
-        } catch {
-            // Non-fatal partial fetch
+        async let statusTask: MeshFetchResult<MeshConnectionStatusResponse> = {
+            do {
+                let status: MeshConnectionStatusResponse = try await rpcClient.call(
+                    module: "mesh",
+                    method: "get_connection_status"
+                )
+                return .success(status)
+            } catch {
+                return .failed(error)
+            }
+        }()
+
+        async let topologyTask: MeshFetchResult<MeshTopologyNode> = {
+            do {
+                let topology: MeshTopologyNode = try await rpcClient.call(
+                    module: "mesh",
+                    method: "get_topology"
+                )
+                return .success(topology)
+            } catch {
+                return .failed(error)
+            }
+        }()
+
+        async let fwTask: Void = queryFirmwareVersions(showToastOnError: false)
+
+        let (statusResult, topologyResult, _) = await (statusTask, topologyTask, fwTask)
+
+        switch statusResult {
+        case .success(let status):
+            if meshConnectionStatus != status {
+                meshConnectionStatus = status
+            }
+        case .failed(let error):
+            if Self.isMeshDisabledError(error) {
+                meshDisabledErrorObserved = true
+                meshConnectionStatus = nil
+            }
         }
 
-        await queryFirmwareVersions(showToastOnError: false)
+        switch topologyResult {
+        case .success(let topology):
+            if meshTopologyRoot != topology {
+                meshTopologyRoot = topology
+            }
+        case .failed(let error):
+            if Self.isMeshDisabledError(error) {
+                meshDisabledErrorObserved = true
+                meshTopologyRoot = nil
+            }
+        }
     }
 
     func refreshMeshLANStatus() async {
@@ -833,10 +896,10 @@ final class WirelessViewModel {
 
     private func runOnboardingScanLoop(generation: Int) async {
         guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
-        isScanningOnboarding = true
-        onboardingErrorMessage = nil
-        onboardingScanStatus = "scanning"
-        onboardingScannedNodes = []
+        if !isScanningOnboarding { isScanningOnboarding = true }
+        if onboardingErrorMessage != nil { onboardingErrorMessage = nil }
+        if onboardingScanStatus != "scanning" { onboardingScanStatus = "scanning" }
+        if !onboardingScannedNodes.isEmpty { onboardingScannedNodes = [] }
         defer {
             if generation == onboardingScanGeneration {
                 isScanningOnboarding = false
@@ -870,8 +933,12 @@ final class WirelessViewModel {
                     method: "get_onbd_scan_status"
                 )
                 guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
-                onboardingScanStatus = status.status
-                onboardingScannedNodes = status.nodes
+                if onboardingScanStatus != status.status {
+                    onboardingScanStatus = status.status
+                }
+                if onboardingScannedNodes != status.nodes {
+                    onboardingScannedNodes = status.nodes
+                }
 
                 let normalized = status.status.lowercased()
                 if normalized == "succ" || normalized == "failed" {

@@ -35,12 +35,8 @@ struct SecurityScanView: View {
         viewModel.securityScanStatus
     }
 
-    private var visibleItems: [SecurityScanItem] {
-        viewModel.visibleSecurityScanItems(systemInfo: appViewModel.systemInfo)
-    }
-
-    private var filteredItems: [SecurityScanItem] {
-        let sorted = visibleItems.sorted { lhs, rhs in
+    private func filteredScanItems(from visible: [SecurityScanItem]) -> [SecurityScanItem] {
+        let sorted = visible.sorted { lhs, rhs in
             lhs.resolvedStatus.sortOrder < rhs.resolvedStatus.sortOrder
         }
         switch itemFilter {
@@ -208,10 +204,13 @@ struct SecurityScanView: View {
     }
 
     private var scanItemsCard: some View {
-        SectionCardView(
+        let visible = viewModel.visibleSecurityScanItems(systemInfo: appViewModel.systemInfo)
+        let filtered = filteredScanItems(from: visible)
+
+        return SectionCardView(
             title: "安全检测项目",
             systemImage: "list.bullet.clipboard",
-            subtitle: "共 \(visibleItems.count) 项检测指标"
+            subtitle: "共 \(visible.count) 项检测指标"
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("过滤", selection: $itemFilter) {
@@ -222,7 +221,7 @@ struct SecurityScanView: View {
                 .labelsHidden()
                 .pickerStyle(.segmented)
 
-                if filteredItems.isEmpty {
+                if filtered.isEmpty {
                     let isScanning = viewModel.isSecurityScanning || viewModel.isRequestingSecurityScan
                     ContentUnavailableView {
                         Label(
@@ -252,8 +251,10 @@ struct SecurityScanView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 160)
                 } else {
-                    ForEach(filteredItems) { item in
-                        scanItemRow(item)
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        ForEach(filtered) { item in
+                            scanItemRow(item)
+                        }
                     }
                 }
             }

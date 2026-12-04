@@ -530,59 +530,62 @@ struct VPNClientView: View {
                 } else if filteredPeers.isEmpty {
                     EmptyInlineStateView(title: "未找到匹配的节点", systemImage: "magnifyingglass")
                 } else {
-                    ForEach(filteredPeers) { peer in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(peer.name)
-                                        .font(.headline)
-                                        .lineLimit(1)
-                                    HStack(spacing: 6) {
-                                        Text("Endpoint: \(peer.endPoint.isEmpty ? "—" : peer.endPoint) · Address: \(peer.addressV4)")
-                                            .font(.caption.monospaced())
-                                            .foregroundStyle(.secondary)
+                    let lastPeerID = filteredPeers.last?.id
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(filteredPeers) { peer in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 8) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(peer.name)
+                                            .font(.headline)
                                             .lineLimit(1)
-                                            .truncationMode(.middle)
-                                        if !peer.endPoint.isEmpty {
-                                            CopyIconButton(text: peer.endPoint, help: "复制 Endpoint", toastManager: viewModel.toastManager)
+                                        HStack(spacing: 6) {
+                                            Text("Endpoint: \(peer.endPoint.isEmpty ? "—" : peer.endPoint) · Address: \(peer.addressV4)")
+                                                .font(.caption.monospaced())
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                                .truncationMode(.middle)
+                                            if !peer.endPoint.isEmpty {
+                                                CopyIconButton(text: peer.endPoint, help: "复制 Endpoint", toastManager: viewModel.toastManager)
+                                            }
                                         }
                                     }
-                                }
-                                Spacer()
-                                Button("连接") {
-                                    Task {
-                                        await viewModel.quickConnectProfile(
-                                            viaType: .wireguard,
-                                            groupID: group.groupID,
-                                            configID: peer.peerID
-                                        )
+                                    Spacer()
+                                    Button("连接") {
+                                        Task {
+                                            await viewModel.quickConnectProfile(
+                                                viaType: .wireguard,
+                                                groupID: group.groupID,
+                                                configID: peer.peerID
+                                            )
+                                        }
                                     }
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
-                                .disabled(viewModel.isSavingWGClient)
-
-                                if group.isCustom {
-                                    Button("编辑") {
-                                        editingWGPeer = peer
-                                        showWGPeerEditor = true
-                                    }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.borderedProminent)
                                     .controlSize(.small)
                                     .disabled(viewModel.isSavingWGClient)
 
-                                    Button("删除", role: .destructive) {
-                                        confirmDeleteWGPeer = (group.groupID, peer)
+                                    if group.isCustom {
+                                        Button("编辑") {
+                                            editingWGPeer = peer
+                                            showWGPeerEditor = true
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                        .disabled(viewModel.isSavingWGClient)
+
+                                        Button("删除", role: .destructive) {
+                                            confirmDeleteWGPeer = (group.groupID, peer)
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                        .disabled(viewModel.isSavingWGClient)
                                     }
-                                    .buttonStyle(.bordered)
-                                    .controlSize(.small)
-                                    .disabled(viewModel.isSavingWGClient)
                                 }
                             }
-                        }
-                        .padding(.vertical, 4)
-                        if peer.id != filteredPeers.last?.id {
-                            Divider()
+                            .padding(.vertical, 4)
+                            if peer.id != lastPeerID {
+                                Divider()
+                            }
                         }
                     }
                 }
@@ -758,63 +761,66 @@ struct VPNClientView: View {
                 } else if filteredClients.isEmpty {
                     EmptyInlineStateView(title: "未找到匹配的配置文件", systemImage: "magnifyingglass")
                 } else {
-                    ForEach(filteredClients) { client in
-                        HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(client.name)
-                                        .font(.headline)
-                                        .lineLimit(1)
-                                    if client.tap {
-                                        StatusBadgeView(text: "TAP", tone: .accent)
-                                    }
-                                }
-                                if let host = client.host, !host.isEmpty {
+                    let lastClientID = filteredClients.last?.id
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(filteredClients) { client in
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
-                                        Text("\(client.proto?.uppercased() ?? "OVPN") · \(host)\(client.port.map { ":\($0)" } ?? "")")
-                                            .font(.caption.monospaced())
-                                            .foregroundStyle(.secondary)
+                                        Text(client.name)
+                                            .font(.headline)
                                             .lineLimit(1)
-                                            .truncationMode(.middle)
-                                        CopyIconButton(text: host, help: "复制服务器地址", toastManager: viewModel.toastManager)
+                                        if client.tap {
+                                            StatusBadgeView(text: "TAP", tone: .accent)
+                                        }
+                                    }
+                                    if let host = client.host, !host.isEmpty {
+                                        HStack(spacing: 6) {
+                                            Text("\(client.proto?.uppercased() ?? "OVPN") · \(host)\(client.port.map { ":\($0)" } ?? "")")
+                                                .font(.caption.monospaced())
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                                .truncationMode(.middle)
+                                            CopyIconButton(text: host, help: "复制服务器地址", toastManager: viewModel.toastManager)
+                                        }
                                     }
                                 }
-                            }
-                            Spacer()
+                                Spacer()
 
-                            Button("连接") {
-                                Task {
-                                    await viewModel.quickConnectProfile(
-                                        viaType: .openvpn,
-                                        groupID: group.groupID,
-                                        configID: client.clientID
-                                    )
+                                Button("连接") {
+                                    Task {
+                                        await viewModel.quickConnectProfile(
+                                            viaType: .openvpn,
+                                            groupID: group.groupID,
+                                            configID: client.clientID
+                                        )
+                                    }
                                 }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                            .disabled(viewModel.isSavingOVPNClient)
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                .disabled(viewModel.isSavingOVPNClient)
 
-                            Button("重命名") {
-                                renameOVPNText = client.name
-                                renameOVPNTarget = client
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(viewModel.isSavingOVPNClient)
-
-                            if !group.isProvider {
-                                Button("删除", role: .destructive) {
-                                    confirmDeleteOVPNConfig = (group.groupID, client)
+                                Button("重命名") {
+                                    renameOVPNText = client.name
+                                    renameOVPNTarget = client
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                                 .disabled(viewModel.isSavingOVPNClient)
+
+                                if !group.isProvider {
+                                    Button("删除", role: .destructive) {
+                                        confirmDeleteOVPNConfig = (group.groupID, client)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                    .disabled(viewModel.isSavingOVPNClient)
+                                }
                             }
-                        }
-                        .padding(.vertical, 4)
-                        if client.id != filteredClients.last?.id {
-                            Divider()
+                            .padding(.vertical, 4)
+                            if client.id != lastClientID {
+                                Divider()
+                            }
                         }
                     }
                 }
@@ -952,12 +958,21 @@ struct VPNClientView: View {
         VPNGroupNameSheet(title: title, name: name, isSaving: isSaving, onSave: onSave)
     }
 
-    private func allowedConfigTypes(includeOVPN: Bool) -> [UTType] {
+    private static let cachedWGConfigTypes: [UTType] = {
         var types: [UTType] = [.plainText, .zip, .gzip]
         if let conf = UTType(filenameExtension: "conf") { types.append(conf) }
         if let tar = UTType(filenameExtension: "tar") { types.append(tar) }
-        if includeOVPN, let ovpn = UTType(filenameExtension: "ovpn") { types.append(ovpn) }
         return types
+    }()
+
+    private static let cachedOVPNConfigTypes: [UTType] = {
+        var types = cachedWGConfigTypes
+        if let ovpn = UTType(filenameExtension: "ovpn") { types.append(ovpn) }
+        return types
+    }()
+
+    private func allowedConfigTypes(includeOVPN: Bool) -> [UTType] {
+        includeOVPN ? Self.cachedOVPNConfigTypes : Self.cachedWGConfigTypes
     }
 
     private func handleFileImport(result: Result<[URL], Error>, isWireGuard: Bool) {

@@ -357,7 +357,7 @@ struct FirewallView: View {
                         description: "请尝试调整搜索关键词。"
                     )
                 } else {
-                    VStack(spacing: 8) {
+                    LazyVStack(spacing: 8) {
                         ForEach(Array(displayedRules.enumerated()), id: \.element.id) { index, rule in
                             portForwardRow(rule: rule, index: index, total: displayedRules.count)
                         }

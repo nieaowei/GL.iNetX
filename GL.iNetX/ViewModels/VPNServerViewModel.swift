@@ -173,7 +173,9 @@ final class VPNServerViewModel {
                     method: "get_status"
                 ) {
                     guard !Task.isCancelled, self.wgServerPollBox.isCurrent(generation) else { return }
-                    self.wgStatus = status
+                    if self.wgStatus != status {
+                        self.wgStatus = status
+                    }
                 }
             }
         }
@@ -600,7 +602,9 @@ final class VPNServerViewModel {
                     method: "get_status"
                 ) {
                     guard !Task.isCancelled, self.ovpnServerPollBox.isCurrent(generation) else { return }
-                    self.ovpnStatus = status
+                    if self.ovpnStatus != status {
+                        self.ovpnStatus = status
+                    }
                 }
             }
         }
@@ -1075,7 +1079,9 @@ final class VPNServerViewModel {
                     method: "get_status"
                 ) {
                     guard !Task.isCancelled, self.torPollBox.isCurrent(generation) else { return }
-                    self.torStatus = resp.value
+                    if self.torStatus != resp.value {
+                        self.torStatus = resp.value
+                    }
                 }
             }
         }

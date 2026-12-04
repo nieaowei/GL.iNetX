@@ -4,9 +4,6 @@ struct TimezoneSettingsView: View {
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: SystemAdminViewModel
 
-    @State private var searchQuery: String = ""
-    @State private var activeSaveAction: String? = nil
-
     var body: some View {
         LoadingStateView(
             isLoading: viewModel.isLoadingTimezone && !viewModel.hasLoadedTimezone,
@@ -16,7 +13,7 @@ struct TimezoneSettingsView: View {
         ) {
             PageScrollContainer(maxWidth: .compact, spacing: 18) {
                 currentStatusCard
-                timezoneSelectionCard
+                TimezoneSelectionCardView(viewModel: viewModel)
             }
         }
         .navigationTitle("时区设置")
@@ -39,36 +36,6 @@ struct TimezoneSettingsView: View {
             systemInfo: appViewModel.systemInfo,
             hasUSBPowerPlugin: appViewModel.hasUSBPowerPlugin
         )
-    }
-
-    private var filteredTimezones: [TimezoneListItem] {
-        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else {
-            return viewModel.timezoneList
-        }
-        return viewModel.timezoneList.filter { item in
-            item.zonename.localizedCaseInsensitiveContains(query)
-                || item.timezone.localizedCaseInsensitiveContains(query)
-                || (item.links?.contains(where: { $0.localizedCaseInsensitiveContains(query) }) ?? false)
-        }
-    }
-
-    private var pickerTimezones: [TimezoneListItem] {
-        let filtered = filteredTimezones
-        guard !filtered.isEmpty else { return [] }
-        let currentZone = viewModel.selectedZonenameDraft
-        guard !currentZone.isEmpty else { return filtered }
-        if filtered.contains(where: { $0.zonename == currentZone }) {
-            return filtered
-        }
-        if let currentItem = viewModel.timezoneList.first(where: { $0.matches(zonename: currentZone) }) {
-            if filtered.contains(where: { $0.zonename == currentItem.zonename }) {
-                return filtered
-            }
-            return [currentItem] + filtered
-        }
-        let fallbackTZ = viewModel.selectedTimezoneDraft.isEmpty ? "UTC" : viewModel.selectedTimezoneDraft
-        return [TimezoneListItem(timezone: fallbackTZ, zonename: currentZone)] + filtered
     }
 
     private var currentStatusCard: some View {
@@ -99,8 +66,44 @@ struct TimezoneSettingsView: View {
             }
         }
     }
+}
 
-    private var timezoneSelectionCard: some View {
+private struct TimezoneSelectionCardView: View {
+    @Bindable var viewModel: SystemAdminViewModel
+    @State private var searchQuery: String = ""
+    @State private var activeSaveAction: String? = nil
+
+    private func computePickerTimezones() -> [TimezoneListItem] {
+        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtered: [TimezoneListItem]
+        if query.isEmpty {
+            filtered = viewModel.timezoneList
+        } else {
+            filtered = viewModel.timezoneList.filter { item in
+                item.zonename.localizedCaseInsensitiveContains(query)
+                    || item.timezone.localizedCaseInsensitiveContains(query)
+                    || (item.links?.contains(where: { $0.localizedCaseInsensitiveContains(query) }) ?? false)
+            }
+        }
+        guard !filtered.isEmpty else { return [] }
+        let currentZone = viewModel.selectedZonenameDraft
+        guard !currentZone.isEmpty else { return filtered }
+        if filtered.contains(where: { $0.zonename == currentZone }) {
+            return filtered
+        }
+        if let currentItem = viewModel.timezoneList.first(where: { $0.matches(zonename: currentZone) }) {
+            if filtered.contains(where: { $0.zonename == currentItem.zonename }) {
+                return filtered
+            }
+            return [currentItem] + filtered
+        }
+        let fallbackTZ = viewModel.selectedTimezoneDraft.isEmpty ? "UTC" : viewModel.selectedTimezoneDraft
+        return [TimezoneListItem(timezone: fallbackTZ, zonename: currentZone)] + filtered
+    }
+
+    var body: some View {
+        let items = viewModel.timezoneList.isEmpty ? [] : computePickerTimezones()
+
         SectionCardView(
             title: "时区配置",
             systemImage: "globe",
@@ -144,7 +147,7 @@ struct TimezoneSettingsView: View {
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
                     }
-                } else if pickerTimezones.isEmpty {
+                } else if items.isEmpty {
                     EmptyInlineStateView(
                         title: "未找到匹配的时区",
                         systemImage: "magnifyingglass",
@@ -152,7 +155,7 @@ struct TimezoneSettingsView: View {
                     )
                 } else {
                     Picker("目标时区", selection: $viewModel.selectedZonenameDraft) {
-                        ForEach(pickerTimezones) { item in
+                        ForEach(items) { item in
                             Text("\(item.zonename) (\(item.timezone))")
                                 .tag(item.zonename)
                         }

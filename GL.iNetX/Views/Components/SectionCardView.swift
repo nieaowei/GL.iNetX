@@ -48,15 +48,31 @@ struct FlowLayout: Layout {
     var spacing: CGFloat = 8
     var lineSpacing: CGFloat = 8
 
-    private struct RowItem {
-        let subview: LayoutSubview
+    fileprivate struct RowItem {
+        let index: Int
         let size: CGSize
     }
 
-    private struct Row {
+    fileprivate struct Row {
         var items: [RowItem] = []
         var width: CGFloat = 0
         var height: CGFloat = 0
+    }
+
+    struct Cache {
+        fileprivate var subviewCount: Int = -1
+        fileprivate var maxWidth: CGFloat?
+        fileprivate var rows: [Row] = []
+        fileprivate var size: CGSize = .zero
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache()
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache.subviewCount = -1
+        cache.maxWidth = nil
     }
 
     private func resolvedMaxWidth(_ width: CGFloat?) -> CGFloat {
@@ -64,12 +80,12 @@ struct FlowLayout: Layout {
         return max(0, width)
     }
 
-    private func computeRows(maxWidth: CGFloat, subviews: Subviews) -> [Row] {
+    private func computeRows(maxWidth: CGFloat, subviews: Subviews) -> ([Row], CGSize) {
         var rows: [Row] = []
         var currentRow = Row()
         let itemProposal = ProposedViewSize(width: maxWidth.isFinite ? maxWidth : nil, height: nil)
 
-        for subview in subviews {
+        for (index, subview) in subviews.enumerated() {
             let measured = subview.sizeThatFits(itemProposal)
             let itemSize = CGSize(
                 width: maxWidth.isFinite ? min(measured.width, maxWidth) : measured.width,
@@ -82,12 +98,12 @@ struct FlowLayout: Layout {
             if !currentRow.items.isEmpty && neededWidth > maxWidth {
                 rows.append(currentRow)
                 currentRow = Row(
-                    items: [RowItem(subview: subview, size: itemSize)],
+                    items: [RowItem(index: index, size: itemSize)],
                     width: itemSize.width,
                     height: itemSize.height
                 )
             } else {
-                currentRow.items.append(RowItem(subview: subview, size: itemSize))
+                currentRow.items.append(RowItem(index: index, size: itemSize))
                 currentRow.width = neededWidth
                 currentRow.height = max(currentRow.height, itemSize.height)
             }
@@ -96,40 +112,52 @@ struct FlowLayout: Layout {
         if !currentRow.items.isEmpty {
             rows.append(currentRow)
         }
-        return rows
+        let maxRowWidth = rows.map(\.width).max() ?? 0
+        let totalHeight = rows.reduce(CGFloat(0)) { $0 + $1.height }
+            + CGFloat(max(0, rows.count - 1)) * lineSpacing
+        let totalSize = CGSize(
+            width: maxWidth.isFinite ? maxWidth : maxRowWidth,
+            height: totalHeight
+        )
+        return (rows, totalSize)
+    }
+
+    private func ensureCache(maxWidth: CGFloat, subviews: Subviews, cache: inout Cache) {
+        if cache.subviewCount == subviews.count, cache.maxWidth == maxWidth {
+            return
+        }
+        let (rows, size) = computeRows(maxWidth: maxWidth, subviews: subviews)
+        cache.subviewCount = subviews.count
+        cache.maxWidth = maxWidth
+        cache.rows = rows
+        cache.size = size
     }
 
     func sizeThatFits(
         proposal: ProposedViewSize,
         subviews: Subviews,
-        cache: inout ()
+        cache: inout Cache
     ) -> CGSize {
         let maxWidth = resolvedMaxWidth(proposal.width)
-        let rows = computeRows(maxWidth: maxWidth, subviews: subviews)
-        let maxRowWidth = rows.map(\.width).max() ?? 0
-        let totalHeight = rows.reduce(CGFloat(0)) { $0 + $1.height }
-            + CGFloat(max(0, rows.count - 1)) * lineSpacing
-        return CGSize(
-            width: maxWidth.isFinite ? maxWidth : maxRowWidth,
-            height: totalHeight
-        )
+        ensureCache(maxWidth: maxWidth, subviews: subviews, cache: &cache)
+        return cache.size
     }
 
     func placeSubviews(
         in bounds: CGRect,
         proposal: ProposedViewSize,
         subviews: Subviews,
-        cache: inout ()
+        cache: inout Cache
     ) {
         let maxWidth = resolvedMaxWidth(bounds.width)
-        let rows = computeRows(maxWidth: maxWidth, subviews: subviews)
+        ensureCache(maxWidth: maxWidth, subviews: subviews, cache: &cache)
         var currentY = bounds.minY
 
-        for row in rows {
+        for row in cache.rows {
             var currentX = bounds.minX
             for item in row.items {
                 let centeredY = currentY + (row.height - item.size.height) / 2
-                item.subview.place(
+                subviews[item.index].place(
                     at: CGPoint(x: currentX, y: centeredY),
                     anchor: .topLeading,
                     proposal: ProposedViewSize(item.size)
@@ -220,15 +248,15 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
             maxHeight: compact ? .infinity : nil,
             alignment: .topLeading
         )
-        .background(
-            Color(nsColor: .controlBackgroundColor),
-            in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        )
-        .overlay(
+        .background {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(Color(nsColor: .controlBackgroundColor))
+                .shadow(color: .black.opacity(0.03), radius: 2, y: 1)
+        }
+        .overlay {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .stroke(Color.primary.opacity(0.07), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.03), radius: 2, y: 1)
+        }
     }
 }
 
@@ -339,10 +367,26 @@ struct KeyValueRow: View {
             }
         }
         .contentShape(Rectangle())
-        .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.12)) {
-                isHovered = hovering
+        .modifier(OptionalKeyValueHoverModifier(enabled: allowsCopy, isHovered: $isHovered))
+    }
+}
+
+private struct OptionalKeyValueHoverModifier: ViewModifier {
+    let enabled: Bool
+    @Binding var isHovered: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content.onHover { hovering in
+                if isHovered != hovering {
+                    withAnimation(.easeInOut(duration: 0.12)) {
+                        isHovered = hovering
+                    }
+                }
             }
+        } else {
+            content
         }
     }
 }

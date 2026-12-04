@@ -224,7 +224,7 @@ struct NetworkSystemServiceStatus: Decodable, Equatable, Hashable, Sendable {
 }
 
 struct NetworkVPNClientStatusItem: Decodable, Equatable, Hashable, Identifiable, Sendable {
-    var id: String { tunnelID?.stringValue ?? name ?? UUID().uuidString }
+    var id: String { tunnelID?.stringValue ?? name ?? type ?? "vpn-client" }
 
     let tunnelID: NetworkFlexibleID?
     let name: String?

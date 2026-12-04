@@ -7,30 +7,18 @@ struct InternetReloadTrigger: Equatable, Sendable {
 
 struct InternetDetailContainer: View {
     let destination: SidebarDestination
-    @Bindable var appViewModel: RouterAppViewModel
-    @State private var internetViewModel: InternetViewModel
-
-    init(destination: SidebarDestination, appViewModel: RouterAppViewModel) {
-        self.destination = destination
-        self._appViewModel = Bindable(appViewModel)
-        self._internetViewModel = State(
-            initialValue: InternetViewModel(
-                rpcClient: appViewModel.rpcClient,
-                toastManager: appViewModel.toastManager
-            )
-        )
-    }
+    let appViewModel: RouterAppViewModel
 
     var body: some View {
         switch destination {
         case .internetAccess:
-            InternetAccessView(appViewModel: appViewModel, viewModel: internetViewModel)
+            InternetAccessView(appViewModel: appViewModel, viewModel: appViewModel.internetViewModel)
         case .multiWAN:
-            MultiWANView(appViewModel: appViewModel, viewModel: internetViewModel)
+            MultiWANView(appViewModel: appViewModel, viewModel: appViewModel.internetViewModel)
         case .networkMode:
-            NetworkModeView(appViewModel: appViewModel, viewModel: internetViewModel)
+            NetworkModeView(appViewModel: appViewModel, viewModel: appViewModel.internetViewModel)
         default:
-            InternetAccessView(appViewModel: appViewModel, viewModel: internetViewModel)
+            InternetAccessView(appViewModel: appViewModel, viewModel: appViewModel.internetViewModel)
         }
     }
 }

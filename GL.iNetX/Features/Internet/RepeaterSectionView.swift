@@ -363,7 +363,8 @@ private struct RepeaterScanSheet: View {
                     )
                 }
             ) {
-                if filteredAPs.isEmpty {
+                let aps = filteredAPs
+                if aps.isEmpty {
                     EmptyInlineStateView(
                         title: "未找到匹配的 Wi-Fi",
                         systemImage: "magnifyingglass",
@@ -371,7 +372,7 @@ private struct RepeaterScanSheet: View {
                     )
                     .frame(maxHeight: .infinity)
                 } else {
-                    List(filteredAPs) { ap in
+                    List(aps) { ap in
                         let isUnsupportedEAP = ap.securityMode == .enterpriseEAP && !supportsEAP
                         HStack(spacing: 12) {
                             Image(systemName: ap.securityMode == .open ? "wifi" : "lock.fill")

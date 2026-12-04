@@ -547,61 +547,65 @@ struct NetworkStorageView: View {
                         .foregroundStyle(.orange)
                 }
 
-                if viewModel.nasFlattenedShares.isEmpty {
+                let shares = viewModel.nasFlattenedShares
+                let lastShareID = shares.last?.id
+                if shares.isEmpty {
                     Text("尚未创建共享文件夹，点击“添加共享”可选择存储设备中的目录。")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
                 } else {
-                    ForEach(viewModel.nasFlattenedShares) { share in
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    StatusBadgeView(text: share.displayProto, tone: .accent)
-                                    Text(share.shareName.isEmpty ? share.file : share.shareName)
-                                        .font(.callout.weight(.semibold))
-                                    if !share.fileOk {
-                                        StatusBadgeView(text: "目录不可用", tone: .critical)
-                                    } else if !share.enable {
-                                        StatusBadgeView(text: "协议未启用", tone: .warning)
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(shares) { share in
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 6) {
+                                        StatusBadgeView(text: share.displayProto, tone: .accent)
+                                        Text(share.shareName.isEmpty ? share.file : share.shareName)
+                                            .font(.callout.weight(.semibold))
+                                        if !share.fileOk {
+                                            StatusBadgeView(text: "目录不可用", tone: .critical)
+                                        } else if !share.enable {
+                                            StatusBadgeView(text: "协议未启用", tone: .warning)
+                                        }
                                     }
+
+                                    Text("路径：\(share.file)")
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(.secondary)
+
+                                    Text(sharePermissionSummary(share))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
 
-                                Text("路径：\(share.file)")
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(.secondary)
+                                Spacer()
 
-                                Text(sharePermissionSummary(share))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                Button("连接地址") {
+                                    shareLinkItem = share
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+
+                                Button("编辑") {
+                                    shareSheetMode = .edit(share)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(viewModel.isMutatingNASShare)
+
+                                Button("移除", role: .destructive) {
+                                    shareToDelete = share
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(viewModel.isMutatingNASShare)
                             }
+                            .padding(.vertical, 6)
 
-                            Spacer()
-
-                            Button("连接地址") {
-                                shareLinkItem = share
+                            if share.id != lastShareID {
+                                Divider()
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-
-                            Button("编辑") {
-                                shareSheetMode = .edit(share)
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(viewModel.isMutatingNASShare)
-
-                            Button("移除", role: .destructive) {
-                                shareToDelete = share
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(viewModel.isMutatingNASShare)
-                        }
-                        .padding(.vertical, 6)
-
-                        if share.id != viewModel.nasFlattenedShares.last?.id {
-                            Divider()
                         }
                     }
                 }
@@ -1323,15 +1327,17 @@ private struct NASDirectoryNodeRow: View {
             }
 
             if isExpanded {
-                ForEach(children) { child in
-                    NASDirectoryNodeRow(
-                        entry: child,
-                        depth: depth + 1,
-                        storageModule: storageModule,
-                        viewModel: viewModel,
-                        selectedPath: $selectedPath,
-                        expandedPaths: $expandedPaths
-                    )
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(children) { child in
+                        NASDirectoryNodeRow(
+                            entry: child,
+                            depth: depth + 1,
+                            storageModule: storageModule,
+                            viewModel: viewModel,
+                            selectedPath: $selectedPath,
+                            expandedPaths: $expandedPaths
+                        )
+                    }
                 }
             }
         }

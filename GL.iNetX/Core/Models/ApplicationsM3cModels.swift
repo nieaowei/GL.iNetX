@@ -95,22 +95,56 @@ enum M3cJSONValue: Codable, Equatable, Hashable, Sendable {
             return nil
         }
     }
+}
 
+private final class M3cFormattersBox: @unchecked Sendable {
+    static let shared = M3cFormattersBox()
+
+    private let lock = NSLock()
+    private let zhDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter
+    }()
+    private let fileByteFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        return formatter
+    }()
+    private let prettyEncoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return encoder
+    }()
+
+    func formatDate(_ date: Date) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return zhDateFormatter.string(from: date)
+    }
+
+    func formatFileBytes(_ bytes: Int64) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return fileByteFormatter.string(fromByteCount: bytes)
+    }
+
+    func encodePretty<T: Encodable>(_ value: T) -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        return try? prettyEncoder.encode(value)
+    }
+}
+
+extension M3cJSONValue {
     var prettyJSONString: String {
-        guard let data = try? JSONEncoder.m3cPretty.encode(self),
+        guard let data = M3cFormattersBox.shared.encodePretty(self),
               let text = String(data: data, encoding: .utf8)
         else {
             return "{}"
         }
         return text
-    }
-}
-
-private extension JSONEncoder {
-    static var m3cPretty: JSONEncoder {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return encoder
     }
 }
 
@@ -433,11 +467,7 @@ struct GoodCloudConfigResponse: Decodable, Equatable, Sendable {
     var formattedBindTime: String? {
         guard let bindtime, bindtime > 0 else { return nil }
         let seconds = bindtime > 10_000_000_000 ? TimeInterval(bindtime) / 1000.0 : TimeInterval(bindtime)
-        let date = Date(timeIntervalSince1970: seconds)
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        return formatter.string(from: date)
+        return M3cFormattersBox.shared.formatDate(Date(timeIntervalSince1970: seconds))
     }
 
     static func defaultServerURL(forCountryCode countryCode: String?) -> String {
@@ -653,10 +683,7 @@ struct PluginsRepoStatusResponse: Decodable, Equatable, Sendable {
 
     var formattedLastUpdate: String {
         guard timeLastUpdate > 0 else { return "从未刷新" }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(timeLastUpdate)))
+        return M3cFormattersBox.shared.formatDate(Date(timeIntervalSince1970: TimeInterval(timeLastUpdate)))
     }
 }
 
@@ -758,7 +785,7 @@ struct PluginsPackageItem: Decodable, Equatable, Hashable, Identifiable, Sendabl
 
     var formattedSize: String {
         guard let size, size > 0 else { return "未知" }
-        return ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+        return M3cFormattersBox.shared.formatFileBytes(size)
     }
 }
 

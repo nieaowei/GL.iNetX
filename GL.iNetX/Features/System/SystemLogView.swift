@@ -138,10 +138,10 @@ struct SystemLogView: View {
             if case .connecting = appViewModel.connectionState { return }
             await viewModel.loadLogsBootstrap(isMeshNode: isMeshNode)
         }
-        .onChange(of: viewModel.selectedLogTab) { _, _ in
-            Task {
-                await viewModel.fetchActiveLogTab(isMeshNode: isMeshNode)
-            }
+        .task(id: viewModel.selectedLogTab) {
+            guard viewModel.hasLoadedLogs else { return }
+            if case .connecting = appViewModel.connectionState { return }
+            await viewModel.fetchActiveLogTab(isMeshNode: isMeshNode)
         }
         .confirmationDialog(
             "导出系统日志",
@@ -316,35 +316,35 @@ struct SystemLogView: View {
                     )
                 }
 
-                if viewModel.isLoadingLogs && activeContent.displayedText.isEmpty {
-                    ProgressView("正在拉取日志...")
-                        .frame(maxWidth: .infinity, minHeight: 280)
-                } else if activeContent.displayedText.isEmpty {
-                    ContentUnavailableView(
-                        "暂无日志内容",
-                        systemImage: "doc.text",
-                        description: Text("当前筛选条件下没有可显示的日志记录。")
-                    )
-                    .frame(maxWidth: .infinity, minHeight: 280)
-                } else {
+                ZStack {
                     LogTextView(text: activeContent.displayedText, wrapLines: wrapLines)
-                    .frame(maxWidth: .infinity, minHeight: 160, maxHeight: .infinity)
-                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(Color.primary.opacity(0.12), lineWidth: 1)
-                    )
-                    .clipped()
+                        .opacity(activeContent.displayedText.isEmpty ? 0 : 1)
+
+                    if viewModel.isLoadingLogs && activeContent.displayedText.isEmpty {
+                        ProgressView("正在拉取日志...")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else if activeContent.displayedText.isEmpty {
+                        ContentUnavailableView(
+                            "暂无日志内容",
+                            systemImage: "doc.text",
+                            description: Text("当前筛选条件下没有可显示的日志记录。")
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
+                .frame(maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+                )
+                .clipped()
             }
         }
     }
 
     private var logStatsSubtitle: String {
-        let sizeString = ByteCountFormatter.string(
-            fromByteCount: Int64(activeContent.totalByteCount),
-            countStyle: .file
-        )
+        let sizeString = OverviewFormatters.formatFileBytes(Int64(activeContent.totalByteCount))
         if activeContent.isTruncated {
             return "显示末尾 \(activeContent.displayedLineCount) / 共 \(activeContent.totalLineCount) 行 · 原始大小 \(sizeString)"
         }

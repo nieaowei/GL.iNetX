@@ -105,9 +105,13 @@ struct WireGuardServerView: View {
             }
         }
         .task(id: reloadTrigger) {
-            if case .connecting = appViewModel.connectionState { return }
-            await viewModel.loadWGServerData()
+            guard appViewModel.connectionState.isConnected else {
+                viewModel.stopWGServerPolling()
+                return
+            }
+            await viewModel.loadWGServerData(isBackgroundRefresh: viewModel.hasLoadedWGServer)
             syncFormFromConfig()
+            guard !Task.isCancelled else { return }
             viewModel.startWGServerPolling()
         }
         .onChange(of: viewModel.wgConfig) { _, _ in
@@ -444,61 +448,64 @@ struct WireGuardServerView: View {
                 } else if filteredPeers.isEmpty {
                     EmptyInlineStateView(title: "未找到匹配的客户端节点", systemImage: "magnifyingglass")
                 } else {
-                    ForEach(filteredPeers) { peer in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 8) {
-                                    Text(peer.name)
-                                        .font(.headline)
-                                    if peer.deprecated {
-                                        StatusBadgeView(text: "已弃用", tone: .warning)
+                    let lastPeerID = filteredPeers.last?.id
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(filteredPeers) { peer in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 8) {
+                                        Text(peer.name)
+                                            .font(.headline)
+                                        if peer.deprecated {
+                                            StatusBadgeView(text: "已弃用", tone: .warning)
+                                        }
+                                    }
+                                    let sub = [peer.addressV4, peer.allowedIPs].filter { !$0.isEmpty }.joined(separator: " · ")
+                                    if !sub.isEmpty {
+                                        Text(sub)
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(.secondary)
                                     }
                                 }
-                                let sub = [peer.addressV4, peer.allowedIPs].filter { !$0.isEmpty }.joined(separator: " · ")
-                                if !sub.isEmpty {
-                                    Text(sub)
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            Spacer()
+                                Spacer()
 
-                            Button {
-                                Task {
-                                    exportingPeerID = peer.peerID
-                                    defer { exportingPeerID = nil }
-                                    if await viewModel.generateWGServerPeerConfig(peerID: peer.peerID, peerName: peer.name) != nil {
-                                        showGeneratedPeerSheet = true
+                                Button {
+                                    Task {
+                                        exportingPeerID = peer.peerID
+                                        defer { exportingPeerID = nil }
+                                        if await viewModel.generateWGServerPeerConfig(peerID: peer.peerID, peerName: peer.name) != nil {
+                                            showGeneratedPeerSheet = true
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        if exportingPeerID == peer.peerID { ProgressView().controlSize(.small) }
+                                        Text("导出配置")
                                     }
                                 }
-                            } label: {
-                                HStack(spacing: 4) {
-                                    if exportingPeerID == peer.peerID { ProgressView().controlSize(.small) }
-                                    Text("导出配置")
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                .disabled(viewModel.isSavingWGServer || exportingPeerID != nil)
+
+                                Button("编辑") {
+                                    editingPeer = peer
+                                    showPeerEditor = true
                                 }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                            .disabled(viewModel.isSavingWGServer || exportingPeerID != nil)
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(viewModel.isSavingWGServer)
 
-                            Button("编辑") {
-                                editingPeer = peer
-                                showPeerEditor = true
+                                Button("删除", role: .destructive) {
+                                    confirmDeletePeer = peer
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(viewModel.isSavingWGServer)
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(viewModel.isSavingWGServer)
-
-                            Button("删除", role: .destructive) {
-                                confirmDeletePeer = peer
+                            .padding(.vertical, 4)
+                            if peer.id != lastPeerID {
+                                Divider()
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(viewModel.isSavingWGServer)
-                        }
-                        .padding(.vertical, 4)
-                        if peer.id != filteredPeers.last?.id {
-                            Divider()
                         }
                     }
                 }

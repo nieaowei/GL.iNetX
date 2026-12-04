@@ -17,16 +17,16 @@ struct MultiWANView: View {
         )
     }
 
-    private var visibleConfigs: [MultiWANInterfaceConfig] {
-        let map = Dictionary(uniqueKeysWithValues: (viewModel.multiWANConfig?.interfaces ?? []).map { ($0.interface, $0) })
-        return viewModel.multiWANPriorityOrder.compactMap { map[$0] }
-    }
-
     var body: some View {
+        let configMap = Dictionary(
+            uniqueKeysWithValues: (viewModel.multiWANConfig?.interfaces ?? []).map { ($0.interface, $0) }
+        )
+        let visible = viewModel.multiWANPriorityOrder.compactMap { configMap[$0] }
+
         LoadingStateView(
             isLoading: viewModel.multiWANIsLoading && viewModel.multiWANConfig == nil,
             errorMessage: viewModel.multiWANErrorMessage,
-            isEmpty: visibleConfigs.isEmpty && viewModel.multiWANPriorityOrder.isEmpty,
+            isEmpty: visible.isEmpty && viewModel.multiWANPriorityOrder.isEmpty,
             emptyTitle: "暂无多线接口配置",
             emptySystemImage: "arrow.triangle.branch",
             retryAction: {
@@ -60,7 +60,7 @@ struct MultiWANView: View {
                                         .foregroundStyle(.secondary)
 
                                     ForEach(Array(viewModel.multiWANPriorityOrder.enumerated()), id: \.element) { index, iface in
-                                        let cfg = visibleConfigs.first(where: { $0.interface == iface })
+                                        let cfg = configMap[iface]
                                         let health = cfg.map { viewModel.multiWANHealthTone(for: $0) }
                                         HStack(spacing: 12) {
                                             Text("#\(index + 1)")
@@ -166,7 +166,7 @@ struct MultiWANView: View {
 
                             Divider()
 
-                            ForEach(visibleConfigs) { config in
+                            ForEach(visible) { config in
                                 let health = viewModel.multiWANHealthTone(for: config)
                                 HStack(alignment: .center, spacing: 12) {
                                     VStack(alignment: .leading, spacing: 4) {

@@ -13,32 +13,20 @@ struct ClientsPollingTrigger: Equatable, Sendable {
 
 struct ClientsDetailContainer: View {
     let destination: SidebarDestination
-    @Bindable var appViewModel: RouterAppViewModel
-    @State private var clientsViewModel: ClientsViewModel
-
-    init(destination: SidebarDestination, appViewModel: RouterAppViewModel) {
-        self.destination = destination
-        self._appViewModel = Bindable(appViewModel)
-        self._clientsViewModel = State(
-            initialValue: ClientsViewModel(
-                rpcClient: appViewModel.rpcClient,
-                toastManager: appViewModel.toastManager
-            )
-        )
-    }
+    let appViewModel: RouterAppViewModel
 
     var body: some View {
         switch destination {
         case .clients:
-            ClientsListView(appViewModel: appViewModel, viewModel: clientsViewModel)
+            ClientsListView(appViewModel: appViewModel, viewModel: appViewModel.clientsViewModel)
         case .flowStatistics:
-            FlowStatisticsView(appViewModel: appViewModel, viewModel: clientsViewModel)
+            FlowStatisticsView(appViewModel: appViewModel, viewModel: appViewModel.clientsViewModel)
         case .parentalControl:
-            ParentalControlView(appViewModel: appViewModel, viewModel: clientsViewModel)
+            ParentalControlView(appViewModel: appViewModel, viewModel: appViewModel.clientsViewModel)
         case .contentProtection:
-            ContentProtectionView(appViewModel: appViewModel, viewModel: clientsViewModel)
+            ContentProtectionView(appViewModel: appViewModel, viewModel: appViewModel.clientsViewModel)
         default:
-            ClientsListView(appViewModel: appViewModel, viewModel: clientsViewModel)
+            ClientsListView(appViewModel: appViewModel, viewModel: appViewModel.clientsViewModel)
         }
     }
 }

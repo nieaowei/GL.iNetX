@@ -9,6 +9,13 @@ struct AdminPasswordView: View {
     @State private var confirmPassword: String = ""
 
     var body: some View {
+        let lengthOK = (10...63).contains(newPassword.count)
+        let allowedOK = SystemAdminValidation.matchesAllowCharacterReg(newPassword)
+        let securityOK = SystemAdminValidation.matchesPasswordSecurityReg(newPassword)
+        let diffFromOldOK = !newPassword.isEmpty && newPassword != oldPassword
+        let confirmOK = !newPassword.isEmpty && confirmPassword == newPassword
+        let isValid = !oldPassword.isEmpty && lengthOK && allowedOK && securityOK && diffFromOldOK && confirmOK
+
         PageScrollContainer(maxWidth: .compact, spacing: 18) {
             SectionCardView(
                 title: "修改管理员密码",
@@ -58,7 +65,13 @@ struct AdminPasswordView: View {
                         }
                     }
 
-                    passwordRuleSummary
+                    passwordRuleSummary(
+                        lengthOK: lengthOK,
+                        allowedOK: allowedOK,
+                        securityOK: securityOK,
+                        diffFromOldOK: diffFromOldOK,
+                        confirmOK: confirmOK
+                    )
 
                     if let error = viewModel.passwordErrorMessage, !error.isEmpty {
                         InlineBannerView(tone: .critical, title: "", message: error)
@@ -70,7 +83,7 @@ struct AdminPasswordView: View {
                             title: "修改密码",
                             savingTitle: "正在提交...",
                             isSaving: viewModel.isSavingPassword,
-                            isDisabled: liveValidationError != nil
+                            isDisabled: !isValid
                         ) {
                             let ok = await viewModel.changeAdminPassword(
                                 username: appViewModel.username,
@@ -95,35 +108,33 @@ struct AdminPasswordView: View {
         }
     }
 
-    private var liveValidationError: String? {
-        SystemAdminValidation.validatePasswordChange(
-            oldPassword: oldPassword,
-            newPassword: newPassword,
-            confirmPassword: confirmPassword
-        )
-    }
-
     @ViewBuilder
-    private var passwordRuleSummary: some View {
+    private func passwordRuleSummary(
+        lengthOK: Bool,
+        allowedOK: Bool,
+        securityOK: Bool,
+        diffFromOldOK: Bool,
+        confirmOK: Bool
+    ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             ruleRow(
-                passed: (10...63).contains(newPassword.count),
+                passed: lengthOK,
                 text: "长度需为 10 至 63 个字符"
             )
             ruleRow(
-                passed: SystemAdminValidation.matchesAllowCharacterReg(newPassword),
+                passed: allowedOK,
                 text: "仅包含大小写字母、数字、空格或常见 ASCII 特殊符号"
             )
             ruleRow(
-                passed: SystemAdminValidation.matchesPasswordSecurityReg(newPassword),
+                passed: securityOK,
                 text: "至少包含大写字母、小写字母、数字和特殊符号中的 2 种"
             )
             ruleRow(
-                passed: !newPassword.isEmpty && newPassword != oldPassword,
+                passed: diffFromOldOK,
                 text: "新密码不能与当前密码相同"
             )
             ruleRow(
-                passed: !newPassword.isEmpty && confirmPassword == newPassword,
+                passed: confirmOK,
                 text: "两次输入的新密码一致"
             )
         }

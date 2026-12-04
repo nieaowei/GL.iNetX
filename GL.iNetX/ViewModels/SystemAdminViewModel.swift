@@ -312,7 +312,9 @@ final class SystemAdminViewModel {
     func refreshFanStatusIfSupported(systemInfo: SystemInfoResponse?) async {
         guard systemInfo?.supportsFan == true else { return }
         if let updated: FanStatusResponse = try? await rpcClient.call(module: "fan", method: "get_status") {
-            fanStatus = updated
+            if fanStatus != updated {
+                fanStatus = updated
+            }
         }
     }
 
@@ -569,7 +571,9 @@ final class SystemAdminViewModel {
                         timeoutInterval: 180
                     )
                     guard self.onlineUpgradePollBox.isCurrent(token) else { break }
-                    self.onlineUpgradeStatus = status
+                    if self.onlineUpgradeStatus != status {
+                        self.onlineUpgradeStatus = status
+                    }
 
                     if status.isReadyToInstall {
                         self.isOnlineUpgrading = false
@@ -624,7 +628,9 @@ final class SystemAdminViewModel {
 
         let fileData: Data
         do {
-            fileData = try Data(contentsOf: fileURL)
+            fileData = try await Task.detached(priority: .userInitiated) {
+                try Data(contentsOf: fileURL)
+            }.value
         } catch {
             toastManager.showError("读取本地固件文件失败：\(error.localizedDescription)")
             return false
@@ -1492,7 +1498,13 @@ final class SystemAdminViewModel {
                 timeoutInterval: 30
             )
             guard generation == logsGeneration, !Task.isCancelled else { return }
-            systemLogContent = SystemAdminValidation.formatBoundedLog(resp.log)
+            let formatted = await Task.detached(priority: .userInitiated) {
+                SystemAdminValidation.formatBoundedLog(resp.log)
+            }.value
+            guard generation == logsGeneration, !Task.isCancelled else { return }
+            if systemLogContent != formatted {
+                systemLogContent = formatted
+            }
 
         case .kernel:
             let resp: LogTextResponse = try await rpcClient.call(
@@ -1501,7 +1513,13 @@ final class SystemAdminViewModel {
                 timeoutInterval: 30
             )
             guard generation == logsGeneration, !Task.isCancelled else { return }
-            kernelLogContent = SystemAdminValidation.formatBoundedLog(resp.log)
+            let formatted = await Task.detached(priority: .userInitiated) {
+                SystemAdminValidation.formatBoundedLog(resp.log)
+            }.value
+            guard generation == logsGeneration, !Task.isCancelled else { return }
+            if kernelLogContent != formatted {
+                kernelLogContent = formatted
+            }
 
         case .crash:
             let resp: LogTextResponse = try await rpcClient.call(
@@ -1510,7 +1528,13 @@ final class SystemAdminViewModel {
                 timeoutInterval: 30
             )
             guard generation == logsGeneration, !Task.isCancelled else { return }
-            crashLogContent = SystemAdminValidation.formatBoundedLog(resp.log)
+            let formatted = await Task.detached(priority: .userInitiated) {
+                SystemAdminValidation.formatBoundedLog(resp.log)
+            }.value
+            guard generation == logsGeneration, !Task.isCancelled else { return }
+            if crashLogContent != formatted {
+                crashLogContent = formatted
+            }
 
         case .cloud:
             let resp: LogTextResponse = try await rpcClient.call(
@@ -1520,7 +1544,13 @@ final class SystemAdminViewModel {
                 timeoutInterval: 30
             )
             guard generation == logsGeneration, !Task.isCancelled else { return }
-            cloudLogContent = SystemAdminValidation.formatBoundedLog(resp.log)
+            let formatted = await Task.detached(priority: .userInitiated) {
+                SystemAdminValidation.formatBoundedLog(resp.log)
+            }.value
+            guard generation == logsGeneration, !Task.isCancelled else { return }
+            if cloudLogContent != formatted {
+                cloudLogContent = formatted
+            }
 
         case .nginx:
             let resp: LogTextResponse = try await rpcClient.call(
@@ -1530,7 +1560,13 @@ final class SystemAdminViewModel {
                 timeoutInterval: 30
             )
             guard generation == logsGeneration, !Task.isCancelled else { return }
-            nginxLogContent = SystemAdminValidation.formatBoundedLog(resp.log)
+            let formatted = await Task.detached(priority: .userInitiated) {
+                SystemAdminValidation.formatBoundedLog(resp.log)
+            }.value
+            guard generation == logsGeneration, !Task.isCancelled else { return }
+            if nginxLogContent != formatted {
+                nginxLogContent = formatted
+            }
         }
     }
 
@@ -1618,9 +1654,16 @@ final class SystemAdminViewModel {
                           self.securityScanTaskBox.isCurrent(token) else { break }
 
                     do {
-                        let decoded = try SecurityScanStatusPayload.decodeFromWebSocketData(payloadData)
-                        self.securityScanStatus = decoded
-                        self.securityScanErrorMessage = nil
+                        let decoded = try await Task.detached(priority: .userInitiated) {
+                            try SecurityScanStatusPayload.decodeFromWebSocketData(payloadData)
+                        }.value
+                        guard !Task.isCancelled, self.securityScanTaskBox.isCurrent(token) else { break }
+                        if self.securityScanStatus != decoded {
+                            self.securityScanStatus = decoded
+                        }
+                        if self.securityScanErrorMessage != nil {
+                            self.securityScanErrorMessage = nil
+                        }
                         if let pendingID = self.pendingFixingItemID,
                            let updatedItem = decoded.items.first(where: { $0.id == pendingID }),
                            updatedItem.resolvedStatus != .fixing {

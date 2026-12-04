@@ -199,7 +199,7 @@ struct ACLView: View {
                         systemImage: "magnifyingglass"
                     )
                 } else {
-                    VStack(spacing: 8) {
+                    LazyVStack(spacing: 8) {
                         ForEach(Array(displayedRules.enumerated()), id: \.element.id) { index, rule in
                             aclRuleRow(rule: rule, index: index, total: displayedRules.count)
                         }
@@ -546,6 +546,7 @@ private struct NetworkACLRuleEditorSheet: View {
                 }
             }
 
+            let neighbors = neighborIPOptions
             ForEach(list.wrappedValue.indices, id: \.self) { idx in
                 HStack(spacing: 8) {
                     TextField("IP 或 CIDR（留空 = Any）", text: Binding(
@@ -556,9 +557,9 @@ private struct NetworkACLRuleEditorSheet: View {
                     .font(.system(.body, design: .monospaced))
                     .disabled(isLocked)
 
-                    if !neighborIPOptions.isEmpty {
+                    if !neighbors.isEmpty {
                         Menu("选择") {
-                            ForEach(neighborIPOptions) { entry in
+                            ForEach(neighbors) { entry in
                                 Button(entry.displayLabel) {
                                     list.wrappedValue[idx] = entry.ip
                                 }

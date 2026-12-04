@@ -332,11 +332,8 @@ private struct AdGuardTrendBarChart: View {
     let blocked: [Int]
     let timeUnits: String
 
-    private var maxCount: Int {
-        max(1, queries.max() ?? 1)
-    }
-
     var body: some View {
+        let peak = max(1, queries.max() ?? 1)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("请求趋势 (\(timeUnits == "days" ? "按天" : "按小时"))")
@@ -355,8 +352,8 @@ private struct AdGuardTrendBarChart: View {
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Array(queries.enumerated()), id: \.offset) { index, total in
                     let blockedCount = index < blocked.count ? blocked[index] : 0
-                    let totalRatio = CGFloat(total) / CGFloat(maxCount)
-                    let blockedRatio = CGFloat(min(blockedCount, total)) / CGFloat(maxCount)
+                    let totalRatio = CGFloat(total) / CGFloat(peak)
+                    let blockedRatio = CGFloat(min(blockedCount, total)) / CGFloat(peak)
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 2)
                             .fill(Color.blue.opacity(0.35))

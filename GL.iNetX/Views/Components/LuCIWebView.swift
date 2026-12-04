@@ -209,11 +209,28 @@ final class LuCIWebViewController {
     }
 
     fileprivate func syncState(from webView: WKWebView) {
-        canGoBack = webView.canGoBack
-        canGoForward = webView.canGoForward
-        if let title = webView.title, !title.isEmpty {
+        if canGoBack != webView.canGoBack {
+            canGoBack = webView.canGoBack
+        }
+        if canGoForward != webView.canGoForward {
+            canGoForward = webView.canGoForward
+        }
+        if let title = webView.title, !title.isEmpty, pageTitle != title {
             pageTitle = title
         }
+    }
+}
+
+@MainActor
+enum LuCISharedWebDataStore {
+    private static var currentStore: WKWebsiteDataStore = .nonPersistent()
+
+    static var shared: WKWebsiteDataStore {
+        currentStore
+    }
+
+    static func reset() {
+        currentStore = .nonPersistent()
     }
 }
 
@@ -257,7 +274,7 @@ struct LuCIWebView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = LuCISharedWebDataStore.shared
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -305,6 +322,9 @@ struct LuCIWebView: NSViewRepresentable {
         var onNavigationError: (@MainActor (String?) -> Void)?
 
         private var lastSignature: LuCIURLBuilder.LoadRequestSignature?
+        private var lastFastURL: URL?
+        private var lastFastReloadToken: UUID?
+        private var lastFastCookies: [HTTPCookie] = []
         private var pendingLoadTask: Task<Void, Never>?
 
         init(
@@ -330,11 +350,21 @@ struct LuCIWebView: NSViewRepresentable {
             cookies: [HTTPCookie],
             reloadToken: UUID
         ) {
+            if lastFastURL == url,
+               lastFastReloadToken == reloadToken,
+               lastFastCookies.count == cookies.count,
+               zip(lastFastCookies, cookies).allSatisfy({ $0 === $1 }) {
+                return
+            }
+
             let signature = LuCIURLBuilder.LoadRequestSignature(
                 url: url,
                 cookies: cookies,
                 reloadToken: reloadToken
             )
+            lastFastURL = url
+            lastFastReloadToken = reloadToken
+            lastFastCookies = cookies
             guard signature != lastSignature else { return }
             lastSignature = signature
 
@@ -530,25 +560,33 @@ final class LuCIPortalViewModel {
 
             let resolvedStatus = statusResp.installStatus
             let previousStatus = status
-            status = resolvedStatus
-            hasLoadedStatus = true
+            if status != resolvedStatus {
+                status = resolvedStatus
+            }
+            if !hasLoadedStatus {
+                hasLoadedStatus = true
+            }
 
             if previousStatus == .uninstalling && resolvedStatus == .notInstalled {
-                showUninstallDone = true
+                if !showUninstallDone {
+                    showUninstallDone = true
+                }
             }
 
             if resolvedStatus == .installed {
-                showUninstallDone = false
+                if showUninstallDone {
+                    showUninstallDone = false
+                }
                 pollBox.cancel()
                 if forceReauth || targetURL == nil || cookies.isEmpty {
                     await authenticateLuCISession(generation: generation)
                 }
             } else {
                 // CRITICAL: NEVER fetch cookies or local-access ports when LuCI is not installed (status != 2).
-                authenticatedBaseURL = nil
-                targetURL = nil
-                cookies = []
-                authErrorMessage = nil
+                if authenticatedBaseURL != nil { authenticatedBaseURL = nil }
+                if targetURL != nil { targetURL = nil }
+                if !cookies.isEmpty { cookies = [] }
+                if authErrorMessage != nil { authErrorMessage = nil }
                 if resolvedStatus.isBusyTransition {
                     startPolling()
                 } else {
@@ -768,9 +806,12 @@ struct LuCIContainerView: View {
     let subpath: String?
     let onClose: (() -> Void)?
 
-    @State private var portalViewModel: LuCIPortalViewModel
     @State private var webController = LuCIWebViewController()
     @State private var showUninstallConfirm = false
+
+    private var portalViewModel: LuCIPortalViewModel {
+        appViewModel.luciPortalViewModel
+    }
 
     init(
         appViewModel: RouterAppViewModel,
@@ -782,19 +823,12 @@ struct LuCIContainerView: View {
         self.title = title
         self.subpath = subpath
         self.onClose = onClose
-        self._portalViewModel = State(
-            initialValue: LuCIPortalViewModel(
-                rpcClient: appViewModel.rpcClient,
-                toastManager: appViewModel.toastManager,
-                initialSubpath: subpath
-            )
-        )
     }
 
     private var reloadTrigger: AppsM3cLuCIReloadTrigger {
         AppsM3cLuCIReloadTrigger(
             connectionState: appViewModel.connectionState,
-            subpath: subpath
+            subpath: nil
         )
     }
 
@@ -957,13 +991,19 @@ struct LuCIContainerView: View {
                     reloadToken: portalViewModel.reloadToken,
                     controller: webController,
                     onLoadingChanged: { isLoading in
-                        portalViewModel.isWebViewLoading = isLoading
+                        if portalViewModel.isWebViewLoading != isLoading {
+                            portalViewModel.isWebViewLoading = isLoading
+                        }
                     },
                     onTitleChanged: { newTitle in
-                        portalViewModel.webViewTitle = newTitle
+                        if portalViewModel.webViewTitle != newTitle {
+                            portalViewModel.webViewTitle = newTitle
+                        }
                     },
                     onNavigationError: { err in
-                        portalViewModel.webViewNavigationError = err
+                        if portalViewModel.webViewNavigationError != err {
+                            portalViewModel.webViewNavigationError = err
+                        }
                     }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

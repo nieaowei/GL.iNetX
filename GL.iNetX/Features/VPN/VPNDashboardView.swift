@@ -66,8 +66,12 @@ struct VPNDashboardView: View {
             }
         }
         .task(id: reloadTrigger) {
-            if case .connecting = appViewModel.connectionState { return }
-            await viewModel.loadDashboardData()
+            guard appViewModel.connectionState.isConnected else {
+                viewModel.stopDashboardPolling()
+                return
+            }
+            await viewModel.loadDashboardData(isBackgroundRefresh: viewModel.hasLoadedDashboard)
+            guard !Task.isCancelled else { return }
             viewModel.startDashboardPolling()
         }
         .onDisappear {
@@ -905,6 +909,8 @@ struct VPNLogViewerSheet: View {
     }
 
     var body: some View {
+        let filteredLog = displayedLogText
+
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -926,7 +932,7 @@ struct VPNLogViewerSheet: View {
                         .textFieldStyle(.roundedBorder)
 
                     CopyIconButton(
-                        text: displayedLogText,
+                        text: filteredLog,
                         help: "复制当前日志",
                         toastManager: toastManager
                     )
@@ -935,25 +941,20 @@ struct VPNLogViewerSheet: View {
                 if isLoading {
                     ProgressView("正在读取日志...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if displayedLogText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                } else if filteredLog.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     ContentUnavailableView(
                         filterText.isEmpty ? "暂无日志" : "未找到匹配的日志行",
                         systemImage: "doc.text"
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    ScrollView {
-                        Text(displayedLogText)
-                            .font(.system(.caption, design: .monospaced))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
-                    }
-                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(Color.primary.opacity(0.1), lineWidth: 1)
-                    )
+                    LogTextView(text: filteredLog, wrapLines: true, scrollToBottomOnChange: false)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+                        )
                 }
             }
             .padding(16)

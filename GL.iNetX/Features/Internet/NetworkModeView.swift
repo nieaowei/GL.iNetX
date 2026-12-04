@@ -8,7 +8,6 @@ struct NetworkModeView: View {
     @State private var showBridgeWiFiSheet = false
     @State private var hasLoadedOnce = false
     @State private var isValidatingPreconditions = false
-    @State private var hoveredMode: NetworkModeOption?
 
     private var availableModes: [NetworkModeOption] {
         NetworkModeOption.availableModes(for: appViewModel.systemInfo)
@@ -80,44 +79,11 @@ struct NetworkModeView: View {
 
                             VStack(alignment: .leading, spacing: 8) {
                                 ForEach(availableModes) { mode in
-                                    let isSelected = viewModel.selectedNetworkMode == mode
-                                    let isHovered = hoveredMode == mode
-                                    Button {
+                                    NetworkModeOptionRow(
+                                        mode: mode,
+                                        isSelected: viewModel.selectedNetworkMode == mode
+                                    ) {
                                         viewModel.selectedNetworkMode = mode
-                                    } label: {
-                                        HStack(alignment: .top, spacing: 12) {
-                                            Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                                                .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                                                .padding(.top, 2)
-                                            VStack(alignment: .leading, spacing: 3) {
-                                                Text(mode.title)
-                                                    .font(.callout.weight(.semibold))
-                                                    .foregroundStyle(.primary)
-                                                Text(mode.description)
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                                    .multilineTextAlignment(.leading)
-                                            }
-                                            Spacer()
-                                        }
-                                        .padding(10)
-                                        .background(
-                                            isSelected
-                                                ? Color.accentColor.opacity(0.09)
-                                                : (isHovered ? Color.primary.opacity(0.06) : Color.primary.opacity(0.03)),
-                                            in: RoundedRectangle(cornerRadius: 8)
-                                        )
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .stroke(
-                                                    isSelected ? Color.accentColor.opacity(0.35) : Color.clear,
-                                                    lineWidth: 1
-                                                )
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                    .onHover { hovering in
-                                        hoveredMode = hovering ? mode : (hoveredMode == mode ? nil : hoveredMode)
                                     }
                                 }
                             }
@@ -302,7 +268,8 @@ private struct BridgeWiFiPickerSheet: View {
                     await viewModel.scanWiFiForBridgeMode(refresh: true)
                 }
             ) {
-                if filteredAPs.isEmpty {
+                let aps = filteredAPs
+                if aps.isEmpty {
                     EmptyInlineStateView(
                         title: "未找到匹配的 Wi-Fi",
                         systemImage: "magnifyingglass",
@@ -310,7 +277,7 @@ private struct BridgeWiFiPickerSheet: View {
                     )
                     .frame(maxHeight: .infinity)
                 } else {
-                    List(filteredAPs) { ap in
+                    List(aps) { ap in
                         Button {
                             selectedAP = ap
                             keyInput = ""
@@ -392,5 +359,52 @@ private struct BridgeWiFiPickerSheet: View {
         }
         .padding(20)
         .frame(minWidth: 560, minHeight: 500)
+    }
+}
+
+private struct NetworkModeOptionRow: View {
+    let mode: NetworkModeOption
+    let isSelected: Bool
+    let onSelect: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(mode.title)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(mode.description)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer()
+            }
+            .padding(10)
+            .background(
+                isSelected
+                    ? Color.accentColor.opacity(0.09)
+                    : (isHovered ? Color.primary.opacity(0.06) : Color.primary.opacity(0.03)),
+                in: RoundedRectangle(cornerRadius: 8)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(
+                        isSelected ? Color.accentColor.opacity(0.35) : Color.clear,
+                        lineWidth: 1
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            if isHovered != hovering {
+                isHovered = hovering
+            }
+        }
     }
 }

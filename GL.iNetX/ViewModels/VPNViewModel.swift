@@ -216,20 +216,28 @@ final class VPNViewModel {
             let (tunnels, configsResp, methods) = try await (tunnelTask, configsTask, methodsTask)
             guard !Task.isCancelled, dashboardLoadGeneration == loadGen else { return }
 
-            self.tunnelResponse = tunnels
-            self.allConfigs = configsResp.configs
-            self.connectionMethods = methods
+            if self.tunnelResponse != tunnels {
+                self.tunnelResponse = tunnels
+            }
+            if self.allConfigs != configsResp.configs {
+                self.allConfigs = configsResp.configs
+            }
+            if self.connectionMethods != methods {
+                self.connectionMethods = methods
+            }
 
             if let clientsResp: ClientsListResponse = try? await rpcClient.call(
                 module: "clients",
                 method: "get_list"
             ) {
                 guard !Task.isCancelled, dashboardLoadGeneration == loadGen else { return }
-                self.availableClients = clientsResp.clients
+                if self.availableClients != clientsResp.clients {
+                    self.availableClients = clientsResp.clients
+                }
             }
 
-            self.hasLoadedDashboard = true
-            self.dashboardErrorMessage = nil
+            if !self.hasLoadedDashboard { self.hasLoadedDashboard = true }
+            if self.dashboardErrorMessage != nil { self.dashboardErrorMessage = nil }
         } catch {
             guard !VPNErrorHelper.isCancellationError(error), dashboardLoadGeneration == loadGen else { return }
             let message = VPNErrorHelper.mapMessage(error)
@@ -252,7 +260,9 @@ final class VPNViewModel {
                     method: "get_tunnel"
                 ) {
                     guard !Task.isCancelled, self.dashboardPollBox.isCurrent(generation) else { return }
-                    self.tunnelResponse = resp
+                    if self.tunnelResponse != resp {
+                        self.tunnelResponse = resp
+                    }
                 }
             }
         }

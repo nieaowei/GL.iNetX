@@ -1,10 +1,10 @@
+import AppKit
 import SwiftUI
 
 struct SystemOverviewView: View {
     @Bindable var viewModel: RouterAppViewModel
-    @State private var adminViewModel: SystemAdminViewModel
-    @State private var dashboardViewModel: SystemOverviewDashboardViewModel
-    @State private var showUSBSwitchConfirmation = false
+    let adminViewModel: SystemAdminViewModel
+    let dashboardViewModel: SystemOverviewDashboardViewModel
 
     private let primaryDualColumns = [
         GridItem(.adaptive(minimum: 340), spacing: 10, alignment: .topLeading)
@@ -32,17 +32,8 @@ struct SystemOverviewView: View {
         dashboardViewModel: SystemOverviewDashboardViewModel? = nil
     ) {
         self._viewModel = Bindable(viewModel)
-        self._adminViewModel = State(
-            initialValue: adminViewModel ?? SystemAdminViewModel(
-                rpcClient: viewModel.rpcClient,
-                toastManager: viewModel.toastManager
-            )
-        )
-        self._dashboardViewModel = State(
-            initialValue: dashboardViewModel ?? SystemOverviewDashboardViewModel(
-                rpcClient: viewModel.rpcClient
-            )
-        )
+        self.adminViewModel = adminViewModel ?? viewModel.systemAdminViewModel
+        self.dashboardViewModel = dashboardViewModel ?? viewModel.systemOverviewDashboardViewModel
     }
 
     var body: some View {
@@ -142,13 +133,16 @@ struct SystemOverviewView: View {
                     {
                         LazyVGrid(columns: controlColumns, alignment: .leading, spacing: 10) {
                             if systemInfo.supportsFan {
-                                fanControlCard(systemInfo: systemInfo)
+                                OverviewFanControlCard(
+                                    adminViewModel: adminViewModel,
+                                    minimumTemperature: systemInfo.softwareFeature?.minimumTemperature
+                                )
                             }
                             if systemInfo.supportsLED {
-                                ledControlCard
+                                OverviewLEDControlCard(adminViewModel: adminViewModel)
                             }
                             if systemInfo.supportsUSB3 && !viewModel.hasUSBPowerPlugin {
-                                usbProtocolCard
+                                OverviewUSBProtocolCard(adminViewModel: adminViewModel)
                             }
                         }
                     }
@@ -179,41 +173,44 @@ struct SystemOverviewView: View {
                 dashboardViewModel.reset()
                 return
             }
-            async let controlsTask: Void = adminViewModel.loadOverviewControls(
-                systemInfo: viewModel.systemInfo,
-                hasUSBPowerPlugin: viewModel.hasUSBPowerPlugin
-            )
-            async let dashboardTask: Void = dashboardViewModel.loadFullDashboard(
-                overview: viewModel.overview,
-                systemInfo: viewModel.systemInfo,
-                storageModuleName: viewModel.storageModuleName
-            )
-            _ = await (controlsTask, dashboardTask)
+            if dashboardViewModel.hasLoadedDashboard && adminViewModel.hasLoadedOverviewControls {
+                async let liveTask: Void = dashboardViewModel.refreshLiveTelemetry(overview: viewModel.overview)
+                async let fanTask: Void = adminViewModel.refreshFanStatusIfSupported(systemInfo: viewModel.systemInfo)
+                _ = await (liveTask, fanTask)
+            } else {
+                async let controlsTask: Void = adminViewModel.loadOverviewControls(
+                    systemInfo: viewModel.systemInfo,
+                    hasUSBPowerPlugin: viewModel.hasUSBPowerPlugin
+                )
+                async let dashboardTask: Void = dashboardViewModel.loadFullDashboard(
+                    overview: viewModel.overview,
+                    systemInfo: viewModel.systemInfo,
+                    storageModuleName: viewModel.storageModuleName
+                )
+                _ = await (controlsTask, dashboardTask)
+            }
         }
         .task(id: autoRefreshKey) {
             guard viewModel.connectionState.isConnected, viewModel.isAutoRefreshEnabled else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 if Task.isCancelled { break }
-                await viewModel.refreshOverview()
+                guard Self.isAppWindowVisible else { continue }
+                await viewModel.refreshOverview(includeStaticMetadata: false)
                 async let liveTask: Void = dashboardViewModel.refreshLiveTelemetry(overview: viewModel.overview)
                 async let fanTask: Void = adminViewModel.refreshFanStatusIfSupported(systemInfo: viewModel.systemInfo)
                 _ = await (liveTask, fanTask)
             }
         }
-        .confirmationDialog(
-            "确认切换 USB 接口模式",
-            isPresented: $showUSBSwitchConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("确认切换", role: .destructive) {
-                Task {
-                    await adminViewModel.saveUSBProtocol(adminViewModel.usbProtocolDraft)
-                }
-            }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("切换 USB 2.0 / USB 3.0 协议将短暂重置外接 USB 设备连接（USB 3.0 可能会对部分 2.4GHz Wi-Fi 信道产生轻微干扰）。确定继续吗？")
+    }
+
+    private static var isAppWindowVisible: Bool {
+        guard let app = NSApp else { return true }
+        if app.isHidden { return false }
+        let windows = app.windows
+        guard !windows.isEmpty else { return true }
+        return windows.contains { window in
+            window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
         }
     }
 
@@ -343,14 +340,21 @@ struct SystemOverviewView: View {
             }
         }
     }
+}
 
-    private func fanControlCard(systemInfo: SystemInfoResponse) -> some View {
-        let minTemp = min(90, max(30, systemInfo.softwareFeature?.minimumTemperature ?? 70))
+// MARK: - Isolated Overview Hardware Control Cards
+
+private struct OverviewFanControlCard: View {
+    @Bindable var adminViewModel: SystemAdminViewModel
+    let minimumTemperature: Int?
+
+    var body: some View {
+        let minTemp = min(90, max(30, minimumTemperature ?? 70))
         let clampedTemp = min(90, max(minTemp, adminViewModel.fanTemperatureDraft))
         let warnTemp = adminViewModel.fanConfig?.warnTemperature
         let isBelowWarn = warnTemp.map { clampedTemp <= $0 } ?? false
 
-        return SectionCardView(title: "散热风扇", systemImage: "fanblades", compact: true) {
+        SectionCardView(title: "散热风扇", systemImage: "fanblades", compact: true) {
             HStack(spacing: 5) {
                 Text("\(adminViewModel.fanStatus?.speed ?? 0) RPM")
                     .font(.caption.weight(.semibold))
@@ -402,8 +406,12 @@ struct SystemOverviewView: View {
             }
         }
     }
+}
 
-    private var ledControlCard: some View {
+private struct OverviewLEDControlCard: View {
+    let adminViewModel: SystemAdminViewModel
+
+    var body: some View {
         SectionCardView(title: "LED 指示灯", systemImage: "lightbulb", compact: true) {
             Toggle(
                 "开启设备 LED 指示灯",
@@ -444,16 +452,23 @@ struct SystemOverviewView: View {
             }
         }
     }
+}
 
-    private var usbProtocolCard: some View {
+private struct OverviewUSBProtocolCard: View {
+    @Bindable var adminViewModel: SystemAdminViewModel
+    @State private var showUSBSwitchConfirmation = false
+
+    private static let defaultOptions: [USBInfoOption] = [
+        USBInfoOption(value: "usb2.0", label: "USB 2.0"),
+        USBInfoOption(value: "usb3.0", label: "USB 3.0")
+    ]
+
+    var body: some View {
         let options: [USBInfoOption] = adminViewModel.usbOptions.isEmpty
-            ? [
-                USBInfoOption(value: "usb2.0", label: "USB 2.0"),
-                USBInfoOption(value: "usb3.0", label: "USB 3.0")
-            ]
+            ? Self.defaultOptions
             : adminViewModel.usbOptions
 
-        return SectionCardView(title: "USB 接口模式", systemImage: "cable.connector", compact: true) {
+        SectionCardView(title: "USB 接口模式", systemImage: "cable.connector", compact: true) {
             if let current = adminViewModel.usbConfig?.protocolType, !current.isEmpty {
                 StatusBadgeView(text: current.uppercased(), tone: .neutral)
             }
@@ -484,6 +499,20 @@ struct SystemOverviewView: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
+        }
+        .confirmationDialog(
+            "确认切换 USB 接口模式",
+            isPresented: $showUSBSwitchConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("确认切换", role: .destructive) {
+                Task {
+                    await adminViewModel.saveUSBProtocol(adminViewModel.usbProtocolDraft)
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("切换 USB 2.0 / USB 3.0 协议将短暂重置外接 USB 设备连接（USB 3.0 可能会对部分 2.4GHz Wi-Fi 信道产生轻微干扰）。确定继续吗？")
         }
     }
 }

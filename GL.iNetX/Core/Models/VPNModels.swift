@@ -441,9 +441,18 @@ enum VPNValidation {
     }
 
     static func formatBytes(_ bytes: Int64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .binary
-        return formatter.string(fromByteCount: max(0, bytes))
+        let clamped = max(0, bytes)
+        let units = ["B", "KB", "MB", "GB", "TB"]
+        var value = Double(clamped)
+        var unitIndex = 0
+        while value >= 1024 && unitIndex < units.count - 1 {
+            value /= 1024
+            unitIndex += 1
+        }
+        if unitIndex == 0 {
+            return "\(clamped) B"
+        }
+        return String(format: value >= 100 ? "%.0f %@" : "%.1f %@", value, units[unitIndex])
     }
 }
 

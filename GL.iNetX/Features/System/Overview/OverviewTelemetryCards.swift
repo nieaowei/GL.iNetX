@@ -4,12 +4,28 @@ import SwiftUI
 // MARK: - Formatting & Shared Primitives
 
 enum OverviewFormatters {
+    @MainActor
+    private static let memoryByteFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .memory
+        return formatter
+    }()
+
+    @MainActor
+    private static let fileByteFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        return formatter
+    }()
+
+    @MainActor
     static func formatMemoryBytes(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .memory)
+        memoryByteFormatter.string(fromByteCount: max(0, bytes))
     }
 
+    @MainActor
     static func formatFileBytes(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
+        fileByteFormatter.string(fromByteCount: max(0, bytes))
     }
 
     static func formatSpeed(bytesPerSec: Int64) -> String {
@@ -65,7 +81,7 @@ struct OverviewDestinationLinkButton: View {
 }
 
 struct SegmentedRatioBar: View {
-    struct Segment: Identifiable {
+    struct Segment: Identifiable, Equatable {
         let id: String
         let ratio: Double
         let color: Color
@@ -80,24 +96,20 @@ struct SegmentedRatioBar: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let totalWidth = max(0, proxy.size.width)
-            let clamped = normalizedSegments
+        let clamped = normalizedSegments
+        Canvas { context, size in
+            let rect = CGRect(origin: .zero, size: size)
+            let capsulePath = Path(roundedRect: rect, cornerRadius: size.height / 2)
+            context.clip(to: capsulePath)
+            context.fill(capsulePath, with: .color(Color.primary.opacity(0.09)))
 
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color.primary.opacity(0.09))
-
-                HStack(spacing: 1) {
-                    ForEach(clamped) { seg in
-                        if seg.ratio > 0 {
-                            Rectangle()
-                                .fill(seg.color)
-                                .frame(width: max(2, totalWidth * seg.ratio))
-                        }
-                    }
-                }
-                .clipShape(Capsule())
+            var currentX: CGFloat = 0
+            let gap: CGFloat = 1
+            for (index, seg) in clamped.enumerated() where seg.ratio > 0 {
+                let segWidth = max(2, size.width * seg.ratio)
+                let segRect = CGRect(x: currentX, y: 0, width: segWidth, height: size.height)
+                context.fill(Path(segRect), with: .color(seg.color))
+                currentX += segWidth + (index + 1 < clamped.count ? gap : 0)
             }
         }
         .frame(height: height)
@@ -330,7 +342,8 @@ struct OverviewThroughputCard: View {
                     Spacer()
                 }
 
-                throughputChart
+                OverviewThroughputChartView(history: history)
+                    .equatable()
 
                 if !topClients.isEmpty {
                     VStack(alignment: .leading, spacing: 3) {
@@ -372,8 +385,13 @@ struct OverviewThroughputCard: View {
         }
     }
 
-    @ViewBuilder
-    private var throughputChart: some View {
+    // Chart extracted as an Equatable subview below so unrelated card updates skip re-diffing chart marks.
+}
+
+private struct OverviewThroughputChartView: View, Equatable {
+    let history: [OverviewTelemetrySample]
+
+    var body: some View {
         if history.count >= 2 {
             let maxPeak = history.reduce(Int64(1_024)) { partial, sample in
                 max(partial, sample.rxBytesPerSec, sample.txBytesPerSec)
@@ -431,6 +449,7 @@ struct OverviewThroughputCard: View {
                 }
             }
             .frame(height: 50)
+            .animation(nil, value: history)
         } else {
             HStack(spacing: 6) {
                 ProgressView()
@@ -489,33 +508,8 @@ struct OverviewCPUCard: View {
                 }
 
                 if history.count >= 2 {
-                    let peak = max(Double(cores), history.map(\.cpuLoad1m).max() ?? 1.0)
-                    Chart(history) { sample in
-                        AreaMark(
-                            x: .value("时间", sample.timestamp),
-                            y: .value("负载", sample.cpuLoad1m)
-                        )
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [Color.accentColor.opacity(0.20), Color.accentColor.opacity(0.01)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .interpolationMethod(.catmullRom)
-
-                        LineMark(
-                            x: .value("时间", sample.timestamp),
-                            y: .value("负载", sample.cpuLoad1m)
-                        )
-                        .foregroundStyle(Color.accentColor)
-                        .lineStyle(StrokeStyle(lineWidth: 1.4))
-                        .interpolationMethod(.catmullRom)
-                    }
-                    .chartYScale(domain: 0...max(1.0, peak * 1.15))
-                    .chartXAxis(.hidden)
-                    .chartYAxis(.hidden)
-                    .frame(height: 24)
+                    OverviewCPUChartView(history: history, cores: cores)
+                        .equatable()
                 }
             }
         }
@@ -525,6 +519,42 @@ struct OverviewCPUCard: View {
         if temp >= 78 { return .red }
         if temp >= 65 { return .orange }
         return .secondary
+    }
+}
+
+private struct OverviewCPUChartView: View, Equatable {
+    let history: [OverviewTelemetrySample]
+    let cores: Int
+
+    var body: some View {
+        let peak = history.reduce(Double(cores)) { max($0, $1.cpuLoad1m) }
+        Chart(history) { sample in
+            AreaMark(
+                x: .value("时间", sample.timestamp),
+                y: .value("负载", sample.cpuLoad1m)
+            )
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [Color.accentColor.opacity(0.20), Color.accentColor.opacity(0.01)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .interpolationMethod(.catmullRom)
+
+            LineMark(
+                x: .value("时间", sample.timestamp),
+                y: .value("负载", sample.cpuLoad1m)
+            )
+            .foregroundStyle(Color.accentColor)
+            .lineStyle(StrokeStyle(lineWidth: 1.4))
+            .interpolationMethod(.catmullRom)
+        }
+        .chartYScale(domain: 0...max(1.0, peak * 1.15))
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .frame(height: 24)
+        .animation(nil, value: history)
     }
 }
 

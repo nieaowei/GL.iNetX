@@ -80,7 +80,9 @@ final class SystemOverviewDashboardViewModel {
     var repeaterStatus: RepeaterStatusResponse?
     var tetheringStatus: TetheringStatusResponse?
     var ethernetPorts: [NetworkEthernetPortMerged] = []
-    var clients: [ClientInfo] = []
+    var clients: [ClientInfo] = [] {
+        didSet { cachedClientMetrics = Self.computeClientMetrics(from: clients) }
+    }
     var clientsStatus: ClientsStatusResponse?
     var wifiConfig: WifiGetConfigResponse?
     var wifiStatus: WifiStatusResponse?
@@ -91,8 +93,155 @@ final class SystemOverviewDashboardViewModel {
     var hasLoadedDashboard: Bool = false
     var isLoadingDashboard: Bool = false
 
-    private var portConfigs: [NetworkEthernetPortConfigItem] = []
-    private var loadGeneration: Int = 0
+    @ObservationIgnored private var portConfigs: [NetworkEthernetPortConfigItem] = []
+    @ObservationIgnored private var loadGeneration: Int = 0
+    @ObservationIgnored private var cachedClientMetrics = ClientMetricsSnapshot.empty
+
+    private struct ClientMetricsSnapshot {
+        let visibleClients: [ClientInfo]
+        let onlineClients: [ClientInfo]
+        let offlineClientCount: Int
+        let totalRxBytesPerSec: Int64
+        let totalTxBytesPerSec: Int64
+        let topActiveClients: [ClientInfo]
+        let distributionBuckets: [OverviewClientBucket]
+        let wifi2GCount: Int
+        let wifi5GCount: Int
+        let mloCount: Int
+        let guestCount: Int
+
+        static let empty = ClientMetricsSnapshot(
+            visibleClients: [],
+            onlineClients: [],
+            offlineClientCount: 0,
+            totalRxBytesPerSec: 0,
+            totalTxBytesPerSec: 0,
+            topActiveClients: [],
+            distributionBuckets: [],
+            wifi2GCount: 0,
+            wifi5GCount: 0,
+            mloCount: 0,
+            guestCount: 0
+        )
+    }
+
+    private static func computeClientMetrics(from clients: [ClientInfo]) -> ClientMetricsSnapshot {
+        var visible: [ClientInfo] = []
+        visible.reserveCapacity(clients.count)
+        var online: [ClientInfo] = []
+        var offlineCount = 0
+        var totalRx: Int64 = 0
+        var totalTx: Int64 = 0
+        var wired = 0
+        var wifi5G = 0
+        var wifi2G = 0
+        var mlo = 0
+        var guestOrIoT = 0
+        var mloBadgeCount = 0
+        var guestBadgeCount = 0
+
+        for client in clients where !client.isExcludedType {
+            visible.append(client)
+            if client.online {
+                online.append(client)
+                totalRx += client.effectiveRxBytesPerSec
+                totalTx += client.effectiveTxBytesPerSec
+
+                if client.isMld || client.type == 9 {
+                    mloBadgeCount += 1
+                }
+                if client.type == 3 || client.type == 4 || client.type == 10 || client.type == 12 {
+                    guestBadgeCount += 1
+                }
+
+                switch client.type {
+                case 2:
+                    wired += 1
+                case 1:
+                    if client.isMld { mlo += 1 } else { wifi5G += 1 }
+                case 0:
+                    if client.isMld { mlo += 1 } else { wifi2G += 1 }
+                case 9, 11:
+                    mlo += 1
+                case 3, 4, 10, 12, 15, 16, 17, 18, 19:
+                    guestOrIoT += 1
+                default:
+                    if client.linkDescriptor.isGuestOrIoT {
+                        guestOrIoT += 1
+                    } else {
+                        wired += 1
+                    }
+                }
+            } else {
+                offlineCount += 1
+            }
+        }
+
+        let topClients: [ClientInfo]
+        if online.count <= 3 {
+            topClients = online.sorted(by: isHigherActivityClient)
+        } else {
+            // Track top 3 in O(N) instead of sorting the full client list.
+            var top: [ClientInfo] = []
+            top.reserveCapacity(4)
+            for client in online {
+                var inserted = false
+                for idx in top.indices {
+                    if isHigherActivityClient(client, top[idx]) {
+                        top.insert(client, at: idx)
+                        inserted = true
+                        break
+                    }
+                }
+                if !inserted && top.count < 3 {
+                    top.append(client)
+                }
+                if top.count > 3 {
+                    top.removeLast()
+                }
+            }
+            topClients = top
+        }
+
+        let ordered: [(OverviewClientBucket.Tone, Int)] = [
+            (.wired, wired),
+            (.wifi5G, wifi5G),
+            (.wifi2G, wifi2G),
+            (.mlo, mlo),
+            (.guestOrIoT, guestOrIoT)
+        ]
+        let buckets = ordered.compactMap { tone, count in
+            count > 0 ? OverviewClientBucket(tone: tone, count: count) : nil
+        }
+
+        return ClientMetricsSnapshot(
+            visibleClients: visible,
+            onlineClients: online,
+            offlineClientCount: offlineCount,
+            totalRxBytesPerSec: totalRx,
+            totalTxBytesPerSec: totalTx,
+            topActiveClients: topClients,
+            distributionBuckets: buckets,
+            wifi2GCount: wifi2G,
+            wifi5GCount: wifi5G,
+            mloCount: mloBadgeCount,
+            guestCount: guestBadgeCount
+        )
+    }
+
+    private static func isHigherActivityClient(_ lhs: ClientInfo, _ rhs: ClientInfo) -> Bool {
+        let lRate = lhs.effectiveRxBytesPerSec + lhs.effectiveTxBytesPerSec
+        let rRate = rhs.effectiveRxBytesPerSec + rhs.effectiveTxBytesPerSec
+        if lRate != rRate {
+            return lRate > rRate
+        }
+        let lTotal = lhs.totalRx.value + lhs.totalTx.value
+        let rTotal = rhs.totalRx.value + rhs.totalTx.value
+        if lTotal != rTotal {
+            return lTotal > rTotal
+        }
+        return lhs.onlineTime > rhs.onlineTime
+    }
 
     init(rpcClient: RPCClient) {
         self.rpcClient = rpcClient
@@ -156,38 +305,43 @@ final class SystemOverviewDashboardViewModel {
 
         guard generation == loadGeneration, !Task.isCancelled else { return }
 
-        if let cableResp {
+        if let cableResp, cableStatus != cableResp {
             cableStatus = cableResp
         }
         if let portsCfgResp {
             portConfigs = portsCfgResp.ports
         }
         if let portsStResp {
-            ethernetPorts = NetworkEthernetPortMerged.merge(
+            let merged = NetworkEthernetPortMerged.merge(
                 configs: portConfigs,
                 statuses: portsStResp.ports
             )
+            if ethernetPorts != merged {
+                ethernetPorts = merged
+            }
         } else if !portConfigs.isEmpty && ethernetPorts.isEmpty {
             ethernetPorts = NetworkEthernetPortMerged.merge(configs: portConfigs, statuses: [])
         }
-        if let clientsResp {
+        if let clientsResp, clients != clientsResp.clients {
             clients = clientsResp.clients
         }
-        if let cStatusResp {
+        if let cStatusResp, clientsStatus != cStatusResp {
             clientsStatus = cStatusResp
         }
-        if let wCfgResp {
+        if let wCfgResp, wifiConfig != wCfgResp {
             wifiConfig = wCfgResp
         }
-        if let wStResp {
+        if let wStResp, wifiStatus != wStResp {
             wifiStatus = wStResp
         }
         if let mloResp {
-            wifiMLOConfig = mloResp
-        } else if !shouldFetchMLO {
+            if wifiMLOConfig != mloResp {
+                wifiMLOConfig = mloResp
+            }
+        } else if !shouldFetchMLO && wifiMLOConfig != nil {
             wifiMLOConfig = nil
         }
-        if let disksResp {
+        if let disksResp, nasDisks != disksResp.disk {
             nasDisks = disksResp.disk
         }
 
@@ -210,21 +364,28 @@ final class SystemOverviewDashboardViewModel {
         guard generation == loadGeneration, !Task.isCancelled else { return }
 
         if let repResp {
-            repeaterStatus = repResp
-        } else if !needsRepeater {
+            if repeaterStatus != repResp {
+                repeaterStatus = repResp
+            }
+        } else if !needsRepeater && repeaterStatus != nil {
             repeaterStatus = nil
         }
         if let tethResp {
-            tetheringStatus = tethResp
-        } else if !needsTethering {
+            if tetheringStatus != tethResp {
+                tetheringStatus = tethResp
+            }
+        } else if !needsTethering && tetheringStatus != nil {
             tetheringStatus = nil
         }
 
         recordTelemetrySample(overview: overview)
-        hasLoadedDashboard = true
+        if !hasLoadedDashboard {
+            hasLoadedDashboard = true
+        }
     }
 
     func refreshLiveTelemetry(overview: SystemOverviewSnapshot?) async {
+        guard !isLoadingDashboard else { return }
         let generation = loadGeneration
 
         async let clientsTask: ClientsListResponse? = try? rpcClient.call(module: "clients", method: "get_list")
@@ -236,14 +397,17 @@ final class SystemOverviewDashboardViewModel {
         let (clientsResp, portsStResp, portsCfgResp) = await (clientsTask, portsStatusTask, portsConfigTask)
         guard generation == loadGeneration, !Task.isCancelled else { return }
 
-        if let clientsResp {
+        if let clientsResp, clients != clientsResp.clients {
             clients = clientsResp.clients
         }
         if let portsCfgResp {
             portConfigs = portsCfgResp.ports
         }
         if let portsStResp, !portConfigs.isEmpty {
-            ethernetPorts = NetworkEthernetPortMerged.merge(configs: portConfigs, statuses: portsStResp.ports)
+            let merged = NetworkEthernetPortMerged.merge(configs: portConfigs, statuses: portsStResp.ports)
+            if ethernetPorts != merged {
+                ethernetPorts = merged
+            }
         }
 
         recordTelemetrySample(overview: overview)
@@ -284,80 +448,38 @@ final class SystemOverviewDashboardViewModel {
     // MARK: - Derived Client & Throughput Metrics
 
     var visibleClients: [ClientInfo] {
-        clients.filter { !$0.isExcludedType }
+        _ = clients
+        return cachedClientMetrics.visibleClients
     }
 
     var onlineClients: [ClientInfo] {
-        visibleClients.filter(\.online)
+        _ = clients
+        return cachedClientMetrics.onlineClients
     }
 
     var offlineClientCount: Int {
-        visibleClients.filter { !$0.online }.count
+        _ = clients
+        return cachedClientMetrics.offlineClientCount
     }
 
     var totalRxBytesPerSec: Int64 {
-        onlineClients.reduce(0) { $0 + $1.effectiveRxBytesPerSec }
+        _ = clients
+        return cachedClientMetrics.totalRxBytesPerSec
     }
 
     var totalTxBytesPerSec: Int64 {
-        onlineClients.reduce(0) { $0 + $1.effectiveTxBytesPerSec }
+        _ = clients
+        return cachedClientMetrics.totalTxBytesPerSec
     }
 
     var topActiveClients: [ClientInfo] {
-        let sorted = onlineClients.sorted { lhs, rhs in
-            let lRate = lhs.effectiveRxBytesPerSec + lhs.effectiveTxBytesPerSec
-            let rRate = rhs.effectiveRxBytesPerSec + rhs.effectiveTxBytesPerSec
-            if lRate != rRate {
-                return lRate > rRate
-            }
-            let lTotal = lhs.totalRx.value + lhs.totalTx.value
-            let rTotal = rhs.totalRx.value + rhs.totalTx.value
-            if lTotal != rTotal {
-                return lTotal > rTotal
-            }
-            return lhs.onlineTime > rhs.onlineTime
-        }
-        return Array(sorted.prefix(3))
+        _ = clients
+        return cachedClientMetrics.topActiveClients
     }
 
     var clientDistributionBuckets: [OverviewClientBucket] {
-        var wired = 0
-        var wifi5G = 0
-        var wifi2G = 0
-        var mlo = 0
-        var guestOrIoT = 0
-
-        for client in onlineClients {
-            switch client.type {
-            case 2:
-                wired += 1
-            case 1:
-                if client.isMld { mlo += 1 } else { wifi5G += 1 }
-            case 0:
-                if client.isMld { mlo += 1 } else { wifi2G += 1 }
-            case 9, 11:
-                mlo += 1
-            case 3, 4, 10, 12, 15, 16, 17, 18, 19:
-                guestOrIoT += 1
-            default:
-                if client.linkDescriptor.isGuestOrIoT {
-                    guestOrIoT += 1
-                } else {
-                    wired += 1
-                }
-            }
-        }
-
-        let ordered: [(OverviewClientBucket.Tone, Int)] = [
-            (.wired, wired),
-            (.wifi5G, wifi5G),
-            (.wifi2G, wifi2G),
-            (.mlo, mlo),
-            (.guestOrIoT, guestOrIoT)
-        ]
-        return ordered.compactMap { tone, count in
-            count > 0 ? OverviewClientBucket(tone: tone, count: count) : nil
-        }
+        _ = clients
+        return cachedClientMetrics.distributionBuckets
     }
 
     // MARK: - Derived Uplink Summary
@@ -454,6 +576,8 @@ final class SystemOverviewDashboardViewModel {
     // MARK: - Derived Wi-Fi Summaries
 
     func wifiBandSummaries(systemInfo: SystemInfoResponse?) -> [OverviewWifiBandSummary] {
+        _ = clients
+        let metrics = cachedClientMetrics
         var summaries: [OverviewWifiBandSummary] = []
 
         let bands = (wifiConfig?.res ?? [])
@@ -474,14 +598,14 @@ final class SystemOverviewDashboardViewModel {
             let effectiveChannel = st?.channel ?? (band.channel == 0 ? nil : band.channel)
             let channelText = effectiveChannel.map { "信道 \($0)" } ?? "自动信道"
             let htmodeText = WifiValidation.htmodeTitle(band.htmode)
-            let count = onlineClients.filter { client in
-                if band.normalizedBand == "2g" {
-                    return client.type == 0 && !client.isMld
-                } else if band.normalizedBand == "5g" {
-                    return client.type == 1 && !client.isMld
-                }
-                return false
-            }.count
+            let count: Int
+            if band.normalizedBand == "2g" {
+                count = metrics.wifi2GCount
+            } else if band.normalizedBand == "5g" {
+                count = metrics.wifi5GCount
+            } else {
+                count = 0
+            }
 
             summaries.append(
                 OverviewWifiBandSummary(
@@ -499,7 +623,7 @@ final class SystemOverviewDashboardViewModel {
         }
 
         if systemInfo?.supportsMLO == true, let mlo = wifiMLOConfig?.res?.primaryIface {
-            let mloCount = onlineClients.filter { $0.isMld || $0.type == 9 }.count
+            let mloCount = metrics.mloCount
             let bandsText = mlo.mloBand.isEmpty ? "2.4G+5G" : mlo.mloBand.map { $0.uppercased() }.joined(separator: "+")
             summaries.append(
                 OverviewWifiBandSummary(
@@ -519,17 +643,18 @@ final class SystemOverviewDashboardViewModel {
         // Guest Wi-Fi summary if any band has an enabled guest network
         let guestIfaces = bands.compactMap(\.guestIface)
         if let activeGuest = guestIfaces.first(where: \.enabled) ?? guestIfaces.first {
-            let guestCount = onlineClients.filter { [3, 4, 10, 12].contains($0.type) }.count
+            let guestCount = metrics.guestCount
+            let anyGuestEnabled = guestIfaces.contains(where: \.enabled)
             summaries.append(
                 OverviewWifiBandSummary(
                     id: "guest",
                     title: "访客",
-                    enabled: guestIfaces.contains(where: \.enabled),
+                    enabled: anyGuestEnabled,
                     ssid: activeGuest.ssid.isEmpty ? "访客网络" : activeGuest.ssid,
                     channelText: "隔离网络",
                     htmodeText: nil,
                     encryptionText: WifiValidation.encryptionTitle(activeGuest.encryption),
-                    stateText: guestIfaces.contains(where: \.enabled) ? "已开启" : "已关闭",
+                    stateText: anyGuestEnabled ? "已开启" : "已关闭",
                     clientCount: guestCount
                 )
             )

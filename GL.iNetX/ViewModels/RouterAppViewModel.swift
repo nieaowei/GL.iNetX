@@ -42,8 +42,12 @@ final class RouterAppViewModel {
 
     // Overview & capability state
     var overview: SystemOverviewSnapshot?
-    var systemInfo: SystemInfoResponse?
-    var installedSDK4Plugins: [UIMenuEntry] = []
+    var systemInfo: SystemInfoResponse? {
+        didSet { invalidateNavigationCache() }
+    }
+    var installedSDK4Plugins: [UIMenuEntry] = [] {
+        didSet { invalidateNavigationCache() }
+    }
     var hasUSBPowerPlugin: Bool = false
     var lastUpdated: Date?
     var isRefreshing: Bool = false
@@ -54,8 +58,145 @@ final class RouterAppViewModel {
     let rpcClient: RPCClient
     let toastManager: ToastManager
     private let keychain: any CredentialsStoring
-    private var hasBootstrapped = false
-    private var refreshGeneration: Int = 0
+    @ObservationIgnored private var hasBootstrapped = false
+    @ObservationIgnored private var refreshGeneration: Int = 0
+
+    // Cached navigation visibility snapshots (invalidated whenever systemInfo or installedSDK4Plugins changes)
+    @ObservationIgnored private var cachedAllVisibleDestinations: [SidebarDestination]?
+    @ObservationIgnored private var cachedVisibleDestinationSet: Set<SidebarDestination>?
+    @ObservationIgnored private var cachedVisibleByCategory: [SidebarCategory: [SidebarDestination]] = [:]
+    @ObservationIgnored private var cachedVisibleHubsByGroup: [SidebarHubGroup: [SidebarHub]] = [:]
+
+    // Session-scoped lazy feature ViewModels so DetailContainers never re-allocate throwaway VMs
+    // on parent re-renders and preserve loaded state across sidebar navigation.
+    @ObservationIgnored private var _internetViewModel: InternetViewModel?
+    @ObservationIgnored private var _wirelessViewModel: WirelessViewModel?
+    @ObservationIgnored private var _clientsViewModel: ClientsViewModel?
+    @ObservationIgnored private var _vpnViewModel: VPNViewModel?
+    @ObservationIgnored private var _vpnServerViewModel: VPNServerViewModel?
+    @ObservationIgnored private var _networkF29ViewModel: NetworkF29ViewModel?
+    @ObservationIgnored private var _networkF210ViewModel: NetworkF210ViewModel?
+    @ObservationIgnored private var _networkF211ViewModel: NetworkF211ViewModel?
+    @ObservationIgnored private var _applicationsViewModel: ApplicationsViewModel?
+    @ObservationIgnored private var _applicationsM3cViewModel: ApplicationsM3cViewModel?
+    @ObservationIgnored private var _systemAdminViewModel: SystemAdminViewModel?
+    @ObservationIgnored private var _systemOverviewDashboardViewModel: SystemOverviewDashboardViewModel?
+    @ObservationIgnored private var _luciPortalViewModel: LuCIPortalViewModel?
+
+    var internetViewModel: InternetViewModel {
+        if let existing = _internetViewModel { return existing }
+        let vm = InternetViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _internetViewModel = vm
+        return vm
+    }
+
+    var wirelessViewModel: WirelessViewModel {
+        if let existing = _wirelessViewModel { return existing }
+        let vm = WirelessViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _wirelessViewModel = vm
+        return vm
+    }
+
+    var clientsViewModel: ClientsViewModel {
+        if let existing = _clientsViewModel { return existing }
+        let vm = ClientsViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _clientsViewModel = vm
+        return vm
+    }
+
+    var vpnViewModel: VPNViewModel {
+        if let existing = _vpnViewModel { return existing }
+        let vm = VPNViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _vpnViewModel = vm
+        return vm
+    }
+
+    var vpnServerViewModel: VPNServerViewModel {
+        if let existing = _vpnServerViewModel { return existing }
+        let vm = VPNServerViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _vpnServerViewModel = vm
+        return vm
+    }
+
+    var networkF29ViewModel: NetworkF29ViewModel {
+        if let existing = _networkF29ViewModel { return existing }
+        let vm = NetworkF29ViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _networkF29ViewModel = vm
+        return vm
+    }
+
+    var networkF210ViewModel: NetworkF210ViewModel {
+        if let existing = _networkF210ViewModel { return existing }
+        let vm = NetworkF210ViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _networkF210ViewModel = vm
+        return vm
+    }
+
+    var networkF211ViewModel: NetworkF211ViewModel {
+        if let existing = _networkF211ViewModel { return existing }
+        let vm = NetworkF211ViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _networkF211ViewModel = vm
+        return vm
+    }
+
+    var applicationsViewModel: ApplicationsViewModel {
+        if let existing = _applicationsViewModel { return existing }
+        let vm = ApplicationsViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _applicationsViewModel = vm
+        return vm
+    }
+
+    var applicationsM3cViewModel: ApplicationsM3cViewModel {
+        if let existing = _applicationsM3cViewModel { return existing }
+        let vm = ApplicationsM3cViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _applicationsM3cViewModel = vm
+        return vm
+    }
+
+    var systemAdminViewModel: SystemAdminViewModel {
+        if let existing = _systemAdminViewModel { return existing }
+        let vm = SystemAdminViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _systemAdminViewModel = vm
+        return vm
+    }
+
+    var systemOverviewDashboardViewModel: SystemOverviewDashboardViewModel {
+        if let existing = _systemOverviewDashboardViewModel { return existing }
+        let vm = SystemOverviewDashboardViewModel(rpcClient: rpcClient)
+        _systemOverviewDashboardViewModel = vm
+        return vm
+    }
+
+    var luciPortalViewModel: LuCIPortalViewModel {
+        if let existing = _luciPortalViewModel { return existing }
+        let vm = LuCIPortalViewModel(rpcClient: rpcClient, toastManager: toastManager)
+        _luciPortalViewModel = vm
+        return vm
+    }
+
+    private func resetFeatureViewModels() {
+        _internetViewModel = nil
+        _wirelessViewModel = nil
+        _clientsViewModel = nil
+        _vpnViewModel = nil
+        _vpnServerViewModel = nil
+        _networkF29ViewModel = nil
+        _networkF210ViewModel = nil
+        _networkF211ViewModel = nil
+        _applicationsViewModel = nil
+        _applicationsM3cViewModel = nil
+        _systemAdminViewModel = nil
+        _systemOverviewDashboardViewModel = nil
+        _luciPortalViewModel = nil
+        LuCISharedWebDataStore.reset()
+    }
+
+    private func invalidateNavigationCache() {
+        cachedAllVisibleDestinations = nil
+        cachedVisibleDestinationSet = nil
+        cachedVisibleByCategory.removeAll(keepingCapacity: true)
+        cachedVisibleHubsByGroup.removeAll(keepingCapacity: true)
+    }
 
     var storageModuleName: String {
         systemInfo?.nasModuleName ?? "nas-web"
@@ -137,6 +278,7 @@ final class RouterAppViewModel {
 
         statusBannerMessage = nil
         connectionState = .connecting
+        resetFeatureViewModels()
         overview = nil
         systemInfo = nil
         installedSDK4Plugins = []
@@ -169,6 +311,7 @@ final class RouterAppViewModel {
     func disconnect() async {
         refreshGeneration &+= 1
         isRefreshing = false
+        resetFeatureViewModels()
         await rpcClient.disconnect()
         connectionState = .disconnected
         overview = nil
@@ -196,17 +339,20 @@ final class RouterAppViewModel {
         }
     }
 
-    func refreshOverview() async {
-        await refreshSystemStatus()
+    func refreshOverview(includeStaticMetadata: Bool = true) async {
+        await refreshSystemStatus(includeStaticMetadata: includeStaticMetadata)
     }
 
-    func refreshSystemStatus() async {
+    func refreshSystemStatus(includeStaticMetadata: Bool = true) async {
         guard !isRefreshing else { return }
         refreshGeneration &+= 1
         let generation = refreshGeneration
 
         do {
-            try await performSystemStatusRefresh(generation: generation)
+            try await performSystemStatusRefresh(
+                generation: generation,
+                includeStaticMetadata: includeStaticMetadata
+            )
             guard generation == refreshGeneration else { return }
             if !connectionState.isConnected {
                 connectionState = .connected
@@ -217,49 +363,96 @@ final class RouterAppViewModel {
         }
     }
 
-    private func performSystemStatusRefresh(generation: Int) async throws {
-        isRefreshing = true
+    private func performSystemStatusRefresh(
+        generation: Int,
+        includeStaticMetadata: Bool = true
+    ) async throws {
+        let shouldShowRefreshingIndicator = includeStaticMetadata || overview == nil
+        if shouldShowRefreshingIndicator && !isRefreshing {
+            isRefreshing = true
+        }
         defer {
-            if generation == refreshGeneration {
+            if generation == refreshGeneration && isRefreshing {
                 isRefreshing = false
             }
         }
 
-        async let infoTask = rpcClient.getSystemInfo()
-        async let statusTask: SystemStatusResponse? = try? await rpcClient.getSystemStatus()
-        async let loadTask: SystemLoadResponse? = try? await rpcClient.getSystemLoad()
-        async let menuTask: UIMenuListResponse? = try? await rpcClient.getMenuList()
+        let needsStaticMetadata = includeStaticMetadata || systemInfo == nil
 
-        let info = try await infoTask
-        let status = await statusTask
-        let load = await loadTask
-        let menuResponse = await menuTask
+        if needsStaticMetadata {
+            async let infoTask = rpcClient.getSystemInfo()
+            async let statusTask: SystemStatusResponse? = try? await rpcClient.getSystemStatus()
+            async let loadTask: SystemLoadResponse? = try? await rpcClient.getSystemLoad()
+            async let menuTask: UIMenuListResponse? = try? await rpcClient.getMenuList()
 
-        guard generation == refreshGeneration else { return }
+            let info = try await infoTask
+            let status = await statusTask
+            let load = await loadTask
+            let menuResponse = await menuTask
 
-        systemInfo = info
-        overview = SystemOverviewSnapshot(
-            info: info,
-            status: status ?? SystemStatusResponse(system: nil),
-            load: load
-        )
-        let menus = menuResponse?.menus ?? []
-        let activeMode = Self.routerModeName(for: status?.system?.mode)
-        installedSDK4Plugins = Self.extractInstalledSDK4Plugins(
-            from: menus,
-            systemInfo: info,
-            routerMode: activeMode
-        )
-        hasUSBPowerPlugin = menus.contains { $0.view.trimmingCharacters(in: .whitespacesAndNewlines) == "usbpower" }
-        lastUpdated = Date()
+            guard generation == refreshGeneration else { return }
+
+            if systemInfo != info {
+                systemInfo = info
+            }
+            let nextOverview = SystemOverviewSnapshot(
+                info: info,
+                status: status ?? SystemStatusResponse(system: nil),
+                load: load
+            )
+            if overview != nextOverview {
+                overview = nextOverview
+            }
+            let menus = menuResponse?.menus ?? []
+            let activeMode = Self.routerModeName(for: status?.system?.mode)
+            let nextPlugins = Self.extractInstalledSDK4Plugins(
+                from: menus,
+                systemInfo: info,
+                routerMode: activeMode
+            )
+            if installedSDK4Plugins != nextPlugins {
+                installedSDK4Plugins = nextPlugins
+            }
+            let nextUSBPower = menus.contains { $0.view.trimmingCharacters(in: .whitespacesAndNewlines) == "usbpower" }
+            if hasUSBPowerPlugin != nextUSBPower {
+                hasUSBPowerPlugin = nextUSBPower
+            }
+            lastUpdated = Date()
+        } else if let info = systemInfo {
+            async let statusTask: SystemStatusResponse? = try? await rpcClient.getSystemStatus()
+            async let loadTask: SystemLoadResponse? = try? await rpcClient.getSystemLoad()
+
+            let status = await statusTask
+            let load = await loadTask
+
+            guard generation == refreshGeneration else { return }
+
+            let nextOverview = SystemOverviewSnapshot(
+                info: info,
+                status: status ?? SystemStatusResponse(system: nil),
+                load: load
+            )
+            if overview != nextOverview {
+                overview = nextOverview
+            }
+            lastUpdated = Date()
+        }
     }
 
     /// Returns visible destinations for a sidebar category based on hardware/software capabilities.
     /// Note: Never applies WebUI `lang_hide: ["zh-cn"]` / `countryCode == "CN"` censorship to
     /// VPN, AdGuard Home, DDNS, or Tor.
     func visibleDestinations(for category: SidebarCategory) -> [SidebarDestination] {
+        // Register @Observable dependencies even when serving from cache.
+        let info = systemInfo
+        let sdk4Plugins = installedSDK4Plugins
+
+        if let cached = cachedVisibleByCategory[category] {
+            return cached
+        }
+
         var destinations = SidebarDestination.staticDestinations(for: category).filter { destination in
-            guard let info = systemInfo else { return true }
+            guard let info else { return true }
             let hw = info.hardwareFeature
             let sw = info.softwareFeature
 
@@ -287,15 +480,34 @@ final class RouterAppViewModel {
         }
 
         if category == .applications {
-            destinations.append(contentsOf: installedSDK4Plugins.map { .sdk4Plugin($0) })
+            destinations.append(contentsOf: sdk4Plugins.map { .sdk4Plugin($0) })
         }
 
+        cachedVisibleByCategory[category] = destinations
         return destinations
     }
 
     /// Returns all capability-visible destinations across all categories.
     func allVisibleDestinations() -> [SidebarDestination] {
-        SidebarCategory.allCases.flatMap { visibleDestinations(for: $0) }
+        _ = systemInfo
+        _ = installedSDK4Plugins
+        if let cached = cachedAllVisibleDestinations {
+            return cached
+        }
+        let all = SidebarCategory.allCases.flatMap { visibleDestinations(for: $0) }
+        cachedAllVisibleDestinations = all
+        return all
+    }
+
+    private func visibleDestinationSet() -> Set<SidebarDestination> {
+        _ = systemInfo
+        _ = installedSDK4Plugins
+        if let cached = cachedVisibleDestinationSet {
+            return cached
+        }
+        let set = Set(allVisibleDestinations())
+        cachedVisibleDestinationSet = set
+        return set
     }
 
     /// Returns visible tab destinations for a consolidated sidebar hub while respecting
@@ -305,7 +517,7 @@ final class RouterAppViewModel {
         case .sdk4Plugin(let entry):
             return installedSDK4Plugins.contains(entry) ? [.sdk4Plugin(entry)] : []
         default:
-            let visibleSet = Set(allVisibleDestinations())
+            let visibleSet = visibleDestinationSet()
             return hub.orderedDestinations.filter { visibleSet.contains($0) }
         }
     }
@@ -313,7 +525,13 @@ final class RouterAppViewModel {
     /// Returns visible consolidated hubs for a sidebar group, inserting dynamic SDK4 plugins
     /// right after `软件包`.
     func visibleHubs(for group: SidebarHubGroup) -> [SidebarHub] {
-        let visibleSet = Set(allVisibleDestinations())
+        _ = systemInfo
+        let sdk4Plugins = installedSDK4Plugins
+        if let cached = cachedVisibleHubsByGroup[group] {
+            return cached
+        }
+
+        let visibleSet = visibleDestinationSet()
         var hubs: [SidebarHub] = []
 
         for hub in SidebarHub.staticHubs(for: group) {
@@ -321,10 +539,11 @@ final class RouterAppViewModel {
                 hubs.append(hub)
             }
             if hub == .plugins && group == .extensions {
-                hubs.append(contentsOf: installedSDK4Plugins.map { .sdk4Plugin($0) })
+                hubs.append(contentsOf: sdk4Plugins.map { .sdk4Plugin($0) })
             }
         }
 
+        cachedVisibleHubsByGroup[group] = hubs
         return hubs
     }
 

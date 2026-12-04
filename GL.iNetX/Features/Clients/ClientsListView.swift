@@ -49,23 +49,19 @@ struct ClientsListView: View {
         }
     }
 
-    private var filteredOnlineClients: [ClientInfo] {
-        viewModel.onlineClients.filter { matchesQuickFilter($0, isOnline: true) }
-    }
-
-    private var filteredOfflineClients: [ClientInfo] {
-        viewModel.offlineClients.filter { matchesQuickFilter($0, isOnline: false) }
-    }
-
-    private var visibleFilteredOfflineClients: [ClientInfo] {
-        Array(filteredOfflineClients.prefix(viewModel.offlinePageLimit))
+    private var hasActiveSheet: Bool {
+        editingInfoClient != nil
+            || speedLimitClient != nil
+            || staticBindClient != nil
+            || vpnTunnelsClient != nil
+            || isShowingAccessControlSheet
     }
 
     private var pollingTrigger: ClientsPollingTrigger {
         ClientsPollingTrigger(
             connectionState: appViewModel.connectionState,
             systemInfo: appViewModel.systemInfo,
-            isAutoRefreshEnabled: viewModel.isAutoRefreshEnabled
+            isAutoRefreshEnabled: viewModel.isAutoRefreshEnabled && !hasActiveSheet
         )
     }
 
@@ -341,21 +337,24 @@ struct ClientsListView: View {
     @ViewBuilder
     private var onlineClientsSection: some View {
         if quickFilter != .offline {
+            let online = viewModel.onlineClients.filter { matchesQuickFilter($0, isOnline: true) }
+            let lastOnlineID = online.last?.id
+
             SectionCardView(
-                title: "在线设备 (\(filteredOnlineClients.count))",
+                title: "在线设备 (\(online.count))",
                 systemImage: "wifi",
                 subtitle: "实时网速每 5 秒刷新"
             ) {
-                if filteredOnlineClients.isEmpty {
+                if online.isEmpty {
                     EmptyInlineStateView(
                         title: "没有符合条件的在线设备",
                         systemImage: "wifi.slash"
                     )
                 } else {
-                    VStack(spacing: 10) {
-                        ForEach(filteredOnlineClients) { client in
+                    LazyVStack(spacing: 10) {
+                        ForEach(online) { client in
                             clientRow(client, isOnline: true)
-                            if client.id != filteredOnlineClients.last?.id {
+                            if client.id != lastOnlineID {
                                 Divider()
                             }
                         }
@@ -368,12 +367,17 @@ struct ClientsListView: View {
     @ViewBuilder
     private var offlineClientsSection: some View {
         if quickFilter != .online {
+            let allOffline = viewModel.offlineClients
+            let filteredOffline = allOffline.filter { matchesQuickFilter($0, isOnline: false) }
+            let visibleOffline = Array(filteredOffline.prefix(viewModel.offlinePageLimit))
+            let lastVisibleOfflineID = visibleOffline.last?.id
+
             SectionCardView(
-                title: "离线设备 (\(filteredOfflineClients.count))",
+                title: "离线设备 (\(filteredOffline.count))",
                 systemImage: "wifi.slash",
                 subtitle: "已连接过的历史客户端记录",
                 headerAccessory: {
-                    if !viewModel.offlineClients.isEmpty {
+                    if !allOffline.isEmpty {
                         Button("清空所有离线设备", role: .destructive) {
                             isConfirmingClearOffline = true
                         }
@@ -384,25 +388,25 @@ struct ClientsListView: View {
                 }
             ) {
                 VStack(alignment: .leading, spacing: 12) {
-                    if filteredOfflineClients.isEmpty {
+                    if filteredOffline.isEmpty {
                         EmptyInlineStateView(
-                            title: viewModel.offlineClients.isEmpty ? "暂无离线设备记录" : "没有符合条件的离线设备",
+                            title: allOffline.isEmpty ? "暂无离线设备记录" : "没有符合条件的离线设备",
                             systemImage: "tray"
                         )
                     } else {
-                        VStack(spacing: 10) {
-                            ForEach(visibleFilteredOfflineClients) { client in
+                        LazyVStack(spacing: 10) {
+                            ForEach(visibleOffline) { client in
                                 clientRow(client, isOnline: false)
-                                if client.id != visibleFilteredOfflineClients.last?.id {
+                                if client.id != lastVisibleOfflineID {
                                     Divider()
                                 }
                             }
                         }
 
-                        if filteredOfflineClients.count > viewModel.offlinePageLimit {
+                        if filteredOffline.count > viewModel.offlinePageLimit {
                             HStack {
                                 Spacer()
-                                Button("加载更多离线设备 (还有 \(filteredOfflineClients.count - viewModel.offlinePageLimit) 台)") {
+                                Button("加载更多离线设备 (还有 \(filteredOffline.count - viewModel.offlinePageLimit) 台)") {
                                     viewModel.offlinePageLimit += 50
                                 }
                                 .buttonStyle(.bordered)
@@ -419,9 +423,11 @@ struct ClientsListView: View {
 
     private func clientRow(_ client: ClientInfo, isOnline: Bool) -> some View {
         let bindEntry = viewModel.staticBindEntry(for: client)
-        let bindWarning = viewModel.staticBindWarning(for: client)
+        let bindWarning = viewModel.staticBindWarning(for: client, bindEntry: bindEntry)
         let isBlocked = viewModel.isAccessBlocked(client: client)
         let vpnItem = viewModel.vpnUsingItem(for: client)
+        let hasRandomMACWarning = client.isRandomMAC && (client.hasSpeedLimit || isBlocked || bindEntry != nil)
+        let accessSwitchDisabled = viewModel.isAccessSwitchDisabled(client: client, isBlocked: isBlocked)
 
         return ClientRowContainer {
             HStack(alignment: .top, spacing: 12) {
@@ -450,7 +456,7 @@ struct ClientsListView: View {
                             StatusBadgeView(text: vpnText, tone: vpnItem.usingState.badgeTone, systemImage: "lock.shield")
                         }
 
-                        if viewModel.hasRandomMACWarning(for: client) {
+                        if hasRandomMACWarning {
                             StatusBadgeView(text: "随机 MAC", tone: .warning, systemImage: "exclamationmark.triangle")
                         }
 
@@ -582,7 +588,7 @@ struct ClientsListView: View {
                             )
                             .toggleStyle(.switch)
                             .controlSize(.small)
-                            .disabled(viewModel.isAccessSwitchDisabled(client: client) || viewModel.isSavingClientAction)
+                            .disabled(accessSwitchDisabled || viewModel.isSavingClientAction)
                         }
 
                         if !isOnline {

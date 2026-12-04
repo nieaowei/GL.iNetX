@@ -405,43 +405,46 @@ struct VLANSettingsView: View {
                         description: "请尝试调整搜索关键词。"
                     )
                 } else {
-                    ForEach(filteredBinds) { entry in
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                FlowLayout(spacing: 8) {
-                                    Text(entry.ip)
-                                        .font(.callout.weight(.semibold))
-                                        .monospacedDigit()
-                                    if let hostname = entry.hostname, !hostname.isEmpty {
-                                        StatusBadgeView(text: hostname, tone: .neutral)
+                    let lastBindID = filteredBinds.last?.id
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(filteredBinds) { entry in
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    FlowLayout(spacing: 8) {
+                                        Text(entry.ip)
+                                            .font(.callout.weight(.semibold))
+                                            .monospacedDigit()
+                                        if let hostname = entry.hostname, !hostname.isEmpty {
+                                            StatusBadgeView(text: hostname, tone: .neutral)
+                                        }
+                                        if let name = entry.name, !name.isEmpty {
+                                            StatusBadgeView(text: name, tone: .accent)
+                                        }
                                     }
-                                    if let name = entry.name, !name.isEmpty {
-                                        StatusBadgeView(text: name, tone: .accent)
-                                    }
+                                    Text(entry.normalizedMAC)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .monospaced()
                                 }
-                                Text(entry.normalizedMAC)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .monospaced()
-                            }
-                            Spacer()
-                            Button("编辑") {
-                                staticBindEditorContext = .edit(entry)
-                            }
-                            .buttonStyle(.bordered)
-                            .disabled(isOperationLocked || viewModel.isSavingStaticBind)
+                                Spacer()
+                                Button("编辑") {
+                                    staticBindEditorContext = .edit(entry)
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(isOperationLocked || viewModel.isSavingStaticBind)
 
-                            Button(role: .destructive) {
-                                deletingStaticBind = entry
-                            } label: {
-                                Image(systemName: "trash")
+                                Button(role: .destructive) {
+                                    deletingStaticBind = entry
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(isOperationLocked || viewModel.isSavingStaticBind)
                             }
-                            .buttonStyle(.bordered)
-                            .disabled(isOperationLocked || viewModel.isSavingStaticBind)
-                        }
-                        .padding(.vertical, 6)
-                        if entry.id != filteredBinds.last?.id {
-                            Divider()
+                            .padding(.vertical, 6)
+                            if entry.id != lastBindID {
+                                Divider()
+                            }
                         }
                     }
                 }

@@ -599,12 +599,14 @@ final class NetworkF29ViewModel {
 
     private func pollLiveDNSStatus(generation: Int) async {
         guard !Task.isCancelled, dnsPollingGeneration == generation else { return }
-        if let wanResp: NetworkWANDNSResponse = try? await rpcClient.call(module: "dns", method: "get_wan_config") {
-            guard !Task.isCancelled, dnsPollingGeneration == generation else { return }
+        async let wanTask: NetworkWANDNSResponse? = try? rpcClient.call(module: "dns", method: "get_wan_config")
+        async let vpnTask: NetworkVPNDNSResponse? = try? rpcClient.call(module: "dns", method: "get_vpn_dns")
+        let (wanResp, vpnResp) = await (wanTask, vpnTask)
+        guard !Task.isCancelled, dnsPollingGeneration == generation else { return }
+        if let wanResp, self.wanDNSList != wanResp.wanDNS {
             self.wanDNSList = wanResp.wanDNS
         }
-        if let vpnResp: NetworkVPNDNSResponse = try? await rpcClient.call(module: "dns", method: "get_vpn_dns") {
-            guard !Task.isCancelled, dnsPollingGeneration == generation else { return }
+        if let vpnResp, self.vpnDNSList != vpnResp.vpnDNS {
             self.vpnDNSList = vpnResp.vpnDNS
         }
     }

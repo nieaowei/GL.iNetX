@@ -22,27 +22,15 @@ struct UPnPSettingsView: View {
         !viewModel.isRouterMode || viewModel.isTapS2sActive
     }
 
-    private var filteredMappings: [NetworkUPnPMappingItem] {
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    private func computeFilteredMappings() -> [NetworkUPnPMappingItem] {
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return viewModel.upnpMappings }
         return viewModel.upnpMappings.filter { item in
-            item.displayDescription.lowercased().contains(trimmed)
-                || item.protocolName.lowercased().contains(trimmed)
+            item.displayDescription.localizedCaseInsensitiveContains(trimmed)
+                || item.protocolName.localizedCaseInsensitiveContains(trimmed)
                 || String(item.externalPort).contains(trimmed)
-                || item.internalTargetDisplay.lowercased().contains(trimmed)
+                || item.internalTargetDisplay.localizedCaseInsensitiveContains(trimmed)
         }
-    }
-
-    private var totalPages: Int {
-        max(1, Int(ceil(Double(filteredMappings.count) / Double(pageSize))))
-    }
-
-    private var pagedMappings: [NetworkUPnPMappingItem] {
-        let clampedPage = min(max(1, currentPage), totalPages)
-        let start = (clampedPage - 1) * pageSize
-        let end = min(filteredMappings.count, start + pageSize)
-        guard start < end else { return [] }
-        return Array(filteredMappings[start..<end])
     }
 
     var body: some View {
@@ -122,6 +110,13 @@ struct UPnPSettingsView: View {
                                     description: "当支持 UPnP 的局域网设备发起端口请求时，条目将显示在此处。"
                                 )
                             } else {
+                                let filtered = computeFilteredMappings()
+                                let pages = max(1, Int(ceil(Double(filtered.count) / Double(pageSize))))
+                                let clampedPage = min(max(1, currentPage), pages)
+                                let start = (clampedPage - 1) * pageSize
+                                let end = min(filtered.count, start + pageSize)
+                                let paged: [NetworkUPnPMappingItem] = start < end ? Array(filtered[start..<end]) : []
+
                                 VStack(spacing: 10) {
                                     HStack(spacing: 6) {
                                         Image(systemName: "magnifyingglass")
@@ -146,53 +141,23 @@ struct UPnPSettingsView: View {
                                     .padding(.vertical, 6)
                                     .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
 
-                                    if pagedMappings.isEmpty {
+                                    if paged.isEmpty {
                                         EmptyInlineStateView(
                                             title: "未找到匹配的 UPnP 映射",
                                             systemImage: "magnifyingglass",
                                             description: "请尝试调整搜索关键词。"
                                         )
                                     } else {
-                                        ForEach(pagedMappings) { item in
-                                            HStack(spacing: 12) {
-                                                VStack(alignment: .leading, spacing: 4) {
-                                                    HStack(spacing: 8) {
-                                                        Text(item.displayDescription)
-                                                            .font(.body.weight(.medium))
-                                                        StatusBadgeView(text: item.protocolName.uppercased(), tone: .accent)
-                                                    }
-                                                    FlowLayout(spacing: 12) {
-                                                        Text("外部端口：\(item.externalPort)")
-                                                            .font(.caption)
-                                                            .foregroundStyle(.secondary)
-                                                            .monospacedDigit()
-                                                        Text("内部目标：\(item.internalTargetDisplay)")
-                                                            .font(.caption)
-                                                            .foregroundStyle(.secondary)
-                                                            .monospaced()
-                                                        Text("租期：\(item.formattedLease)")
-                                                            .font(.caption)
-                                                            .foregroundStyle(.secondary)
-                                                    }
-                                                }
-                                                Spacer()
-                                                Button(role: .destructive) {
-                                                    deletingMapping = item
-                                                } label: {
-                                                    Image(systemName: "trash")
-                                                }
-                                                .buttonStyle(.bordered)
-                                                .disabled(isOperationLocked || viewModel.isDeletingUPnPMapping)
-                                                .help("删除此 UPnP 映射")
+                                        LazyVStack(spacing: 8) {
+                                            ForEach(paged) { item in
+                                                upnpMappingRow(item)
                                             }
-                                            .padding(10)
-                                            .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                                         }
                                     }
 
-                                    if totalPages > 1 {
+                                    if pages > 1 {
                                         HStack {
-                                            Text("第 \(min(currentPage, totalPages)) / \(totalPages) 页")
+                                            Text("第 \(clampedPage) / \(pages) 页")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                             Spacer()
@@ -201,9 +166,9 @@ struct UPnPSettingsView: View {
                                             }
                                             .disabled(currentPage <= 1)
                                             Button("下一页") {
-                                                currentPage = min(totalPages, currentPage + 1)
+                                                currentPage = min(pages, currentPage + 1)
                                             }
-                                            .disabled(currentPage >= totalPages)
+                                            .disabled(currentPage >= pages)
                                         }
                                         .padding(.top, 4)
                                     }
@@ -242,8 +207,9 @@ struct UPnPSettingsView: View {
             syncDraftFromConfig()
         }
         .onChange(of: viewModel.upnpMappings.count) { _, _ in
-            if currentPage > totalPages {
-                currentPage = totalPages
+            let pages = max(1, Int(ceil(Double(computeFilteredMappings().count) / Double(pageSize))))
+            if currentPage > pages {
+                currentPage = pages
             }
         }
         .onDisappear {
@@ -274,6 +240,42 @@ struct UPnPSettingsView: View {
 
     private func syncDraftFromConfig() {
         draftEnabled = viewModel.upnpConfig.enabled
+    }
+
+    private func upnpMappingRow(_ item: NetworkUPnPMappingItem) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(item.displayDescription)
+                        .font(.body.weight(.medium))
+                    StatusBadgeView(text: item.protocolName.uppercased(), tone: .accent)
+                }
+                FlowLayout(spacing: 12) {
+                    Text("外部端口：\(item.externalPort)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                    Text("内部目标：\(item.internalTargetDisplay)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospaced()
+                    Text("租期：\(item.formattedLease)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Button(role: .destructive) {
+                deletingMapping = item
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.bordered)
+            .disabled(isOperationLocked || viewModel.isDeletingUPnPMapping)
+            .help("删除此 UPnP 映射")
+        }
+        .padding(10)
+        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

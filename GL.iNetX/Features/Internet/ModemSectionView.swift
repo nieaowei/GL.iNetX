@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct ModemSectionView: View {
+    private static let hourLabels: [String] = (0..<24).map { String(format: "%02d", $0) }
+    private static let minuteLabels: [String] = (0..<60).map { String(format: "%02d", $0) }
+
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: InternetViewModel
 
@@ -112,7 +115,7 @@ struct ModemSectionView: View {
                             KeyValueRow(label: "SIM ICCID", value: iccid, monospaced: true)
                         }
                         if let total = sim?.trafficTotal?.value {
-                            KeyValueRow(label: "已用流量", value: ByteCountFormatter.string(fromByteCount: total, countStyle: .binary), monospaced: true)
+                            KeyValueRow(label: "已用流量", value: VPNValidation.formatBytes(total), monospaced: true)
                         }
                     }
                     .padding(10)
@@ -237,10 +240,7 @@ struct ModemSectionView: View {
                                 HStack {
                                     KeyValueRow(
                                         label: "已用流量",
-                                        value: ByteCountFormatter.string(
-                                            fromByteCount: viewModel.modemTrafficUsedBytes,
-                                            countStyle: .binary
-                                        ),
+                                        value: VPNValidation.formatBytes(viewModel.modemTrafficUsedBytes),
                                         monospaced: true
                                     )
                                     Button("清零已用流量", role: .destructive) {
@@ -370,8 +370,7 @@ struct ModemSectionView: View {
                                             Text("恢复时间")
                                                 .foregroundStyle(.secondary)
                                             Picker("小时", selection: $viewModel.modemFailoverHour) {
-                                                ForEach(0..<24, id: \.self) { hour in
-                                                    let label = String(format: "%02d", hour)
+                                                ForEach(Self.hourLabels, id: \.self) { label in
                                                     Text("\(label) 时").tag(label)
                                                 }
                                             }
@@ -379,8 +378,7 @@ struct ModemSectionView: View {
                                             .frame(width: 90)
 
                                             Picker("分钟", selection: $viewModel.modemFailoverMinute) {
-                                                ForEach(0..<60, id: \.self) { minute in
-                                                    let label = String(format: "%02d", minute)
+                                                ForEach(Self.minuteLabels, id: \.self) { label in
                                                     Text("\(label) 分").tag(label)
                                                 }
                                             }

@@ -500,25 +500,28 @@ struct AccessControlSheet: View {
         selectedMode == .black ? $blackListText : $whiteListText
     }
 
-    private var parsedResult: (valid: [String], invalid: [String], exceedsLimit: Bool) {
-        ClientsValidation.parseBulkMACs(activeTextBinding.wrappedValue)
-    }
-
-    private var validationError: String? {
-        if !parsedResult.invalid.isEmpty {
-            return "发现无效 MAC 地址：\(parsedResult.invalid.prefix(3).joined(separator: ", "))"
+    private func validationError(
+        for parsed: (valid: [String], invalid: [String], exceedsLimit: Bool),
+        selfMAC: String?
+    ) -> String? {
+        if !parsed.invalid.isEmpty {
+            return "发现无效 MAC 地址：\(parsed.invalid.prefix(3).joined(separator: ", "))"
         }
-        if parsedResult.exceedsLimit {
+        if parsed.exceedsLimit {
             return "MAC 地址数量不能超过 \(ClientsValidation.maxAccessControlMACCount) 个。"
         }
         return ClientsValidation.prepareAccessControlMACsForSave(
             mode: selectedMode,
-            macs: parsedResult.valid,
-            selfMAC: viewModel.selfClientMAC
+            macs: parsed.valid,
+            selfMAC: selfMAC
         ).error
     }
 
     var body: some View {
+        let selfMAC = viewModel.selfClientMAC
+        let parsed = ClientsValidation.parseBulkMACs(selectedMode == .black ? blackListText : whiteListText)
+        let currentValidationError = validationError(for: parsed, selfMAC: selfMAC)
+
         VStack(alignment: .leading, spacing: 14) {
             Text("黑白名单访问控制")
                 .font(.title3.bold())
@@ -531,7 +534,7 @@ struct AccessControlSheet: View {
             .pickerStyle(.segmented)
 
             HStack {
-                Text("每行或以逗号/空格分隔输入 MAC 地址（最多 \(ClientsValidation.maxAccessControlMACCount) 个，当前已解析 \(parsedResult.valid.count) 个）")
+                Text("每行或以逗号/空格分隔输入 MAC 地址（最多 \(ClientsValidation.maxAccessControlMACCount) 个，当前已解析 \(parsed.valid.count) 个）")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -542,7 +545,7 @@ struct AccessControlSheet: View {
                 .controlSize(.small)
             }
 
-            if selectedMode == .white, let selfMAC = viewModel.selfClientMAC {
+            if selectedMode == .white, let selfMAC {
                 HStack(spacing: 6) {
                     Image(systemName: "info.circle.fill")
                         .foregroundStyle(Color.accentColor)
@@ -565,15 +568,15 @@ struct AccessControlSheet: View {
                     .foregroundStyle(.secondary)
             }
 
-            if let validationError {
-                Text(validationError)
+            if let currentValidationError {
+                Text(currentValidationError)
                     .font(.caption)
                     .foregroundStyle(.red)
             }
 
             HStack {
                 Button("格式化列表") {
-                    activeTextBinding.wrappedValue = parsedResult.valid.joined(separator: "\n")
+                    activeTextBinding.wrappedValue = parsed.valid.joined(separator: "\n")
                 }
                 .buttonStyle(.bordered)
 
@@ -583,11 +586,11 @@ struct AccessControlSheet: View {
                 SaveActionButton(
                     title: "保存列表",
                     isSaving: viewModel.isSavingClientAction,
-                    isDisabled: validationError != nil
+                    isDisabled: currentValidationError != nil
                 ) {
                     let ok = await viewModel.saveAccessControlConfig(
                         mode: selectedMode,
-                        macs: parsedResult.valid,
+                        macs: parsed.valid,
                         systemInfo: appViewModel.systemInfo
                     )
                     if ok { dismiss() }

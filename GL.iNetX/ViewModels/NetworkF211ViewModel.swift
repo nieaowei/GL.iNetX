@@ -371,7 +371,9 @@ final class NetworkF211ViewModel {
                     timeoutInterval: 30
                 ) {
                     guard !Task.isCancelled, self.upnpPollBox.isCurrent(generation) else { return }
-                    self.upnpMappings = resp.mappings
+                    if self.upnpMappings != resp.mappings {
+                        self.upnpMappings = resp.mappings
+                    }
                 }
             }
         }
@@ -697,15 +699,17 @@ final class NetworkF211ViewModel {
         let generation = edgeRouterPollBox.nextGeneration()
         let task = Task { [weak self] in
             while !Task.isCancelled {
-                if let st: NetworkEdgeRouterStatus = try? await self?.rpcClient.call(
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled, let self, self.edgeRouterPollBox.isCurrent(generation) else { return }
+                if let st: NetworkEdgeRouterStatus = try? await self.rpcClient.call(
                     module: "edgerouter",
                     method: "get_status"
                 ) {
-                    guard !Task.isCancelled, let self, self.edgeRouterPollBox.isCurrent(generation) else { return }
-                    self.edgeRouterStatus = st
+                    guard !Task.isCancelled, self.edgeRouterPollBox.isCurrent(generation) else { return }
+                    if self.edgeRouterStatus != st {
+                        self.edgeRouterStatus = st
+                    }
                 }
-                try? await Task.sleep(for: interval)
-                guard !Task.isCancelled, let self, self.edgeRouterPollBox.isCurrent(generation) else { return }
             }
         }
         edgeRouterPollBox.setTask(task)

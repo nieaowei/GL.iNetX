@@ -107,14 +107,5 @@ struct WirelessIfaceEditSheet: View {
         }
         .padding(20)
         .frame(minWidth: 460, minHeight: 360)
-        .onAppear {
-            enabled = iface.`init` ? iface.enabled : true
-            ssid = iface.ssid
-            let encs = band.effectiveEncryptions(for: iface)
-            encryption = encs.contains(iface.encryption) ? iface.encryption : (encs.first ?? "psk2")
-            key = iface.key
-            hidden = iface.hidden
-            randomBssid = iface.randomBssid
-        }
     }
 }

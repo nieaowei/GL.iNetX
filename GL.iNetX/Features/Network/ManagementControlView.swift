@@ -420,7 +420,7 @@ struct ManagementControlView: View {
                         description: "请尝试调整搜索关键词。"
                     )
                 } else {
-                    VStack(spacing: 8) {
+                    LazyVStack(spacing: 8) {
                         ForEach(filteredRules) { rule in
                             openPortRow(rule)
                         }

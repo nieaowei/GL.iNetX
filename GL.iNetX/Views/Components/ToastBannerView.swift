@@ -37,22 +37,32 @@ struct ToastBannerView: View {
     }
 }
 
+private struct ToastOverlayHostView: View {
+    let manager: ToastManager
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            if let toast = manager.currentToast {
+                ToastBannerView(toast: toast) {
+                    manager.dismiss()
+                }
+                .padding(.top, 12)
+                .padding(.trailing, 16)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.25), value: manager.currentToast)
+    }
+}
+
 struct ToastOverlayModifier: ViewModifier {
     let manager: ToastManager
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .topTrailing) {
-                if let toast = manager.currentToast {
-                    ToastBannerView(toast: toast) {
-                        manager.dismiss()
-                    }
-                    .padding(.top, 12)
-                    .padding(.trailing, 16)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
+                ToastOverlayHostView(manager: manager)
             }
-            .animation(.spring(duration: 0.25), value: manager.currentToast)
     }
 }
 

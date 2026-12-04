@@ -985,108 +985,59 @@ private struct MomoPluginView: View {
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 12)
                 } else {
-                    ForEach(visibleGroups, id: \.name) { item in
-                        let isSelector = item.node.type == "Selector"
-                        let filteredNodes = item.node.all.filter { nodeName in
-                            query.isEmpty || item.name.lowercased().contains(query) || nodeName.lowercased().contains(query)
-                        }
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                Text(item.name)
-                                    .font(.callout.weight(.semibold))
-                                StatusBadgeView(text: item.node.type ?? "Group", tone: .neutral)
-                                if let current = item.node.now, !current.isEmpty {
-                                    Text("当前：\(current)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button {
-                                    Task {
-                                        await viewModel.testMomoProxyGroup(
-                                            groupName: item.name,
-                                            nodes: item.node.all
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        ForEach(visibleGroups, id: \.name) { item in
+                            let isSelector = item.node.type == "Selector"
+                            let filteredNodes = item.node.all.filter { nodeName in
+                                query.isEmpty || item.name.lowercased().contains(query) || nodeName.lowercased().contains(query)
+                            }
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    Text(item.name)
+                                        .font(.callout.weight(.semibold))
+                                    StatusBadgeView(text: item.node.type ?? "Group", tone: .neutral)
+                                    if let current = item.node.now, !current.isEmpty {
+                                        Text("当前：\(current)")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Button {
+                                        Task {
+                                            await viewModel.testMomoProxyGroup(
+                                                groupName: item.name,
+                                                nodes: item.node.all
+                                            )
+                                        }
+                                    } label: {
+                                        Label(
+                                            viewModel.momoTestingGroup == item.name ? "测速中..." : "本组测速",
+                                            systemImage: "bolt.fill"
                                         )
                                     }
-                                } label: {
-                                    Label(
-                                        viewModel.momoTestingGroup == item.name ? "测速中..." : "本组测速",
-                                        systemImage: "bolt.fill"
-                                    )
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                    .disabled(viewModel.momoTestingGroup == item.name || viewModel.isBusyMomo)
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                .disabled(viewModel.momoTestingGroup == item.name || viewModel.isBusyMomo)
-                            }
 
-                            LazyVGrid(
-                                columns: [GridItem(.adaptive(minimum: 170), spacing: 8, alignment: .topLeading)],
-                                spacing: 8
-                            ) {
-                                ForEach(filteredNodes, id: \.self) { nodeName in
-                                    let isSelected = item.node.now == nodeName
-                                    let nodeMeta = viewModel.momoProxies.proxies[nodeName]
-                                    let delay = viewModel.momoProxyDelays[nodeName] ?? nodeMeta?.delay
-                                    let isTesting = viewModel.momoProxyTesting.contains(nodeName)
-
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Button {
-                                            if isSelector && !isSelected {
-                                                Task {
-                                                    await viewModel.selectMomoProxy(group: item.name, name: nodeName)
-                                                }
-                                            }
-                                        } label: {
-                                            Text((isSelected ? "✓ " : "") + nodeName)
-                                                .font(.caption.weight(isSelected ? .semibold : .regular))
-                                                .lineLimit(1)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .disabled(!isSelector || isSelected || viewModel.isBusyMomo)
-
-                                        HStack {
-                                            Text(nodeMeta?.type ?? "—")
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                            Spacer()
-                                            Button {
-                                                Task { await viewModel.testMomoProxy(name: nodeName) }
-                                            } label: {
-                                                if isTesting {
-                                                    Text("测速中...")
-                                                        .font(.caption2)
-                                                } else if let delay {
-                                                    Text(delay > 0 ? "\(delay) ms" : "超时")
-                                                        .font(.caption2.monospacedDigit())
-                                                        .foregroundStyle(delay == 0 ? .red : (delay < 300 ? .green : .orange))
-                                                } else {
-                                                    Text("未测速")
-                                                        .font(.caption2)
-                                                        .foregroundStyle(.secondary)
-                                                }
-                                            }
-                                            .buttonStyle(.plain)
-                                            .disabled(isTesting || viewModel.isBusyMomo)
-                                        }
+                                LazyVGrid(
+                                    columns: [GridItem(.adaptive(minimum: 170), spacing: 8, alignment: .topLeading)],
+                                    spacing: 8
+                                ) {
+                                    ForEach(filteredNodes, id: \.self) { nodeName in
+                                        MomoProxyNodeCardView(
+                                            groupName: item.name,
+                                            nodeName: nodeName,
+                                            isSelector: isSelector,
+                                            isSelected: item.node.now == nodeName,
+                                            viewModel: viewModel
+                                        )
                                     }
-                                    .padding(8)
-                                    .background(
-                                        isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.03),
-                                        in: RoundedRectangle(cornerRadius: 6)
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6)
-                                            .stroke(
-                                                isSelected ? Color.accentColor : Color.primary.opacity(0.1),
-                                                lineWidth: 1
-                                            )
-                                    )
                                 }
                             }
+                            .padding(12)
+                            .background(Color.primary.opacity(0.02), in: RoundedRectangle(cornerRadius: 8))
                         }
-                        .padding(12)
-                        .background(Color.primary.opacity(0.02), in: RoundedRectangle(cornerRadius: 8))
                     }
                 }
             }
@@ -1097,15 +1048,16 @@ private struct MomoPluginView: View {
         let filteredLog: String = {
             let text = viewModel.momoLogText
             guard !text.isEmpty else { return "" }
-            let query = logSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let query = logSearch.trimmingCharacters(in: .whitespacesAndNewlines)
             if !logErrorsOnly && query.isEmpty { return text }
+            let errorKeywords = ["error", "warn", "fail", "fatal", "panic"]
             return text
                 .components(separatedBy: .newlines)
                 .filter { line in
-                    if logErrorsOnly && line.range(of: #"error|warn|fail|fatal|panic"#, options: [.regularExpression, .caseInsensitive]) == nil {
+                    if logErrorsOnly && !errorKeywords.contains(where: { line.localizedCaseInsensitiveContains($0) }) {
                         return false
                     }
-                    if !query.isEmpty && !line.lowercased().contains(query) {
+                    if !query.isEmpty && !line.localizedCaseInsensitiveContains(query) {
                         return false
                     }
                     return true
@@ -1179,13 +1131,11 @@ private struct MomoPluginView: View {
                     .buttonStyle(.borderedProminent)
                 }
 
-                ScrollView {
-                    Text(filteredLog.isEmpty ? "暂无日志记录" : filteredLog)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                }
+                LogTextView(
+                    text: filteredLog.isEmpty ? "暂无日志记录" : filteredLog,
+                    wrapLines: true,
+                    scrollToBottomOnChange: false
+                )
                 .frame(minHeight: 240, maxHeight: 380)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
             }
@@ -1686,15 +1636,16 @@ private struct AvahiDaemonPluginView: View {
         let filtered: String = {
             let text = viewModel.avahiLogText
             guard !text.isEmpty else { return "" }
-            let q = logSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let q = logSearch.trimmingCharacters(in: .whitespacesAndNewlines)
             if !logErrorsOnly && q.isEmpty { return text }
+            let errorKeywords = ["error", "warn", "fail", "denied", "conflict"]
             return text
                 .components(separatedBy: .newlines)
                 .filter { line in
-                    if logErrorsOnly && line.range(of: #"error|warn|fail|denied|conflict"#, options: [.regularExpression, .caseInsensitive]) == nil {
+                    if logErrorsOnly && !errorKeywords.contains(where: { line.localizedCaseInsensitiveContains($0) }) {
                         return false
                     }
-                    if !q.isEmpty && !line.lowercased().contains(q) {
+                    if !q.isEmpty && !line.localizedCaseInsensitiveContains(q) {
                         return false
                     }
                     return true
@@ -1727,13 +1678,11 @@ private struct AvahiDaemonPluginView: View {
                     .disabled(viewModel.isLoadingAvahiLogs)
                 }
 
-                ScrollView {
-                    Text(filtered.isEmpty ? "暂无日志记录" : filtered)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                }
+                LogTextView(
+                    text: filtered.isEmpty ? "暂无日志记录" : filtered,
+                    wrapLines: true,
+                    scrollToBottomOnChange: false
+                )
                 .frame(minHeight: 240, maxHeight: 360)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
             }
@@ -2159,15 +2108,16 @@ private struct UDPDiscoveryRelayPluginView: View {
         let filtered: String = {
             let text = viewModel.udpRelayLogText
             guard !text.isEmpty else { return "" }
-            let q = logSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let q = logSearch.trimmingCharacters(in: .whitespacesAndNewlines)
             if !logErrorsOnly && q.isEmpty { return text }
+            let errorKeywords = ["error", "failed", "rejected"]
             return text
                 .components(separatedBy: .newlines)
                 .filter { line in
-                    if logErrorsOnly && line.range(of: #"error|failed|rejected"#, options: [.regularExpression, .caseInsensitive]) == nil {
+                    if logErrorsOnly && !errorKeywords.contains(where: { line.localizedCaseInsensitiveContains($0) }) {
                         return false
                     }
-                    if !q.isEmpty && !line.lowercased().contains(q) {
+                    if !q.isEmpty && !line.localizedCaseInsensitiveContains(q) {
                         return false
                     }
                     return true
@@ -2188,13 +2138,11 @@ private struct UDPDiscoveryRelayPluginView: View {
                     .disabled(viewModel.isLoadingUDPRelayLogs)
                 }
 
-                ScrollView {
-                    Text(filtered.isEmpty ? "暂无日志" : filtered)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                }
+                LogTextView(
+                    text: filtered.isEmpty ? "暂无日志" : filtered,
+                    wrapLines: true,
+                    scrollToBottomOnChange: false
+                )
                 .frame(minHeight: 240, maxHeight: 360)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
             }
@@ -2431,41 +2379,31 @@ private struct GenericSDK4PluginView: View {
                         .disabled(viewModel.isMutatingGenericPlugin)
 
                         if let statusVal = viewModel.genericPluginStatus {
+                            let statusJSON = statusVal.prettyJSONString
                             Divider()
                             HStack {
                                 Text("运行状态")
                                     .font(.subheadline.weight(.medium))
                                 Spacer()
-                                CopyIconButton(text: statusVal.prettyJSONString, help: "复制运行状态", toastManager: appViewModel.toastManager)
+                                CopyIconButton(text: statusJSON, help: "复制运行状态", toastManager: appViewModel.toastManager)
                             }
-                            ScrollView {
-                                Text(statusVal.prettyJSONString)
-                                    .font(.caption.monospaced())
-                                    .textSelection(.enabled)
-                                    .padding(10)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .frame(maxHeight: 220)
-                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                            LogTextView(text: statusJSON, wrapLines: true, scrollToBottomOnChange: false)
+                                .frame(minHeight: 140, maxHeight: 220)
+                                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                         }
 
                         if let configVal = viewModel.genericPluginConfig {
+                            let configJSON = configVal.prettyJSONString
                             Divider()
                             HStack {
                                 Text("配置信息")
                                     .font(.subheadline.weight(.medium))
                                 Spacer()
-                                CopyIconButton(text: configVal.prettyJSONString, help: "复制配置信息", toastManager: appViewModel.toastManager)
+                                CopyIconButton(text: configJSON, help: "复制配置信息", toastManager: appViewModel.toastManager)
                             }
-                            ScrollView {
-                                Text(configVal.prettyJSONString)
-                                    .font(.caption.monospaced())
-                                    .textSelection(.enabled)
-                                    .padding(10)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .frame(maxHeight: 220)
-                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                            LogTextView(text: configJSON, wrapLines: true, scrollToBottomOnChange: false)
+                                .frame(minHeight: 140, maxHeight: 220)
+                                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                         }
 
                         if let logs = viewModel.genericPluginLogs, !logs.isEmpty {
@@ -2502,5 +2440,73 @@ private struct GenericSDK4PluginView: View {
             if case .connecting = appViewModel.connectionState { return }
             await viewModel.loadGenericSDK4Plugin(module: entry.view)
         }
+    }
+}
+
+private struct MomoProxyNodeCardView: View {
+    let groupName: String
+    let nodeName: String
+    let isSelector: Bool
+    let isSelected: Bool
+    let viewModel: ApplicationsM3cViewModel
+
+    var body: some View {
+        let nodeMeta = viewModel.momoProxies.proxies[nodeName]
+        let delay = viewModel.momoProxyDelays[nodeName] ?? nodeMeta?.delay
+        let isTesting = viewModel.momoProxyTesting.contains(nodeName)
+
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                if isSelector && !isSelected {
+                    Task {
+                        await viewModel.selectMomoProxy(group: groupName, name: nodeName)
+                    }
+                }
+            } label: {
+                Text((isSelected ? "✓ " : "") + nodeName)
+                    .font(.caption.weight(isSelected ? .semibold : .regular))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .disabled(!isSelector || isSelected || viewModel.isBusyMomo)
+
+            HStack {
+                Text(nodeMeta?.type ?? "—")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    Task { await viewModel.testMomoProxy(name: nodeName) }
+                } label: {
+                    if isTesting {
+                        Text("测速中...")
+                            .font(.caption2)
+                    } else if let delay {
+                        Text(delay > 0 ? "\(delay) ms" : "超时")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(delay == 0 ? .red : (delay < 300 ? .green : .orange))
+                    } else {
+                        Text("未测速")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(isTesting || viewModel.isBusyMomo)
+            }
+        }
+        .padding(8)
+        .background(
+            isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.03),
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(
+                    isSelected ? Color.accentColor : Color.primary.opacity(0.1),
+                    lineWidth: 1
+                )
+        )
     }
 }

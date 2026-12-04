@@ -4,7 +4,6 @@ struct ContentView: View {
     @Bindable var viewModel: RouterAppViewModel
     @State private var expandedGroups: Set<SidebarHubGroup> = SidebarHubGroup.defaultExpanded
     @State private var sidebarSearchQuery: String = ""
-    @State private var isFooterHovered: Bool = false
     @FocusState private var isSidebarSearchFocused: Bool
 
     private var trimmedSearchQuery: String {
@@ -44,7 +43,7 @@ struct ContentView: View {
                     sidebarSearchBar
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    sidebarStatusFooter
+                    SidebarStatusFooterView(viewModel: viewModel)
                 }
         } detail: {
             detailView(for: viewModel.selectedDestination)
@@ -280,6 +279,11 @@ struct ContentView: View {
             }
         )
     }
+}
+
+private struct SidebarStatusFooterView: View {
+    let viewModel: RouterAppViewModel
+    @State private var isFooterHovered: Bool = false
 
     private var canQuickReconnect: Bool {
         switch viewModel.connectionState {
@@ -292,7 +296,7 @@ struct ContentView: View {
         }
     }
 
-    private var sidebarStatusFooter: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
             HStack(spacing: 8) {
@@ -332,7 +336,9 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .help("打开连接设置 (⌘,)")
                 .onHover { hovering in
-                    isFooterHovered = hovering
+                    if isFooterHovered != hovering {
+                        isFooterHovered = hovering
+                    }
                 }
 
                 if canQuickReconnect {

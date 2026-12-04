@@ -12,6 +12,7 @@ struct LogTextView: NSViewRepresentable {
     final class Coordinator {
         var lastText: String = ""
         var lastWrap: Bool?
+        var lastContainerWidth: CGFloat = 0
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -44,8 +45,12 @@ struct LogTextView: NSViewRepresentable {
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
         textView.textContainerInset = NSSize(width: 6, height: 8)
-        textView.font = Self.font
+        textView.font = Self.cachedFont
         textView.textColor = .labelColor
+        textView.typingAttributes = [
+            .font: Self.cachedFont,
+            .foregroundColor: NSColor.labelColor
+        ]
         textView.layoutManager?.allowsNonContiguousLayout = true
         return scrollView
     }
@@ -54,23 +59,28 @@ struct LogTextView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? NSTextView,
               let container = textView.textContainer else { return }
         let coordinator = context.coordinator
+        let contentWidth = scrollView.contentSize.width
 
-        if coordinator.lastWrap != wrapLines {
+        if coordinator.lastWrap != wrapLines || (wrapLines && contentWidth > 0 && abs(coordinator.lastContainerWidth - contentWidth) > 1) {
             coordinator.lastWrap = wrapLines
             scrollView.hasHorizontalScroller = !wrapLines
             if wrapLines {
+                coordinator.lastContainerWidth = contentWidth
                 textView.isHorizontallyResizable = false
                 textView.autoresizingMask = [.width]
                 container.widthTracksTextView = true
-                container.containerSize = NSSize(
-                    width: scrollView.contentSize.width,
-                    height: CGFloat.greatestFiniteMagnitude
-                )
-                textView.setFrameSize(NSSize(
-                    width: scrollView.contentSize.width,
-                    height: textView.frame.height
-                ))
+                if contentWidth > 0 {
+                    container.containerSize = NSSize(
+                        width: contentWidth,
+                        height: CGFloat.greatestFiniteMagnitude
+                    )
+                    textView.setFrameSize(NSSize(
+                        width: contentWidth,
+                        height: textView.frame.height
+                    ))
+                }
             } else {
+                coordinator.lastContainerWidth = 0
                 textView.isHorizontallyResizable = true
                 textView.autoresizingMask = []
                 container.widthTracksTextView = false
@@ -83,35 +93,22 @@ struct LogTextView: NSViewRepresentable {
                 width: CGFloat.greatestFiniteMagnitude,
                 height: CGFloat.greatestFiniteMagnitude
             )
-            textView.sizeToFit()
         }
 
         if coordinator.lastText != text {
             coordinator.lastText = text
-            let attributed = NSAttributedString(
-                string: text,
-                attributes: [
-                    .font: Self.font,
-                    .foregroundColor: NSColor.labelColor
-                ]
-            )
-            textView.textStorage?.setAttributedString(attributed)
-            textView.sizeToFit()
+            textView.string = text
+            textView.font = Self.cachedFont
+            textView.textColor = .labelColor
             if scrollToBottomOnChange {
-                // Scroll to the last line while staying at the leading edge.
-                textView.layoutManager?.ensureLayout(for: container)
-                let clipView = scrollView.contentView
-                let maxY = max(0, textView.frame.height - clipView.bounds.height)
-                clipView.scroll(to: NSPoint(x: 0, y: maxY))
-                scrollView.reflectScrolledClipView(clipView)
+                let endLocation = (text as NSString).length
+                textView.scrollRangeToVisible(NSRange(location: endLocation, length: 0))
             }
         }
     }
 
-    private static var font: NSFont {
-        NSFont.monospacedSystemFont(
-            ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize,
-            weight: .regular
-        )
-    }
+    private static let cachedFont: NSFont = NSFont.monospacedSystemFont(
+        ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize,
+        weight: .regular
+    )
 }
