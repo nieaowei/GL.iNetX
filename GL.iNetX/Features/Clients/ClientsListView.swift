@@ -1,5 +1,25 @@
 import SwiftUI
 
+private enum ClientQuickFilter: String, CaseIterable, Identifiable {
+    case all
+    case online
+    case offline
+    case limited
+    case blocked
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .online: return "仅在线"
+        case .offline: return "仅离线"
+        case .limited: return "已限速"
+        case .blocked: return "访问受控"
+        }
+    }
+}
+
 struct ClientsListView: View {
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: ClientsViewModel
@@ -8,9 +28,38 @@ struct ClientsListView: View {
     @State private var speedLimitClient: ClientInfo?
     @State private var staticBindClient: ClientInfo?
     @State private var vpnTunnelsClient: ClientInfo?
+    @State private var removingOfflineClient: ClientInfo?
+    @State private var quickFilter: ClientQuickFilter = .all
     @State private var isShowingAccessControlSheet = false
     @State private var isConfirmingClearOffline = false
     @State private var isConfirmingCleanTraffic = false
+
+    private func matchesQuickFilter(_ client: ClientInfo, isOnline: Bool) -> Bool {
+        switch quickFilter {
+        case .all:
+            return true
+        case .online:
+            return isOnline
+        case .offline:
+            return !isOnline
+        case .limited:
+            return client.hasSpeedLimit
+        case .blocked:
+            return viewModel.isAccessBlocked(client: client)
+        }
+    }
+
+    private var filteredOnlineClients: [ClientInfo] {
+        viewModel.onlineClients.filter { matchesQuickFilter($0, isOnline: true) }
+    }
+
+    private var filteredOfflineClients: [ClientInfo] {
+        viewModel.offlineClients.filter { matchesQuickFilter($0, isOnline: false) }
+    }
+
+    private var visibleFilteredOfflineClients: [ClientInfo] {
+        Array(filteredOfflineClients.prefix(viewModel.offlinePageLimit))
+    }
 
     private var pollingTrigger: ClientsPollingTrigger {
         ClientsPollingTrigger(
@@ -46,19 +95,12 @@ struct ClientsListView: View {
         }
         .navigationTitle("客户端管理")
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if viewModel.isRefreshingClients {
-                    ProgressView()
-                        .controlSize(.small)
+            ToolbarItem(placement: .primaryAction) {
+                ToolbarRefreshControls(
+                    isRefreshing: viewModel.isRefreshingClients || viewModel.isLoadingClients
+                ) {
+                    await viewModel.loadClients(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
                 }
-                Button {
-                    Task {
-                        await viewModel.loadClients(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
-                }
-                .disabled(viewModel.isLoadingClients)
             }
         }
         .task(id: pollingTrigger) {
@@ -105,6 +147,31 @@ struct ClientsListView: View {
                 }
             }
             Button("取消", role: .cancel) {}
+        }
+        .confirmationDialog(
+            "确认删除离线设备记录？",
+            isPresented: Binding(
+                get: { removingOfflineClient != nil },
+                set: { if !$0 { removingOfflineClient = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: removingOfflineClient
+        ) { client in
+            Button("删除「\(client.displayName)」", role: .destructive) {
+                let mac = client.normalizedMAC
+                removingOfflineClient = nil
+                Task {
+                    await viewModel.removeOfflineClient(
+                        mac: mac,
+                        systemInfo: appViewModel.systemInfo
+                    )
+                }
+            }
+            Button("取消", role: .cancel) {
+                removingOfflineClient = nil
+            }
+        } message: { client in
+            Text("将从历史记录中移除 \(client.displayName) (\(client.normalizedMAC))。")
         }
     }
 
@@ -206,91 +273,141 @@ struct ClientsListView: View {
     }
 
     private var filterAndSortCard: some View {
-        HStack(spacing: 12) {
-            TextField("搜索设备名称、别名、MAC 或 IP 地址...", text: $viewModel.searchQuery)
-                .textFieldStyle(.roundedBorder)
-
-            Picker("排序字段", selection: $viewModel.sortField) {
-                ForEach(ClientSortField.allCases) { field in
-                    Text(field.title).tag(field)
-                }
-            }
-            .frame(width: 170)
-
-            Picker("排序方向", selection: $viewModel.sortOrder) {
-                ForEach(ClientSortOrder.allCases) { order in
-                    Text(order.title).tag(order)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 120)
-        }
-    }
-
-    private var onlineClientsSection: some View {
-        SectionCardView(
-            title: "在线设备 (\(viewModel.onlineClients.count))",
-            systemImage: "wifi",
-            subtitle: "实时网速每 5 秒刷新"
-        ) {
-            if viewModel.onlineClients.isEmpty {
-                Text("没有符合条件的在线设备。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 8)
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(viewModel.onlineClients) { client in
-                        clientRow(client, isOnline: true)
-                        if client.id != viewModel.onlineClients.last?.id {
-                            Divider()
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var offlineClientsSection: some View {
-        SectionCardView(
-            title: "离线设备 (\(viewModel.offlineClients.count))",
-            systemImage: "wifi.slash",
-            subtitle: "已连接过的历史客户端记录",
-            headerAccessory: {
-                if !viewModel.offlineClients.isEmpty {
-                    Button("清空所有离线设备", role: .destructive) {
-                        isConfirmingClearOffline = true
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(viewModel.isSavingClientAction)
-                }
-            }
-        ) {
-            VStack(alignment: .leading, spacing: 12) {
-                if viewModel.offlineClients.isEmpty {
-                    Text("暂无离线设备记录。")
-                        .font(.callout)
+        VStack(alignment: .leading, spacing: 10) {
+            FlowLayout(spacing: 10, lineSpacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
-                        .padding(.vertical, 8)
+                    TextField("搜索设备名称、别名、MAC 或 IP 地址...", text: $viewModel.searchQuery)
+                        .textFieldStyle(.plain)
+                    if !viewModel.searchQuery.isEmpty {
+                        Button {
+                            viewModel.searchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("清除搜索")
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+                )
+                .frame(minWidth: 240, maxWidth: 420)
+
+                Picker("排序字段", selection: $viewModel.sortField) {
+                    ForEach(ClientSortField.allCases) { field in
+                        Text(field.title).tag(field)
+                    }
+                }
+                .frame(minWidth: 160, maxWidth: 210)
+
+                Picker("排序方向", selection: $viewModel.sortOrder) {
+                    ForEach(ClientSortOrder.allCases) { order in
+                        Text(order.title).tag(order)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+            }
+
+            FlowLayout(spacing: 6, lineSpacing: 6) {
+                ForEach(ClientQuickFilter.allCases) { filter in
+                    let isSelected = quickFilter == filter
+                    Button {
+                        quickFilter = filter
+                    } label: {
+                        Text(filter.title)
+                            .font(.caption.weight(isSelected ? .semibold : .regular))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(
+                                isSelected ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.05),
+                                in: Capsule()
+                            )
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var onlineClientsSection: some View {
+        if quickFilter != .offline {
+            SectionCardView(
+                title: "在线设备 (\(filteredOnlineClients.count))",
+                systemImage: "wifi",
+                subtitle: "实时网速每 5 秒刷新"
+            ) {
+                if filteredOnlineClients.isEmpty {
+                    EmptyInlineStateView(
+                        title: "没有符合条件的在线设备",
+                        systemImage: "wifi.slash"
+                    )
                 } else {
                     VStack(spacing: 10) {
-                        ForEach(viewModel.visibleOfflineClients) { client in
-                            clientRow(client, isOnline: false)
-                            if client.id != viewModel.visibleOfflineClients.last?.id {
+                        ForEach(filteredOnlineClients) { client in
+                            clientRow(client, isOnline: true)
+                            if client.id != filteredOnlineClients.last?.id {
                                 Divider()
                             }
                         }
                     }
+                }
+            }
+        }
+    }
 
-                    if viewModel.offlineClients.count > viewModel.offlinePageLimit {
-                        HStack {
-                            Spacer()
-                            Button("加载更多离线设备 (还有 \(viewModel.offlineClients.count - viewModel.offlinePageLimit) 台)") {
-                                viewModel.offlinePageLimit += 50
+    @ViewBuilder
+    private var offlineClientsSection: some View {
+        if quickFilter != .online {
+            SectionCardView(
+                title: "离线设备 (\(filteredOfflineClients.count))",
+                systemImage: "wifi.slash",
+                subtitle: "已连接过的历史客户端记录",
+                headerAccessory: {
+                    if !viewModel.offlineClients.isEmpty {
+                        Button("清空所有离线设备", role: .destructive) {
+                            isConfirmingClearOffline = true
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(viewModel.isSavingClientAction)
+                    }
+                }
+            ) {
+                VStack(alignment: .leading, spacing: 12) {
+                    if filteredOfflineClients.isEmpty {
+                        EmptyInlineStateView(
+                            title: viewModel.offlineClients.isEmpty ? "暂无离线设备记录" : "没有符合条件的离线设备",
+                            systemImage: "tray"
+                        )
+                    } else {
+                        VStack(spacing: 10) {
+                            ForEach(visibleFilteredOfflineClients) { client in
+                                clientRow(client, isOnline: false)
+                                if client.id != visibleFilteredOfflineClients.last?.id {
+                                    Divider()
+                                }
                             }
-                            .buttonStyle(.bordered)
-                            Spacer()
+                        }
+
+                        if filteredOfflineClients.count > viewModel.offlinePageLimit {
+                            HStack {
+                                Spacer()
+                                Button("加载更多离线设备 (还有 \(filteredOfflineClients.count - viewModel.offlinePageLimit) 台)") {
+                                    viewModel.offlinePageLimit += 50
+                                }
+                                .buttonStyle(.bordered)
+                                Spacer()
+                            }
                         }
                     }
                 }
@@ -386,6 +503,7 @@ struct ClientsListView: View {
                             "累计流量 ↓ \(ClientsValidation.formatBytes(client.totalRx.value)) · ↑ \(ClientsValidation.formatBytes(client.totalTx.value))"
                         )
                         .font(.caption)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                     }
 
@@ -394,6 +512,7 @@ struct ClientsListView: View {
                             "限速：下载 \(ClientsValidation.formatSpeedLimitKBps(client.limitRx.value)) · 上传 \(ClientsValidation.formatSpeedLimitKBps(client.limitTx.value))"
                         )
                         .font(.caption)
+                        .monospacedDigit()
                         .foregroundStyle(.orange)
                     }
 
@@ -468,18 +587,47 @@ struct ClientsListView: View {
 
                         if !isOnline {
                             Button("删除", role: .destructive) {
-                                Task {
-                                    await viewModel.removeOfflineClient(
-                                        mac: client.normalizedMAC,
-                                        systemInfo: appViewModel.systemInfo
-                                    )
-                                }
+                                removingOfflineClient = client
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .disabled(viewModel.isSavingClientAction)
                         }
                     }
+                }
+            }
+        }
+        .contextMenu {
+            if !client.briefIP.isEmpty {
+                Button("复制 IP 地址") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(client.briefIP, forType: .string)
+                    appViewModel.toastManager.showInfo("已复制 IP：\(client.briefIP)")
+                }
+            }
+            Button("复制 MAC 地址") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(client.normalizedMAC, forType: .string)
+                appViewModel.toastManager.showInfo("已复制 MAC：\(client.normalizedMAC)")
+            }
+            Divider()
+            Button("编辑设备信息") {
+                editingInfoClient = client
+            }
+            if viewModel.isSpeedLimitAvailable() {
+                Button("设备限速") {
+                    speedLimitClient = client
+                }
+            }
+            if viewModel.systemStatus?.supportsStaticBindMode ?? true {
+                Button(bindEntry == nil ? "静态 IP 绑定" : "编辑静态绑定") {
+                    staticBindClient = client
+                }
+            }
+            if !isOnline {
+                Divider()
+                Button("删除离线记录", role: .destructive) {
+                    removingOfflineClient = client
                 }
             }
         }

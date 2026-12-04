@@ -209,7 +209,12 @@ struct QoSSettingsView: View {
                             }
                         } label: {
                             if viewModel.isRunningSpeedtest {
-                                Label("测速中 \(viewModel.speedtestProgress)%", systemImage: "gauge.with.dots.needle.67percent")
+                                HStack(spacing: 6) {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                    Text("测速中 \(viewModel.speedtestProgress)%")
+                                        .monospacedDigit()
+                                }
                             } else {
                                 Label("一键测速填充", systemImage: "gauge.with.dots.needle.67percent")
                             }
@@ -219,14 +224,15 @@ struct QoSSettingsView: View {
                         .disabled(isOperationLocked || viewModel.isRunningSpeedtest)
                     }
 
-                    HStack(spacing: 16) {
+                    FlowLayout(spacing: 16) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("上传带宽 (1 ~ 10000 Mbps)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             TextField("例如 100", text: $draftUpload)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(width: 180)
+                                .monospacedDigit()
+                                .frame(minWidth: 160, maxWidth: 220)
                                 .disabled(isOperationLocked)
                         }
 
@@ -236,7 +242,8 @@ struct QoSSettingsView: View {
                                 .foregroundStyle(.secondary)
                             TextField("例如 500", text: $draftDownload)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(width: 180)
+                                .monospacedDigit()
+                                .frame(minWidth: 160, maxWidth: 220)
                                 .disabled(isOperationLocked)
                         }
                     }
@@ -309,7 +316,7 @@ struct QoSSettingsView: View {
                 TextField("手动输入 MAC (AA:BB:CC:DD:EE:FF)", text: $draftManualMAC)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
-                    .frame(width: 260)
+                    .frame(minWidth: 220, maxWidth: 320)
                     .disabled(isOperationLocked || draftDeviceMACs.count >= 10)
                 Button("添加") {
                     if let normalized = NetworkValidation.normalizeMAC(draftManualMAC) {
@@ -325,9 +332,11 @@ struct QoSSettingsView: View {
             }
 
             if draftDeviceMACs.isEmpty {
-                Text("尚未添加高优先级设备。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                EmptyInlineStateView(
+                    title: "尚未添加高优先级设备",
+                    systemImage: "desktopcomputer",
+                    description: "可从上方客户端列表选择或手动输入 MAC 地址。"
+                )
             } else {
                 ForEach(draftDeviceMACs, id: \.self) { mac in
                     let clientName = viewModel.availableClients.first { $0.normalizedMAC == mac }?.displayName
@@ -415,9 +424,11 @@ struct QoSSettingsView: View {
             }
 
             if draftAdvancedRules.isEmpty {
-                Text("暂无高级规则。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                EmptyInlineStateView(
+                    title: "暂无高级流控规则",
+                    systemImage: "slider.horizontal.3",
+                    description: "点击“添加规则”创建自定义流控条件。"
+                )
             } else {
                 ForEach(Array(draftAdvancedRules.enumerated()), id: \.offset) { index, rule in
                     HStack {
@@ -518,6 +529,12 @@ struct QoSSettingsView: View {
 private struct QoSCustomPrioritySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var appPriority: NetworkQoSAppPriority
+    @State private var draftPriority: NetworkQoSAppPriority
+
+    init(appPriority: Binding<NetworkQoSAppPriority>) {
+        _appPriority = appPriority
+        _draftPriority = State(initialValue: appPriority.wrappedValue)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -525,10 +542,6 @@ private struct QoSCustomPrioritySheet: View {
                 Text("自定义应用分类优先级")
                     .font(.headline)
                 Spacer()
-                Button("完成") {
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
             }
             .padding()
 
@@ -540,8 +553,8 @@ private struct QoSCustomPrioritySheet: View {
                         Text(category.title)
                         Spacer()
                         Picker("", selection: Binding(
-                            get: { appPriority.bucket(for: category) },
-                            set: { appPriority.setBucket($0, for: category) }
+                            get: { draftPriority.bucket(for: category) },
+                            set: { draftPriority.setBucket($0, for: category) }
                         )) {
                             ForEach(NetworkQoSPriorityBucket.allCases) { bucket in
                                 Text(bucket.title).tag(bucket)
@@ -552,8 +565,26 @@ private struct QoSCustomPrioritySheet: View {
                     }
                 }
             }
+
+            Divider()
+
+            HStack {
+                Spacer()
+                Button("取消") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+
+                Button("完成") {
+                    appPriority = draftPriority
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding()
         }
-        .frame(width: 460, height: 480)
+        .frame(minWidth: 460, idealWidth: 480, minHeight: 420, idealHeight: 480)
     }
 }
 
@@ -597,16 +628,13 @@ private struct QoSAdvancedRuleEditorSheet: View {
                 Text(editingIndex == nil ? "添加 QoS 高级规则" : "编辑 QoS 高级规则")
                     .font(.headline)
                 Spacer()
-                Button("取消") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
             }
             .padding()
 
             Divider()
 
             Form {
-                TextField("规则名称 (1~64 字节)", text: $ruleName)
-                    .textFieldStyle(.roundedBorder)
+                TextField("规则名称", text: $ruleName, prompt: Text("1 ~ 64 字节"))
 
                 Picker("协议", selection: $proto) {
                     Text("TCP + UDP").tag("tcp udp")
@@ -614,29 +642,31 @@ private struct QoSAdvancedRuleEditorSheet: View {
                     Text("UDP").tag("udp")
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
-                    TextField("源地址 (0.0.0.0/0、子网 CIDR 或设备 IP)", text: $srcIP)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(.body, design: .monospaced))
+                LabeledContent("源地址") {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        TextField("", text: $srcIP, prompt: Text("0.0.0.0/0、子网 CIDR 或设备 IP"))
+                            .labelsHidden()
+                            .font(.system(.body, design: .monospaced))
 
-                    Menu("快速选择源地址") {
-                        Button("任意地址 (0.0.0.0/0)") { srcIP = "0.0.0.0/0" }
-                        if !subnets.isEmpty {
-                            Divider()
-                            ForEach(subnets) { subnet in
-                                if let cidrPrefix = NetworkValidation.cidrPrefix(fromNetmask: subnet.netmask) {
-                                    Button("\(subnet.localizedTitle) (\(subnet.ip)/\(cidrPrefix))") {
-                                        srcIP = "\(subnet.ip)/\(cidrPrefix)"
+                        Menu("快速选择源地址") {
+                            Button("任意地址 (0.0.0.0/0)") { srcIP = "0.0.0.0/0" }
+                            if !subnets.isEmpty {
+                                Divider()
+                                ForEach(subnets) { subnet in
+                                    if let cidrPrefix = NetworkValidation.cidrPrefix(fromNetmask: subnet.netmask) {
+                                        Button("\(subnet.localizedTitle) (\(subnet.ip)/\(cidrPrefix))") {
+                                            srcIP = "\(subnet.ip)/\(cidrPrefix)"
+                                        }
                                     }
                                 }
                             }
-                        }
-                        if !clients.isEmpty {
-                            Divider()
-                            ForEach(clients) { client in
-                                if !client.ip.isEmpty {
-                                    Button("\(client.displayName) (\(client.ip))") {
-                                        srcIP = client.ip
+                            if !clients.isEmpty {
+                                Divider()
+                                ForEach(clients) { client in
+                                    if !client.ip.isEmpty {
+                                        Button("\(client.displayName) (\(client.ip))") {
+                                            srcIP = client.ip
+                                        }
                                     }
                                 }
                             }
@@ -644,14 +674,11 @@ private struct QoSAdvancedRuleEditorSheet: View {
                     }
                 }
 
-                TextField("目标端口 (留空表示任意，或如 443 / 8000-8010)", text: $destPort)
-                    .textFieldStyle(.roundedBorder)
+                TextField("目标端口", text: $destPort, prompt: Text("留空表示任意，或如 443 / 8000-8010"))
                     .font(.system(.body, design: .monospaced))
 
                 if let validationError {
-                    Text(validationError)
-                        .font(.callout)
-                        .foregroundStyle(.red)
+                    InlineBannerView(tone: .critical, title: "", message: validationError)
                 }
             }
             .formStyle(.grouped)
@@ -660,6 +687,9 @@ private struct QoSAdvancedRuleEditorSheet: View {
 
             HStack {
                 Spacer()
+                Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+
                 Button("保存规则") {
                     if let err = NetworkF211Validation.validateQoSAdvancedRuleDraft(
                         ruleName: ruleName,
@@ -681,10 +711,11 @@ private struct QoSAdvancedRuleEditorSheet: View {
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }
-        .frame(width: 480, height: 390)
+        .frame(minWidth: 480, idealWidth: 500, minHeight: 380, idealHeight: 420)
     }
 }
 
@@ -708,6 +739,7 @@ struct SQMSettingsView: View {
 
     @State private var validationError: String?
     @State private var showConflictAlert: Bool = false
+    @State private var showResetSQMConfirm: Bool = false
 
     private var reloadTrigger: NetworkReloadTrigger {
         NetworkReloadTrigger(
@@ -780,7 +812,12 @@ struct SQMSettingsView: View {
                                         }
                                     } label: {
                                         if viewModel.isRunningSpeedtest {
-                                            Label("测速中 \(viewModel.speedtestProgress)%", systemImage: "gauge.with.dots.needle.67percent")
+                                            HStack(spacing: 6) {
+                                                ProgressView()
+                                                    .controlSize(.small)
+                                                Text("测速中 \(viewModel.speedtestProgress)%")
+                                                    .monospacedDigit()
+                                            }
                                         } else {
                                             Label("一键测速填充", systemImage: "gauge.with.dots.needle.67percent")
                                         }
@@ -790,14 +827,15 @@ struct SQMSettingsView: View {
                                     .disabled(isOperationLocked || viewModel.isRunningSpeedtest)
                                 }
 
-                                HStack(spacing: 16) {
+                                FlowLayout(spacing: 16) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text("上传带宽 (1 ~ 10000 Mbps)")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                         TextField("例如 100", text: $draftUpload)
                                             .textFieldStyle(.roundedBorder)
-                                            .frame(width: 180)
+                                            .monospacedDigit()
+                                            .frame(minWidth: 160, maxWidth: 220)
                                             .disabled(isOperationLocked)
                                     }
                                     VStack(alignment: .leading, spacing: 4) {
@@ -806,7 +844,8 @@ struct SQMSettingsView: View {
                                             .foregroundStyle(.secondary)
                                         TextField("例如 500", text: $draftDownload)
                                             .textFieldStyle(.roundedBorder)
-                                            .frame(width: 180)
+                                            .monospacedDigit()
+                                            .frame(minWidth: 160, maxWidth: 220)
                                             .disabled(isOperationLocked)
                                     }
                                 }
@@ -840,8 +879,18 @@ struct SQMSettingsView: View {
                                             Text("Autorate 探测参数")
                                                 .font(.callout.weight(.medium))
                                             Spacer()
-                                            Button("恢复默认参数") {
-                                                Task { await viewModel.resetSQMConfig() }
+                                            Button {
+                                                showResetSQMConfirm = true
+                                            } label: {
+                                                if viewModel.isResettingSQM {
+                                                    HStack(spacing: 6) {
+                                                        ProgressView()
+                                                            .controlSize(.small)
+                                                        Text("正在恢复...")
+                                                    }
+                                                } else {
+                                                    Text("恢复默认参数")
+                                                }
                                             }
                                             .buttonStyle(.bordered)
                                             .controlSize(.small)
@@ -858,14 +907,15 @@ struct SQMSettingsView: View {
                                                 .disabled(isOperationLocked)
                                         }
 
-                                        HStack(spacing: 16) {
+                                        FlowLayout(spacing: 16) {
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text("探测间隔 (s)")
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                                 TextField("0.3", text: $draftPingInterval)
                                                     .textFieldStyle(.roundedBorder)
-                                                    .frame(width: 110)
+                                                    .monospacedDigit()
+                                                    .frame(minWidth: 120, maxWidth: 160)
                                                     .disabled(isOperationLocked)
                                             }
                                             VStack(alignment: .leading, spacing: 4) {
@@ -874,7 +924,8 @@ struct SQMSettingsView: View {
                                                     .foregroundStyle(.secondary)
                                                 TextField("4", text: $draftNoPingers)
                                                     .textFieldStyle(.roundedBorder)
-                                                    .frame(width: 110)
+                                                    .monospacedDigit()
+                                                    .frame(minWidth: 120, maxWidth: 160)
                                                     .disabled(isOperationLocked)
                                             }
                                             VStack(alignment: .leading, spacing: 4) {
@@ -883,19 +934,18 @@ struct SQMSettingsView: View {
                                                     .foregroundStyle(.secondary)
                                                 TextField("2000", text: $draftActiveThr)
                                                     .textFieldStyle(.roundedBorder)
-                                                    .frame(width: 140)
+                                                    .monospacedDigit()
+                                                    .frame(minWidth: 130, maxWidth: 170)
                                                     .disabled(isOperationLocked)
                                             }
-                                        }
-
-                                        HStack(spacing: 16) {
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text("下行延迟阈值 (ms)")
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                                 TextField("30", text: $draftDLDelayThr)
                                                     .textFieldStyle(.roundedBorder)
-                                                    .frame(width: 140)
+                                                    .monospacedDigit()
+                                                    .frame(minWidth: 130, maxWidth: 170)
                                                     .disabled(isOperationLocked)
                                             }
                                             VStack(alignment: .leading, spacing: 4) {
@@ -904,7 +954,8 @@ struct SQMSettingsView: View {
                                                     .foregroundStyle(.secondary)
                                                 TextField("30", text: $draftULDelayThr)
                                                     .textFieldStyle(.roundedBorder)
-                                                    .frame(width: 140)
+                                                    .monospacedDigit()
+                                                    .frame(minWidth: 130, maxWidth: 170)
                                                     .disabled(isOperationLocked)
                                             }
                                         }
@@ -965,6 +1016,14 @@ struct SQMSettingsView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("当前路由器已开启 \(conflictFeaturesText)。开启 SQM 后可能使其失效或与客户端限速冲突。")
+        }
+        .confirmationDialog("恢复 SQM 默认参数", isPresented: $showResetSQMConfirm, titleVisibility: .visible) {
+            Button("恢复默认", role: .destructive) {
+                Task { await viewModel.resetSQMConfig() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("确定要将 Autorate 探测目标与阈值恢复为出厂默认值吗？")
         }
         .task(id: reloadTrigger) {
             if case .connecting = appViewModel.connectionState { return }

@@ -45,12 +45,9 @@ struct TorView: View {
         .navigationTitle("Tor")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadTorData(isBackgroundRefresh: true) }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingTor) {
+                    await viewModel.loadTorData(isBackgroundRefresh: true)
                 }
-                .disabled(viewModel.isRefreshingTor)
             }
         }
         .task(id: reloadTrigger) {
@@ -132,31 +129,61 @@ struct TorView: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 6) {
-                                ForEach(filteredCountries) { country in
-                                    Toggle("\(country.localizedName) (\(country.code))", isOn: Binding(
-                                        get: { selectedCountries.contains(country.code) },
-                                        set: { isOn in
-                                            if isOn {
-                                                selectedCountries.insert(country.code)
-                                            } else {
-                                                selectedCountries.remove(country.code)
+                        if filteredCountries.isEmpty {
+                            EmptyInlineStateView(
+                                title: "未找到匹配的国家/地区",
+                                systemImage: "magnifyingglass",
+                                description: "没有符合“\(countrySearch)”的 Tor 出口节点。"
+                            )
+                            .frame(height: 220)
+                            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+                            )
+                        } else {
+                            ScrollView {
+                                LazyVGrid(
+                                    columns: [GridItem(.adaptive(minimum: 180), spacing: 10)],
+                                    alignment: .leading,
+                                    spacing: 6
+                                ) {
+                                    ForEach(filteredCountries) { country in
+                                        Toggle("\(country.localizedName) (\(country.code))", isOn: Binding(
+                                            get: { selectedCountries.contains(country.code) },
+                                            set: { isOn in
+                                                if isOn {
+                                                    selectedCountries.insert(country.code)
+                                                } else {
+                                                    selectedCountries.remove(country.code)
+                                                }
                                             }
-                                        }
-                                    ))
+                                        ))
+                                    }
                                 }
+                                .padding(10)
                             }
-                            .padding(8)
+                            .frame(height: 220)
+                            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+                            )
                         }
-                        .frame(height: 220)
-                        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
                     }
                 }
 
                 HStack {
+                    if manual && selectedCountries.isEmpty {
+                        Text("手动模式下请至少选择一个出口国家/地区。")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
                     Spacer()
-                    SaveActionButton(isSaving: viewModel.isSavingTor) {
+                    SaveActionButton(
+                        isSaving: viewModel.isSavingTor,
+                        isDisabled: manual && selectedCountries.isEmpty
+                    ) {
                         _ = await viewModel.saveTorConfig(
                             enable: enable,
                             manual: manual,
@@ -171,15 +198,24 @@ struct TorView: View {
     private func logCard(_ log: String) -> some View {
         SectionCardView(
             title: "Tor 引导日志",
-            systemImage: "doc.text"
+            systemImage: "doc.text",
+            headerAccessory: {
+                CopyIconButton(text: log, help: "复制 Tor 日志", toastManager: viewModel.toastManager)
+            }
         ) {
             ScrollView {
                 Text(log)
                     .font(.system(.caption, design: .monospaced))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
             }
             .frame(maxHeight: 200)
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+            )
         }
     }
 

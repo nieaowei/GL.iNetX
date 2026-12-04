@@ -10,6 +10,7 @@ struct ACLView: View {
 
     @State private var isReordering: Bool = false
     @State private var draftOrderList: [NetworkACLRuleItem] = []
+    @State private var searchQuery: String = ""
 
     private var reloadTrigger: NetworkReloadTrigger {
         NetworkReloadTrigger(
@@ -115,24 +116,31 @@ struct ACLView: View {
     }
 
     private var aclRulesCard: some View {
-        SectionCardView(
-            title: "ACL 访问控制规则",
-            systemImage: "checklist.checked",
-            subtitle: "按顺序匹配区域间（LAN / WAN / Guest / IoT / VPN）的 IPv4/IPv6 与端口流量，执行允许 (ACCEPT) 或拒绝 (DROP) 策略。"
-        ) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Text("共 \(viewModel.aclRuleList.count) 条规则")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Spacer()
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseRules = isReordering ? draftOrderList : viewModel.aclRuleList
+        let displayedRules = (isReordering || q.isEmpty)
+            ? baseRules
+            : baseRules.filter {
+                $0.name.localizedCaseInsensitiveContains(q)
+                    || $0.src.localizedCaseInsensitiveContains(q)
+                    || $0.dest.localizedCaseInsensitiveContains(q)
+                    || $0.srcIPDisplay.localizedCaseInsensitiveContains(q)
+                    || $0.destIPDisplay.localizedCaseInsensitiveContains(q)
+            }
 
+        return SectionCardView(
+            title: "ACL 访问控制规则 (\(viewModel.aclRuleList.count))",
+            systemImage: "checklist.checked",
+            subtitle: "按顺序匹配区域间（LAN / WAN / Guest / IoT / VPN）的 IPv4/IPv6 与端口流量，执行允许 (ACCEPT) 或拒绝 (DROP) 策略。",
+            headerAccessory: {
+                HStack(spacing: 8) {
                     if isReordering {
                         Button("取消排序") {
                             isReordering = false
                             draftOrderList = viewModel.aclRuleList
                         }
                         .buttonStyle(.bordered)
+                        .controlSize(.small)
                         .disabled(viewModel.isSavingACL)
 
                         SaveActionButton(
@@ -145,6 +153,7 @@ struct ACLView: View {
                                 isReordering = false
                             }
                         }
+                        .controlSize(.small)
                     } else {
                         if viewModel.aclRuleList.count > 1 {
                             Button {
@@ -154,6 +163,7 @@ struct ACLView: View {
                                 Label("调整优先级", systemImage: "arrow.up.arrow.down")
                             }
                             .buttonStyle(.bordered)
+                            .controlSize(.small)
                             .disabled(isOperationLocked || viewModel.isSavingACL)
                         }
 
@@ -164,27 +174,30 @@ struct ACLView: View {
                                 Label("清空", systemImage: "trash")
                             }
                             .buttonStyle(.bordered)
+                            .controlSize(.small)
                             .disabled(isOperationLocked || viewModel.isSavingACL)
                         }
-
-                        Button {
-                            editorContext = .create
-                        } label: {
-                            Label("添加规则", systemImage: "plus")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(isOperationLocked || viewModel.isSavingACL)
                     }
                 }
+            }
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
+                if !isReordering && !viewModel.aclRuleList.isEmpty {
+                    TextField("搜索规则名称、区域或 IP...", text: $searchQuery)
+                        .textFieldStyle(.roundedBorder)
+                }
 
-                Divider()
-
-                let displayedRules = isReordering ? draftOrderList : viewModel.aclRuleList
-                if displayedRules.isEmpty {
-                    Text("暂无 ACL 规则，点击右上角“添加规则”创建。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 8)
+                if viewModel.aclRuleList.isEmpty {
+                    EmptyInlineStateView(
+                        title: "暂无 ACL 规则",
+                        systemImage: "checklist.checked",
+                        description: "点击右上角“添加规则”创建访问控制策略。"
+                    )
+                } else if displayedRules.isEmpty {
+                    EmptyInlineStateView(
+                        title: "未找到匹配的 ACL 规则",
+                        systemImage: "magnifyingglass"
+                    )
                 } else {
                     VStack(spacing: 8) {
                         ForEach(Array(displayedRules.enumerated()), id: \.element.id) { index, rule in
@@ -204,7 +217,7 @@ struct ACLView: View {
                 .frame(width: 28, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
+                FlowLayout(spacing: 6, lineSpacing: 4) {
                     Text(rule.name.isEmpty ? "未命名规则" : rule.name)
                         .font(.headline)
                     StatusBadgeView(
@@ -415,10 +428,6 @@ private struct NetworkACLRuleEditorSheet: View {
                 Text(isEditing ? "编辑 ACL 规则" : "添加 ACL 规则")
                     .font(.headline)
                 Spacer()
-                Button("取消") {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
             }
             .padding()
 
@@ -426,8 +435,7 @@ private struct NetworkACLRuleEditorSheet: View {
 
             Form {
                 Section("基本设置") {
-                    TextField("规则名称（1~32 UTF-8 字节，不可重复）", text: $name)
-                        .textFieldStyle(.roundedBorder)
+                    TextField("规则名称", text: $name, prompt: Text("1~32 字符，不可重复"))
                         .disabled(isLocked)
 
                     Picker("执行动作", selection: $target) {
@@ -467,7 +475,7 @@ private struct NetworkACLRuleEditorSheet: View {
                     ipListEditor(title: "源 IP / CIDR（留空表示 Any）", list: $srcIPs)
 
                     if proto.supportsPorts {
-                        portField(title: "源端口（留空表示 Any，支持 80 或 8000-8010）", text: $srcPort)
+                        portField(title: "源端口（留空=Any，如 80 或 8000-8010）", text: $srcPort)
                     }
                 }
 
@@ -482,7 +490,7 @@ private struct NetworkACLRuleEditorSheet: View {
                     ipListEditor(title: "目标 IP / CIDR（留空表示 Any）", list: $destIPs)
 
                     if proto.supportsPorts {
-                        portField(title: "目标端口（留空表示 Any，支持 443 或 8000-8010）", text: $destPort)
+                        portField(title: "目标端口（留空=Any，如 443 或 8000-8010）", text: $destPort)
                     }
                 }
 
@@ -500,6 +508,11 @@ private struct NetworkACLRuleEditorSheet: View {
 
             HStack {
                 Spacer()
+                Button("取消") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+
                 SaveActionButton(
                     title: isEditing ? "保存修改" : "添加规则",
                     savingTitle: "正在提交...",
@@ -508,10 +521,11 @@ private struct NetworkACLRuleEditorSheet: View {
                 ) {
                     await submit()
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }
-        .frame(width: 580, height: 640)
+        .frame(minWidth: 560, minHeight: 540)
     }
 
     private func ipListEditor(title: String, list: Binding<[String]>) -> some View {

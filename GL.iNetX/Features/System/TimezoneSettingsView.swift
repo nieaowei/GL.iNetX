@@ -5,6 +5,7 @@ struct TimezoneSettingsView: View {
     @Bindable var viewModel: SystemAdminViewModel
 
     @State private var searchQuery: String = ""
+    @State private var activeSaveAction: String? = nil
 
     var body: some View {
         LoadingStateView(
@@ -21,12 +22,9 @@ struct TimezoneSettingsView: View {
         .navigationTitle("时区设置")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadTimezone() }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoadingTimezone) {
+                    await viewModel.loadTimezone()
                 }
-                .disabled(viewModel.isLoadingTimezone)
             }
         }
         .task(id: reloadTrigger) {
@@ -109,10 +107,50 @@ struct TimezoneSettingsView: View {
             subtitle: "选择目标时区，或一键同步当前 Mac 的系统时间与时区"
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                TextField("筛选时区（如 Asia/Shanghai、America/New_York）", text: $searchQuery)
-                    .textFieldStyle(.roundedBorder)
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("筛选时区（如 Asia/Shanghai、America/New_York）", text: $searchQuery)
+                        .textFieldStyle(.plain)
+                    if !searchQuery.isEmpty {
+                        Button {
+                            searchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
 
-                if !pickerTimezones.isEmpty {
+                if viewModel.timezoneList.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("时区名称 (zonename)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("例如 Asia/Shanghai", text: $viewModel.selectedZonenameDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("POSIX 时区 (timezone)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("例如 CST-8", text: $viewModel.selectedTimezoneDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
+                    }
+                } else if pickerTimezones.isEmpty {
+                    EmptyInlineStateView(
+                        title: "未找到匹配的时区",
+                        systemImage: "magnifyingglass",
+                        description: "请尝试其他城市或区域名称。"
+                    )
+                } else {
                     Picker("目标时区", selection: $viewModel.selectedZonenameDraft) {
                         ForEach(pickerTimezones) { item in
                             Text("\(item.zonename) (\(item.timezone))")
@@ -124,11 +162,6 @@ struct TimezoneSettingsView: View {
                             viewModel.selectedTimezoneDraft = matched.timezone
                         }
                     }
-                } else {
-                    TextField("时区名称 (zonename)", text: $viewModel.selectedZonenameDraft)
-                        .textFieldStyle(.roundedBorder)
-                    TextField("POSIX 时区 (timezone)", text: $viewModel.selectedTimezoneDraft)
-                        .textFieldStyle(.roundedBorder)
                 }
 
                 HStack {
@@ -137,7 +170,9 @@ struct TimezoneSettingsView: View {
                         let matched = viewModel.timezoneList.first(where: { $0.matches(zonename: localZone) })
                         let targetZone = matched?.zonename ?? localZone
                         let targetPOSIX = matched?.timezone ?? viewModel.selectedTimezoneDraft
+                        activeSaveAction = "sync"
                         Task {
+                            defer { activeSaveAction = nil }
                             await viewModel.saveTimezone(
                                 zonename: targetZone,
                                 timezone: targetPOSIX.isEmpty ? "UTC" : targetPOSIX,
@@ -145,7 +180,15 @@ struct TimezoneSettingsView: View {
                             )
                         }
                     } label: {
-                        Label("同步本机时间", systemImage: "laptopcomputer")
+                        if viewModel.isSavingTimezone && activeSaveAction == "sync" {
+                            HStack(spacing: 6) {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text("正在同步...")
+                            }
+                        } else {
+                            Label("同步本机时间", systemImage: "laptopcomputer")
+                        }
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isSavingTimezone)
@@ -154,9 +197,13 @@ struct TimezoneSettingsView: View {
 
                     SaveActionButton(
                         title: "应用时区",
-                        isSaving: viewModel.isSavingTimezone,
-                        isDisabled: viewModel.selectedZonenameDraft.isEmpty || viewModel.selectedTimezoneDraft.isEmpty
+                        isSaving: viewModel.isSavingTimezone && activeSaveAction == "apply",
+                        isDisabled: viewModel.isSavingTimezone
+                            || viewModel.selectedZonenameDraft.isEmpty
+                            || viewModel.selectedTimezoneDraft.isEmpty
                     ) {
+                        activeSaveAction = "apply"
+                        defer { activeSaveAction = nil }
                         await viewModel.saveTimezone(
                             zonename: viewModel.selectedZonenameDraft,
                             timezone: viewModel.selectedTimezoneDraft,

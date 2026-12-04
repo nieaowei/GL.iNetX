@@ -73,20 +73,30 @@ struct ContentProtectionView: View {
                     standaloneCategoriesCard
                     appsFilterCard
                     domainListCard
+
+                    HStack {
+                        Spacer()
+                        SaveActionButton(
+                            title: "应用",
+                            isSaving: viewModel.isSavingContentProtection,
+                            isDisabled: domainValidation.error != nil
+                        ) {
+                            if draftEnable && viewModel.systemStatus?.netnatEnabled == true && !viewModel.contentProtectionConfig.enable {
+                                isShowingNetNatAlert = true
+                            } else {
+                                await submitSave()
+                            }
+                        }
+                    }
                 }
             }
         }
         .navigationTitle("内容过滤")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadContentProtection(systemInfo: appViewModel.systemInfo)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoadingContentProtection) {
+                    await viewModel.loadContentProtection(systemInfo: appViewModel.systemInfo)
                 }
-                .disabled(viewModel.isLoadingContentProtection)
             }
         }
         .task(id: reloadTrigger) {
@@ -219,9 +229,10 @@ struct ContentProtectionView: View {
             subtitle: "支持全部 \(populatedCategories.count) 个应用分类检索"
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
+                FlowLayout(spacing: 12, lineSpacing: 8) {
                     TextField("搜索应用名称...", text: $appSearchQuery)
                         .textFieldStyle(.roundedBorder)
+                        .frame(minWidth: 200, maxWidth: 360)
 
                     Picker("应用分类", selection: $selectedCategoryFilter) {
                         Text("全部分类").tag("")
@@ -229,7 +240,8 @@ struct ContentProtectionView: View {
                             Text("\(cat.displayTitle) (\(cat.apps.count))").tag(cat.categoryName)
                         }
                     }
-                    .frame(width: 220)
+                    .labelsHidden()
+                    .frame(minWidth: 160, maxWidth: 240)
                 }
 
                 if !draftApps.isEmpty {
@@ -247,41 +259,36 @@ struct ContentProtectionView: View {
                 }
 
                 if filteredApps.isEmpty {
-                    Text("没有匹配的应用。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    EmptyInlineStateView(title: "没有匹配的应用", systemImage: "magnifyingglass")
                 } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 6) {
-                            ForEach(Array(filteredApps.prefix(200).enumerated()), id: \.offset) { _, item in
-                                Toggle(
-                                    isOn: Binding(
-                                        get: { draftApps.contains(item.app.name) },
-                                        set: { isOn in
-                                            if isOn {
-                                                draftApps.insert(item.app.name)
-                                            } else {
-                                                draftApps.remove(item.app.name)
-                                            }
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(Array(filteredApps.prefix(120)), id: \.app.name) { item in
+                            Toggle(
+                                isOn: Binding(
+                                    get: { draftApps.contains(item.app.name) },
+                                    set: { isOn in
+                                        if isOn {
+                                            draftApps.insert(item.app.name)
+                                        } else {
+                                            draftApps.remove(item.app.name)
                                         }
-                                    )
-                                ) {
-                                    HStack {
-                                        Text(item.app.label)
-                                        Spacer()
-                                        Text(item.category)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
                                     }
+                                )
+                            ) {
+                                HStack {
+                                    Text(item.app.label)
+                                    Spacer()
+                                    Text(item.category)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
                         }
-                        .padding(4)
                     }
-                    .frame(height: 240)
+                    .padding(4)
 
-                    if filteredApps.count > 200 {
-                        Text("当前匹配 \(filteredApps.count) 项，已显示前 200 项；请输入关键字缩小范围。")
+                    if filteredApps.count > 120 {
+                        Text("当前匹配 \(filteredApps.count) 项，已显示前 120 项；请输入关键字或选择分类缩小范围。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

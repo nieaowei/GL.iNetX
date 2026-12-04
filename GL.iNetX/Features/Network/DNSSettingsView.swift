@@ -86,7 +86,11 @@ struct DNSSettingsView: View {
                 precedenceStatusBanner
                 manualDNSConfigCard
 
-                HStack(alignment: .top, spacing: 16) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 340), spacing: 16)],
+                    alignment: .leading,
+                    spacing: 16
+                ) {
                     wanDNSCard
                     vpnDNSCard
                 }
@@ -305,12 +309,14 @@ struct DNSSettingsView: View {
                         .font(.caption.weight(.medium))
                     TextField("例如 223.5.5.5 或 8.8.8.8#53", text: $draftDNS1)
                         .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("DNS 2（可选）")
                         .font(.caption.weight(.medium))
                     TextField("IPv4 / IPv6 / IP#端口", text: $draftDNS2)
                         .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
                 }
             }
             .disabled(isManualFormDisabled)
@@ -321,12 +327,14 @@ struct DNSSettingsView: View {
                         .font(.caption.weight(.medium))
                     TextField("IPv6 或备用 IPv4", text: $draftDNS3)
                         .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("DNS 4（可选）")
                         .font(.caption.weight(.medium))
                     TextField("IPv6 或备用 IPv4", text: $draftDNS4)
                         .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
                 }
             }
             .disabled(isManualFormDisabled)
@@ -345,10 +353,12 @@ struct DNSSettingsView: View {
                         }
                     }
                     .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .onChange(of: draftProvider) { _, newProvider in
                         handleProviderChanged(to: newProvider)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("传输协议")
@@ -359,10 +369,12 @@ struct DNSSettingsView: View {
                         }
                     }
                     .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .onChange(of: draftProto) { _, _ in
                         validationError = nil
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .disabled(isManualFormDisabled)
 
@@ -374,6 +386,7 @@ struct DNSSettingsView: View {
                         .font(.caption.weight(.medium))
                     TextField("例如 abc123 或 device-abc123", text: $draftNextDNSID)
                         .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
                 }
                 .disabled(isManualFormDisabled)
             } else if draftProvider == "manual" {
@@ -399,6 +412,7 @@ struct DNSSettingsView: View {
                         .font(.caption.weight(.medium))
                     TextField("输入您的 Control D Resolver ID", text: $draftControlDID)
                         .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
                 }
                 .disabled(isManualFormDisabled)
             } else {
@@ -414,6 +428,7 @@ struct DNSSettingsView: View {
                         .font(.caption.weight(.medium))
                     TextField("p0", text: $draftFreeControlDID)
                         .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
                 }
                 .disabled(isManualFormDisabled)
             }
@@ -465,6 +480,7 @@ struct DNSSettingsView: View {
             HStack {
                 TextField("输入服务器地址，如 tls://1.1.1.1 或 https://dns.google/dns-query", text: $newSecureServerInput)
                     .textFieldStyle(.roundedBorder)
+                    .font(.system(.body, design: .monospaced))
                 Button(editingSecureServerIndex == nil ? "添加" : "更新") {
                     addOrUpdateManualSecureServer()
                 }
@@ -696,53 +712,52 @@ private struct NetworkDNSOptionsSheet: View {
                 Text("DNS 高级选项")
                     .font(.title3.weight(.semibold))
                 Spacer()
-                Button("取消") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
             }
             .padding()
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 16) {
-                Toggle(isOn: $rebindProtection) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("DNS 重绑定保护 (Rebind Protection)")
-                            .font(.callout.weight(.medium))
-                        Text("拦截来自公网 DNS 的私有 IP 响应，防止局域网 DNS 重绑定攻击。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Toggle(isOn: $rebindProtection) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("DNS 重绑定保护 (Rebind Protection)")
+                                .font(.callout.weight(.medium))
+                            Text("拦截来自公网 DNS 的私有 IP 响应，防止局域网 DNS 重绑定攻击。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Divider()
+
+                    Toggle(isOn: $forceDNS) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("强制所有客户端使用路由器 DNS")
+                                .font(.callout.weight(.medium))
+                            Text("劫持局域网设备发往外部 53 端口的 DNS 请求并重定向至路由器。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    if (appViewModel.systemInfo?.supportsBark ?? false) && forceDNS {
+                        NetworkWarningBanner(
+                            tone: .warning,
+                            title: "Bark 家长控制兼容提示",
+                            message: "强制 DNS 可能会覆盖 Bark 或部分设备自定义的 DNS 解析策略。"
+                        )
                     }
                 }
-
-                Divider()
-
-                Toggle(isOn: $forceDNS) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("强制所有客户端使用路由器 DNS")
-                            .font(.callout.weight(.medium))
-                        Text("劫持局域网设备发往外部 53 端口的 DNS 请求并重定向至路由器。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                if (appViewModel.systemInfo?.supportsBark ?? false) && forceDNS {
-                    NetworkWarningBanner(
-                        tone: .warning,
-                        title: "Bark 家长控制兼容提示",
-                        message: "强制 DNS 可能会覆盖 Bark 或部分设备自定义的 DNS 解析策略。"
-                    )
-                }
-
-                Spacer()
+                .padding()
             }
-            .padding()
 
             Divider()
 
             HStack {
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: "保存",
                     savingTitle: "正在保存...",
@@ -756,6 +771,7 @@ private struct NetworkDNSOptionsSheet: View {
                         dismiss()
                     }
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }
@@ -782,8 +798,9 @@ private struct NetworkDNSHostsSheet: View {
                 Text("编辑本地 Hosts")
                     .font(.title3.weight(.semibold))
                 Spacer()
-                Button("取消") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
+                if viewModel.isLoadingHosts {
+                    ProgressView().controlSize(.small)
+                }
             }
             .padding()
 
@@ -805,16 +822,22 @@ private struct NetworkDNSHostsSheet: View {
                     )
                 }
 
-                TextEditor(text: $draftContent)
-                    .font(.system(.callout, design: .monospaced))
-                    .padding(6)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(invalidLines.isEmpty ? Color.primary.opacity(0.15) : Color.red, lineWidth: 1)
-                    )
-                    .onChange(of: draftContent) { _, newValue in
-                        invalidLines = NetworkDNSValidation.invalidHostLineNumbers(in: newValue)
+                ZStack {
+                    TextEditor(text: $draftContent)
+                        .font(.system(.callout, design: .monospaced))
+                        .padding(6)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(invalidLines.isEmpty ? Color.primary.opacity(0.15) : Color.red, lineWidth: 1)
+                        )
+                        .onChange(of: draftContent) { _, newValue in
+                            invalidLines = NetworkDNSValidation.invalidHostLineNumbers(in: newValue)
+                        }
+
+                    if viewModel.isLoadingHosts && draftContent.isEmpty {
+                        ProgressView("正在读取 Hosts...")
                     }
+                }
             }
             .padding()
 
@@ -831,11 +854,12 @@ private struct NetworkDNSHostsSheet: View {
                 .disabled(viewModel.isLoadingHosts || viewModel.isSavingHosts)
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: "保存",
                     savingTitle: "正在保存...",
                     isSaving: viewModel.isSavingHosts,
-                    isDisabled: !invalidLines.isEmpty
+                    isDisabled: !invalidLines.isEmpty || viewModel.isLoadingHosts
                 ) {
                     invalidLines = NetworkDNSValidation.invalidHostLineNumbers(in: draftContent)
                     guard invalidLines.isEmpty else { return }
@@ -844,6 +868,7 @@ private struct NetworkDNSHostsSheet: View {
                         dismiss()
                     }
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }

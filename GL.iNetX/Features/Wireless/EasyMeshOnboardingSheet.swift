@@ -63,11 +63,13 @@ struct EasyMeshOnboardingSheet: View {
                                         .font(.body.weight(.medium))
                                     HStack(spacing: 12) {
                                         Text("MAC: \(node.mac)")
+                                            .monospaced()
                                         if let model = node.model, !model.isEmpty {
                                             Text("型号: \(model)")
                                         }
                                         if let signal = node.signal {
                                             Text("信号: \(signal) dBm")
+                                                .monospacedDigit()
                                         }
                                     }
                                     .font(.caption)
@@ -96,6 +98,7 @@ struct EasyMeshOnboardingSheet: View {
                     dismiss()
                 }
                 .buttonStyle(.bordered)
+                .keyboardShortcut(.cancelAction)
 
                 SaveActionButton(
                     title: "添加选中节点 (\(selectedMACs.count))",
@@ -109,10 +112,11 @@ struct EasyMeshOnboardingSheet: View {
                         dismiss()
                     }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(minWidth: 520)
+        .frame(minWidth: 520, minHeight: 380)
         .onAppear {
             viewModel.startOnboardingScan()
         }

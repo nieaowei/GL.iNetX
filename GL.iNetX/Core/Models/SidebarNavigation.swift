@@ -683,7 +683,7 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .accessProtectionHub:
             return [.parentalControl, .contentProtection, .adGuardHome]
         case .systemSecurityHub:
-            return [.securityScan, .managementControl, .adminPassword]
+            return [.managementControl, .adminPassword, .securityScan]
         case .vpnDashboard:
             return [.vpnDashboard]
         case .vpnClient:

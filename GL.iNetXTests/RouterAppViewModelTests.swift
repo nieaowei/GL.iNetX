@@ -254,6 +254,7 @@ final class RouterAppViewModelTests: XCTestCase {
                 XCTAssertEqual(destination.sidebarHub, hub)
             }
         }
+        XCTAssertEqual(SidebarHub.systemSecurityHub.orderedDestinations, [.managementControl, .adminPassword, .securityScan])
 
         let viewModel = makeTestViewModel()
         viewModel.systemInfo = SystemInfoResponse(

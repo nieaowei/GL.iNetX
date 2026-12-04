@@ -11,9 +11,18 @@ struct ModemSectionView: View {
     @State private var showTrafficSettings = false
     @State private var showFailoverSettings = false
     @State private var showTools = false
+    @State private var showDisconnectConfirmation = false
+    @State private var showClearTrafficConfirmation = false
+    @State private var deletingProfile: ModemProfile?
+    @State private var showRebootModemConfirmation = false
 
     private var modem: ModemDeviceInfo? { viewModel.activeUSBModem }
     private var sim: ModemSimCardInfo? { viewModel.activeUSBModemSlot }
+
+    private var isModemConnected: Bool {
+        guard let modem else { return false }
+        return (sim?.dialStatus ?? modem.status) == 1
+    }
 
     private var isTrafficHidden: Bool {
         appViewModel.systemInfo?.hiddenFeatures?.contains("modem_traffic") == true
@@ -23,7 +32,20 @@ struct ModemSectionView: View {
         SectionCardView(
             title: "USB 蜂窝调制解调器",
             systemImage: "antenna.radiowaves.left.and.right",
-            subtitle: "管理已插入的 USB 移动宽带模块与 SIM 卡拨号"
+            subtitle: "管理已插入的 USB 移动宽带模块与 SIM 卡拨号",
+            headerAccessory: {
+                if modem != nil {
+                    HStack(spacing: 8) {
+                        StatusBadgeView(
+                            text: isModemConnected ? "已连接" : "未连接",
+                            tone: isModemConnected ? .positive : .neutral
+                        )
+                        if let carrier = sim?.carrier, !carrier.isEmpty {
+                            StatusBadgeView(text: carrier, tone: .accent)
+                        }
+                    }
+                }
+            }
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 if let modem {
@@ -60,27 +82,25 @@ struct ModemSectionView: View {
                         }
                         .pickerStyle(.segmented)
                     }
-                    HStack {
-                        StatusBadgeView(
-                            text: (sim?.dialStatus ?? modem.status) == 1 ? "已连接" : "未连接",
-                            tone: (sim?.dialStatus ?? modem.status) == 1 ? .positive : .neutral
-                        )
-                        if let carrier = sim?.carrier, !carrier.isEmpty {
-                            Text(carrier)
-                                .font(.callout.weight(.medium))
-                        }
-                        Spacer()
-                        Button("连接") {
-                            Task { await viewModel.connectModem() }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(viewModel.isRunningModemAction)
 
-                        Button("断开") {
-                            Task { await viewModel.disconnectModem() }
+                    HStack {
+                        Spacer()
+                        if viewModel.isRunningModemAction {
+                            ProgressView().controlSize(.small)
                         }
-                        .buttonStyle(.bordered)
-                        .disabled(viewModel.isRunningModemAction)
+                        if isModemConnected {
+                            Button("断开") {
+                                showDisconnectConfirmation = true
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(viewModel.isRunningModemAction)
+                        } else {
+                            Button("连接") {
+                                Task { await viewModel.connectModem() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(viewModel.isRunningModemAction)
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -100,8 +120,7 @@ struct ModemSectionView: View {
 
                     if sim?.status == 2 {
                         HStack(spacing: 8) {
-                            SecureField("输入 SIM PIN 码解锁", text: $pinInput)
-                                .textFieldStyle(.roundedBorder)
+                            RevealableSecureField("输入 SIM PIN 码解锁", text: $pinInput, prompt: "输入 SIM PIN 码解锁")
                             Button("解锁 PIN") {
                                 Task {
                                     if await viewModel.unlockModemSimPin(pinInput) {
@@ -110,7 +129,10 @@ struct ModemSectionView: View {
                                 }
                             }
                             .buttonStyle(.borderedProminent)
-                            .disabled(viewModel.isRunningModemAction)
+                            .disabled(
+                                viewModel.isRunningModemAction
+                                    || pinInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            )
                         }
                     }
 
@@ -120,7 +142,7 @@ struct ModemSectionView: View {
                         GridRow {
                             Text("APN")
                                 .foregroundStyle(.secondary)
-                                .frame(width: 90, alignment: .leading)
+                                .frame(width: 110, alignment: .leading)
                             TextField("运营商 APN", text: $viewModel.modemFormAPN)
                                 .textFieldStyle(.roundedBorder)
                         }
@@ -129,6 +151,7 @@ struct ModemSectionView: View {
                                 .foregroundStyle(.secondary)
                             TextField("*99#", text: $viewModel.modemFormDialNumber)
                                 .textFieldStyle(.roundedBorder)
+                                .monospaced()
                         }
                         GridRow {
                             Text("拨号协议")
@@ -163,8 +186,7 @@ struct ModemSectionView: View {
                             GridRow {
                                 Text("密码")
                                     .foregroundStyle(.secondary)
-                                SecureField("可选", text: $viewModel.modemFormPassword)
-                                    .textFieldStyle(.roundedBorder)
+                                RevealableSecureField("可选", text: $viewModel.modemFormPassword, prompt: "可选")
                             }
                         }
                         GridRow {
@@ -178,16 +200,25 @@ struct ModemSectionView: View {
                             .labelsHidden()
                         }
                         GridRow {
-                            Text("TTL / HL / MTU")
+                            Text("TTL")
                                 .foregroundStyle(.secondary)
-                            HStack(spacing: 8) {
-                                TextField("TTL", text: $viewModel.modemFormTTL)
-                                    .textFieldStyle(.roundedBorder)
-                                TextField("HL", text: $viewModel.modemFormHL)
-                                    .textFieldStyle(.roundedBorder)
-                                TextField("MTU", text: $viewModel.modemFormMTU)
-                                    .textFieldStyle(.roundedBorder)
-                            }
+                            TextField("留空默认，范围 1–255", text: $viewModel.modemFormTTL)
+                                .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
+                        }
+                        GridRow {
+                            Text("IPv6 HL")
+                                .foregroundStyle(.secondary)
+                            TextField("留空默认，范围 1–255", text: $viewModel.modemFormHL)
+                                .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
+                        }
+                        GridRow {
+                            Text("MTU")
+                                .foregroundStyle(.secondary)
+                            TextField("留空默认，范围 576–9200", text: $viewModel.modemFormMTU)
+                                .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
                         }
                     }
 
@@ -212,8 +243,8 @@ struct ModemSectionView: View {
                                         ),
                                         monospaced: true
                                     )
-                                    Button("清零已用流量") {
-                                        Task { await viewModel.saveModemTrafficConfigFromForm(clearUsed: true) }
+                                    Button("清零已用流量", role: .destructive) {
+                                        showClearTrafficConfirmation = true
                                     }
                                     .buttonStyle(.bordered)
                                     .disabled(viewModel.isRunningModemAction)
@@ -227,10 +258,11 @@ struct ModemSectionView: View {
                                         GridRow {
                                             Text("限额阈值")
                                                 .foregroundStyle(.secondary)
-                                                .frame(width: 90, alignment: .leading)
+                                                .frame(width: 110, alignment: .leading)
                                             HStack(spacing: 8) {
                                                 TextField("1–99999", text: $viewModel.modemTrafficThreshold)
                                                     .textFieldStyle(.roundedBorder)
+                                                    .monospacedDigit()
                                                 Picker("单位", selection: $viewModel.modemTrafficUnit) {
                                                     Text("KB").tag("KB")
                                                     Text("MB").tag("MB")
@@ -391,10 +423,16 @@ struct ModemSectionView: View {
                                                 ipType: viewModel.modemFormIPType
                                             )
                                         )
+                                        newProfileName = ""
+                                        newProfileAPN = ""
                                     }
                                 }
                                 .buttonStyle(.bordered)
-                                .disabled(newProfileName.isEmpty || newProfileAPN.isEmpty)
+                                .disabled(
+                                    viewModel.isRunningModemAction
+                                        || newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                        || newProfileAPN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                )
                             }
 
                             if !viewModel.modemProfiles.isEmpty {
@@ -403,11 +441,13 @@ struct ModemSectionView: View {
                                         Text("\(profile.name) (\(profile.apn ?? ""))")
                                             .font(.callout)
                                         Spacer()
-                                        if let pid = profile.profileID?.value {
+                                        if profile.profileID?.value != nil {
                                             Button("删除", role: .destructive) {
-                                                Task { await viewModel.removeModemProfile(id: pid) }
+                                                deletingProfile = profile
                                             }
                                             .buttonStyle(.bordered)
+                                            .controlSize(.small)
+                                            .disabled(viewModel.isRunningModemAction)
                                         }
                                     }
                                 }
@@ -418,11 +458,15 @@ struct ModemSectionView: View {
                             HStack(spacing: 8) {
                                 TextField("AT 指令", text: $atCommandInput)
                                     .textFieldStyle(.roundedBorder)
+                                    .monospaced()
                                 Button("发送 AT") {
                                     Task { await viewModel.sendModemATCommand(atCommandInput) }
                                 }
                                 .buttonStyle(.bordered)
-                                .disabled(viewModel.isRunningModemAction)
+                                .disabled(
+                                    viewModel.isRunningModemAction
+                                        || atCommandInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                )
                             }
 
                             if !viewModel.modemATOutput.isEmpty {
@@ -439,26 +483,93 @@ struct ModemSectionView: View {
                                     Task { await viewModel.loadModemDebugInfo() }
                                 }
                                 .buttonStyle(.bordered)
+                                .disabled(viewModel.isRunningModemAction)
 
                                 Spacer()
 
                                 Button("重启调制解调器", role: .destructive) {
-                                    Task { await viewModel.rebootModem(hardwareReset: false) }
+                                    showRebootModemConfirmation = true
                                 }
                                 .buttonStyle(.bordered)
                                 .disabled(viewModel.isRunningModemAction)
                             }
 
                             if !viewModel.modemDebugLines.isEmpty {
-                                Text(viewModel.modemDebugLines.joined(separator: "\n"))
-                                    .font(.caption.monospaced())
-                                    .textSelection(.enabled)
+                                let debugText = viewModel.modemDebugLines.joined(separator: "\n")
+                                VStack(alignment: .trailing, spacing: 6) {
+                                    HStack {
+                                        Text("调试输出")
+                                            .font(.caption.weight(.medium))
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        CopyIconButton(text: debugText, help: "复制调试信息", toastManager: appViewModel.toastManager)
+                                    }
+                                    ScrollView {
+                                        Text(debugText)
+                                            .font(.caption.monospaced())
+                                            .textSelection(.enabled)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                    .frame(maxHeight: 220)
+                                }
+                                .padding(10)
+                                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                                )
                             }
                         }
                         .padding(.top, 8)
                     }
+                } else {
+                    EmptyInlineStateView(
+                        title: "未检测到 USB 调制解调器",
+                        systemImage: "antenna.radiowaves.left.and.right.slash",
+                        description: "请插入支持的 USB 移动宽带网卡或蜂窝模块后刷新。"
+                    )
                 }
             }
+        }
+        .confirmationDialog("断开蜂窝连接", isPresented: $showDisconnectConfirmation, titleVisibility: .visible) {
+            Button("断开连接", role: .destructive) {
+                Task { await viewModel.disconnectModem() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("确定要断开当前 USB 调制解调器拨号连接吗？")
+        }
+        .confirmationDialog("清零已用流量", isPresented: $showClearTrafficConfirmation, titleVisibility: .visible) {
+            Button("确认清零", role: .destructive) {
+                Task { await viewModel.saveModemTrafficConfigFromForm(clearUsed: true) }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将重置当前 SIM 卡的已用流量统计计数，操作不可恢复。")
+        }
+        .confirmationDialog(
+            "删除 APN 配置",
+            isPresented: Binding(get: { deletingProfile != nil }, set: { if !$0 { deletingProfile = nil } }),
+            titleVisibility: .visible,
+            presenting: deletingProfile
+        ) { profile in
+            Button("删除配置", role: .destructive) {
+                if let pid = profile.profileID?.value {
+                    Task { await viewModel.removeModemProfile(id: pid) }
+                }
+                deletingProfile = nil
+            }
+            Button("取消", role: .cancel) { deletingProfile = nil }
+        } message: { profile in
+            Text("确定要删除 APN 配置“\(profile.name)”吗？")
+        }
+        .confirmationDialog("重启 USB 调制解调器", isPresented: $showRebootModemConfirmation, titleVisibility: .visible) {
+            Button("确认重启", role: .destructive) {
+                Task { await viewModel.rebootModem(hardwareReset: false) }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("重启调制解调器将导致移动网络暂时断开，耗时约 15–30 秒。")
         }
         .onAppear {
             if viewModel.selectedModemBus.isEmpty, let first = viewModel.attachedUSBModems.first?.bus {

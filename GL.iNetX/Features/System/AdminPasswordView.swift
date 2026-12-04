@@ -23,32 +23,45 @@ struct AdminPasswordView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("当前密码")
                             .font(.callout.weight(.medium))
-                        SecureField("请输入当前管理员密码", text: $oldPassword)
-                            .textFieldStyle(.roundedBorder)
+                        RevealableSecureField(
+                            "当前密码",
+                            text: $oldPassword,
+                            prompt: "请输入当前管理员密码",
+                            roundedBorder: true
+                        )
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("新密码")
                             .font(.callout.weight(.medium))
-                        SecureField("请输入 10 至 63 位新密码", text: $newPassword)
-                            .textFieldStyle(.roundedBorder)
+                        RevealableSecureField(
+                            "新密码",
+                            text: $newPassword,
+                            prompt: "请输入 10 至 63 位新密码",
+                            roundedBorder: true
+                        )
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("确认新密码")
                             .font(.callout.weight(.medium))
-                        SecureField("请再次输入新密码", text: $confirmPassword)
-                            .textFieldStyle(.roundedBorder)
+                        RevealableSecureField(
+                            "确认新密码",
+                            text: $confirmPassword,
+                            prompt: "请再次输入新密码",
+                            roundedBorder: true
+                        )
+                        if !confirmPassword.isEmpty && confirmPassword != newPassword {
+                            Text("两次输入的新密码不一致")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
                     }
 
                     passwordRuleSummary
 
                     if let error = viewModel.passwordErrorMessage, !error.isEmpty {
-                        StatusBadgeView(
-                            text: error,
-                            tone: .critical,
-                            systemImage: "exclamationmark.triangle"
-                        )
+                        InlineBannerView(tone: .critical, title: "", message: error)
                     }
 
                     HStack {

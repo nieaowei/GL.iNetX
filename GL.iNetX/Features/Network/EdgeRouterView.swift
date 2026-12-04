@@ -12,6 +12,7 @@ struct EdgeRouterView: View {
     @State private var draftDNS1: String = ""
     @State private var draftDNS2: String = ""
     @State private var validationError: String?
+    @State private var isProbingStatus: Bool = false
 
     private var reloadTrigger: NetworkReloadTrigger {
         NetworkReloadTrigger(
@@ -91,7 +92,7 @@ struct EdgeRouterView: View {
                                         TextField("例如 192.168.1.2", text: $draftIP)
                                             .textFieldStyle(.roundedBorder)
                                             .font(.system(.body, design: .monospaced))
-                                            .frame(width: 260)
+                                            .frame(maxWidth: 300)
                                             .disabled(isOperationLocked)
                                     }
 
@@ -99,7 +100,7 @@ struct EdgeRouterView: View {
                                         TextField("255.255.255.0", text: $draftNetmask)
                                             .textFieldStyle(.roundedBorder)
                                             .font(.system(.body, design: .monospaced))
-                                            .frame(width: 260)
+                                            .frame(maxWidth: 300)
                                             .disabled(isOperationLocked)
                                     }
 
@@ -107,7 +108,7 @@ struct EdgeRouterView: View {
                                         TextField("例如 192.168.1.1", text: $draftGateway)
                                             .textFieldStyle(.roundedBorder)
                                             .font(.system(.body, design: .monospaced))
-                                            .frame(width: 260)
+                                            .frame(maxWidth: 300)
                                             .disabled(isOperationLocked)
                                     }
 
@@ -115,7 +116,7 @@ struct EdgeRouterView: View {
                                         TextField("例如 192.168.1.1", text: $draftDNS1)
                                             .textFieldStyle(.roundedBorder)
                                             .font(.system(.body, design: .monospaced))
-                                            .frame(width: 260)
+                                            .frame(maxWidth: 300)
                                             .disabled(isOperationLocked)
                                     }
 
@@ -123,7 +124,7 @@ struct EdgeRouterView: View {
                                         TextField("例如 223.5.5.5", text: $draftDNS2)
                                             .textFieldStyle(.roundedBorder)
                                             .font(.system(.body, design: .monospaced))
-                                            .frame(width: 260)
+                                            .frame(maxWidth: 300)
                                             .disabled(isOperationLocked)
                                     }
                                 }
@@ -169,13 +170,21 @@ struct EdgeRouterView: View {
                                         StatusBadgeView(text: "配置可能与上级网段不匹配", tone: .warning)
                                     }
                                     Spacer()
-                                    Button("立即探测") {
+                                    Button {
                                         Task {
+                                            isProbingStatus = true
+                                            defer { isProbingStatus = false }
                                             await viewModel.refreshEdgeRouterStatusOnce()
+                                        }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            if isProbingStatus { ProgressView().controlSize(.small) }
+                                            Text(isProbingStatus ? "探测中..." : "立即探测")
                                         }
                                     }
                                     .buttonStyle(.bordered)
                                     .controlSize(.small)
+                                    .disabled(isProbingStatus)
                                 }
 
                                 if let ip = viewModel.edgeRouterStatus.ip, !ip.isEmpty {

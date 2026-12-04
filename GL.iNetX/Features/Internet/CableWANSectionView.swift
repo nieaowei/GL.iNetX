@@ -13,6 +13,47 @@ struct CableWANSectionView: View {
         viewModel.cableStatus?.nestedStatus(for: viewModel.selectedCableWAN)
     }
 
+    private var hasNestedStatusDetails: Bool {
+        guard let status = activeNestedStatus else { return false }
+        let hasProto = !(status.protocolType ?? "").isEmpty
+        let hasV4 = !(status.ipv4?.ip ?? "").isEmpty
+            || !(status.ipv4?.gateway ?? "").isEmpty
+            || !(status.ipv4?.dns ?? []).isEmpty
+        let hasV6 = !(status.ipv6?.compactMap(\.ip).filter { !$0.isEmpty } ?? []).isEmpty
+            || !(status.ipv6?.first?.gateway ?? "").isEmpty
+            || !(status.ipv6?.first?.dns ?? []).isEmpty
+        let hasLog = status.protocolType?.lowercased() == "pppoe" && !(status.log ?? "").isEmpty
+        return hasProto || hasV4 || hasV6 || hasLog
+    }
+
+    private var advancedValidationError: String? {
+        let vlan = viewModel.cableVlanID.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !vlan.isEmpty {
+            guard let val = Int(vlan), (1...4094).contains(val) else {
+                return "VLAN ID 必须为 1–4094 之间的整数。"
+            }
+        }
+        let ttl = viewModel.cableTTL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !ttl.isEmpty {
+            guard let val = Int(ttl), (1...255).contains(val) else {
+                return "TTL 必须为 1–255 之间的整数。"
+            }
+        }
+        let hl = viewModel.cableTTLIPv6.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !hl.isEmpty {
+            guard let val = Int(hl), (1...255).contains(val) else {
+                return "IPv6 HL 必须为 1–255 之间的整数。"
+            }
+        }
+        let mtu = viewModel.cableMTU.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !mtu.isEmpty {
+            guard let val = Int(mtu), (576...9200).contains(val) else {
+                return "MTU 必须为 576–9200 之间的整数。"
+            }
+        }
+        return nil
+    }
+
     private var statusBadge: (text: String, tone: StatusBadgeView.StatusTone) {
         switch activeNestedStatus?.status {
         case 1:
@@ -30,25 +71,9 @@ struct CableWANSectionView: View {
         SectionCardView(
             title: "以太网接入",
             systemImage: "cable.connector",
-            subtitle: "配置有线 WAN、WAN 2 与 USB 以太网拨号参数"
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                if visibleWANs.count > 1 {
-                    Picker(
-                        "WAN 接口",
-                        selection: Binding(
-                            get: { viewModel.selectedCableWAN },
-                            set: { viewModel.selectCableWAN($0) }
-                        )
-                    ) {
-                        ForEach(visibleWANs) { wan in
-                            Text(wan.title).tag(wan)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                HStack(spacing: 10) {
+            subtitle: "配置有线 WAN、WAN 2 与 USB 以太网拨号参数",
+            headerAccessory: {
+                FlowLayout(spacing: 6, lineSpacing: 6) {
                     StatusBadgeView(text: statusBadge.text, tone: statusBadge.tone)
 
                     if let check = viewModel.cableCheckStates[viewModel.selectedCableWAN] {
@@ -57,30 +82,51 @@ struct CableWANSectionView: View {
                             tone: (check.cableInserted == true || check.cableEnabled) ? .positive : .neutral
                         )
                     }
-
-                    Spacer()
-
-                    if viewModel.selectedCableWAN == .wan {
-                        Button {
-                            Task {
-                                await viewModel.detectWANProtocol()
-                            }
-                        } label: {
-                            if viewModel.isDetectingProto {
-                                HStack(spacing: 6) {
-                                    ProgressView().controlSize(.small)
-                                    Text("检测中...")
+                }
+            }
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                if visibleWANs.count > 1 || viewModel.selectedCableWAN == .wan {
+                    HStack(spacing: 12) {
+                        if visibleWANs.count > 1 {
+                            Picker(
+                                "WAN 接口",
+                                selection: Binding(
+                                    get: { viewModel.selectedCableWAN },
+                                    set: { viewModel.selectCableWAN($0) }
+                                )
+                            ) {
+                                ForEach(visibleWANs) { wan in
+                                    Text(wan.title).tag(wan)
                                 }
-                            } else {
-                                Label("自动检测协议", systemImage: "wand.and.stars")
                             }
+                            .pickerStyle(.segmented)
+                        } else {
+                            Spacer()
                         }
-                        .buttonStyle(.bordered)
-                        .disabled(viewModel.isDetectingProto)
+
+                        if viewModel.selectedCableWAN == .wan {
+                            Button {
+                                Task {
+                                    await viewModel.detectWANProtocol()
+                                }
+                            } label: {
+                                if viewModel.isDetectingProto {
+                                    HStack(spacing: 6) {
+                                        ProgressView().controlSize(.small)
+                                        Text("检测中...")
+                                    }
+                                } else {
+                                    Label("自动检测协议", systemImage: "wand.and.stars")
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(viewModel.isDetectingProto)
+                        }
                     }
                 }
 
-                if let status = activeNestedStatus {
+                if let status = activeNestedStatus, hasNestedStatusDetails {
                     VStack(alignment: .leading, spacing: 6) {
                         if let proto = status.protocolType, !proto.isEmpty {
                             KeyValueRow(label: "当前协议", value: proto.uppercased())
@@ -133,15 +179,14 @@ struct CableWANSectionView: View {
                         GridRow {
                             Text("宽带账号")
                                 .foregroundStyle(.secondary)
-                                .frame(width: 90, alignment: .leading)
+                                .frame(width: 110, alignment: .leading)
                             TextField("输入 PPPoE 用户名", text: $viewModel.pppoeUsername)
                                 .textFieldStyle(.roundedBorder)
                         }
                         GridRow {
                             Text("宽带密码")
                                 .foregroundStyle(.secondary)
-                            SecureField("输入 PPPoE 密码", text: $viewModel.pppoePassword)
-                                .textFieldStyle(.roundedBorder)
+                            RevealableSecureField("输入 PPPoE 密码", text: $viewModel.pppoePassword, prompt: "输入 PPPoE 密码")
                         }
                     }
                 } else if viewModel.cableProtocol == .staticIP {
@@ -149,9 +194,10 @@ struct CableWANSectionView: View {
                         GridRow {
                             Text("IPv4 地址")
                                 .foregroundStyle(.secondary)
-                                .frame(width: 90, alignment: .leading)
+                                .frame(width: 110, alignment: .leading)
                             TextField("例如 192.168.1.100", text: $viewModel.staticIPv4)
                                 .textFieldStyle(.roundedBorder)
+                                .font(.system(.body, design: .monospaced))
                         }
                         GridRow {
                             Text("子网掩码")
@@ -209,42 +255,53 @@ struct CableWANSectionView: View {
                         GridRow {
                             Text("VLAN ID")
                                 .foregroundStyle(.secondary)
-                                .frame(width: 90, alignment: .leading)
+                                .frame(width: 110, alignment: .leading)
                             TextField("留空关闭，范围 1–4094", text: $viewModel.cableVlanID)
                                 .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
                         }
                         GridRow {
                             Text("TTL")
                                 .foregroundStyle(.secondary)
                             TextField("留空默认，范围 1–255", text: $viewModel.cableTTL)
                                 .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
                         }
                         GridRow {
                             Text("IPv6 HL")
                                 .foregroundStyle(.secondary)
                             TextField("留空默认，范围 1–255", text: $viewModel.cableTTLIPv6)
                                 .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
                         }
                         GridRow {
                             Text("MTU")
                                 .foregroundStyle(.secondary)
                             TextField("留空默认，范围 576–9200", text: $viewModel.cableMTU)
                                 .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
                         }
                     }
                     .padding(.top, 8)
 
                     if let mtuVal = Int(viewModel.cableMTU.trimmingCharacters(in: .whitespacesAndNewlines)),
                        mtuVal < 1280 {
-                        Text("提示：MTU 小于 1280 可能会影响 IPv6 正常通信。")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
+                        InlineBannerView(tone: .warning, title: "", message: "提示：MTU 小于 1280 可能会影响 IPv6 正常通信。")
+                            .padding(.top, 6)
                     }
+                }
+
+                if let advancedValidationError {
+                    InlineBannerView(tone: .critical, title: "", message: advancedValidationError)
                 }
 
                 HStack {
                     Spacer()
-                    SaveActionButton(title: "应用", isSaving: viewModel.isSavingCable) {
+                    SaveActionButton(
+                        title: "应用",
+                        isSaving: viewModel.isSavingCable,
+                        isDisabled: advancedValidationError != nil
+                    ) {
                         await viewModel.saveCableConfig()
                     }
                 }

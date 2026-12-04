@@ -816,6 +816,65 @@ struct LuCIContainerView: View {
             }
         }
         .navigationTitle(title)
+        .navigationSubtitle(onClose == nil && portalViewModel.status == .installed ? (portalViewModel.targetURL?.absoluteString ?? "") : "")
+        .toolbar {
+            if onClose == nil && portalViewModel.status == .installed {
+                ToolbarItemGroup(placement: .navigation) {
+                    Button {
+                        webController.goBack()
+                    } label: {
+                        Label("后退", systemImage: "chevron.left")
+                    }
+                    .disabled(!webController.canGoBack)
+                    .help("后退")
+
+                    Button {
+                        webController.goForward()
+                    } label: {
+                        Label("前进", systemImage: "chevron.right")
+                    }
+                    .disabled(!webController.canGoForward)
+                    .help("前进")
+
+                    Button {
+                        webController.reloadPage()
+                    } label: {
+                        Label("刷新", systemImage: "arrow.clockwise")
+                    }
+                    .help("刷新页面")
+
+                    if portalViewModel.isWebViewLoading || portalViewModel.isAuthenticating {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button {
+                        Task { await portalViewModel.loadStatusAndPortal(forceReauth: true) }
+                    } label: {
+                        Label("重新注入 Cookie", systemImage: "key.radiowaves.forward")
+                    }
+                    .help("重新登录并注入会话 Cookie")
+
+                    if let url = portalViewModel.targetURL {
+                        Button {
+                            NSWorkspace.shared.open(url)
+                        } label: {
+                            Label("在浏览器中打开", systemImage: "safari")
+                        }
+                        .help("在外部浏览器中打开 LuCI")
+                    }
+
+                    Button(role: .destructive) {
+                        showUninstallConfirm = true
+                    } label: {
+                        Label("卸载 LuCI", systemImage: "trash")
+                    }
+                    .help("卸载 LuCI 及其依赖组件")
+                }
+            }
+        }
         .onAppear {
             portalViewModel.activate()
         }
@@ -848,8 +907,10 @@ struct LuCIContainerView: View {
     @ViewBuilder
     private var installedContent: some View {
         VStack(spacing: 0) {
-            portalToolbar
-            Divider()
+            if onClose != nil {
+                portalToolbar
+                Divider()
+            }
 
             if portalViewModel.isAuthenticating && portalViewModel.targetURL == nil {
                 VStack(spacing: 12) {

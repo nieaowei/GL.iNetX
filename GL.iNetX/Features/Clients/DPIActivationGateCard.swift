@@ -19,7 +19,7 @@ struct DPIActivationGateCard: View {
                 subtitle: "「\(service.title)」依赖路由器 DPI 特征库识别应用与内容"
             ) {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 10) {
+                    FlowLayout(spacing: 10, lineSpacing: 8) {
                         StatusBadgeView(
                             text: viewModel.isNetworkOnlineForDPI ? "广域网已联网" : "未检测到联网",
                             tone: viewModel.isNetworkOnlineForDPI ? .positive : .critical,
@@ -33,21 +33,19 @@ struct DPIActivationGateCard: View {
                     }
 
                     if !viewModel.canActivateDPI {
-                        Text("启用 DPI 基础服务前，路由器必须处于已联网状态且完成 NTP 时间同步。")
-                            .font(.callout)
-                            .foregroundStyle(.orange)
+                        InlineBannerView(
+                            tone: .warning,
+                            title: "",
+                            message: "启用 DPI 基础服务前，路由器必须处于已联网状态且完成 NTP 时间同步。"
+                        )
                     }
 
                     if viewModel.systemStatus?.netnatEnabled == true {
-                        HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                            Text("注意：路由器当前开启了网络加速 (NetNat)。硬件加速会绕过部分 DPI 流量检测；如需完整统计或过滤效果，建议在「网络 -> 网络加速」中关闭。")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(10)
-                        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                        InlineBannerView(
+                            tone: .warning,
+                            title: "",
+                            message: "注意：路由器当前开启了网络加速 (NetNat)。硬件加速会绕过部分 DPI 流量检测；如需完整统计或过滤效果，建议在「网络 -> 网络加速」中关闭。"
+                        )
                     }
 
                     if let version = viewModel.systemStatus?.system?.dpiInfo?.libVersion, !version.isEmpty {
@@ -58,6 +56,7 @@ struct DPIActivationGateCard: View {
                         "我已知晓 DPI 服务激活会同步云端应用特征库，并同意启用该功能",
                         isOn: $agreedToTerms
                     )
+                    .fixedSize(horizontal: false, vertical: true)
 
                     HStack {
                         Spacer()

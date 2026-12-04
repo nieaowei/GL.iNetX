@@ -2,7 +2,6 @@ import SwiftUI
 
 struct WirelessMLOSectionView: View {
     @Bindable var viewModel: WirelessViewModel
-    @State private var showKey = false
     @State private var showDeleteConfirm = false
 
     private var mloResult: WifiMLOResult? {
@@ -41,10 +40,9 @@ struct WirelessMLOSectionView: View {
         SectionCardView(
             title: "Wi-Fi 7 多链路操作 (MLO)",
             systemImage: "wifi.router",
-            subtitle: "合并多个射频频段提供更高吞吐量与更低时延 (mld0)"
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
+            subtitle: "合并多个射频频段提供更高吞吐量与更低时延 (mld0)",
+            headerAccessory: {
+                HStack(spacing: 10) {
                     StatusBadgeView(
                         text: viewModel.mloDraft.mloEnable ? "MLO 已启用" : "MLO 未启用",
                         tone: viewModel.mloDraft.mloEnable ? .positive : .neutral
@@ -52,7 +50,6 @@ struct WirelessMLOSectionView: View {
                     if viewModel.mloDraft.isInitialized {
                         StatusBadgeView(text: "已初始化", tone: .accent)
                     }
-                    Spacer()
                     Toggle(
                         "启用 MLO",
                         isOn: Binding(
@@ -62,8 +59,12 @@ struct WirelessMLOSectionView: View {
                             }
                         )
                     )
+                    .labelsHidden()
                     .toggleStyle(.switch)
                 }
+            }
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("聚合频段（至少选择 2 个）")
@@ -118,48 +119,29 @@ struct WirelessMLOSectionView: View {
                             Text("Wi-Fi 密码")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
-                            HStack(spacing: 8) {
-                                Group {
-                                    if showKey {
-                                        TextField("8–63 位密码", text: $viewModel.mloDraft.key)
-                                    } else {
-                                        SecureField("8–63 位密码", text: $viewModel.mloDraft.key)
-                                    }
-                                }
-                                .textFieldStyle(.roundedBorder)
-
-                                Button {
-                                    showKey.toggle()
-                                } label: {
-                                    Image(systemName: showKey ? "eye.slash" : "eye")
-                                }
-                                .buttonStyle(.bordered)
-                                .help(showKey ? "隐藏密码" : "显示密码")
-                            }
+                            RevealableSecureField(
+                                "8–63 位密码",
+                                text: $viewModel.mloDraft.key,
+                                prompt: "8–63 位密码"
+                            )
                         }
                     }
 
                     GridRow {
-                        Text("隐藏 SSID")
+                        Text("广播设置")
                             .font(.callout)
                             .foregroundStyle(.secondary)
-                        Toggle("隐藏网络广播", isOn: $viewModel.mloDraft.hidden)
-                            .toggleStyle(.switch)
-                    }
-
-                    GridRow {
-                        Text("随机 BSSID")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Toggle("使用随机 BSSID", isOn: $viewModel.mloDraft.randomBssid)
-                            .toggleStyle(.switch)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Toggle("隐藏 SSID 广播", isOn: $viewModel.mloDraft.hidden)
+                                .toggleStyle(.switch)
+                            Toggle("使用随机 BSSID", isOn: $viewModel.mloDraft.randomBssid)
+                                .toggleStyle(.switch)
+                        }
                     }
                 }
 
                 if let validationError {
-                    Text(validationError)
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                    InlineBannerView(tone: .critical, title: "", message: validationError)
                 }
 
                 HStack {

@@ -65,15 +65,10 @@ struct DDNSView: View {
         .navigationTitle("动态 DNS")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadDDNS(isBackgroundRefresh: true)
-                        syncFormFromConfig()
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingDDNS) {
+                    await viewModel.loadDDNS(isBackgroundRefresh: true)
+                    syncFormFromConfig()
                 }
-                .disabled(viewModel.isRefreshingDDNS)
             }
         }
         .onAppear {
@@ -138,25 +133,8 @@ struct DDNSView: View {
                 Divider()
 
                 if !fullDomain.isEmpty {
-                    HStack(alignment: .center, spacing: 10) {
-                        Text("DDNS 域名")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(fullDomain)
-                            .font(.callout.weight(.medium))
-                            .monospaced()
-                            .textSelection(.enabled)
-                        Button {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(fullDomain, forType: .string)
-                            appViewModel.toastManager.showSuccess("已复制域名 \(fullDomain)")
-                        } label: {
-                            Image(systemName: "doc.on.doc")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("复制域名")
-
+                    HStack(alignment: .center, spacing: 8) {
+                        KeyValueRow(label: "DDNS 域名", value: fullDomain, monospaced: true, copyable: true)
                         if let domainURL = URL(string: "https://\(fullDomain)") {
                             Link(destination: domainURL) {
                                 Image(systemName: "arrow.up.right.square")
@@ -380,10 +358,11 @@ private struct DDNSTestSheetView: View {
                 Spacer()
                 Button("关闭", action: onClose)
                     .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
-        .frame(width: 480, height: 380)
+        .frame(minWidth: 480, minHeight: 380)
     }
 }
 
@@ -396,30 +375,34 @@ private struct DDNSRemoteAccessSheetView: View {
         VStack(alignment: .leading, spacing: 14) {
             Label("远程访问控制状态", systemImage: "lock.shield")
                 .font(.headline)
-            Text("在“管理控制”页面中，您可以修改 HTTPS / SSH 远程访问开关，以保护公网暴露安全。")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("在“管理控制”页面中，您可以修改 HTTPS / SSH 远程访问开关，以保护公网暴露安全。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Divider()
 
-            KeyValueRow(
-                label: "HTTPS 远程访问",
-                value: (wanAccess?.enableHTTPS ?? false) ? "已启用" : "已禁用"
-            )
-            KeyValueRow(
-                label: "SSH 远程访问",
-                value: (wanAccess?.enableSSH ?? false) ? "已启用" : "已禁用"
-            )
+                    KeyValueRow(
+                        label: "HTTPS 远程访问",
+                        value: (wanAccess?.enableHTTPS ?? false) ? "已启用" : "已禁用"
+                    )
+                    KeyValueRow(
+                        label: "SSH 远程访问",
+                        value: (wanAccess?.enableSSH ?? false) ? "已启用" : "已禁用"
+                    )
+                }
+            }
 
-            Spacer()
             HStack {
                 Button("关闭", action: onClose)
                     .buttonStyle(.bordered)
+                    .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("前往管理控制", action: onNavigateToManagementControl)
                     .buttonStyle(.borderedProminent)
             }
         }
         .padding(20)
-        .frame(width: 420, height: 240)
+        .frame(minWidth: 420, minHeight: 240)
     }
 }

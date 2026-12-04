@@ -6,6 +6,9 @@ struct NetworkModeView: View {
 
     @State private var showApplyConfirmation = false
     @State private var showBridgeWiFiSheet = false
+    @State private var hasLoadedOnce = false
+    @State private var isValidatingPreconditions = false
+    @State private var hoveredMode: NetworkModeOption?
 
     private var availableModes: [NetworkModeOption] {
         NetworkModeOption.availableModes(for: appViewModel.systemInfo)
@@ -24,10 +27,11 @@ struct NetworkModeView: View {
 
     var body: some View {
         LoadingStateView(
-            isLoading: viewModel.netmodeIsLoading,
-            errorMessage: viewModel.netmodeErrorMessage,
+            isLoading: viewModel.netmodeIsLoading && !hasLoadedOnce,
+            errorMessage: hasLoadedOnce ? nil : viewModel.netmodeErrorMessage,
             retryAction: {
                 await viewModel.loadNetworkMode()
+                hasLoadedOnce = true
             }
         ) {
             PageScrollContainer(maxWidth: .compact) {
@@ -76,12 +80,14 @@ struct NetworkModeView: View {
 
                             VStack(alignment: .leading, spacing: 8) {
                                 ForEach(availableModes) { mode in
+                                    let isSelected = viewModel.selectedNetworkMode == mode
+                                    let isHovered = hoveredMode == mode
                                     Button {
                                         viewModel.selectedNetworkMode = mode
                                     } label: {
                                         HStack(alignment: .top, spacing: 12) {
-                                            Image(systemName: viewModel.selectedNetworkMode == mode ? "largecircle.fill.circle" : "circle")
-                                                .foregroundStyle(viewModel.selectedNetworkMode == mode ? Color.accentColor : Color.secondary)
+                                            Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                                                .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
                                                 .padding(.top, 2)
                                             VStack(alignment: .leading, spacing: 3) {
                                                 Text(mode.title)
@@ -96,13 +102,23 @@ struct NetworkModeView: View {
                                         }
                                         .padding(10)
                                         .background(
-                                            viewModel.selectedNetworkMode == mode
-                                                ? Color.accentColor.opacity(0.08)
-                                                : Color.primary.opacity(0.03),
+                                            isSelected
+                                                ? Color.accentColor.opacity(0.09)
+                                                : (isHovered ? Color.primary.opacity(0.06) : Color.primary.opacity(0.03)),
                                             in: RoundedRectangle(cornerRadius: 8)
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 8)
+                                                .stroke(
+                                                    isSelected ? Color.accentColor.opacity(0.35) : Color.clear,
+                                                    lineWidth: 1
+                                                )
                                         )
                                     }
                                     .buttonStyle(.plain)
+                                    .onHover { hovering in
+                                        hoveredMode = hovering ? mode : (hoveredMode == mode ? nil : hoveredMode)
+                                    }
                                 }
                             }
 
@@ -111,6 +127,8 @@ struct NetworkModeView: View {
                                 if viewModel.selectedNetworkMode.requiresWiFiSelection {
                                     Button {
                                         Task {
+                                            isValidatingPreconditions = true
+                                            defer { isValidatingPreconditions = false }
                                             if let error = await viewModel.validatePreconditionsForMode(
                                                 viewModel.selectedNetworkMode,
                                                 supportsSecondWAN: supportsSecondWAN
@@ -122,10 +140,15 @@ struct NetworkModeView: View {
                                             }
                                         }
                                     } label: {
-                                        Text("下一步：选择上级 Wi-Fi")
+                                        HStack(spacing: 6) {
+                                            if isValidatingPreconditions {
+                                                ProgressView().controlSize(.small)
+                                            }
+                                            Text(isValidatingPreconditions ? "校验前置条件..." : "下一步：选择上级 Wi-Fi")
+                                        }
                                     }
                                     .buttonStyle(.borderedProminent)
-                                    .disabled(viewModel.netmodeIsSaving)
+                                    .disabled(viewModel.netmodeIsSaving || isValidatingPreconditions)
                                 } else {
                                     SaveActionButton(
                                         title: "应用",
@@ -144,17 +167,16 @@ struct NetworkModeView: View {
         .navigationTitle("网络模式")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadNetworkMode() }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.netmodeIsLoading) {
+                    await viewModel.loadNetworkMode()
+                    hasLoadedOnce = true
                 }
-                .disabled(viewModel.netmodeIsLoading)
             }
         }
         .task(id: reloadTrigger) {
             if case .connecting = appViewModel.connectionState { return }
             await viewModel.loadNetworkMode()
+            hasLoadedOnce = true
         }
         .alert("确认切换网络模式", isPresented: $showApplyConfirmation) {
             Button("取消", role: .cancel) {}
@@ -204,6 +226,17 @@ private struct BridgeWiFiPickerSheet: View {
     @State private var selectedAP: RepeaterScanAP?
     @State private var keyInput = ""
     @State private var identityInput = ""
+    @State private var searchQuery = ""
+
+    private var filteredAPs: [RepeaterScanAP] {
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return viewModel.bridgeScanAPs }
+        return viewModel.bridgeScanAPs.filter {
+            $0.ssid.localizedCaseInsensitiveContains(q)
+                || $0.bssid.localizedCaseInsensitiveContains(q)
+                || $0.band.localizedCaseInsensitiveContains(q)
+        }
+    }
 
     private var supportsEAP: Bool {
         appViewModel.systemInfo?.softwareFeature?.repeaterEap ?? true
@@ -229,19 +262,37 @@ private struct BridgeWiFiPickerSheet: View {
                 Text("\(targetMode.title) — 选择上级 Wi-Fi")
                     .font(.headline)
                 Spacer()
+                if viewModel.bridgeIsScanning {
+                    ProgressView().controlSize(.small)
+                }
                 Button {
                     Task { await viewModel.scanWiFiForBridgeMode(refresh: true) }
                 } label: {
                     Label("重新扫描", systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.bridgeIsScanning)
-                Button("关闭") { isPresented = false }
             }
 
             Divider()
 
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("搜索 SSID、BSSID 或频段...", text: $searchQuery)
+                    .textFieldStyle(.roundedBorder)
+                if !searchQuery.isEmpty {
+                    Button {
+                        searchQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
             LoadingStateView(
-                isLoading: viewModel.bridgeIsScanning,
+                isLoading: viewModel.bridgeIsScanning && viewModel.bridgeScanAPs.isEmpty,
                 errorMessage: viewModel.bridgeScanError,
                 isEmpty: viewModel.bridgeScanAPs.isEmpty,
                 loadingMessage: "正在扫描上级 Wi-Fi 网络...",
@@ -251,35 +302,44 @@ private struct BridgeWiFiPickerSheet: View {
                     await viewModel.scanWiFiForBridgeMode(refresh: true)
                 }
             ) {
-                List(viewModel.bridgeScanAPs) { ap in
-                    Button {
-                        selectedAP = ap
-                        keyInput = ""
-                        identityInput = ""
-                    } label: {
-                        HStack {
-                            Image(systemName: ap.securityMode == .open ? "wifi" : "lock.fill")
-                                .foregroundStyle(selectedAP?.id == ap.id ? Color.accentColor : Color.secondary)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(ap.ssid.isEmpty ? "(隐藏网络)" : ap.ssid)
-                                    .font(.callout.weight(.medium))
-                                Text("\(ap.band.uppercased()) · 信道 \(ap.channel) · \(ap.securityMode.title)")
+                if filteredAPs.isEmpty {
+                    EmptyInlineStateView(
+                        title: "未找到匹配的 Wi-Fi",
+                        systemImage: "magnifyingglass",
+                        description: "没有符合“\(searchQuery)”的扫描结果。"
+                    )
+                    .frame(maxHeight: .infinity)
+                } else {
+                    List(filteredAPs) { ap in
+                        Button {
+                            selectedAP = ap
+                            keyInput = ""
+                            identityInput = ""
+                        } label: {
+                            HStack {
+                                Image(systemName: ap.securityMode == .open ? "wifi" : "lock.fill")
+                                    .foregroundStyle(selectedAP?.id == ap.id ? Color.accentColor : Color.secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(ap.ssid.isEmpty ? "(隐藏网络)" : ap.ssid)
+                                        .font(.callout.weight(.medium))
+                                    Text("\(ap.band.uppercased()) · 信道 \(ap.channel) · \(ap.securityMode.title)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text("\(ap.signal) dBm")
                                     .font(.caption)
+                                    .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
-                            Spacer()
-                            Text("\(ap.signal) dBm")
-                                .font(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
+                            .padding(6)
+                            .background(
+                                selectedAP?.id == ap.id ? Color.accentColor.opacity(0.12) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 6)
+                            )
                         }
-                        .padding(6)
-                        .background(
-                            selectedAP?.id == ap.id ? Color.accentColor.opacity(0.12) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 6)
-                        )
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
 
@@ -292,16 +352,14 @@ private struct BridgeWiFiPickerSheet: View {
                         if supportsEAP {
                             TextField("802.1X 用户名 (Identity)", text: $identityInput)
                                 .textFieldStyle(.roundedBorder)
-                            SecureField("密码", text: $keyInput)
-                                .textFieldStyle(.roundedBorder)
+                            RevealableSecureField("密码", text: $keyInput, prompt: "密码")
                         } else {
                             Text("当前路由器固件不支持 802.1X 企业认证 (EAP) 桥接。")
                                 .font(.callout)
                                 .foregroundStyle(.red)
                         }
                     } else if ap.securityMode == .psk {
-                        SecureField("Wi-Fi 密码", text: $keyInput)
-                            .textFieldStyle(.roundedBorder)
+                        RevealableSecureField("Wi-Fi 密码", text: $keyInput, prompt: "Wi-Fi 密码")
                     }
                 }
             }
@@ -309,6 +367,7 @@ private struct BridgeWiFiPickerSheet: View {
             HStack {
                 Spacer()
                 Button("取消") { isPresented = false }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: "切换并连接",
                     savingTitle: "正在切换...",
@@ -328,6 +387,7 @@ private struct BridgeWiFiPickerSheet: View {
                         isPresented = false
                     }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)

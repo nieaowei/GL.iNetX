@@ -10,6 +10,8 @@ struct VPNDashboardView: View {
     @State private var showPrioritySheet = false
     @State private var showLogSheet = false
     @State private var logModule = "wgclient"
+    @State private var deletingTunnel: VPNDashboardTunnel?
+    @State private var showConfirmKillSwitch = false
 
     private var reloadTrigger: VPNReloadTrigger {
         VPNReloadTrigger(
@@ -36,12 +38,17 @@ struct VPNDashboardView: View {
         .navigationTitle("VPN 仪表盘")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadDashboardData(isBackgroundRefresh: true) }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingDashboard) {
+                    await viewModel.loadDashboardData(isBackgroundRefresh: true)
                 }
-                .disabled(viewModel.isRefreshingDashboard)
+
+                Button {
+                    showLogSheet = true
+                    Task { await viewModel.fetchSystemLog(module: logModule, lines: 20) }
+                } label: {
+                    Label("查看日志", systemImage: "doc.text.magnifyingglass")
+                }
+                .help("查看 VPN 客户端运行日志")
 
                 Button {
                     showPrioritySheet = true
@@ -94,10 +101,40 @@ struct VPNDashboardView: View {
                 availableModules: [("wgclient", "WireGuard 客户端"), ("ovpnclient", "OpenVPN 客户端")],
                 logText: viewModel.systemLogText,
                 isLoading: viewModel.isLoadingLog,
+                toastManager: viewModel.toastManager,
                 onRefresh: { module in
                     await viewModel.fetchSystemLog(module: module, lines: 20)
                 }
             )
+        }
+        .confirmationDialog(
+            "确认删除策略隧道？",
+            isPresented: Binding(
+                get: { deletingTunnel != nil },
+                set: { if !$0 { deletingTunnel = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: deletingTunnel
+        ) { tunnel in
+            Button("删除「\(tunnel.name)」", role: .destructive) {
+                deletingTunnel = nil
+                Task { await viewModel.removeTunnel(tunnel) }
+            }
+            Button("取消", role: .cancel) { deletingTunnel = nil }
+        } message: { tunnel in
+            Text("删除策略隧道「\(tunnel.name)」后，匹配的流量将回退到默认路由策略。")
+        }
+        .confirmationDialog(
+            "确认启用全局拦截（Kill Switch）？",
+            isPresented: $showConfirmKillSwitch,
+            titleVisibility: .visible
+        ) {
+            Button("拦截非 VPN 流量", role: .destructive) {
+                Task { await viewModel.setDefaultTunnelFallback(enabled: false) }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("开启后，未命中上方任何 VPN 策略隧道的网络流量将被全部丢弃，直连设备将无法访问互联网。")
         }
     }
 
@@ -105,17 +142,7 @@ struct VPNDashboardView: View {
         SectionCardView(
             title: "VPN 全局状态",
             systemImage: "shield.lefthalf.filled",
-            subtitle: "多隧道策略路由总览（最多支持 \(viewModel.tunnelResponse.maxTunnels) 条并发隧道）",
-            headerAccessory: {
-                Button {
-                    showLogSheet = true
-                    Task { await viewModel.fetchSystemLog(module: logModule, lines: 20) }
-                } label: {
-                    Label("查看日志", systemImage: "doc.text.magnifyingglass")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
+            subtitle: "多隧道策略路由总览（最多支持 \(viewModel.tunnelResponse.maxTunnels) 条并发隧道）"
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 FlowLayout(spacing: 10, lineSpacing: 8) {
@@ -260,14 +287,16 @@ struct VPNDashboardView: View {
                         Task { await viewModel.stopTunnel(tunnelID: tunnel.tunnelID) }
                     }
                     .buttonStyle(.bordered)
+                    .disabled(viewModel.isSavingTunnel)
                 }
 
                 Spacer()
 
                 Button("删除", role: .destructive) {
-                    Task { await viewModel.removeTunnel(tunnel) }
+                    deletingTunnel = tunnel
                 }
                 .buttonStyle(.bordered)
+                .disabled(viewModel.isSavingTunnel)
             }
             .controlSize(.small)
         }
@@ -299,7 +328,7 @@ struct VPNDashboardView: View {
                     )
                 }
 
-                HStack(spacing: 10) {
+                FlowLayout(spacing: 10, lineSpacing: 8) {
                     Button("允许非 VPN 流量") {
                         Task { await viewModel.setDefaultTunnelFallback(enabled: true) }
                     }
@@ -307,11 +336,15 @@ struct VPNDashboardView: View {
                     .disabled(allowFallback || viewModel.isSavingTunnel)
 
                     Button("拦截非 VPN 流量") {
-                        Task { await viewModel.setDefaultTunnelFallback(enabled: false) }
+                        showConfirmKillSwitch = true
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.orange)
                     .disabled(!allowFallback || viewModel.isSavingTunnel)
+
+                    if viewModel.isSavingTunnel {
+                        ProgressView().controlSize(.small)
+                    }
                 }
             }
         }
@@ -366,6 +399,7 @@ private struct TunnelPolicyEditorSheet: View {
     @State private var selectedInterfaces: Set<String> = []
     @State private var selectedMACs: Set<String> = []
     @State private var manualMACInput: String = ""
+    @State private var clientSearchQuery: String = ""
     @State private var toType: VPNPolicyToType = .default
     @State private var domainManual: Bool = true
     @State private var domainList: String = ""
@@ -476,7 +510,19 @@ private struct TunnelPolicyEditorSheet: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
-                        ForEach(viewModel.availableClients) { client in
+                        if !viewModel.availableClients.isEmpty {
+                            TextField("筛选已有设备名称或 MAC...", text: $clientSearchQuery)
+                        }
+
+                        let cq = clientSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let matchingClients = cq.isEmpty
+                            ? viewModel.availableClients
+                            : viewModel.availableClients.filter {
+                                $0.displayName.localizedCaseInsensitiveContains(cq)
+                                    || $0.mac.localizedCaseInsensitiveContains(cq)
+                            }
+
+                        ForEach(matchingClients) { client in
                             let normalized = VPNValidation.normalizeMAC(client.mac) ?? client.mac.uppercased()
                             Toggle("\(client.displayName) (\(normalized))", isOn: Binding(
                                 get: { selectedMACs.contains(normalized) },
@@ -488,6 +534,7 @@ private struct TunnelPolicyEditorSheet: View {
 
                         HStack {
                             TextField("手动添加 MAC（AA:BB:CC:DD:EE:FF）", text: $manualMACInput)
+                                .font(.system(.body, design: .monospaced))
                             Button("添加") {
                                 if let normalized = VPNValidation.normalizeMAC(manualMACInput) {
                                     selectedMACs.insert(normalized)
@@ -497,12 +544,35 @@ private struct TunnelPolicyEditorSheet: View {
                                 }
                             }
                             .buttonStyle(.bordered)
+                            .disabled(VPNValidation.normalizeMAC(manualMACInput) == nil)
                         }
 
                         if !selectedMACs.isEmpty {
-                            Text("已选 MAC：\(selectedMACs.sorted().joined(separator: ", "))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("已选 MAC (\(selectedMACs.count))，点击 × 移除")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                FlowLayout(spacing: 6, lineSpacing: 6) {
+                                    ForEach(selectedMACs.sorted(), id: \.self) { mac in
+                                        HStack(spacing: 4) {
+                                            Text(mac)
+                                                .font(.caption.monospaced())
+                                            Button {
+                                                selectedMACs.remove(mac)
+                                            } label: {
+                                                Image(systemName: "xmark.circle.fill")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .help("移除 \(mac)")
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Color.secondary.opacity(0.12), in: Capsule())
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -531,8 +601,16 @@ private struct TunnelPolicyEditorSheet: View {
                         } else {
                             HStack {
                                 TextField("规则 URL（https://...）", text: $domainURL)
-                                Button("检查有效性") {
+                                    .font(.system(.body, design: .monospaced))
+                                Button {
                                     Task { await viewModel.checkDomainOnline(url: domainURL) }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        if viewModel.isCheckingDomain {
+                                            ProgressView().controlSize(.small)
+                                        }
+                                        Text(viewModel.isCheckingDomain ? "检查中..." : "检查有效性")
+                                    }
                                 }
                                 .disabled(viewModel.isCheckingDomain || domainURL.isEmpty)
                             }
@@ -653,11 +731,27 @@ private struct TunnelOptionsSheet: View {
     @State private var servicePolicy: Bool = false
     @State private var killswitch: Bool = false
 
+    private var mtuValidationError: String? {
+        let trimmed = mtuText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        guard let val = Int(trimmed) else { return "MTU 必须为整数。" }
+        if val != 0 && !(68...65535).contains(val) {
+            return "MTU 必须为 0（自动）或 68–65535。"
+        }
+        return nil
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section("隧道高级选项 — \(tunnel.name)") {
                     TextField("MTU（留空或 0 表示自动，范围 68–65535）", text: $mtuText)
+                        .monospacedDigit()
+                    if let mtuValidationError {
+                        Text(mtuValidationError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
                     Toggle("Kill Switch（断线阻断非 VPN 流量）", isOn: $killswitch)
                     Toggle("IP 伪装 (Masquerading)", isOn: $masq)
                     Toggle("允许访问路由器本地网络", isOn: $localAccess)
@@ -669,9 +763,13 @@ private struct TunnelOptionsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    SaveActionButton(isSaving: viewModel.isSavingTunnel) {
+                    SaveActionButton(
+                        isSaving: viewModel.isSavingTunnel,
+                        isDisabled: mtuValidationError != nil
+                    ) {
                         let mtuResult = VPNValidation.parseIntField(mtuText, defaultValue: 0, fieldName: "MTU")
                         if let err = mtuResult.error {
                             viewModel.toastManager.showError(err)
@@ -710,33 +808,65 @@ private struct TunnelPrioritySheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(ordered) { item in
-                    HStack {
-                        Image(systemName: "line.3.horizontal")
-                            .foregroundStyle(.secondary)
-                        VStack(alignment: .leading) {
-                            Text(item.name).font(.headline)
-                            Text(item.via.policyType.title)
-                                .font(.caption)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("拖拽行或使用右侧箭头按钮调整隧道匹配优先级，越靠前优先级越高。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                Divider()
+                List {
+                    ForEach(Array(ordered.enumerated()), id: \.element.id) { index, item in
+                        HStack {
+                            Image(systemName: "line.3.horizontal")
                                 .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if let cfgID = item.cfgID {
-                            Text(cfgID)
-                                .font(.caption.monospaced())
+                            Text("#\(index + 1)")
+                                .font(.caption.weight(.semibold))
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
+                            VStack(alignment: .leading) {
+                                Text(item.name).font(.headline)
+                                Text(item.via.policyType.title)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if let cfgID = item.cfgID {
+                                Text(cfgID)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
+                            Button {
+                                ordered.swapAt(index, index - 1)
+                            } label: {
+                                Image(systemName: "arrow.up")
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(index == 0)
+                            .help("上移")
+
+                            Button {
+                                ordered.swapAt(index, index + 1)
+                            } label: {
+                                Image(systemName: "arrow.down")
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(index == ordered.count - 1)
+                            .help("下移")
                         }
                     }
-                }
-                .onMove { fromOffsets, toOffset in
-                    ordered.move(fromOffsets: fromOffsets, toOffset: toOffset)
+                    .onMove { fromOffsets, toOffset in
+                        ordered.move(fromOffsets: fromOffsets, toOffset: toOffset)
+                    }
                 }
             }
             .navigationTitle("调整策略优先级")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SaveActionButton(isSaving: viewModel.isSavingTunnel) {
@@ -746,7 +876,7 @@ private struct TunnelPrioritySheet: View {
                 }
             }
         }
-        .frame(minWidth: 420, minHeight: 360)
+        .frame(minWidth: 460, minHeight: 380)
         .onAppear {
             ordered = viewModel.tunnelResponse.tunnels
         }
@@ -760,38 +890,70 @@ struct VPNLogViewerSheet: View {
     let availableModules: [(String, String)]
     let logText: String
     let isLoading: Bool
+    var toastManager: ToastManager? = nil
     let onRefresh: @MainActor (String) async -> Void
+
+    @State private var filterText = ""
+
+    private var displayedLogText: String {
+        let q = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return logText }
+        return logText
+            .components(separatedBy: .newlines)
+            .filter { $0.localizedCaseInsensitiveContains(q) }
+            .joined(separator: "\n")
+    }
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
-                if availableModules.count > 1 {
-                    Picker("日志模块", selection: $logModule) {
-                        ForEach(availableModules, id: \.0) { mod in
-                            Text(mod.1).tag(mod.0)
+                HStack(spacing: 10) {
+                    if availableModules.count > 1 {
+                        Picker("日志模块", selection: $logModule) {
+                            ForEach(availableModules, id: \.0) { mod in
+                                Text(mod.1).tag(mod.0)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(maxWidth: 320)
+                        .onChange(of: logModule) { _, newValue in
+                            Task { await onRefresh(newValue) }
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .onChange(of: logModule) { _, newValue in
-                        Task { await onRefresh(newValue) }
-                    }
+
+                    TextField("过滤日志关键字...", text: $filterText)
+                        .textFieldStyle(.roundedBorder)
+
+                    CopyIconButton(
+                        text: displayedLogText,
+                        help: "复制当前日志",
+                        toastManager: toastManager
+                    )
                 }
 
                 if isLoading {
                     ProgressView("正在读取日志...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if logText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    ContentUnavailableView("暂无日志", systemImage: "doc.text")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if displayedLogText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    ContentUnavailableView(
+                        filterText.isEmpty ? "暂无日志" : "未找到匹配的日志行",
+                        systemImage: "doc.text"
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
-                        Text(logText)
+                        Text(displayedLogText)
                             .font(.system(.caption, design: .monospaced))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(10)
                     }
                     .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+                    )
                 }
             }
             .padding(16)
@@ -799,12 +961,11 @@ struct VPNLogViewerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        Task { await onRefresh(logModule) }
-                    } label: {
-                        Label("刷新", systemImage: "arrow.clockwise")
+                    ToolbarRefreshControls(isRefreshing: isLoading) {
+                        await onRefresh(logModule)
                     }
                 }
             }

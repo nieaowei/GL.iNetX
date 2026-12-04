@@ -50,14 +50,9 @@ struct WirelessSettingsView: View {
         .navigationTitle("无线设置")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadWireless(systemInfo: appViewModel.systemInfo)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoadingWireless) {
+                    await viewModel.loadWireless(systemInfo: appViewModel.systemInfo)
                 }
-                .disabled(viewModel.isLoadingWireless)
             }
         }
         .task(id: reloadTrigger) {
@@ -67,13 +62,12 @@ struct WirelessSettingsView: View {
     }
 
     private var lpmSleepBanner: some View {
-        SectionCardView(
+        InlineBannerView(
+            tone: .warning,
             title: "低功耗休眠模式已激活",
-            systemImage: "moon.zzz.fill",
-            subtitle: "路由器当前处于无线低功耗休眠状态，部分射频接口可能暂不可用。"
-        ) {
-            StatusBadgeView(text: "Wi-Fi 休眠中", tone: .warning, systemImage: "moon.fill")
-        }
+            message: "路由器当前处于无线低功耗休眠状态，部分射频接口可能暂不可用。",
+            systemImage: "moon.zzz.fill"
+        )
     }
 
     private var environmentCard: some View {

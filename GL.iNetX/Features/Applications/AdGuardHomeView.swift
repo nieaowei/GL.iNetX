@@ -7,6 +7,7 @@ struct AdGuardHomeView: View {
     @State private var enabled: Bool = false
     @State private var overrideVPN: Bool = false
     @State private var dnsEnabled: Bool = false
+    @State private var isRefreshingStats: Bool = false
 
     private var reloadTrigger: AppsReloadTrigger {
         AppsReloadTrigger(
@@ -45,15 +46,10 @@ struct AdGuardHomeView: View {
         .navigationTitle("AdGuard Home")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadAdGuardHome(isBackgroundRefresh: true)
-                        syncFormFromConfig()
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingAdGuard) {
+                    await viewModel.loadAdGuardHome(isBackgroundRefresh: true)
+                    syncFormFromConfig()
                 }
-                .disabled(viewModel.isRefreshingAdGuard)
             }
         }
         .onAppear {
@@ -156,10 +152,20 @@ struct AdGuardHomeView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("立即刷新统计") {
-                        Task { await viewModel.refreshAdGuardHomeStats() }
+                    Button {
+                        Task {
+                            isRefreshingStats = true
+                            defer { isRefreshingStats = false }
+                            await viewModel.refreshAdGuardHomeStats()
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if isRefreshingStats { ProgressView().controlSize(.small) }
+                            Text(isRefreshingStats ? "刷新中..." : "立即刷新统计")
+                        }
                     }
                     .buttonStyle(.bordered)
+                    .disabled(isRefreshingStats)
                 }
             }
         } else {
@@ -175,12 +181,7 @@ struct AdGuardHomeView: View {
                     subtitle: "\(intervalText) · 平均处理耗时 \(String(format: "%.2f", stats.avgProcessingTimeMs)) ms"
                 ) {
                     LazyVGrid(
-                        columns: [
-                            GridItem(.flexible(), spacing: 12),
-                            GridItem(.flexible(), spacing: 12),
-                            GridItem(.flexible(), spacing: 12),
-                            GridItem(.flexible(), spacing: 12)
-                        ],
+                        columns: [GridItem(.adaptive(minimum: 180), spacing: 12)],
                         spacing: 12
                     ) {
                         adGuardKPICell(
@@ -220,7 +221,11 @@ struct AdGuardHomeView: View {
                     }
                 }
 
-                HStack(alignment: .top, spacing: 16) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 320), spacing: 16)],
+                    alignment: .leading,
+                    spacing: 16
+                ) {
                     AdGuardRankingCard(
                         title: "热门请求域名",
                         subtitle: intervalText,
@@ -371,30 +376,23 @@ private struct AdGuardRankingCard: View {
                     }
 
                     ForEach(entries.prefix(10)) { entry in
-                        let ratio = total > 0 ? Double(entry.count) / Double(total) : 0
+                        let ratio = total > 0 ? min(1, max(0, Double(entry.count) / Double(total))) : 0
                         VStack(alignment: .leading, spacing: 4) {
-                            HStack {
+                            HStack(spacing: 6) {
                                 Text(entry.name)
                                     .font(.callout)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     .textSelection(.enabled)
+                                CopyIconButton(text: entry.name, help: "复制 \(labelHeader)")
                                 Spacer()
                                 Text("\(entry.count) (\(String(format: "%.1f%%", ratio * 100)))")
                                     .font(.caption)
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
-                            GeometryReader { proxy in
-                                ZStack(alignment: .leading) {
-                                    Capsule()
-                                        .fill(Color.primary.opacity(0.08))
-                                    Capsule()
-                                        .fill(tint.opacity(0.8))
-                                        .frame(width: max(4, proxy.size.width * min(1, max(0, ratio))))
-                                }
-                            }
-                            .frame(height: 5)
+                            ProgressView(value: ratio)
+                                .tint(tint.opacity(0.85))
                         }
                     }
                 }

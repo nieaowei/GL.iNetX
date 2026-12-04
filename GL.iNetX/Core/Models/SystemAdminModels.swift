@@ -1570,6 +1570,16 @@ enum SystemLogTab: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    var shortTitle: String {
+        switch self {
+        case .system: return "系统"
+        case .kernel: return "内核"
+        case .crash: return "崩溃"
+        case .cloud: return "云端"
+        case .nginx: return "Nginx"
+        }
+    }
+
     static func visibleTabs(isMeshNode: Bool) -> [SystemLogTab] {
         if isMeshNode {
             return [.system, .kernel, .crash, .nginx]

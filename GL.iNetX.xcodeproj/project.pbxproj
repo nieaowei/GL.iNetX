@@ -131,6 +131,7 @@
 		D69DD075AAECB8364B9A1F55 /* T1_WirelessAndClientsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5FCC46B927500BEB4EDAF5 /* T1_WirelessAndClientsTests.swift */; };
 		DB2A5AD537F59177AF4DD014 /* VPNTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CFCF0DA9F182423B9C9E5BA /* VPNTests.swift */; };
 		DEC1C6979C4551E4AA7E1244 /* LiveRouterReadOnlyContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787EF257C4194F50DE94C131 /* LiveRouterReadOnlyContractTests.swift */; };
+		DF3113AFA18F5D31C81D1E20 /* LogTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E502587C28B5BFBCBD2E02E1 /* LogTextView.swift */; };
 		E2A8C3A763CA5F343EEE79EF /* RPCClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F91C8395508510276ABF126 /* RPCClientTests.swift */; };
 		E2E08121432E3C72F705691E /* ClientsModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B07F2A3F3611F889BB747AD5 /* ClientsModelsTests.swift */; };
 		E5B31F58D46AFDD2FBCFE8C7 /* VPNDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 709F8C9AB20C42DF3EF88848 /* VPNDashboardView.swift */; };
@@ -295,6 +296,7 @@
 		E155A2F11A90C5848A970A48 /* TailscaleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TailscaleView.swift; sourceTree = "<group>"; };
 		E1982C44C53736FFA2C8ACF1 /* WirelessIfaceEditSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WirelessIfaceEditSheet.swift; sourceTree = "<group>"; };
 		E429728ABAED0255FC05915D /* TimedTaskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimedTaskView.swift; sourceTree = "<group>"; };
+		E502587C28B5BFBCBD2E02E1 /* LogTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogTextView.swift; sourceTree = "<group>"; };
 		E8BA2870ED0E28DD9B9CD775 /* ClientsDetailContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientsDetailContainer.swift; sourceTree = "<group>"; };
 		EA80DA36E7988DAA47F3B734 /* FlowStatisticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowStatisticsView.swift; sourceTree = "<group>"; };
 		EC4B04CCEBC65659B96730A6 /* ContentProtectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentProtectionView.swift; sourceTree = "<group>"; };
@@ -658,6 +660,7 @@
 			isa = PBXGroup;
 			children = (
 				6B5D01701DECA56856FBFB93 /* LoadingStateView.swift */,
+				E502587C28B5BFBCBD2E02E1 /* LogTextView.swift */,
 				4FACF4A3AF6D9DB3B2B8A2B2 /* LuCIWebView.swift */,
 				65D8B66366256D83696045BC /* SaveActionButton.swift */,
 				FA18A9D6ACEA9C67C0B37F89 /* SectionCardView.swift */,
@@ -811,6 +814,7 @@
 				ADBA30491C90251D3E2971BD /* InternetViewModel.swift in Sources */,
 				EBB58F89D42DFA086F781667 /* KeychainStore.swift in Sources */,
 				BD41B7592DE67D88A76E5D0F /* LoadingStateView.swift in Sources */,
+				DF3113AFA18F5D31C81D1E20 /* LogTextView.swift in Sources */,
 				C8361F617B4DB799352676FF /* LuCIWebView.swift in Sources */,
 				A3116510F655CC610F39BBFB /* ManagementControlView.swift in Sources */,
 				2BABEF178794EED7A221B0DE /* ModemSectionView.swift in Sources */,

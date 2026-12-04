@@ -85,6 +85,7 @@ struct IPv6SettingsView: View {
                                             Text(mode.title).tag(mode)
                                         }
                                     }
+                                    .labelsHidden()
                                     .pickerStyle(.segmented)
                                     .disabled(isOperationLocked)
                                     .onChange(of: draftLANMode) { _, newMode in
@@ -124,24 +125,30 @@ struct IPv6SettingsView: View {
                                         .disabled(isOperationLocked)
 
                                         if !draftAutoDNS {
-                                            TextField("主 IPv6 DNS (必填，例如 2400:3200::1)", text: $draftDNS1)
-                                                .textFieldStyle(.roundedBorder)
-                                                .font(.system(.body, design: .monospaced))
-                                                .disabled(isOperationLocked)
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text("主 IPv6 DNS (必填)")
+                                                    .font(.caption.weight(.medium))
+                                                TextField("例如 2400:3200::1", text: $draftDNS1)
+                                                    .textFieldStyle(.roundedBorder)
+                                                    .font(.system(.body, design: .monospaced))
+                                                    .disabled(isOperationLocked)
+                                            }
 
-                                            TextField("备用 IPv6 DNS (可选，例如 2400:3200:baba::1)", text: $draftDNS2)
-                                                .textFieldStyle(.roundedBorder)
-                                                .font(.system(.body, design: .monospaced))
-                                                .disabled(isOperationLocked)
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text("备用 IPv6 DNS (可选)")
+                                                    .font(.caption.weight(.medium))
+                                                TextField("例如 2400:3200:baba::1", text: $draftDNS2)
+                                                    .textFieldStyle(.roundedBorder)
+                                                    .font(.system(.body, design: .monospaced))
+                                                    .disabled(isOperationLocked)
+                                            }
                                         }
                                     }
                                 }
                             }
 
                             if let validationError {
-                                Text(validationError)
-                                    .font(.callout)
-                                    .foregroundStyle(.red)
+                                InlineBannerView(tone: .critical, title: "", message: validationError)
                             }
 
                             HStack {

@@ -7,6 +7,7 @@ struct WirelessBandSectionView: View {
     @State private var editingIface: WifiIfaceConfig?
     @State private var deletingIface: WifiIfaceConfig?
     @State private var showDFSConfirmation = false
+    @State private var hoveredIfaceID: String?
 
     private var statusItem: WifiStatusItem? {
         viewModel.statusItem(for: band)
@@ -65,10 +66,9 @@ struct WirelessBandSectionView: View {
         SectionCardView(
             title: "\(band.displayBandTitle) 无线网络",
             systemImage: "wifi",
-            subtitle: "射频设备：\(band.device)"
-        ) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 10) {
+            subtitle: "射频设备：\(band.device)",
+            headerAccessory: {
+                FlowLayout(spacing: 6, lineSpacing: 6) {
                     if let statusItem {
                         StatusBadgeView(text: statusItem.stateTitle, tone: statusTone)
                         if let activeChannel = statusItem.channel {
@@ -77,9 +77,10 @@ struct WirelessBandSectionView: View {
                     } else {
                         StatusBadgeView(text: "状态未知", tone: .neutral)
                     }
-                    Spacer()
                 }
-
+            }
+        ) {
+            VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("虚拟网络接口")
                         .font(.subheadline.weight(.semibold))
@@ -244,9 +245,10 @@ struct WirelessBandSectionView: View {
     }
 
     private func ifaceRow(_ iface: WifiIfaceConfig) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
+        let isHovered = hoveredIfaceID == iface.id
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                FlowLayout(spacing: 6, lineSpacing: 4) {
                     Text(iface.ssid.isEmpty ? iface.name : iface.ssid)
                         .font(.body.weight(.medium))
                     StatusBadgeView(
@@ -260,11 +262,16 @@ struct WirelessBandSectionView: View {
                         StatusBadgeView(text: "已隐藏", tone: .warning)
                     }
                 }
-                HStack(spacing: 12) {
+                FlowLayout(spacing: 12, lineSpacing: 4) {
                     Text("接口：\(iface.name)")
                     Text("加密：\(WifiValidation.encryptionTitle(iface.encryption))")
                     if let bssid = iface.bssid, !bssid.isEmpty {
-                        Text("BSSID：\(bssid)")
+                        HStack(spacing: 4) {
+                            Text("BSSID：\(bssid)")
+                                .monospaced()
+                                .textSelection(.enabled)
+                            CopyIconButton(text: bssid, help: "复制 BSSID")
+                        }
                     }
                 }
                 .font(.caption)
@@ -305,6 +312,12 @@ struct WirelessBandSectionView: View {
             }
         }
         .padding(10)
-        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
+        .background(
+            isHovered ? Color.primary.opacity(0.06) : Color.primary.opacity(0.03),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+        .onHover { hovering in
+            hoveredIfaceID = hovering ? iface.id : (hoveredIfaceID == iface.id ? nil : hoveredIfaceID)
+        }
     }
 }

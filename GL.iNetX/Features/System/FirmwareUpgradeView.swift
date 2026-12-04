@@ -26,12 +26,9 @@ struct FirmwareUpgradeView: View {
         .navigationTitle("固件升级")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadUpgradeState() }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoadingUpgrade) {
+                    await viewModel.loadUpgradeState()
                 }
-                .disabled(viewModel.isLoadingUpgrade)
             }
         }
         .task(id: reloadTrigger) {
@@ -178,14 +175,12 @@ struct FirmwareUpgradeView: View {
                     }
 
                     Toggle("保留现有系统配置", isOn: $viewModel.onlineUpgradeKeepConfig)
+                        .toggleStyle(.switch)
                     Toggle("保留已安装的 opkg 软件包", isOn: $viewModel.onlineUpgradeKeepPackage)
+                        .toggleStyle(.switch)
 
                     HStack {
-                        Button("开始在线升级") {
-                            showOnlineUpgradeConfirmation = true
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(viewModel.isOnlineUpgrading)
+                        Spacer()
 
                         if viewModel.isOnlineUpgrading {
                             Button("取消下载", role: .destructive) {
@@ -193,6 +188,12 @@ struct FirmwareUpgradeView: View {
                             }
                             .buttonStyle(.bordered)
                         }
+
+                        Button("开始在线升级") {
+                            showOnlineUpgradeConfirmation = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(viewModel.isOnlineUpgrading)
                     }
                 }
 
@@ -209,10 +210,10 @@ struct FirmwareUpgradeView: View {
                 }
 
                 if viewModel.onlineUpgradeNeedsReboot {
-                    StatusBadgeView(
-                        text: "路由器可用内存不足，请先重启设备后再试",
+                    InlineBannerView(
                         tone: .warning,
-                        systemImage: "exclamationmark.triangle"
+                        title: "",
+                        message: "路由器可用内存不足，请先重启设备后再试"
                     )
                 }
             }
@@ -223,7 +224,7 @@ struct FirmwareUpgradeView: View {
         SectionCardView(
             title: "本地固件升级",
             systemImage: "doc.badge.arrow.up",
-            subtitle: "选择本地 .img / .bin / .tar 固件镜像上传至 /tmp/firmware.img 并校验"
+            subtitle: "选择本地 .img / .bin / .tar 固件镜像上传并校验"
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
@@ -246,7 +247,7 @@ struct FirmwareUpgradeView: View {
                 if viewModel.isUploadingLocalFirmware {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("正在上传固件至路由器 (/tmp/firmware.img)...")
+                        Text("正在上传固件至路由器...")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -263,10 +264,10 @@ struct FirmwareUpgradeView: View {
                     let status = check.checkStatus
                     Divider()
 
-                    StatusBadgeView(
-                        text: status.message,
+                    InlineBannerView(
                         tone: status == .pass ? .positive : (status.isWarning ? .warning : .critical),
-                        systemImage: status == .pass ? "checkmark.shield" : "exclamationmark.triangle"
+                        title: "",
+                        message: status.message
                     )
 
                     if let version = check.version, !version.isEmpty {
@@ -276,7 +277,7 @@ struct FirmwareUpgradeView: View {
                         KeyValueRow(label: "固件类型", value: firmwareType)
                     }
                     if let sha256 = check.sha256, !sha256.isEmpty {
-                        KeyValueRow(label: "SHA-256", value: sha256, monospaced: true)
+                        KeyValueRow(label: "SHA-256", value: sha256, monospaced: true, copyable: true)
                     }
                     if let note = check.preferredReleaseNote {
                         Text(note)
@@ -290,12 +291,24 @@ struct FirmwareUpgradeView: View {
 
                     if status.allowsInstall {
                         Toggle("保留现有系统配置", isOn: $viewModel.localUpgradeKeepConfig)
+                            .toggleStyle(.switch)
                         Toggle("保留已安装的软件包", isOn: $viewModel.localUpgradeKeepPackage)
+                            .toggleStyle(.switch)
 
                         HStack {
                             Spacer()
-                            Button("安装本地固件") {
+                            Button {
                                 showLocalInstallConfirmation = true
+                            } label: {
+                                if viewModel.isStartingLocalUpgrade {
+                                    HStack(spacing: 6) {
+                                        ProgressView()
+                                            .controlSize(.small)
+                                        Text("正在启动升级...")
+                                    }
+                                } else {
+                                    Text("安装本地固件")
+                                }
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(viewModel.isStartingLocalUpgrade)
@@ -306,21 +319,21 @@ struct FirmwareUpgradeView: View {
                 if viewModel.isWaitingForRebootRecovery {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("固件刷入中，正在探测路由器恢复上线 (/ping.svg)...")
+                        Text("固件刷入中，正在探测路由器恢复上线...")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 } else if viewModel.rebootRecoverySucceeded {
-                    StatusBadgeView(
-                        text: "路由器已重启并恢复在线",
+                    InlineBannerView(
                         tone: .positive,
-                        systemImage: "checkmark.circle"
+                        title: "",
+                        message: "路由器已重启并恢复在线"
                     )
                 } else if let timeoutMsg = viewModel.rebootRecoveryTimeoutMessage {
-                    StatusBadgeView(
-                        text: timeoutMsg,
+                    InlineBannerView(
                         tone: .warning,
-                        systemImage: "exclamationmark.triangle"
+                        title: "",
+                        message: timeoutMsg
                     )
                 }
             }
@@ -360,6 +373,8 @@ struct FirmwareUpgradeView: View {
                 }
 
                 HStack(spacing: 12) {
+                    Spacer()
+
                     Button {
                         Task { await viewModel.checkDPILibUpgrade() }
                     } label: {

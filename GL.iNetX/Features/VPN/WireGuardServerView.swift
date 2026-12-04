@@ -47,6 +47,12 @@ struct WireGuardServerView: View {
     @State private var logModule = "wgserver"
     @State private var showFileExporter = false
     @State private var exportDoc = VPNTextDocument()
+    @State private var peerSearch = ""
+    @State private var showConfirmStopServer = false
+    @State private var showConfirmRemoveAllPeers = false
+    @State private var confirmDeletePeer: WGServerPeerItem?
+    @State private var isDerivingPublicKey = false
+    @State private var exportingPeerID: Int?
 
     private var reloadTrigger: VPNReloadTrigger {
         VPNReloadTrigger(
@@ -79,12 +85,9 @@ struct WireGuardServerView: View {
         .navigationTitle("WireGuard 服务器")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadWGServerData(isBackgroundRefresh: true) }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingWGServer) {
+                    await viewModel.loadWGServerData(isBackgroundRefresh: true)
                 }
-                .disabled(viewModel.isRefreshingWGServer)
 
                 if viewModel.wgConfig.initialization {
                     Button {
@@ -150,6 +153,7 @@ struct WireGuardServerView: View {
                 availableModules: [("wgserver", "WireGuard 服务器")],
                 logText: viewModel.serverLogText,
                 isLoading: viewModel.isLoadingServerLog,
+                toastManager: viewModel.toastManager,
                 onRefresh: { module in await viewModel.fetchServerLog(module: module, lines: 20) }
             )
         }
@@ -164,6 +168,34 @@ struct WireGuardServerView: View {
             } else {
                 viewModel.toastManager.showSuccess("客户端配置文件已保存")
             }
+        }
+        .confirmationDialog("确认停止 WireGuard 服务器？", isPresented: $showConfirmStopServer, titleVisibility: .visible) {
+            Button("停止服务器", role: .destructive) {
+                Task { await viewModel.stopWGServer() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("停止后所有已连接的 WireGuard 客户端将断开。")
+        }
+        .confirmationDialog("确认删除全部客户端节点？", isPresented: $showConfirmRemoveAllPeers, titleVisibility: .visible) {
+            Button("全部删除", role: .destructive) {
+                Task { await viewModel.removeWGServerPeer(peerID: nil, removeAll: true) }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将清空服务器下的全部客户端 Peer，已导出的配置文件将失效。")
+        }
+        .confirmationDialog(
+            "确认删除客户端节点？",
+            isPresented: Binding(get: { confirmDeletePeer != nil }, set: { if !$0 { confirmDeletePeer = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmDeletePeer
+        ) { peer in
+            Button("删除「\(peer.name)」", role: .destructive) {
+                confirmDeletePeer = nil
+                Task { await viewModel.removeWGServerPeer(peerID: peer.peerID, removeAll: false) }
+            }
+            Button("取消", role: .cancel) { confirmDeletePeer = nil }
         }
     }
 
@@ -199,24 +231,33 @@ struct WireGuardServerView: View {
             subtitle: st.tunnelIP.isEmpty ? "监听端口：\(viewModel.wgConfig.port)" : "隧道 IP：\(st.tunnelIP)"
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+                FlowLayout(spacing: 10, lineSpacing: 8) {
                     StatusBadgeView(text: statusText, tone: statusTone)
-                    Spacer()
                     if st.status == 0 {
-                        Button("端口连通性检测") {
+                        Button {
                             Task { await viewModel.checkServerConnectivity(interfaceName: "wgserver") }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if viewModel.isCheckingConnectivity { ProgressView().controlSize(.small) }
+                                Text(viewModel.isCheckingConnectivity ? "检测中..." : "端口连通性检测")
+                            }
                         }
                         .buttonStyle(.bordered)
                         .disabled(viewModel.isCheckingConnectivity)
 
-                        Button("启动服务器") {
+                        Button {
                             Task { await viewModel.startWGServer() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if viewModel.isTogglingWGServer { ProgressView().controlSize(.small) }
+                                Text(viewModel.isTogglingWGServer ? "启动中..." : "启动服务器")
+                            }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(viewModel.isTogglingWGServer)
                     } else {
                         Button("停止服务器", role: .destructive) {
-                            Task { await viewModel.stopWGServer() }
+                            showConfirmStopServer = true
                         }
                         .buttonStyle(.bordered)
                         .disabled(viewModel.isTogglingWGServer)
@@ -265,41 +306,59 @@ struct WireGuardServerView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                     GridRow {
-                        Text("IPv4 地址段").foregroundStyle(.secondary)
+                        Text("IPv4 地址段")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 130, alignment: .leading)
                         TextField("10.0.0.1/24", text: $addressV4)
                             .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
                     }
                     GridRow {
                         Text("IPv6 地址段（可选）").foregroundStyle(.secondary)
                         TextField("fd00:db8:0:abc::1/64", text: $addressV6)
                             .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
                     }
                     GridRow {
                         Text("监听端口").foregroundStyle(.secondary)
                         TextField("51820", text: $portText)
                             .textFieldStyle(.roundedBorder)
+                            .monospacedDigit()
                     }
                     GridRow {
                         Text("服务器私钥").foregroundStyle(.secondary)
-                        HStack {
-                            TextField("44 位 Base64 私钥", text: $privateKey)
-                                .textFieldStyle(.roundedBorder)
+                        HStack(spacing: 8) {
+                            RevealableSecureField("44 位 Base64 私钥", text: $privateKey, prompt: "44 位 Base64 私钥")
                                 .font(.system(.body, design: .monospaced))
-                            Button("推导公钥") {
+                            CopyIconButton(text: privateKey, help: "复制服务器私钥", toastManager: viewModel.toastManager)
+                            Button {
                                 Task {
+                                    isDerivingPublicKey = true
+                                    defer { isDerivingPublicKey = false }
                                     if let pub = await viewModel.generateWGServerPublicKey(privateKey: privateKey) {
                                         publicKey = pub
                                     }
                                 }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if isDerivingPublicKey { ProgressView().controlSize(.small) }
+                                    Text("推导公钥")
+                                }
                             }
                             .buttonStyle(.bordered)
+                            .disabled(isDerivingPublicKey || privateKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
                     }
                     GridRow {
                         Text("服务器公钥").foregroundStyle(.secondary)
-                        Text(publicKey.isEmpty ? "—" : publicKey)
-                            .font(.system(.callout, design: .monospaced))
-                            .textSelection(.enabled)
+                        HStack(spacing: 8) {
+                            Text(publicKey.isEmpty ? "—" : publicKey)
+                                .font(.system(.callout, design: .monospaced))
+                                .textSelection(.enabled)
+                            if !publicKey.isEmpty {
+                                CopyIconButton(text: publicKey, help: "复制服务器公钥", toastManager: viewModel.toastManager)
+                            }
+                        }
                     }
                 }
 
@@ -313,6 +372,10 @@ struct WireGuardServerView: View {
                         TextEditor(text: $amnezia)
                             .font(.system(.caption, design: .monospaced))
                             .frame(minHeight: 80)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(Color.primary.opacity(0.14), lineWidth: 1)
+                            )
                     }
                 }
 
@@ -355,18 +418,33 @@ struct WireGuardServerView: View {
 
                     if !viewModel.wgPeers.isEmpty {
                         Button("全部删除", role: .destructive) {
-                            Task { await viewModel.removeWGServerPeer(peerID: nil, removeAll: true) }
+                            showConfirmRemoveAllPeers = true
                         }
                         .buttonStyle(.bordered)
+                        .disabled(viewModel.isSavingWGServer)
                     }
                 }
 
+                if !viewModel.wgPeers.isEmpty {
+                    TextField("搜索客户端名称或 IP...", text: $peerSearch)
+                        .textFieldStyle(.roundedBorder)
+                }
+
+                let pq = peerSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+                let filteredPeers = pq.isEmpty
+                    ? viewModel.wgPeers
+                    : viewModel.wgPeers.filter {
+                        $0.name.localizedCaseInsensitiveContains(pq)
+                            || $0.addressV4.localizedCaseInsensitiveContains(pq)
+                            || $0.allowedIPs.localizedCaseInsensitiveContains(pq)
+                    }
+
                 if viewModel.wgPeers.isEmpty {
-                    Text("尚未添加任何客户端节点。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    EmptyInlineStateView(title: "尚未添加任何客户端节点", systemImage: "person.2")
+                } else if filteredPeers.isEmpty {
+                    EmptyInlineStateView(title: "未找到匹配的客户端节点", systemImage: "magnifyingglass")
                 } else {
-                    ForEach(viewModel.wgPeers) { peer in
+                    ForEach(filteredPeers) { peer in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 8) {
@@ -385,15 +463,23 @@ struct WireGuardServerView: View {
                             }
                             Spacer()
 
-                            Button("导出配置") {
+                            Button {
                                 Task {
+                                    exportingPeerID = peer.peerID
+                                    defer { exportingPeerID = nil }
                                     if await viewModel.generateWGServerPeerConfig(peerID: peer.peerID, peerName: peer.name) != nil {
                                         showGeneratedPeerSheet = true
                                     }
                                 }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if exportingPeerID == peer.peerID { ProgressView().controlSize(.small) }
+                                    Text("导出配置")
+                                }
                             }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.small)
+                            .disabled(viewModel.isSavingWGServer || exportingPeerID != nil)
 
                             Button("编辑") {
                                 editingPeer = peer
@@ -401,15 +487,19 @@ struct WireGuardServerView: View {
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                            .disabled(viewModel.isSavingWGServer)
 
                             Button("删除", role: .destructive) {
-                                Task { await viewModel.removeWGServerPeer(peerID: peer.peerID, removeAll: false) }
+                                confirmDeletePeer = peer
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                            .disabled(viewModel.isSavingWGServer)
                         }
                         .padding(.vertical, 4)
-                        Divider()
+                        if peer.id != filteredPeers.last?.id {
+                            Divider()
+                        }
                     }
                 }
             }
@@ -447,12 +537,17 @@ private struct WGServerPeerEditorSheet: View {
             Form {
                 TextField("客户端名称", text: $name)
                 TextField("AllowedIPs（可选，留空由路由器分配）", text: $allowedIPs)
+                    .font(.system(.body, design: .monospaced))
                 TextField("DNS（可选，示例：10.0.0.1）", text: $dns)
+                    .font(.system(.body, design: .monospaced))
                 TextField("PersistentKeepalive（秒，可选）", text: $keepaliveText)
+                    .monospacedDigit()
                 TextField("MTU（可选，68–65535）", text: $mtuText)
+                    .monospacedDigit()
                 Toggle("启用 PresharedKey", isOn: $presharedKeyEnable)
                 if presharedKeyEnable {
                     TextField("PresharedKey（留空自动生成）", text: $presharedKey)
+                        .font(.system(.body, design: .monospaced))
                 }
             }
             .formStyle(.grouped)
@@ -460,9 +555,13 @@ private struct WGServerPeerEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    SaveActionButton(isSaving: viewModel.isSavingWGServer) {
+                    SaveActionButton(
+                        isSaving: viewModel.isSavingWGServer,
+                        isDisabled: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ) {
                         let keepaliveResult = VPNValidation.parseOptionalIntField(keepaliveText, fieldName: "PersistentKeepalive")
                         if let err = keepaliveResult.error {
                             viewModel.toastManager.showError(err)
@@ -564,6 +663,7 @@ private struct WGServerGeneratedConfigSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
             }
         }
@@ -593,6 +693,7 @@ private struct WGServerOptionsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SaveActionButton(isSaving: viewModel.isSavingWGServer) {
@@ -638,6 +739,7 @@ struct VPNServerRoutesSheet: View {
     @State private var mtuText = "0"
     @State private var scope = "global"
     @State private var validationError: String?
+    @State private var confirmDeleteRule: VPNServerRouteRule?
 
     private var currentRules: [VPNServerRouteRule] {
         routeFlag == 6 ? routes.ipv6RouteRules : routes.ipv4RouteRules
@@ -654,13 +756,21 @@ struct VPNServerRoutesSheet: View {
 
                 GroupBox("新增路由规则") {
                     VStack(spacing: 8) {
-                        HStack {
+                        HStack(spacing: 8) {
                             TextField(routeFlag == 6 ? "目标网段（如 fd00::/64）" : "目标网段（如 192.168.50.0/24）", text: $dest)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(.body, design: .monospaced))
                             TextField("网关（可选）", text: $gateway)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(.body, design: .monospaced))
                         }
-                        HStack {
+                        HStack(spacing: 10) {
                             TextField("Metric", text: $metricText)
+                                .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
                             TextField("MTU", text: $mtuText)
+                                .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
                             Picker("Scope", selection: $scope) {
                                 Text("global").tag("global")
                                 Text("link").tag("link")
@@ -668,7 +778,13 @@ struct VPNServerRoutesSheet: View {
                                 Text("nowhere").tag("nowhere")
                                 if routeFlag == 6 { Text("site").tag("site") }
                             }
-                            SaveActionButton(title: "添加", isSaving: isSaving) {
+                            .frame(minWidth: 120)
+                            Spacer()
+                            SaveActionButton(
+                                title: "添加",
+                                isSaving: isSaving,
+                                isDisabled: dest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ) {
                                 validationError = nil
                                 let metricResult = VPNValidation.parseIntField(metricText, defaultValue: 0, fieldName: "Metric")
                                 if let err = metricResult.error {
@@ -709,8 +825,7 @@ struct VPNServerRoutesSheet: View {
 
                 List {
                     if currentRules.isEmpty {
-                        Text("暂无静态路由规则。")
-                            .foregroundStyle(.secondary)
+                        EmptyInlineStateView(title: "暂无静态路由规则", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
                     } else {
                         ForEach(currentRules) { rule in
                             HStack {
@@ -718,14 +833,16 @@ struct VPNServerRoutesSheet: View {
                                     Text(rule.dest).font(.headline.monospaced())
                                     Text("网关: \(rule.gateway.isEmpty ? "默认" : rule.gateway) · Metric: \(rule.metric) · MTU: \(rule.mtu)")
                                         .font(.caption)
+                                        .monospacedDigit()
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Button("删除", role: .destructive) {
-                                    Task { _ = await onRemove(rule.ruleID, rule.routeFlag) }
+                                    confirmDeleteRule = rule
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
+                                .disabled(isSaving)
                             }
                         }
                     }
@@ -736,9 +853,22 @@ struct VPNServerRoutesSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
             }
         }
-        .frame(minWidth: 560, minHeight: 440)
+        .frame(minWidth: 580, minHeight: 440)
+        .confirmationDialog(
+            "确认删除静态路由规则？",
+            isPresented: Binding(get: { confirmDeleteRule != nil }, set: { if !$0 { confirmDeleteRule = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmDeleteRule
+        ) { rule in
+            Button("删除「\(rule.dest)」", role: .destructive) {
+                confirmDeleteRule = nil
+                Task { _ = await onRemove(rule.ruleID, rule.routeFlag) }
+            }
+            Button("取消", role: .cancel) { confirmDeleteRule = nil }
+        }
     }
 }

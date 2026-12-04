@@ -26,6 +26,9 @@ struct MultiWANView: View {
         LoadingStateView(
             isLoading: viewModel.multiWANIsLoading && viewModel.multiWANConfig == nil,
             errorMessage: viewModel.multiWANErrorMessage,
+            isEmpty: visibleConfigs.isEmpty && viewModel.multiWANPriorityOrder.isEmpty,
+            emptyTitle: "暂无多线接口配置",
+            emptySystemImage: "arrow.triangle.branch",
             retryAction: {
                 await viewModel.loadMultiWAN(hiddenFeatures: hiddenFeatures)
             }
@@ -82,6 +85,8 @@ struct MultiWANView: View {
                                                 }
                                                 .buttonStyle(.bordered)
                                                 .disabled(index == 0)
+                                                .help("上移优先级")
+                                                .accessibilityLabel("上移优先级")
 
                                                 Button {
                                                     viewModel.moveMultiWANInterface(interface: iface, delta: 1)
@@ -90,6 +95,8 @@ struct MultiWANView: View {
                                                 }
                                                 .buttonStyle(.bordered)
                                                 .disabled(index == viewModel.multiWANPriorityOrder.count - 1)
+                                                .help("下移优先级")
+                                                .accessibilityLabel("下移优先级")
                                             }
                                         }
                                         .padding(.horizontal, 10)
@@ -207,14 +214,9 @@ struct MultiWANView: View {
         .navigationTitle("多线负载")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadMultiWAN(hiddenFeatures: hiddenFeatures)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.multiWANIsLoading) {
+                    await viewModel.loadMultiWAN(hiddenFeatures: hiddenFeatures)
                 }
-                .disabled(viewModel.multiWANIsLoading)
             }
         }
         .task(id: reloadTrigger) {
@@ -339,6 +341,7 @@ private struct MultiWANTrackingSheet: View {
             HStack {
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(title: "保存", isSaving: viewModel.multiWANIsSavingInterface) {
                     let draft = MultiWANInterfaceConfig(
                         interface: interfaceName,
@@ -406,6 +409,7 @@ private struct MultiWANSensitivitySheet: View {
             HStack {
                 Spacer()
                 Button("取消") { isPresented = false }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(title: "应用", isSaving: viewModel.multiWANIsSavingSensitivity) {
                     let payload = MultiWANSensitivity(level: level, val: Int(val))
                     if await viewModel.saveMultiWANSensitivity(payload) {

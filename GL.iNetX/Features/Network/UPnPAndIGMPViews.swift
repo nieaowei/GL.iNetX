@@ -6,6 +6,8 @@ struct UPnPSettingsView: View {
 
     @State private var draftEnabled: Bool = false
     @State private var currentPage: Int = 1
+    @State private var searchQuery: String = ""
+    @State private var deletingMapping: NetworkUPnPMappingItem?
 
     private let pageSize = 20
 
@@ -20,16 +22,27 @@ struct UPnPSettingsView: View {
         !viewModel.isRouterMode || viewModel.isTapS2sActive
     }
 
+    private var filteredMappings: [NetworkUPnPMappingItem] {
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty else { return viewModel.upnpMappings }
+        return viewModel.upnpMappings.filter { item in
+            item.displayDescription.lowercased().contains(trimmed)
+                || item.protocolName.lowercased().contains(trimmed)
+                || String(item.externalPort).contains(trimmed)
+                || item.internalTargetDisplay.lowercased().contains(trimmed)
+        }
+    }
+
     private var totalPages: Int {
-        max(1, Int(ceil(Double(viewModel.upnpMappings.count) / Double(pageSize))))
+        max(1, Int(ceil(Double(filteredMappings.count) / Double(pageSize))))
     }
 
     private var pagedMappings: [NetworkUPnPMappingItem] {
         let clampedPage = min(max(1, currentPage), totalPages)
         let start = (clampedPage - 1) * pageSize
-        let end = min(viewModel.upnpMappings.count, start + pageSize)
+        let end = min(filteredMappings.count, start + pageSize)
         guard start < end else { return [] }
-        return Array(viewModel.upnpMappings[start..<end])
+        return Array(filteredMappings[start..<end])
     }
 
     var body: some View {
@@ -91,48 +104,78 @@ struct UPnPSettingsView: View {
                             subtitle: "以下条目由局域网设备通过 UPnP 自动创建。"
                         ) {
                             if viewModel.upnpMappings.isEmpty {
-                                Text("暂无活跃的 UPnP 端口映射条目。")
-                                    .font(.callout)
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                EmptyInlineStateView(
+                                    title: "暂无活跃的 UPnP 端口映射条目",
+                                    systemImage: "list.bullet.rectangle",
+                                    description: "当支持 UPnP 的局域网设备发起端口请求时，条目将显示在此处。"
+                                )
                             } else {
                                 VStack(spacing: 10) {
-                                    ForEach(pagedMappings) { item in
-                                        HStack(spacing: 12) {
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                HStack(spacing: 8) {
-                                                    Text(item.displayDescription)
-                                                        .font(.body.weight(.medium))
-                                                    StatusBadgeView(text: item.protocolName.uppercased(), tone: .accent)
-                                                }
-                                                HStack(spacing: 16) {
-                                                    Text("外部端口：\(item.externalPort)")
-                                                        .font(.caption)
-                                                        .foregroundStyle(.secondary)
-                                                        .monospacedDigit()
-                                                    Text("内部目标：\(item.internalTargetDisplay)")
-                                                        .font(.caption)
-                                                        .foregroundStyle(.secondary)
-                                                        .monospaced()
-                                                    Text("租期：\(item.formattedLease)")
-                                                        .font(.caption)
-                                                        .foregroundStyle(.secondary)
-                                                }
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "magnifyingglass")
+                                            .foregroundStyle(.secondary)
+                                        TextField("搜索描述、协议、外部端口或内网目标...", text: $searchQuery)
+                                            .textFieldStyle(.plain)
+                                            .onChange(of: searchQuery) { _, _ in
+                                                currentPage = 1
                                             }
-                                            Spacer()
-                                            Button(role: .destructive) {
-                                                Task {
-                                                    await viewModel.deleteUPnPMapping(item)
-                                                }
+                                        if !searchQuery.isEmpty {
+                                            Button {
+                                                searchQuery = ""
+                                                currentPage = 1
                                             } label: {
-                                                Image(systemName: "trash")
+                                                Image(systemName: "xmark.circle.fill")
+                                                    .foregroundStyle(.secondary)
                                             }
-                                            .buttonStyle(.bordered)
-                                            .disabled(isOperationLocked || viewModel.isDeletingUPnPMapping)
-                                            .help("删除此 UPnP 映射")
+                                            .buttonStyle(.plain)
                                         }
-                                        .padding(10)
-                                        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+
+                                    if pagedMappings.isEmpty {
+                                        EmptyInlineStateView(
+                                            title: "未找到匹配的 UPnP 映射",
+                                            systemImage: "magnifyingglass",
+                                            description: "请尝试调整搜索关键词。"
+                                        )
+                                    } else {
+                                        ForEach(pagedMappings) { item in
+                                            HStack(spacing: 12) {
+                                                VStack(alignment: .leading, spacing: 4) {
+                                                    HStack(spacing: 8) {
+                                                        Text(item.displayDescription)
+                                                            .font(.body.weight(.medium))
+                                                        StatusBadgeView(text: item.protocolName.uppercased(), tone: .accent)
+                                                    }
+                                                    FlowLayout(spacing: 12) {
+                                                        Text("外部端口：\(item.externalPort)")
+                                                            .font(.caption)
+                                                            .foregroundStyle(.secondary)
+                                                            .monospacedDigit()
+                                                        Text("内部目标：\(item.internalTargetDisplay)")
+                                                            .font(.caption)
+                                                            .foregroundStyle(.secondary)
+                                                            .monospaced()
+                                                        Text("租期：\(item.formattedLease)")
+                                                            .font(.caption)
+                                                            .foregroundStyle(.secondary)
+                                                    }
+                                                }
+                                                Spacer()
+                                                Button(role: .destructive) {
+                                                    deletingMapping = item
+                                                } label: {
+                                                    Image(systemName: "trash")
+                                                }
+                                                .buttonStyle(.bordered)
+                                                .disabled(isOperationLocked || viewModel.isDeletingUPnPMapping)
+                                                .help("删除此 UPnP 映射")
+                                            }
+                                            .padding(10)
+                                            .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                                        }
                                     }
 
                                     if totalPages > 1 {
@@ -193,6 +236,27 @@ struct UPnPSettingsView: View {
         }
         .onDisappear {
             viewModel.stopUPnPMappingPolling()
+        }
+        .confirmationDialog(
+            "删除 UPnP 映射",
+            isPresented: Binding(
+                get: { deletingMapping != nil },
+                set: { if !$0 { deletingMapping = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: deletingMapping
+        ) { item in
+            Button("删除", role: .destructive) {
+                deletingMapping = nil
+                Task {
+                    await viewModel.deleteUPnPMapping(item)
+                }
+            }
+            Button("取消", role: .cancel) {
+                deletingMapping = nil
+            }
+        } message: { item in
+            Text("确定要删除 “\(item.displayDescription)”（外部端口 \(item.externalPort) → \(item.internalTargetDisplay)）吗？")
         }
     }
 
@@ -262,7 +326,7 @@ struct IGMPSettingsView: View {
                                 Text("IGMP v3 (推荐)").tag(3)
                             }
                             .pickerStyle(.segmented)
-                            .disabled(isOperationLocked || viewModel.isSavingIGMP)
+                            .disabled(!draftEnable || isOperationLocked || viewModel.isSavingIGMP)
 
                             Text("修改 IGMP 配置后，路由器需约 15 秒应用变更，期间操作按钮将被暂时锁定。")
                                 .font(.caption)

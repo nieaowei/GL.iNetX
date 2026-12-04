@@ -23,17 +23,12 @@ struct SwitchButtonView: View {
         .navigationTitle("物理开关映射")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadSwitchButton(
-                            systemInfo: appViewModel.systemInfo,
-                            systemMode: appViewModel.overview?.systemMode
-                        )
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoadingSwitchButton) {
+                    await viewModel.loadSwitchButton(
+                        systemInfo: appViewModel.systemInfo,
+                        systemMode: appViewModel.overview?.systemMode
+                    )
                 }
-                .disabled(viewModel.isLoadingSwitchButton)
             }
         }
         .task(id: reloadTrigger) {
@@ -99,20 +94,24 @@ struct SwitchButtonView: View {
                 }
 
                 if let mode = viewModel.currentRouterMode ?? appViewModel.overview?.systemMode, mode != 0 {
-                    StatusBadgeView(
-                        text: "当前处于非路由模式（AP / 中继 / WDS），仅支持绑定 Wi-Fi 或 LED 开关",
+                    InlineBannerView(
                         tone: .warning,
-                        systemImage: "info.circle"
+                        title: "",
+                        message: "当前处于非路由模式（AP / 中继 / WDS），仅支持绑定 Wi-Fi 或 LED 开关"
                     )
                 }
 
                 Divider()
 
-                Picker("目标功能", selection: $viewModel.selectedSwitchFuncDraft) {
-                    Text(viewModel.displayLabel(forSwitchFunc: "none")).tag("none")
-                    ForEach(viewModel.switchFuncs) { item in
-                        Text(viewModel.displayLabel(forSwitchFunc: item.funcName)).tag(item.funcName)
+                LabeledContent("目标功能") {
+                    Picker("目标功能", selection: $viewModel.selectedSwitchFuncDraft) {
+                        Text(viewModel.displayLabel(forSwitchFunc: "none")).tag("none")
+                        ForEach(viewModel.switchFuncs) { item in
+                            Text(viewModel.displayLabel(forSwitchFunc: item.funcName)).tag(item.funcName)
+                        }
                     }
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .onChange(of: viewModel.selectedSwitchFuncDraft) { _, newFunc in
                     viewModel.selectedSwitchSubFuncDraft = viewModel.normalizedSubFunc(
@@ -122,44 +121,52 @@ struct SwitchButtonView: View {
                 }
 
                 if let subFuncs = selectedFuncItem?.subFunc, !subFuncs.isEmpty {
-                    Picker(
-                        "子功能 / 隧道",
-                        selection: Binding(
-                            get: {
-                                if let current = viewModel.selectedSwitchSubFuncDraft,
-                                   subFuncs.contains(where: { $0.funcName == current }) {
-                                    return current
-                                }
-                                return subFuncs.first?.funcName ?? ""
-                            },
-                            set: { viewModel.selectedSwitchSubFuncDraft = $0 }
-                        )
-                    ) {
-                        ForEach(subFuncs) { sub in
-                            Text(
-                                viewModel.displayLabel(
-                                    forSwitchSubFunc: sub.funcName,
-                                    parentFunc: viewModel.selectedSwitchFuncDraft
-                                )
+                    LabeledContent("子功能 / 隧道") {
+                        Picker(
+                            "子功能 / 隧道",
+                            selection: Binding(
+                                get: {
+                                    if let current = viewModel.selectedSwitchSubFuncDraft,
+                                       subFuncs.contains(where: { $0.funcName == current }) {
+                                        return current
+                                    }
+                                    return subFuncs.first?.funcName ?? ""
+                                },
+                                set: { viewModel.selectedSwitchSubFuncDraft = $0 }
                             )
-                            .tag(sub.funcName)
+                        ) {
+                            ForEach(subFuncs) { sub in
+                                Text(
+                                    viewModel.displayLabel(
+                                        forSwitchSubFunc: sub.funcName,
+                                        parentFunc: viewModel.selectedSwitchFuncDraft
+                                    )
+                                )
+                                .tag(sub.funcName)
+                            }
                         }
+                        .labelsHidden()
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
 
                 if viewModel.selectedSwitchFuncDraft == "repeater" && viewModel.savedRepeaterAPs.isEmpty {
-                    StatusBadgeView(
-                        text: "提示：当前尚未保存任何中继 Wi-Fi 热点，启用中继开关前请先在“互联网 → 中继”中添加配置",
+                    InlineBannerView(
                         tone: .warning,
-                        systemImage: "exclamationmark.triangle"
+                        title: "",
+                        message: "提示：当前尚未保存任何中继 Wi-Fi 热点，启用中继开关前请先在“互联网 → 中继”中添加配置"
                     )
                 }
+
+                let hasChanges = viewModel.selectedSwitchFuncDraft != viewModel.switchConfig.funcName
+                    || (viewModel.selectedSwitchSubFuncDraft ?? "") != (viewModel.switchConfig.subFunc ?? "")
 
                 HStack {
                     Spacer()
                     SaveActionButton(
                         title: "应用",
-                        isSaving: viewModel.isSavingSwitchButton
+                        isSaving: viewModel.isSavingSwitchButton,
+                        isDisabled: !hasChanges
                     ) {
                         await viewModel.applySwitchButton(
                             funcName: viewModel.selectedSwitchFuncDraft,

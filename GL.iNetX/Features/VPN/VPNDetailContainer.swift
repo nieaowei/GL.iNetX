@@ -36,7 +36,7 @@ struct VPNDetailContainer: View {
         case .tor:
             TorView(appViewModel: appViewModel, viewModel: serverViewModel)
         default:
-            EmptyView()
+            ContentUnavailableView("未知 VPN 页面", systemImage: "lock.shield")
         }
     }
 }

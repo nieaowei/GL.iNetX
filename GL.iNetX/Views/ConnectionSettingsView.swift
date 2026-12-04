@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ConnectionSettingsView: View {
     @Bindable var viewModel: RouterAppViewModel
-    @State private var isPasswordVisible: Bool = false
+    @State private var showClearCredentialsConfirmation = false
 
     var body: some View {
         PageScrollContainer(maxWidth: .compact, spacing: 20) {
@@ -11,39 +11,24 @@ struct ConnectionSettingsView: View {
             Form {
                 Section("路由器地址") {
                     TextField("路由器 IP 或域名", text: $viewModel.host, prompt: Text("192.168.8.1"))
-                        .textFieldStyle(.roundedBorder)
 
                     Toggle("使用 HTTPS（自动信任局域网自签名证书）", isOn: $viewModel.useHTTPS)
                 }
 
                 Section("登录凭据（通过 macOS Keychain 加密保存）") {
                     TextField("用户名", text: $viewModel.username, prompt: Text("root"))
-                        .textFieldStyle(.roundedBorder)
 
-                    HStack(spacing: 8) {
-                        Group {
-                            if isPasswordVisible {
-                                TextField("管理员密码", text: $viewModel.password, prompt: Text("请输入路由器后台密码"))
-                            } else {
-                                SecureField("管理员密码", text: $viewModel.password, prompt: Text("请输入路由器后台密码"))
-                            }
-                        }
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit {
+                    LabeledContent("管理员密码") {
+                        RevealableSecureField(
+                            "管理员密码",
+                            text: $viewModel.password,
+                            prompt: "请输入路由器后台密码",
+                            roundedBorder: false
+                        ) {
                             Task {
                                 await viewModel.connectAndSave()
                             }
                         }
-
-                        Button {
-                            isPasswordVisible.toggle()
-                        } label: {
-                            Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
-                                .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
-                        }
-                        .buttonStyle(.plain)
-                        .help(isPasswordVisible ? "隐藏密码" : "显示密码")
                     }
                 }
             }
@@ -71,36 +56,57 @@ struct ConnectionSettingsView: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(isConnecting)
 
-                Button("仅保存到 Keychain") {
-                    viewModel.saveCredentialsOnly()
-                }
-                .buttonStyle(.bordered)
-                .disabled(isConnecting)
-
-                if viewModel.connectionState.isConnected {
-                    Button("断开连接") {
-                        Task {
-                            await viewModel.disconnect()
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                }
-
                 Spacer()
-
-                if viewModel.hasSavedCredentials {
-                    Button("清除 Keychain 凭据", role: .destructive) {
-                        Task {
-                            await viewModel.clearSavedCredentials()
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(isConnecting)
-                }
             }
             .padding(.horizontal, 4)
         }
         .navigationTitle("连接设置")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    viewModel.saveCredentialsOnly()
+                } label: {
+                    Label("仅保存到 Keychain", systemImage: "key.horizontal")
+                }
+                .disabled(isConnecting)
+                .help("仅保存到 Keychain")
+
+                if viewModel.connectionState.isConnected {
+                    Button {
+                        Task {
+                            await viewModel.disconnect()
+                        }
+                    } label: {
+                        Label("断开连接", systemImage: "wifi.slash")
+                    }
+                    .help("断开当前路由器连接")
+                }
+
+                if viewModel.hasSavedCredentials {
+                    Button(role: .destructive) {
+                        showClearCredentialsConfirmation = true
+                    } label: {
+                        Label("清除 Keychain 凭据", systemImage: "trash")
+                    }
+                    .disabled(isConnecting)
+                    .help("清除 Keychain 中保存的凭据")
+                }
+            }
+        }
+        .confirmationDialog(
+            "清除已保存凭据",
+            isPresented: $showClearCredentialsConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("清除凭据", role: .destructive) {
+                Task {
+                    await viewModel.clearSavedCredentials()
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将从 macOS Keychain 中移除保存的路由器地址、用户名与密码。")
+        }
     }
 
     private var isConnecting: Bool {

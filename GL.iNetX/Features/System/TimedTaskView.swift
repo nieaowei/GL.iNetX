@@ -32,12 +32,9 @@ struct TimedTaskView: View {
         .navigationTitle("定时任务")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadTimedTasks(systemInfo: appViewModel.systemInfo) }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoadingTimedTasks) {
+                    await viewModel.loadTimedTasks(systemInfo: appViewModel.systemInfo)
                 }
-                .disabled(viewModel.isLoadingTimedTasks)
             }
         }
         .task(id: reloadTrigger) {
@@ -67,7 +64,7 @@ struct TimedTaskView: View {
                     .toggleStyle(.switch)
 
                 if viewModel.ledTimerConfigDraft.enable {
-                    HStack(spacing: 24) {
+                    FlowLayout(spacing: 16) {
                         DatePicker(
                             "开启时间",
                             selection: Binding(
@@ -108,11 +105,7 @@ struct TimedTaskView: View {
                     weekdayPicker(selection: $viewModel.ledTimerConfigDraft.week)
 
                     if !viewModel.ledTimerConfigDraft.hasDistinctOnOffTimes {
-                        StatusBadgeView(
-                            text: "开启时间与关闭时间不能相同",
-                            tone: .critical,
-                            systemImage: "exclamationmark.triangle"
-                        )
+                        InlineBannerView(tone: .critical, title: "", message: "开启时间与关闭时间不能相同")
                     }
                 }
 
@@ -121,7 +114,8 @@ struct TimedTaskView: View {
                     SaveActionButton(
                         title: "保存 LED 定时",
                         isSaving: viewModel.isSavingLEDTimer,
-                        isDisabled: viewModel.ledTimerConfigDraft.enable && !viewModel.ledTimerConfigDraft.hasDistinctOnOffTimes
+                        isDisabled: viewModel.ledTimerConfigDraft.enable
+                            && (!viewModel.ledTimerConfigDraft.hasDistinctOnOffTimes || viewModel.ledTimerConfigDraft.week.isEmpty)
                     ) {
                         await viewModel.saveLEDTimer(viewModel.ledTimerConfigDraft)
                     }
@@ -168,7 +162,8 @@ struct TimedTaskView: View {
                     Spacer()
                     SaveActionButton(
                         title: "保存定时重启",
-                        isSaving: viewModel.isSavingRebootTimer
+                        isSaving: viewModel.isSavingRebootTimer,
+                        isDisabled: viewModel.rebootTimerConfigDraft.enable && viewModel.rebootTimerConfigDraft.week.isEmpty
                     ) {
                         await viewModel.saveRebootTimer(viewModel.rebootTimerConfigDraft)
                     }
@@ -199,13 +194,35 @@ struct TimedTaskView: View {
                         Spacer()
                         SaveActionButton(
                             title: "保存 Wi-Fi 定时",
-                            isSaving: viewModel.isSavingWiFiTimer
+                            isSaving: viewModel.isSavingWiFiTimer,
+                            isDisabled: hasInvalidWiFiTimer
                         ) {
                             await viewModel.saveWiFiTimer(viewModel.wifiBandTimerDrafts)
                         }
                     }
                 }
             }
+        }
+    }
+
+    private var hasInvalidWiFiTimer: Bool {
+        viewModel.wifiBandTimerDrafts.contains { band in
+            if band.isPowerSwitchActive {
+                if band.powerSwitch.enable
+                    && (!band.powerSwitch.hasDistinctTimesWhenEnabled || band.powerSwitch.week.isEmpty) {
+                    return true
+                }
+            } else {
+                if band.turnOnOff.enable
+                    && (!band.turnOnOff.hasDistinctTimesWhenEnabled || band.turnOnOff.week.isEmpty) {
+                    return true
+                }
+                if let guest = band.guestTurnOnOff, guest.enable,
+                   !guest.hasDistinctTimesWhenEnabled || guest.week.isEmpty {
+                    return true
+                }
+            }
+            return false
         }
     }
 
@@ -247,7 +264,7 @@ struct TimedTaskView: View {
 
             if value.isPowerSwitchActive {
                 if value.powerSwitch.enable {
-                    HStack(spacing: 20) {
+                    FlowLayout(spacing: 16) {
                         DatePicker(
                             "切换功率时间",
                             selection: Binding(
@@ -274,7 +291,7 @@ struct TimedTaskView: View {
                         .frame(maxWidth: 160)
                     }
 
-                    HStack(spacing: 20) {
+                    FlowLayout(spacing: 16) {
                         DatePicker(
                             "恢复功率时间",
                             selection: Binding(
@@ -304,16 +321,12 @@ struct TimedTaskView: View {
                     weekdayPicker(selection: band.powerSwitch.week)
 
                     if !value.powerSwitch.hasDistinctTimesWhenEnabled {
-                        StatusBadgeView(
-                            text: "起始时间与结束时间不能相同",
-                            tone: .critical,
-                            systemImage: "exclamationmark.triangle"
-                        )
+                        InlineBannerView(tone: .critical, title: "", message: "起始时间与结束时间不能相同")
                     }
                 }
             } else {
                 if value.turnOnOff.enable {
-                    HStack(spacing: 20) {
+                    FlowLayout(spacing: 16) {
                         DatePicker(
                             "开启时间",
                             selection: Binding(
@@ -354,11 +367,7 @@ struct TimedTaskView: View {
                     weekdayPicker(selection: band.turnOnOff.week)
 
                     if !value.turnOnOff.hasDistinctTimesWhenEnabled {
-                        StatusBadgeView(
-                            text: "起始时间与结束时间不能相同",
-                            tone: .critical,
-                            systemImage: "exclamationmark.triangle"
-                        )
+                        InlineBannerView(tone: .critical, title: "", message: "起始时间与结束时间不能相同")
                     }
                 }
 
@@ -381,7 +390,7 @@ struct TimedTaskView: View {
                     }
 
                     if guestPreset.enable {
-                        HStack(spacing: 20) {
+                        FlowLayout(spacing: 16) {
                             DatePicker(
                                 "开启时间",
                                 selection: Binding(
@@ -427,11 +436,7 @@ struct TimedTaskView: View {
                         )
 
                         if !guestPreset.hasDistinctTimesWhenEnabled {
-                            StatusBadgeView(
-                                text: "访客 Wi-Fi 起始时间与结束时间不能相同",
-                                tone: .critical,
-                                systemImage: "exclamationmark.triangle"
-                            )
+                            InlineBannerView(tone: .critical, title: "", message: "访客 Wi-Fi 起始时间与结束时间不能相同")
                         }
                     }
                 }
@@ -442,24 +447,32 @@ struct TimedTaskView: View {
     }
 
     private func weekdayPicker(selection: Binding<[Int]>) -> some View {
-        HStack(spacing: 6) {
-            Text("重复周期")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            ForEach(weekdayLabels, id: \.0) { day, title in
-                let isSelected = selection.wrappedValue.contains(day)
-                Button(title) {
-                    var current = Set(selection.wrappedValue)
-                    if isSelected {
-                        current.remove(day)
-                    } else {
-                        current.insert(day)
+        VStack(alignment: .leading, spacing: 6) {
+            FlowLayout(spacing: 6) {
+                Text("重复周期")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                ForEach(weekdayLabels, id: \.0) { day, title in
+                    let isSelected = selection.wrappedValue.contains(day)
+                    Button(title) {
+                        var current = Set(selection.wrappedValue)
+                        if isSelected {
+                            current.remove(day)
+                        } else {
+                            current.insert(day)
+                        }
+                        selection.wrappedValue = current.sorted()
                     }
-                    selection.wrappedValue = current.sorted()
+                    .buttonStyle(.bordered)
+                    .tint(isSelected ? .accentColor : .secondary)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
-                .tint(isSelected ? .accentColor : .secondary)
-                .controlSize(.small)
+            }
+            if selection.wrappedValue.isEmpty {
+                Text("请至少选择一天")
+                    .font(.caption)
+                    .foregroundStyle(.red)
             }
         }
     }

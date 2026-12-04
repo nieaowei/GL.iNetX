@@ -99,7 +99,8 @@ struct ResetAndRebootView: View {
                             Label("重启路由器", systemImage: "power")
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
                     .disabled(viewModel.isRebootingRouter || viewModel.isResettingFirmware)
                 }
             }
@@ -113,10 +114,10 @@ struct ResetAndRebootView: View {
             subtitle: "将固件配置完全还原至出厂默认状态"
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                StatusBadgeView(
-                    text: "高危操作：将抹除全部用户配置、密码、VPN 凭证与插件数据",
+                InlineBannerView(
                     tone: .critical,
-                    systemImage: "exclamationmark.octagon.fill"
+                    title: "高危操作",
+                    message: "将抹除全部用户配置、密码、VPN 凭证与插件数据"
                 )
 
                 Text("恢复出厂设置完成后，路由器管理密码、Wi-Fi SSID 及局域网网段将重置为机身标签默认值，您需要使用默认配置重新初始化并连接。")
@@ -137,7 +138,8 @@ struct ResetAndRebootView: View {
                             Label("恢复出厂设置", systemImage: "trash.circle")
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
                     .disabled(viewModel.isRebootingRouter || viewModel.isResettingFirmware)
                 }
             }
@@ -168,7 +170,7 @@ struct ResetAndRebootView: View {
         return SectionCardView(
             title: cardTitle,
             systemImage: cardIcon,
-            subtitle: "通过 /ping.svg 探测路由器在线状态"
+            subtitle: "正在自动探测路由器在线状态"
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if viewModel.rebootRecoverySucceeded {

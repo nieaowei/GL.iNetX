@@ -26,6 +26,7 @@ struct SystemLogView: View {
     @State private var showExporter = false
     @State private var exportDoc = LogArchiveDocument()
     @State private var showClearCrashConfirm = false
+    @State private var wrapLines = false
 
     private var isMeshNode: Bool {
         appViewModel.overview?.systemMode == 7
@@ -66,28 +67,59 @@ struct SystemLogView: View {
             }
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                headerControlsCard
+                if viewModel.selectedLogTab == .system {
+                    headerControlsCard
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 logViewerCard
+                    .frame(maxHeight: .infinity)
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 20)
-            .frame(maxWidth: PageMaxWidth.wide.rawValue, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .frame(maxWidth: PageMaxWidth.wide.rawValue, maxHeight: .infinity, alignment: .topLeading)
+            // Decouple the page's minimum size from its content: when the split
+            // view probes with a very narrow width, wrapped text would otherwise
+            // report a huge min height and push the whole window layout off-screen.
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+            .clipped()
         }
         .navigationTitle("系统日志")
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.fetchActiveLogTab(
-                            showSuccessToast: true,
-                            isMeshNode: isMeshNode
-                        )
+            if visibleTabs.count > 1 {
+                ToolbarItem(placement: .principal) {
+                    Picker("日志类别", selection: $viewModel.selectedLogTab) {
+                        ForEach(visibleTabs) { tab in
+                            Text(tab.shortTitle).tag(tab)
+                        }
                     }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
                 }
-                .disabled(viewModel.isLoadingLogs)
+            }
+
+            ToolbarItemGroup(placement: .primaryAction) {
+                if viewModel.selectedLogTab == .crash {
+                    Button(role: .destructive) {
+                        showClearCrashConfirm = true
+                    } label: {
+                        if viewModel.isClearingCrashLog {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Label("清除崩溃日志", systemImage: "trash")
+                        }
+                    }
+                    .disabled(viewModel.isClearingCrashLog || activeContent.displayedText.isEmpty)
+                    .help("清除崩溃日志")
+                }
+
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoadingLogs) {
+                    await viewModel.fetchActiveLogTab(
+                        showSuccessToast: true,
+                        isMeshNode: isMeshNode
+                    )
+                }
 
                 Button {
                     showExportConfirm = true
@@ -155,97 +187,107 @@ struct SystemLogView: View {
 
     private var headerControlsCard: some View {
         SectionCardView(
-            title: "日志类别与筛选",
-            systemImage: "doc.text.magnifyingglass",
-            subtitle: "实时查看系统、内核、崩溃、云端与 Nginx 日志"
+            title: "日志筛选",
+            systemImage: "line.3.horizontal.decrease.circle",
+            subtitle: "按级别、模块与关键词过滤系统日志"
         ) {
-            VStack(alignment: .leading, spacing: 12) {
-                Picker("日志类别", selection: $viewModel.selectedLogTab) {
-                    ForEach(visibleTabs) { tab in
-                        Text(tab.title).tag(tab)
-                    }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    logLevelPicker
+                        .frame(width: 165)
+                    logModuleMenu
+                        .frame(maxWidth: 220, alignment: .leading)
+                    logKeywordField
+                        .frame(minWidth: 160, maxWidth: .infinity)
+                    logQueryButton
                 }
-                .pickerStyle(.segmented)
 
-                if viewModel.selectedLogTab == .system {
-                    HStack(spacing: 12) {
-                        Picker("级别", selection: $viewModel.logLevelFilter) {
-                            ForEach(SystemLogLevel.allCases) { level in
-                                Text(level.title).tag(level)
-                            }
-                        }
-                        .frame(width: 170)
-
-                        Menu {
-                            Button {
-                                viewModel.toggleLogModuleSelection("all")
-                            } label: {
-                                Label(
-                                    "全部模块",
-                                    systemImage: viewModel.logSelectedModules == ["all"] ? "checkmark" : ""
-                                )
-                            }
-                            if !viewModel.logModules.isEmpty {
-                                Divider()
-                                ForEach(viewModel.logModules, id: \.self) { module in
-                                    let selected = viewModel.logSelectedModules.contains(module)
-                                    Button {
-                                        viewModel.toggleLogModuleSelection(module)
-                                    } label: {
-                                        Label(
-                                            SystemAdminValidation.localizedLogModuleName(module),
-                                            systemImage: selected ? "checkmark" : ""
-                                        )
-                                    }
-                                }
-                            }
-                        } label: {
-                            Label("模块：\(selectedModulesSummary)", systemImage: "line.3.horizontal.decrease.circle")
-                        }
-
-                        TextField(
-                            "关键词过滤（支持 A-Za-z0-9 .-_:#/）",
-                            text: Binding(
-                                get: { viewModel.logKeywordFilter },
-                                set: { viewModel.updateLogKeywordInput($0) }
-                            )
-                        )
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit {
-                            Task {
-                                await viewModel.fetchActiveLogTab(
-                                    showSuccessToast: true,
-                                    isMeshNode: isMeshNode
-                                )
-                            }
-                        }
-
-                        Button("查询") {
-                            Task {
-                                await viewModel.fetchActiveLogTab(
-                                    showSuccessToast: true,
-                                    isMeshNode: isMeshNode
-                                )
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(viewModel.isLoadingLogs)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        logLevelPicker
+                            .frame(width: 165)
+                        logModuleMenu
+                        Spacer(minLength: 0)
                     }
-                } else if viewModel.selectedLogTab == .crash {
-                    HStack {
-                        Text("展示设备最近记录的系统崩溃信息。")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("清除崩溃日志", role: .destructive) {
-                            showClearCrashConfirm = true
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(viewModel.isClearingCrashLog || activeContent.displayedText.isEmpty)
+                    HStack(spacing: 10) {
+                        logKeywordField
+                            .frame(maxWidth: .infinity)
+                        logQueryButton
                     }
                 }
             }
         }
+    }
+
+    private var logLevelPicker: some View {
+        Picker("级别", selection: $viewModel.logLevelFilter) {
+            ForEach(SystemLogLevel.allCases) { level in
+                Text(level.title).tag(level)
+            }
+        }
+    }
+
+    private var logModuleMenu: some View {
+        Menu {
+            Button {
+                viewModel.toggleLogModuleSelection("all")
+            } label: {
+                Label(
+                    "全部模块",
+                    systemImage: viewModel.logSelectedModules == ["all"] ? "checkmark" : ""
+                )
+            }
+            if !viewModel.logModules.isEmpty {
+                Divider()
+                ForEach(viewModel.logModules, id: \.self) { module in
+                    let selected = viewModel.logSelectedModules.contains(module)
+                    Button {
+                        viewModel.toggleLogModuleSelection(module)
+                    } label: {
+                        Label(
+                            SystemAdminValidation.localizedLogModuleName(module),
+                            systemImage: selected ? "checkmark" : ""
+                        )
+                    }
+                }
+            }
+        } label: {
+            Label("模块：\(selectedModulesSummary)", systemImage: "line.3.horizontal.decrease.circle")
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+    }
+
+    private var logKeywordField: some View {
+        TextField(
+            "关键词过滤（支持 A-Za-z0-9 .-_:#/）",
+            text: Binding(
+                get: { viewModel.logKeywordFilter },
+                set: { viewModel.updateLogKeywordInput($0) }
+            )
+        )
+        .textFieldStyle(.roundedBorder)
+        .onSubmit {
+            Task {
+                await viewModel.fetchActiveLogTab(
+                    showSuccessToast: true,
+                    isMeshNode: isMeshNode
+                )
+            }
+        }
+    }
+
+    private var logQueryButton: some View {
+        Button("查询") {
+            Task {
+                await viewModel.fetchActiveLogTab(
+                    showSuccessToast: true,
+                    isMeshNode: isMeshNode
+                )
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(viewModel.isLoadingLogs)
     }
 
     private var logViewerCard: some View {
@@ -254,18 +296,24 @@ struct SystemLogView: View {
             systemImage: "terminal",
             subtitle: logStatsSubtitle
         ) {
+            HStack(spacing: 10) {
+                Toggle("自动换行", isOn: $wrapLines)
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                CopyIconButton(
+                    text: activeContent.displayedText,
+                    help: "复制当前日志",
+                    toastManager: viewModel.toastManager
+                )
+            }
+        } content: {
             VStack(alignment: .leading, spacing: 10) {
                 if activeContent.isTruncated {
-                    HStack(spacing: 8) {
-                        Image(systemName: "info.circle.fill")
-                            .foregroundStyle(.blue)
-                        Text("日志体积较大（共 \(activeContent.totalLineCount) 行），界面仅截取显示最后 \(activeContent.displayedLineCount) 行以保持流畅。如需完整日志请使用右上角导出。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                    InlineBannerView(
+                        tone: .info,
+                        title: "",
+                        message: "日志体积较大（共 \(activeContent.totalLineCount) 行），界面仅截取显示最后 \(activeContent.displayedLineCount) 行以保持流畅。如需完整日志请使用右上角导出。"
+                    )
                 }
 
                 if viewModel.isLoadingLogs && activeContent.displayedText.isEmpty {
@@ -279,19 +327,14 @@ struct SystemLogView: View {
                     )
                     .frame(maxWidth: .infinity, minHeight: 280)
                 } else {
-                    ScrollView([.vertical, .horizontal]) {
-                        Text(activeContent.displayedText)
-                            .font(.system(.caption, design: .monospaced))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
-                    }
-                    .frame(minHeight: 360, maxHeight: .infinity)
+                    LogTextView(text: activeContent.displayedText, wrapLines: wrapLines)
+                    .frame(maxWidth: .infinity, minHeight: 160, maxHeight: .infinity)
                     .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8)
                             .stroke(Color.primary.opacity(0.12), lineWidth: 1)
                     )
+                    .clipped()
                 }
             }
         }

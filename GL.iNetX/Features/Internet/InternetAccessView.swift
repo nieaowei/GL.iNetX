@@ -8,6 +8,13 @@ struct InternetAccessView: View {
         viewModel.cableStatus != nil || viewModel.repeaterStatus != nil || viewModel.tetheringStatus != nil
     }
 
+    private var hasVisibleSection: Bool {
+        !viewModel.visibleCableWANs(systemInfo: appViewModel.systemInfo).isEmpty
+            || viewModel.isRepeaterSupported(systemInfo: appViewModel.systemInfo)
+            || viewModel.isTetheringSupported(systemInfo: appViewModel.systemInfo)
+            || (viewModel.isModemSectionSupported(systemInfo: appViewModel.systemInfo) && viewModel.shouldShowUSBModemSection)
+    }
+
     private var reloadTrigger: InternetReloadTrigger {
         InternetReloadTrigger(
             connectionState: appViewModel.connectionState,
@@ -19,6 +26,10 @@ struct InternetAccessView: View {
         LoadingStateView(
             isLoading: viewModel.isLoading && !hasAnyData,
             errorMessage: hasAnyData ? nil : viewModel.errorMessage,
+            isEmpty: !hasVisibleSection,
+            emptyTitle: "暂无可用的互联网接入方式",
+            emptySystemImage: "globe",
+            emptyDescription: "当前路由器模式或硬件配置下未启用可用的 WAN 接入模块。",
             retryAction: {
                 await viewModel.loadInternetAccess(systemInfo: appViewModel.systemInfo)
             }
@@ -45,14 +56,9 @@ struct InternetAccessView: View {
         .navigationTitle("互联网接入")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadInternetAccess(systemInfo: appViewModel.systemInfo)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoading) {
+                    await viewModel.loadInternetAccess(systemInfo: appViewModel.systemInfo)
                 }
-                .disabled(viewModel.isLoading)
             }
         }
         .task(id: reloadTrigger) {

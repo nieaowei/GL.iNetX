@@ -62,12 +62,7 @@ struct SecurityScanView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    Task {
-                        if !viewModel.isWebSocketSubscribed {
-                            viewModel.startSecurityScanSubscription()
-                        }
-                        await viewModel.startSecurityScan()
-                    }
+                    triggerSecurityScan()
                 } label: {
                     if viewModel.isRequestingSecurityScan || viewModel.isSecurityScanning {
                         HStack(spacing: 6) {
@@ -75,7 +70,10 @@ struct SecurityScanView: View {
                             Text("扫描中...")
                         }
                     } else {
-                        Label("重新扫描", systemImage: "shield.lefthalf.filled")
+                        Label(
+                            statusPayload == nil ? "开始扫描" : "重新扫描",
+                            systemImage: "shield.lefthalf.filled"
+                        )
                     }
                 }
                 .disabled(
@@ -88,9 +86,6 @@ struct SecurityScanView: View {
         .task(id: reloadTrigger) {
             if case .connecting = appViewModel.connectionState { return }
             viewModel.startSecurityScanSubscription()
-            if viewModel.securityScanStatus == nil {
-                await viewModel.startSecurityScan()
-            }
         }
         .onDisappear {
             viewModel.stopSecurityScanSubscription()
@@ -120,39 +115,53 @@ struct SecurityScanView: View {
     }
 
     private var scoreSummaryCard: some View {
-        let score = statusPayload?.score ?? 100
+        let hasPayload = statusPayload != nil
+        let isScanning = viewModel.isSecurityScanning || viewModel.isRequestingSecurityScan
+        let score = statusPayload?.score ?? 0
         let level = statusPayload?.resolvedLevel ?? SecurityScanLevel(rawValueOrScore: nil, score: score)
         let tone: StatusBadgeView.StatusTone = {
+            guard hasPayload else { return .neutral }
             switch level {
             case .safe: return .positive
             case .suggestion: return .warning
             case .danger: return .critical
             }
         }()
+        let boxColor: Color = hasPayload ? scoreColor(level) : .secondary
 
         return SectionCardView(
             title: "路由器安全体检概览",
             systemImage: "checkmark.shield",
-            subtitle: "通过 WebSocket (/ws?sid=) 实时接收安全检测进度与项修复结果"
+            subtitle: "实时接收安全检测进度与项修复结果"
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center, spacing: 20) {
                     VStack(spacing: 4) {
-                        Text("\(score)")
-                            .font(.system(size: 40, weight: .bold, design: .rounded))
-                            .foregroundStyle(scoreColor(level))
+                        if hasPayload {
+                            Text("\(score)")
+                                .font(.system(size: 40, weight: .bold, design: .rounded))
+                                .foregroundStyle(boxColor)
+                                .monospacedDigit()
+                        } else if isScanning {
+                            ProgressView()
+                                .frame(height: 44)
+                        } else {
+                            Text("--")
+                                .font(.system(size: 36, weight: .bold, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
                         Text("安全评分")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .frame(width: 96, height: 84)
-                    .background(scoreColor(level).opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                    .background(boxColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
 
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 8) {
+                        FlowLayout(spacing: 8) {
                             StatusBadgeView(
-                                text: viewModel.isSecurityScanning ? "正在扫描..." : level.label,
-                                tone: viewModel.isSecurityScanning ? .accent : tone
+                                text: isScanning ? "正在扫描..." : (hasPayload ? level.label : "未扫描"),
+                                tone: isScanning ? .accent : tone
                             )
                             StatusBadgeView(
                                 text: viewModel.isWebSocketSubscribed ? "实时通道已连接" : "实时通道未连接",
@@ -161,7 +170,7 @@ struct SecurityScanView: View {
                         }
 
                         if let payload = statusPayload {
-                            HStack(spacing: 12) {
+                            FlowLayout(spacing: 12) {
                                 Label("高风险：\(payload.highRiskCount)", systemImage: "exclamationmark.octagon")
                                     .foregroundStyle(payload.highRiskCount > 0 ? .red : .secondary)
                                 Label("建议优化：\(payload.mediumRiskCount)", systemImage: "exclamationmark.triangle")
@@ -170,10 +179,15 @@ struct SecurityScanView: View {
                                     .foregroundStyle(.green)
                             }
                             .font(.callout)
+                            .monospacedDigit()
                         } else {
-                            Text("正在等待路由器推送安全扫描状态...")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
+                            Text(
+                                isScanning
+                                    ? "正在执行安全扫描，等待路由器返回检测结果..."
+                                    : "尚未执行安全扫描，点击「开始扫描」对路由器进行全面安全体检。"
+                            )
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
                         }
 
                         if let scanTime = statusPayload?.formattedLastScanTime {
@@ -184,25 +198,10 @@ struct SecurityScanView: View {
                     }
 
                     Spacer()
-
-                    Button("立即扫描") {
-                        Task {
-                            if !viewModel.isWebSocketSubscribed {
-                                viewModel.startSecurityScanSubscription()
-                            }
-                            await viewModel.startSecurityScan()
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(
-                        viewModel.isRequestingSecurityScan
-                            || viewModel.isSecurityScanning
-                            || viewModel.activeFixingSecurityItemID != nil
-                    )
                 }
 
                 if let err = viewModel.securityScanErrorMessage, !err.isEmpty {
-                    StatusBadgeView(text: "通道异常：\(err)", tone: .warning, systemImage: "wifi.exclamationmark")
+                    InlineBannerView(tone: .warning, title: "", message: "通道异常：\(err)")
                 }
             }
         }
@@ -220,18 +219,37 @@ struct SecurityScanView: View {
                         Text(filter.title).tag(filter)
                     }
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
 
                 if filteredItems.isEmpty {
-                    ContentUnavailableView(
-                        viewModel.isSecurityScanning ? "正在扫描安全项..." : "暂无匹配的安全项目",
-                        systemImage: "shield",
-                        description: Text(
-                            statusPayload == nil
-                                ? "点击「立即扫描」开始全面安全体检。"
-                                : "当前筛选条件下没有需要处理的项目。"
+                    let isScanning = viewModel.isSecurityScanning || viewModel.isRequestingSecurityScan
+                    ContentUnavailableView {
+                        Label(
+                            isScanning
+                                ? "正在扫描安全项..."
+                                : (statusPayload == nil ? "尚未进行安全扫描" : "暂无匹配的安全项目"),
+                            systemImage: "shield"
                         )
-                    )
+                    } description: {
+                        Text(
+                            isScanning
+                                ? "路由器正在检查系统与网络安全配置，请稍候..."
+                                : (statusPayload == nil
+                                    ? "安全扫描不会自动运行，点击下方按钮或右上角「开始扫描」即可开始体检。"
+                                    : "当前筛选条件下没有需要处理的项目。")
+                        )
+                    } actions: {
+                        if statusPayload == nil && !isScanning {
+                            Button {
+                                triggerSecurityScan()
+                            } label: {
+                                Label("开始扫描", systemImage: "shield.lefthalf.filled")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(viewModel.activeFixingSecurityItemID != nil)
+                        }
+                    }
                     .frame(maxWidth: .infinity, minHeight: 160)
                 } else {
                     ForEach(filteredItems) { item in
@@ -239,6 +257,15 @@ struct SecurityScanView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func triggerSecurityScan() {
+        Task {
+            if !viewModel.isWebSocketSubscribed {
+                viewModel.startSecurityScanSubscription()
+            }
+            await viewModel.startSecurityScan()
         }
     }
 
@@ -257,7 +284,7 @@ struct SecurityScanView: View {
 
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
+                FlowLayout(spacing: 8) {
                     Text(item.displayTitle)
                         .font(.body.weight(.medium))
                     if let category = item.metadata?.category {

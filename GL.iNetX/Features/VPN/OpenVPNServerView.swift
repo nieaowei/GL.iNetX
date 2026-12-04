@@ -83,6 +83,8 @@ struct OpenVPNServerView: View {
     @State private var showRoutesSheet = false
     @State private var showLogSheet = false
     @State private var logModule = "ovpnserver"
+    @State private var showConfirmStopServer = false
+    @State private var confirmDeleteUser: OVPNServerUserItem?
 
     private var reloadTrigger: VPNReloadTrigger {
         VPNReloadTrigger(
@@ -113,12 +115,9 @@ struct OpenVPNServerView: View {
         .navigationTitle("OpenVPN 服务器")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadOVPNServerData(isBackgroundRefresh: true) }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingOVPNServer) {
+                    await viewModel.loadOVPNServerData(isBackgroundRefresh: true)
                 }
-                .disabled(viewModel.isRefreshingOVPNServer)
 
                 if viewModel.ovpnConfig.initialization {
                     Button {
@@ -187,7 +186,8 @@ struct OpenVPNServerView: View {
                 routes: viewModel.ovpnRoutes,
                 isSaving: viewModel.isSavingOVPNServer,
                 onSave: { params in await viewModel.saveOVPNServerRoute(params) },
-                onRemove: { id, flag in await viewModel.removeOVPNServerRoute(ruleID: id, routeFlag: flag) }
+                onRemove: { id, flag in await viewModel.removeOVPNServerRoute(ruleID: id, routeFlag: flag) },
+                toastManager: viewModel.toastManager
             )
         }
         .sheet(isPresented: $showLogSheet) {
@@ -197,8 +197,29 @@ struct OpenVPNServerView: View {
                 availableModules: [("ovpnserver", "OpenVPN 服务器")],
                 logText: viewModel.serverLogText,
                 isLoading: viewModel.isLoadingServerLog,
+                toastManager: viewModel.toastManager,
                 onRefresh: { module in await viewModel.fetchServerLog(module: module, lines: 20) }
             )
+        }
+        .confirmationDialog("确认停止 OpenVPN 服务器？", isPresented: $showConfirmStopServer, titleVisibility: .visible) {
+            Button("停止服务器", role: .destructive) {
+                Task { await viewModel.stopOVPNServer() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("停止后所有已连接的 OpenVPN 客户端将断开。")
+        }
+        .confirmationDialog(
+            "确认删除 OpenVPN 用户？",
+            isPresented: Binding(get: { confirmDeleteUser != nil }, set: { if !$0 { confirmDeleteUser = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmDeleteUser
+        ) { user in
+            Button("删除「\(user.username)」", role: .destructive) {
+                confirmDeleteUser = nil
+                Task { await viewModel.removeOVPNServerUser(user: user, removeAll: false) }
+            }
+            Button("取消", role: .cancel) { confirmDeleteUser = nil }
         }
     }
 
@@ -255,25 +276,34 @@ struct OpenVPNServerView: View {
             subtitle: st.tunnelIP.isEmpty ? "端口：\(viewModel.ovpnConfig.port) (\(viewModel.ovpnConfig.proto.uppercased()))" : "隧道 IP：\(st.tunnelIP)"
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+                FlowLayout(spacing: 10, lineSpacing: 8) {
                     StatusBadgeView(text: statusText, tone: statusTone)
-                    Spacer()
 
                     if st.status == 0 {
-                        Button("端口连通性检测") {
+                        Button {
                             Task { await viewModel.checkServerConnectivity(interfaceName: "ovpnserver") }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if viewModel.isCheckingConnectivity { ProgressView().controlSize(.small) }
+                                Text(viewModel.isCheckingConnectivity ? "检测中..." : "端口连通性检测")
+                            }
                         }
                         .buttonStyle(.bordered)
                         .disabled(viewModel.isCheckingConnectivity)
 
-                        Button("启动服务器") {
+                        Button {
                             Task { await viewModel.startOVPNServer() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if viewModel.isTogglingOVPNServer { ProgressView().controlSize(.small) }
+                                Text(viewModel.isTogglingOVPNServer ? "启动中..." : "启动服务器")
+                            }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(viewModel.isTogglingOVPNServer)
                     } else {
                         Button("停止服务器", role: .destructive) {
-                            Task { await viewModel.stopOVPNServer() }
+                            showConfirmStopServer = true
                         }
                         .buttonStyle(.bordered)
                         .disabled(viewModel.isTogglingOVPNServer)
@@ -419,11 +449,28 @@ struct OpenVPNServerView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("证书与密钥（可选覆盖导入 PEM 文本）")
                         .font(.subheadline.weight(.medium))
-                    HStack(spacing: 8) {
+                    FlowLayout(spacing: 8, lineSpacing: 8) {
                         ForEach([OVPNPEMField.ca, .cert, .key, .dh, .ta]) { field in
-                            Button("导入 \(field.rawValue.uppercased())") {
+                            let hasContent: Bool = {
+                                switch field {
+                                case .ca: return !ca.isEmpty
+                                case .cert: return !cert.isEmpty
+                                case .key: return !key.isEmpty
+                                case .dh: return !dh.isEmpty
+                                case .ta: return !ta.isEmpty
+                                }
+                            }()
+                            Button {
                                 activePEMTarget = (field, false)
                                 showPEMImporter = true
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if hasContent {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(.green)
+                                    }
+                                    Text("导入 \(field.rawValue.uppercased())")
+                                }
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
@@ -474,9 +521,12 @@ struct OpenVPNServerView: View {
                 HStack(spacing: 10) {
                     TextField("用户名", text: $newUsername)
                         .textFieldStyle(.roundedBorder)
-                    SecureField("密码", text: $newPassword)
-                        .textFieldStyle(.roundedBorder)
-                    SaveActionButton(title: "添加用户", isSaving: viewModel.isSavingOVPNServer) {
+                    RevealableSecureField("密码", text: $newPassword, prompt: "密码")
+                    SaveActionButton(
+                        title: "添加用户",
+                        isSaving: viewModel.isSavingOVPNServer,
+                        isDisabled: newUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || newPassword.isEmpty
+                    ) {
                         let ok = await viewModel.addOVPNServerUser(username: newUsername, password: newPassword)
                         if ok {
                             newUsername = ""
@@ -486,9 +536,7 @@ struct OpenVPNServerView: View {
                 }
 
                 if viewModel.ovpnUsers.isEmpty {
-                    Text("暂无 OpenVPN 用户。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    EmptyInlineStateView(title: "暂无 OpenVPN 用户", systemImage: "person.badge.shield.checkmark")
                 } else {
                     ForEach(viewModel.ovpnUsers) { user in
                         HStack {
@@ -496,12 +544,15 @@ struct OpenVPNServerView: View {
                                 .font(.headline)
                             Spacer()
                             Button("删除", role: .destructive) {
-                                Task { await viewModel.removeOVPNServerUser(user: user, removeAll: false) }
+                                confirmDeleteUser = user
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                            .disabled(viewModel.isSavingOVPNServer)
                         }
-                        Divider()
+                        if user.id != viewModel.ovpnUsers.last?.id {
+                            Divider()
+                        }
                     }
                 }
             }
@@ -535,12 +586,15 @@ struct OpenVPNServerView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { showExportSheet = false }
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SaveActionButton(
                         title: "生成并下载",
                         savingTitle: "正在导出...",
-                        isSaving: viewModel.isExportingOVPN
+                        isSaving: viewModel.isExportingOVPN,
+                        isDisabled: selectedExportAddresses.isEmpty
+                            && customExportAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ) {
                         var list = Array(selectedExportAddresses)
                         let custom = customExportAddress.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -638,6 +692,7 @@ private struct OVPNServerOptionsSheet: View {
         NavigationStack {
             Form {
                 TextField("MTU（0 或留空为自动，范围 576–65000）", text: $mtuText)
+                    .monospacedDigit()
                 Toggle("允许访问本地网络 (Local Access)", isOn: $localAccess)
                 Toggle("IP 伪装 (Masquerading)", isOn: $masq)
             }
@@ -646,6 +701,7 @@ private struct OVPNServerOptionsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SaveActionButton(isSaving: viewModel.isSavingOVPNServer) {

@@ -1,13 +1,22 @@
 import SwiftUI
 
+private enum VLANSectionTab: String, CaseIterable, Identifiable {
+    case subnets = "子网配置"
+    case staticBinds = "静态 IP 保留"
+
+    var id: String { rawValue }
+}
+
 struct VLANSettingsView: View {
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: NetworkF29ViewModel
 
+    @State private var selectedTab: VLANSectionTab = .subnets
     @State private var editorContext: NetworkVLANEditorContext?
     @State private var deletingSubnet: NetworkVLANSubnet?
     @State private var staticBindEditorContext: NetworkStaticBindEditorContext?
     @State private var deletingStaticBind: NetworkVLANStaticBindEntry?
+    @State private var staticBindSearchQuery: String = ""
     @State private var isConfirmingClearAllStaticBinds = false
 
     private var reloadTrigger: NetworkReloadTrigger {
@@ -39,34 +48,50 @@ struct VLANSettingsView: View {
                     featureName: "局域网 / VLAN 与 DHCP"
                 )
 
-                overviewHeaderCard
-                subnetsSection
-                staticReservationsSection
+                if selectedTab == .subnets {
+                    overviewHeaderCard
+                    subnetsSection
+                } else {
+                    staticReservationsSection
+                }
             }
         }
         .navigationTitle("局域网 / VLAN")
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if viewModel.isRefreshingVLAN {
-                    ProgressView()
-                        .controlSize(.small)
+            ToolbarItem(placement: .principal) {
+                Picker("视图切换", selection: $selectedTab) {
+                    ForEach(VLANSectionTab.allCases) { tab in
+                        Text(tab.rawValue).tag(tab)
+                    }
                 }
-                if supportsVLAN {
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+
+            ToolbarItemGroup(placement: .primaryAction) {
+                if selectedTab == .subnets && supportsVLAN {
                     Button {
                         editorContext = .createCustom
                     } label: {
                         Label("添加子网", systemImage: "plus")
                     }
                     .disabled(isOperationLocked || viewModel.isSavingVLAN)
-                }
-                Button {
-                    Task {
-                        await viewModel.loadVLANData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
+                } else if selectedTab == .staticBinds {
+                    Button {
+                        staticBindEditorContext = .add
+                    } label: {
+                        Label("添加静态保留", systemImage: "plus")
                     }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    .disabled(isOperationLocked || viewModel.isSavingStaticBind)
                 }
-                .disabled(viewModel.isLoadingVLAN || viewModel.isRefreshingVLAN)
+
+                ToolbarRefreshControls(
+                    isRefreshing: viewModel.isRefreshingVLAN,
+                    isDisabled: viewModel.isLoadingVLAN
+                ) {
+                    await viewModel.loadVLANData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
+                }
             }
         }
         .task(id: reloadTrigger) {
@@ -144,7 +169,7 @@ struct VLANSettingsView: View {
                 ? "管理固定子网（主网络、访客网络、IoT）及自定义 802.1Q VLAN 子网的 DHCP 地址池、隔离策略与端口绑定。"
                 : "管理主网络与扩展子网的局域网 IP、DHCP 服务与地址保留。"
         ) {
-            HStack(spacing: 20) {
+            FlowLayout(spacing: 20) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("已配置子网")
                         .font(.caption)
@@ -153,7 +178,6 @@ struct VLANSettingsView: View {
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
-                Divider().frame(height: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("主网络地址")
                         .font(.caption)
@@ -162,7 +186,6 @@ struct VLANSettingsView: View {
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
-                Divider().frame(height: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("静态 IP 保留")
                         .font(.caption)
@@ -172,7 +195,6 @@ struct VLANSettingsView: View {
                         .monospacedDigit()
                 }
                 if !viewModel.wanInfoSummary.isEmpty {
-                    Divider().frame(height: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("当前 WAN 网段")
                             .font(.caption)
@@ -181,16 +203,6 @@ struct VLANSettingsView: View {
                             .font(.callout.weight(.medium))
                             .monospacedDigit()
                     }
-                }
-                Spacer()
-                if supportsVLAN {
-                    Button {
-                        editorContext = .createCustom
-                    } label: {
-                        Label("添加子网", systemImage: "plus")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(isOperationLocked || viewModel.isSavingVLAN)
                 }
             }
         }
@@ -229,7 +241,7 @@ struct VLANSettingsView: View {
             subtitle: subnet.network.map { "接口名：\($0)" }
         ) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 6) {
+                FlowLayout(spacing: 6) {
                     if supportsVLAN {
                         StatusBadgeView(text: "VLAN \(subnet.vlanID)", tone: .accent)
                     }
@@ -246,7 +258,6 @@ struct VLANSettingsView: View {
                             tone: subnet.wanAccessMode == .blockInternet ? .critical : .warning
                         )
                     }
-                    Spacer()
                 }
 
                 Divider()
@@ -282,15 +293,13 @@ struct VLANSettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                     } else {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(subnet.ifaces) { iface in
-                                    StatusBadgeView(
-                                        text: iface.name,
-                                        tone: iface.isUp ? .positive : .neutral,
-                                        systemImage: iface.connType == "wifi" ? "wifi" : "cable.connector"
-                                    )
-                                }
+                        FlowLayout(spacing: 8) {
+                            ForEach(subnet.ifaces) { iface in
+                                StatusBadgeView(
+                                    text: iface.name,
+                                    tone: iface.isUp ? .positive : .neutral,
+                                    systemImage: iface.connType == "wifi" ? "wifi" : "cable.connector"
+                                )
                             }
                         }
                     }
@@ -324,13 +333,46 @@ struct VLANSettingsView: View {
     // MARK: - Static IP Reservations (Main Subnet)
 
     private var staticReservationsSection: some View {
-        SectionCardView(
+        let trimmedQuery = staticBindSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let filteredBinds: [NetworkVLANStaticBindEntry] = if trimmedQuery.isEmpty {
+            viewModel.staticBindList
+        } else {
+            viewModel.staticBindList.filter { entry in
+                entry.ip.lowercased().contains(trimmedQuery)
+                    || entry.normalizedMAC.lowercased().contains(trimmedQuery)
+                    || (entry.hostname?.lowercased().contains(trimmedQuery) ?? false)
+                    || (entry.name?.lowercased().contains(trimmedQuery) ?? false)
+            }
+        }
+
+        return SectionCardView(
             title: "静态 IP 地址保留（主网络 Main）",
             systemImage: "pin.fill",
             subtitle: "为指定 MAC 地址的客户端分配固定内网 IPv4 地址（归属主网络 \(viewModel.mainSubnet?.ip ?? "192.168.8.1")）。"
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
+                HStack(spacing: 10) {
+                    if !viewModel.staticBindList.isEmpty {
+                        HStack(spacing: 6) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(.secondary)
+                            TextField("搜索 IP、MAC、主机名或备注...", text: $staticBindSearchQuery)
+                                .textFieldStyle(.plain)
+                            if !staticBindSearchQuery.isEmpty {
+                                Button {
+                                    staticBindSearchQuery = ""
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                    }
+
                     Spacer()
                     if !viewModel.staticBindList.isEmpty {
                         Button(role: .destructive) {
@@ -351,15 +393,22 @@ struct VLANSettingsView: View {
                 }
 
                 if viewModel.staticBindList.isEmpty {
-                    Text("当前主网络暂无静态 IP 保留规则。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 8)
+                    EmptyInlineStateView(
+                        title: "当前主网络暂无静态 IP 保留规则",
+                        systemImage: "pin",
+                        description: "点击“添加静态保留”为常用设备固定内网 IP。"
+                    )
+                } else if filteredBinds.isEmpty {
+                    EmptyInlineStateView(
+                        title: "未找到匹配的静态保留条目",
+                        systemImage: "magnifyingglass",
+                        description: "请尝试调整搜索关键词。"
+                    )
                 } else {
-                    ForEach(viewModel.staticBindList) { entry in
+                    ForEach(filteredBinds) { entry in
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 8) {
+                                FlowLayout(spacing: 8) {
                                     Text(entry.ip)
                                         .font(.callout.weight(.semibold))
                                         .monospacedDigit()
@@ -391,7 +440,7 @@ struct VLANSettingsView: View {
                             .disabled(isOperationLocked || viewModel.isSavingStaticBind)
                         }
                         .padding(.vertical, 6)
-                        if entry.id != viewModel.staticBindList.last?.id {
+                        if entry.id != filteredBinds.last?.id {
                             Divider()
                         }
                     }
@@ -468,8 +517,6 @@ private struct NetworkVLANEditorSheet: View {
                 Text(sheetTitle)
                     .font(.title3.weight(.semibold))
                 Spacer()
-                Button("取消") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
             }
             .padding()
 
@@ -496,6 +543,7 @@ private struct NetworkVLANEditorSheet: View {
             HStack {
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: "应用",
                     savingTitle: "正在提交...",
@@ -504,6 +552,7 @@ private struct NetworkVLANEditorSheet: View {
                 ) {
                     await submit()
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }
@@ -563,6 +612,7 @@ private struct NetworkVLANEditorSheet: View {
                     }
                     TextField("192.168.8.1", text: $ip)
                         .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
                         .onChange(of: ip) { _, _ in
                             syncDHCPPoolIfNeeded(forceIfEmptyOrInvalid: true)
                         }
@@ -586,6 +636,7 @@ private struct NetworkVLANEditorSheet: View {
                     }
                     TextField("255.255.255.0", text: $netmask)
                         .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
                         .onChange(of: netmask) { _, _ in
                             syncDHCPPoolIfNeeded(forceIfEmptyOrInvalid: true)
                         }
@@ -599,9 +650,11 @@ private struct NetworkVLANEditorSheet: View {
                             Text("1（主网络固定为 VLAN 1）")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
+                                .monospacedDigit()
                         } else {
                             TextField("9 ~ 4000", text: $vlanIDText)
                                 .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
                         }
                     }
                 }
@@ -670,12 +723,14 @@ private struct NetworkVLANEditorSheet: View {
                                 .font(.callout.weight(.medium))
                             TextField("192.168.8.100", text: $dhcpStartIP)
                                 .textFieldStyle(.roundedBorder)
+                                .font(.system(.body, design: .monospaced))
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text("结束 IP 地址")
                                 .font(.callout.weight(.medium))
                             TextField("192.168.8.249", text: $dhcpEndIP)
                                 .textFieldStyle(.roundedBorder)
+                                .font(.system(.body, design: .monospaced))
                         }
                     }
 
@@ -698,6 +753,7 @@ private struct NetworkVLANEditorSheet: View {
                                 }
                                 TextField("720 (范围 2 ~ 71582788)", text: $leaseMinutesText)
                                     .textFieldStyle(.roundedBorder)
+                                    .monospacedDigit()
                             }
 
                             VStack(alignment: .leading, spacing: 4) {
@@ -705,6 +761,7 @@ private struct NetworkVLANEditorSheet: View {
                                     .font(.callout.weight(.medium))
                                 TextField("留空则默认使用路由器本机地址", text: $gateway)
                                     .textFieldStyle(.roundedBorder)
+                                    .font(.system(.body, design: .monospaced))
                             }
 
                             HStack(spacing: 12) {
@@ -713,12 +770,14 @@ private struct NetworkVLANEditorSheet: View {
                                         .font(.callout.weight(.medium))
                                     TextField("例如 223.5.5.5", text: $dns1)
                                         .textFieldStyle(.roundedBorder)
+                                        .font(.system(.body, design: .monospaced))
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("DNS 2（可选）")
                                         .font(.callout.weight(.medium))
                                     TextField("例如 119.29.29.29", text: $dns2)
                                         .textFieldStyle(.roundedBorder)
+                                        .font(.system(.body, design: .monospaced))
                                 }
                             }
 
@@ -979,8 +1038,6 @@ private struct NetworkStaticBindEditorSheet: View {
                 Text(isEditing ? "编辑静态 IP 保留" : "添加静态 IP 保留")
                     .font(.title3.weight(.semibold))
                 Spacer()
-                Button("取消") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
             }
             .padding()
 
@@ -1026,6 +1083,7 @@ private struct NetworkStaticBindEditorSheet: View {
                             .font(.callout.weight(.medium))
                         TextField("AA:BB:CC:DD:EE:FF", text: $mac)
                             .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
                             .disabled(isEditing)
                     }
 
@@ -1034,6 +1092,7 @@ private struct NetworkStaticBindEditorSheet: View {
                             .font(.callout.weight(.medium))
                         TextField("例如 192.168.8.120", text: $ip)
                             .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
@@ -1058,6 +1117,7 @@ private struct NetworkStaticBindEditorSheet: View {
             HStack {
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: isEditing ? "保存" : "添加",
                     savingTitle: "正在提交...",
@@ -1065,6 +1125,7 @@ private struct NetworkStaticBindEditorSheet: View {
                 ) {
                     await submit()
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }

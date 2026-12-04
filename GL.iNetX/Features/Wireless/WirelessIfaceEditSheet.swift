@@ -13,7 +13,6 @@ struct WirelessIfaceEditSheet: View {
     @State private var key: String
     @State private var hidden: Bool
     @State private var randomBssid: Bool
-    @State private var showKey = false
 
     init(band: WifiBandConfig, iface: WifiIfaceConfig, viewModel: WirelessViewModel) {
         self.band = band
@@ -48,47 +47,33 @@ struct WirelessIfaceEditSheet: View {
             Text("\(band.displayBandTitle) · \(iface.role.title) (\(iface.name))")
                 .font(.title3.weight(.semibold))
 
-            Form {
-                Toggle("启用此 Wi-Fi 接口", isOn: $enabled)
+            ScrollView {
+                Form {
+                    Toggle("启用此 Wi-Fi 接口", isOn: $enabled)
 
-                TextField("Wi-Fi 名称 (SSID)", text: $ssid)
-                    .textFieldStyle(.roundedBorder)
+                    TextField("Wi-Fi 名称 (SSID)", text: $ssid)
 
-                Picker("加密方式", selection: $encryption) {
-                    ForEach(encryptionOptions, id: \.self) { enc in
-                        Text(WifiValidation.encryptionTitle(enc)).tag(enc)
-                    }
-                }
-
-                if encryption.lowercased() != "none" {
-                    HStack(spacing: 8) {
-                        Group {
-                            if showKey {
-                                TextField("Wi-Fi 密码", text: $key)
-                            } else {
-                                SecureField("Wi-Fi 密码", text: $key)
-                            }
+                    Picker("加密方式", selection: $encryption) {
+                        ForEach(encryptionOptions, id: \.self) { enc in
+                            Text(WifiValidation.encryptionTitle(enc)).tag(enc)
                         }
-                        .textFieldStyle(.roundedBorder)
-
-                        Button {
-                            showKey.toggle()
-                        } label: {
-                            Image(systemName: showKey ? "eye.slash" : "eye")
-                        }
-                        .buttonStyle(.bordered)
                     }
-                }
 
-                Toggle("隐藏 SSID 广播", isOn: $hidden)
-                Toggle("随机 BSSID", isOn: $randomBssid)
+                    if encryption.lowercased() != "none" {
+                        LabeledContent("Wi-Fi 密码") {
+                            RevealableSecureField("Wi-Fi 密码", text: $key, roundedBorder: false)
+                        }
+                    }
+
+                    Toggle("隐藏 SSID 广播", isOn: $hidden)
+                    Toggle("随机 BSSID", isOn: $randomBssid)
+                }
+                .formStyle(.grouped)
+                .scrollDisabled(true)
             }
-            .formStyle(.grouped)
 
             if let validationError {
-                Text(validationError)
-                    .font(.caption)
-                    .foregroundStyle(.red)
+                InlineBannerView(tone: .critical, title: "", message: validationError)
             }
 
             HStack {
@@ -97,6 +82,7 @@ struct WirelessIfaceEditSheet: View {
                     dismiss()
                 }
                 .buttonStyle(.bordered)
+                .keyboardShortcut(.cancelAction)
 
                 SaveActionButton(
                     title: "保存",
@@ -116,10 +102,11 @@ struct WirelessIfaceEditSheet: View {
                         dismiss()
                     }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(minWidth: 460)
+        .frame(minWidth: 460, minHeight: 360)
         .onAppear {
             enabled = iface.`init` ? iface.enabled : true
             ssid = iface.ssid

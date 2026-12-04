@@ -54,6 +54,7 @@ private struct MomoPluginView: View {
     @State private var logKind: String = "app"
     @State private var logSearch: String = ""
     @State private var logErrorsOnly: Bool = false
+    @State private var showConfirmClearMomoLog: Bool = false
 
     private var reloadTrigger: AppsM3cReloadTrigger {
         AppsM3cReloadTrigger(
@@ -62,19 +63,42 @@ private struct MomoPluginView: View {
         )
     }
 
-    private var availableTabs: [(id: String, title: String)] {
-        var tabs: [(String, String)] = [
-            ("general", "基本设置"),
-            ("proxy", "代理设置"),
-            ("mixin", "覆写设置"),
-            ("subscriptions", "订阅管理"),
-            ("files", "配置文件"),
-            ("logs", "日志")
+    private var availableTabs: [(id: String, shortTitle: String, title: String)] {
+        var tabs: [(String, String, String)] = [
+            ("general", "基本", "基本设置"),
+            ("proxy", "代理", "代理设置"),
+            ("mixin", "覆写", "覆写设置"),
+            ("subscriptions", "订阅", "订阅管理"),
+            ("files", "配置", "配置文件"),
+            ("logs", "日志", "日志")
         ]
         if viewModel.momoStatus.clashAPI {
-            tabs.append(("proxies", "代理切换"))
+            tabs.append(("proxies", "节点", "代理切换"))
         }
         return tabs
+    }
+
+    private var tabSelectionBinding: Binding<String> {
+        Binding(
+            get: { activeTab },
+            set: { newTab in
+                activeTab = newTab
+                if newTab == "proxies" {
+                    Task { await viewModel.loadMomoProxies() }
+                } else if newTab == "logs" {
+                    Task { await viewModel.loadMomoLog(kind: logKind) }
+                } else if newTab == "files" && profileText.isEmpty {
+                    let initialSource = draftSettings["config"]?["profile"]?.stringValue ?? "runtime"
+                    if !initialSource.isEmpty {
+                        Task {
+                            await viewModel.loadMomoProfile(source: initialSource)
+                            selectedProfileRef = viewModel.momoProfileSource
+                            profileText = viewModel.momoProfileText
+                        }
+                    }
+                }
+            }
+        )
     }
 
     private var hasUnsavedConfigChanges: Bool {
@@ -93,22 +117,29 @@ private struct MomoPluginView: View {
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
                 statusHeaderCard
-                tabBarCard
                 tabContent
             }
         }
         .navigationTitle(entry.displayTitle)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadMomo(isBackgroundRefresh: true)
-                        syncDraftFromLoadedConfig()
+            if viewModel.hasLoadedMomo {
+                ToolbarItem(placement: .principal) {
+                    Picker("模块切换", selection: tabSelectionBinding) {
+                        ForEach(availableTabs, id: \.id) { tab in
+                            Text(tab.shortTitle).tag(tab.id)
+                        }
                     }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                .disabled(viewModel.isBusyMomo)
+            }
+
+            ToolbarItem(placement: .primaryAction) {
+                ToolbarRefreshControls(isRefreshing: viewModel.isBusyMomo) {
+                    await viewModel.loadMomo(isBackgroundRefresh: true)
+                    syncDraftFromLoadedConfig()
+                }
             }
         }
         .onAppear {
@@ -198,6 +229,12 @@ private struct MomoPluginView: View {
         ) { result in
             handleImportedProfile(result)
         }
+        .confirmationDialog("确认清空 Momo 日志？", isPresented: $showConfirmClearMomoLog, titleVisibility: .visible) {
+            Button("清空日志", role: .destructive) {
+                Task { await viewModel.clearMomoLog(kind: logKind) }
+            }
+            Button("取消", role: .cancel) {}
+        }
     }
 
     private var statusHeaderCard: some View {
@@ -223,7 +260,7 @@ private struct MomoPluginView: View {
 
                 Divider()
 
-                HStack(spacing: 12) {
+                FlowLayout(spacing: 10, lineSpacing: 8) {
                     Toggle("启用 Momo", isOn: Binding(
                         get: { viewModel.momoStatus.enabled },
                         set: { newVal in
@@ -231,8 +268,6 @@ private struct MomoPluginView: View {
                         }
                     ))
                     .disabled(viewModel.isBusyMomo)
-
-                    Spacer()
 
                     Button("重启服务") {
                         Task { await viewModel.performMomoServiceAction("restart") }
@@ -262,40 +297,10 @@ private struct MomoPluginView: View {
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isBusyMomo || !st.running)
-                }
-            }
-        }
-    }
 
-    private var tabBarCard: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(availableTabs, id: \.id) { tab in
-                    let isSelected = activeTab == tab.id
-                    Button {
-                        activeTab = tab.id
-                        if tab.id == "proxies" {
-                            Task { await viewModel.loadMomoProxies() }
-                        } else if tab.id == "logs" {
-                            Task { await viewModel.loadMomoLog(kind: logKind) }
-                        } else if tab.id == "files" && profileText.isEmpty {
-                            let initialSource = draftSettings["config"]?["profile"]?.stringValue ?? "runtime"
-                            if !initialSource.isEmpty {
-                                Task {
-                                    await viewModel.loadMomoProfile(source: initialSource)
-                                    selectedProfileRef = viewModel.momoProfileSource
-                                    profileText = viewModel.momoProfileText
-                                }
-                            }
-                        }
-                    } label: {
-                        Text(tab.title)
-                            .font(.callout.weight(isSelected ? .semibold : .regular))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
+                    if viewModel.isBusyMomo {
+                        ProgressView().controlSize(.small)
                     }
-                    .buttonStyle(.bordered)
-                    .tint(isSelected ? .accentColor : .secondary)
                 }
             }
         }
@@ -695,21 +700,38 @@ private struct MomoPluginView: View {
                 }
 
                 if viewModel.momoConfig.subscriptions.isEmpty {
-                    Text("还没有订阅，点击上方“添加订阅”导入节点配置。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 12)
+                    EmptyInlineStateView(
+                        title: "还没有订阅",
+                        systemImage: "link",
+                        description: "点击上方“添加订阅”导入节点配置。"
+                    )
                 } else {
                     ForEach(Array(viewModel.momoConfig.subscriptions.enumerated()), id: \.element.id) { index, sub in
                         let isActive = activeProfile == "subscription:\(sub.id)"
                         VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 8) {
+                            FlowLayout(spacing: 8, lineSpacing: 6) {
                                 Text(sub.name.isEmpty ? sub.id : sub.name)
                                     .font(.callout.weight(.semibold))
                                 if isActive {
                                     StatusBadgeView(text: "使用中", tone: .positive)
                                 }
                                 StatusBadgeView(text: sub.prefer == "local" ? "本地优先" : "远程优先", tone: .neutral)
+                                if !sub.url.isEmpty {
+                                    CopyIconButton(text: sub.url, help: "复制订阅地址", toastManager: appViewModel.toastManager)
+                                }
+                            }
+
+                            HStack(spacing: 8) {
+                                FlowLayout(spacing: 14, lineSpacing: 4) {
+                                    Text("已用: \(sub.used ?? "—")")
+                                    Text("总量: \(sub.total ?? "—")")
+                                    Text("到期: \(sub.expire ?? "—")")
+                                    Text("上次更新: \(sub.update ?? "—")")
+                                }
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+
                                 Spacer()
 
                                 Button {
@@ -717,6 +739,9 @@ private struct MomoPluginView: View {
                                 } label: {
                                     Image(systemName: "arrow.up")
                                 }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .help("上移订阅")
                                 .disabled(index == 0 || viewModel.isBusyMomo)
 
                                 Button {
@@ -724,35 +749,32 @@ private struct MomoPluginView: View {
                                 } label: {
                                     Image(systemName: "arrow.down")
                                 }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .help("下移订阅")
                                 .disabled(index == viewModel.momoConfig.subscriptions.count - 1 || viewModel.isBusyMomo)
 
                                 Button("更新") {
                                     Task { await viewModel.updateMomoSubscription(id: sub.id) }
                                 }
                                 .buttonStyle(.bordered)
+                                .controlSize(.small)
                                 .disabled(viewModel.isBusyMomo)
 
                                 Button("编辑") {
                                     editingSubscription = sub
                                 }
                                 .buttonStyle(.bordered)
+                                .controlSize(.small)
                                 .disabled(viewModel.isBusyMomo)
 
                                 Button("删除", role: .destructive) {
                                     deleteSubscriptionTarget = sub
                                 }
                                 .buttonStyle(.bordered)
+                                .controlSize(.small)
                                 .disabled(viewModel.isBusyMomo || isActive)
                             }
-
-                            HStack(spacing: 14) {
-                                Text("已用: \(sub.used ?? "—")")
-                                Text("总量: \(sub.total ?? "—")")
-                                Text("到期: \(sub.expire ?? "—")")
-                                Text("上次更新: \(sub.update ?? "—")")
-                            }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                         }
                         .padding(12)
                         .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
@@ -779,17 +801,17 @@ private struct MomoPluginView: View {
         return SectionCardView(
             title: "配置文件编辑器",
             systemImage: "doc.text",
-            subtitle: "支持本地文件、订阅配置与启动配置的查看、导入、下载 (`prepare_download`) 与保存"
+            subtitle: "支持本地文件、订阅配置与启动配置的查看、导入、下载与保存"
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+                FlowLayout(spacing: 10, lineSpacing: 8) {
                     Picker("选择配置", selection: $selectedProfileRef) {
                         Text("请选择配置").tag("")
                         ForEach(profileChoices) { option in
                             Text(option.label).tag(option.value)
                         }
                     }
-                    .frame(maxWidth: 280)
+                    .frame(minWidth: 200, maxWidth: 280)
                     .onChange(of: selectedProfileRef) { _, newValue in
                         guard !newValue.isEmpty else { return }
                         Task {
@@ -807,6 +829,7 @@ private struct MomoPluginView: View {
                             profileText = viewModel.momoProfileText
                         }
                     }
+                    .buttonStyle(.bordered)
                     .disabled(targetSource.isEmpty || viewModel.isBusyMomo)
 
                     Button("新建文件") {
@@ -814,14 +837,17 @@ private struct MomoPluginView: View {
                         profileFilename = "profile.json"
                         profileText = "{\n  \"log\": { \"level\": \"info\" },\n  \"inbounds\": [],\n  \"outbounds\": []\n}\n"
                     }
+                    .buttonStyle(.bordered)
 
                     Button("导入 JSON") {
                         showImportImporter = true
                     }
+                    .buttonStyle(.bordered)
 
                     Button("下载文件") {
                         downloadCurrentProfile(targetSource: targetSource)
                     }
+                    .buttonStyle(.bordered)
                     .disabled(profileText.isEmpty || viewModel.isBusyMomo)
 
                     if isLocalFile {
@@ -829,9 +855,12 @@ private struct MomoPluginView: View {
                             renameTargetName = String(selectedProfileRef.dropFirst("file:".count))
                             showRenameDialog = true
                         }
+                        .buttonStyle(.bordered)
+
                         Button("删除", role: .destructive) {
                             showDeleteProfileConfirm = true
                         }
+                        .buttonStyle(.bordered)
                         .disabled(selectedProfileRef == viewModel.momoConfig.settings["config"]?["profile"]?.stringValue)
                     }
                 }
@@ -848,13 +877,29 @@ private struct MomoPluginView: View {
                     }
                 }
 
-                TextEditor(text: $profileText)
-                    .font(.system(.caption, design: .monospaced))
-                    .frame(minHeight: 300)
+                if selectedProfileRef == "runtime" {
+                    ScrollView {
+                        Text(profileText.isEmpty ? "暂无运行时配置内容" : profileText)
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                    }
+                    .frame(minHeight: 300, maxHeight: 420)
+                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
                             .stroke(Color.primary.opacity(0.12), lineWidth: 1)
                     )
+                } else {
+                    TextEditor(text: $profileText)
+                        .font(.system(.caption, design: .monospaced))
+                        .frame(minHeight: 300)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+                        )
+                }
 
                 HStack {
                     Spacer()
@@ -1068,21 +1113,26 @@ private struct MomoPluginView: View {
         return SectionCardView(
             title: "Momo 运行日志",
             systemImage: "doc.plaintext",
-            subtitle: "查看应用/内核日志、清空日志或生成调试报告 (`prepare_download`)"
+            subtitle: "查看应用/内核日志、清空日志或生成调试报告",
+            headerAccessory: {
+                CopyIconButton(text: filteredLog, help: "复制当前日志", toastManager: appViewModel.toastManager)
+            }
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+                FlowLayout(spacing: 10, lineSpacing: 8) {
                     Picker("日志类型", selection: $logKind) {
                         Text("应用日志").tag("app")
                         Text("内核日志").tag("core")
                     }
-                    .frame(maxWidth: 160)
+                    .labelsHidden()
+                    .frame(width: 140)
                     .onChange(of: logKind) { _, newKind in
                         Task { await viewModel.loadMomoLog(kind: newKind) }
                     }
 
                     TextField("过滤关键词...", text: $logSearch)
                         .textFieldStyle(.roundedBorder)
+                        .frame(minWidth: 160, maxWidth: 260)
 
                     Toggle("仅错误/警告", isOn: $logErrorsOnly)
 
@@ -1090,11 +1140,13 @@ private struct MomoPluginView: View {
                         Task { await viewModel.loadMomoLog(kind: logKind) }
                     }
                     .buttonStyle(.bordered)
+                    .disabled(viewModel.isBusyMomo)
 
-                    Button("清空") {
-                        Task { await viewModel.clearMomoLog(kind: logKind) }
+                    Button("清空", role: .destructive) {
+                        showConfirmClearMomoLog = true
                     }
                     .buttonStyle(.bordered)
+                    .disabled(viewModel.isBusyMomo)
 
                     Button("下载完整日志") {
                         Task {
@@ -1236,50 +1288,62 @@ private struct MomoSubscriptionEditorSheet: View {
                 .font(.headline)
             Divider()
 
-            TextField("订阅名称", text: $item.name)
-                .textFieldStyle(.roundedBorder)
-            TextField("订阅地址 (https://...)", text: $item.url)
-                .textFieldStyle(.roundedBorder)
-            TextField(
-                "流量信息地址 (可选)",
-                text: Binding(
-                    get: { item.infoURL ?? "" },
-                    set: { item.infoURL = $0 }
-                )
-            )
-            .textFieldStyle(.roundedBorder)
-            TextField(
-                "User Agent",
-                text: Binding(
-                    get: { item.userAgent ?? "sing-box" },
-                    set: { item.userAgent = $0 }
-                )
-            )
-            .textFieldStyle(.roundedBorder)
+            ScrollView {
+                Form {
+                    TextField("订阅名称", text: $item.name, prompt: Text("例如：主节点订阅"))
+                    TextField("订阅地址", text: $item.url, prompt: Text("https://..."))
+                        .font(.system(.body, design: .monospaced))
+                    TextField(
+                        "流量信息地址（可选）",
+                        text: Binding(
+                            get: { item.infoURL ?? "" },
+                            set: { item.infoURL = $0 }
+                        ),
+                        prompt: Text("https://...")
+                    )
+                    .font(.system(.body, design: .monospaced))
+                    TextField(
+                        "User Agent",
+                        text: Binding(
+                            get: { item.userAgent ?? "sing-box" },
+                            set: { item.userAgent = $0 }
+                        )
+                    )
 
-            Picker(
-                "配置优先级",
-                selection: Binding(
-                    get: { item.prefer ?? "remote" },
-                    set: { item.prefer = $0 }
-                )
-            ) {
-                Text("远程优先").tag("remote")
-                Text("本地优先").tag("local")
+                    Picker(
+                        "配置优先级",
+                        selection: Binding(
+                            get: { item.prefer ?? "remote" },
+                            set: { item.prefer = $0 }
+                        )
+                    ) {
+                        Text("远程优先").tag("remote")
+                        Text("本地优先").tag("local")
+                    }
+                }
+                .formStyle(.grouped)
+                .scrollDisabled(true)
             }
 
-            Spacer()
             HStack {
+                Spacer()
                 Button("取消", action: onCancel)
                     .buttonStyle(.bordered)
-                Spacer()
-                SaveActionButton(title: "保存", savingTitle: "保存中...", isSaving: isBusy) {
+                    .keyboardShortcut(.cancelAction)
+                SaveActionButton(
+                    title: "保存",
+                    savingTitle: "保存中...",
+                    isSaving: isBusy,
+                    isDisabled: item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        || item.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ) {
                     await onSave(item)
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 480, height: 340)
+        .frame(minWidth: 480, minHeight: 340)
     }
 }
 
@@ -1295,13 +1359,25 @@ private struct AvahiDaemonPluginView: View {
     @State private var logSearch: String = ""
     @State private var logErrorsOnly: Bool = false
 
-    private let tabs: [(id: String, title: String)] = [
-        ("general", "基本设置"),
-        ("publish", "服务发布"),
-        ("reflector", "mDNS 反射"),
-        ("advanced", "高级设置"),
-        ("logs", "日志")
+    private let tabs: [(id: String, shortTitle: String, title: String)] = [
+        ("general", "基本", "基本设置"),
+        ("publish", "发布", "服务发布"),
+        ("reflector", "反射", "mDNS 反射"),
+        ("advanced", "高级", "高级设置"),
+        ("logs", "日志", "日志")
     ]
+
+    private var tabSelectionBinding: Binding<String> {
+        Binding(
+            get: { activeTab },
+            set: { newTab in
+                activeTab = newTab
+                if newTab == "logs" {
+                    Task { await viewModel.loadAvahiLogs() }
+                }
+            }
+        )
+    }
 
     private var reloadTrigger: AppsM3cReloadTrigger {
         AppsM3cReloadTrigger(
@@ -1330,31 +1406,35 @@ private struct AvahiDaemonPluginView: View {
                 draftSettings = viewModel.avahiConfig.settings
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    statusHeaderCard
-                    tabPicker
-                    if activeTab == "logs" {
-                        logsCard
-                    } else {
-                        schemaFormContent
-                    }
+            PageScrollContainer(maxWidth: .wide, spacing: 18) {
+                statusHeaderCard
+                if activeTab == "logs" {
+                    logsCard
+                } else {
+                    schemaFormContent
                 }
-                .padding(24)
             }
         }
         .navigationTitle(entry.displayTitle)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadAvahi(isBackgroundRefresh: true)
-                        draftSettings = viewModel.avahiConfig.settings
+            if viewModel.hasLoadedAvahi {
+                ToolbarItem(placement: .principal) {
+                    Picker("模块切换", selection: tabSelectionBinding) {
+                        ForEach(tabs, id: \.id) { tab in
+                            Text(tab.shortTitle).tag(tab.id)
+                        }
                     }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                .disabled(viewModel.isBusyAvahi)
+            }
+
+            ToolbarItem(placement: .primaryAction) {
+                ToolbarRefreshControls(isRefreshing: viewModel.isBusyAvahi) {
+                    await viewModel.loadAvahi(isBackgroundRefresh: true)
+                    draftSettings = viewModel.avahiConfig.settings
+                }
             }
         }
         .onAppear {
@@ -1405,7 +1485,7 @@ private struct AvahiDaemonPluginView: View {
 
                 Divider()
 
-                HStack(spacing: 10) {
+                FlowLayout(spacing: 10, lineSpacing: 8) {
                     Toggle("开机启动", isOn: Binding(
                         get: { viewModel.avahiStatus.enabled },
                         set: { newVal in
@@ -1413,8 +1493,6 @@ private struct AvahiDaemonPluginView: View {
                         }
                     ))
                     .disabled(viewModel.isBusyAvahi)
-
-                    Spacer()
 
                     Button("启动") {
                         Task { await viewModel.performAvahiServiceAction("start") }
@@ -1442,23 +1520,11 @@ private struct AvahiDaemonPluginView: View {
                         .buttonStyle(.borderedProminent)
                         .disabled(viewModel.isBusyAvahi)
                     }
-                }
-            }
-        }
-    }
 
-    private var tabPicker: some View {
-        HStack(spacing: 8) {
-            ForEach(tabs, id: \.id) { tab in
-                let selected = activeTab == tab.id
-                Button(tab.title) {
-                    activeTab = tab.id
-                    if tab.id == "logs" {
-                        Task { await viewModel.loadAvahiLogs() }
+                    if viewModel.isBusyAvahi {
+                        ProgressView().controlSize(.small)
                     }
                 }
-                .buttonStyle(.bordered)
-                .tint(selected ? .accentColor : .secondary)
             }
         }
     }
@@ -1636,15 +1702,23 @@ private struct AvahiDaemonPluginView: View {
         return SectionCardView(
             title: "Avahi 系统日志",
             systemImage: "doc.plaintext",
-            subtitle: "显示系统日志中最近 200 条包含 avahi 的记录"
+            subtitle: "显示系统日志中最近 200 条包含 avahi 的记录",
+            headerAccessory: {
+                CopyIconButton(text: filtered, help: "复制日志", toastManager: appViewModel.toastManager)
+            }
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     TextField("搜索日志关键词...", text: $logSearch)
                         .textFieldStyle(.roundedBorder)
                     Toggle("仅错误/警告", isOn: $logErrorsOnly)
-                    Button("刷新") {
+                    Button {
                         Task { await viewModel.loadAvahiLogs() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            if viewModel.isLoadingAvahiLogs { ProgressView().controlSize(.small) }
+                            Text("刷新")
+                        }
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isLoadingAvahiLogs)
@@ -1686,6 +1760,18 @@ private struct UDPDiscoveryRelayPluginView: View {
         )
     }
 
+    private var tabSelectionBinding: Binding<String> {
+        Binding(
+            get: { activeTab },
+            set: { newTab in
+                activeTab = newTab
+                if newTab == "logs" {
+                    Task { await viewModel.loadUDPRelayLogs() }
+                }
+            }
+        )
+    }
+
     private var hasUnsavedChanges: Bool {
         draftSettings != viewModel.udpRelayConfig.settings
     }
@@ -1700,35 +1786,39 @@ private struct UDPDiscoveryRelayPluginView: View {
                 draftSettings = viewModel.udpRelayConfig.settings
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    serviceCard
-                    tabPicker
-                    switch activeTab {
-                    case "dashboard":
-                        dashboardTab
-                    case "rules":
-                        rulesTab
-                    default:
-                        logsTab
-                    }
-                    footerBar
+            PageScrollContainer(maxWidth: .wide, spacing: 18) {
+                serviceCard
+                switch activeTab {
+                case "dashboard":
+                    dashboardTab
+                case "rules":
+                    rulesTab
+                default:
+                    logsTab
                 }
-                .padding(24)
+                footerBar
             }
         }
         .navigationTitle(entry.displayTitle)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadUDPRelay(isBackgroundRefresh: true)
-                        draftSettings = viewModel.udpRelayConfig.settings
+            if viewModel.hasLoadedUDPRelay {
+                ToolbarItem(placement: .principal) {
+                    Picker("模块切换", selection: tabSelectionBinding) {
+                        Text("概览").tag("dashboard")
+                        Text("规则 (\(draftSettings.rules.count))").tag("rules")
+                        Text("日志").tag("logs")
                     }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                .disabled(viewModel.isBusyUDPRelay)
+            }
+
+            ToolbarItem(placement: .primaryAction) {
+                ToolbarRefreshControls(isRefreshing: viewModel.isBusyUDPRelay) {
+                    await viewModel.loadUDPRelay(isBackgroundRefresh: true)
+                    draftSettings = viewModel.udpRelayConfig.settings
+                }
             }
         }
         .onAppear {
@@ -1845,21 +1935,6 @@ private struct UDPDiscoveryRelayPluginView: View {
         }
     }
 
-    private var tabPicker: some View {
-        HStack(spacing: 8) {
-            ForEach([("dashboard", "概览"), ("rules", "中继规则 (\(draftSettings.rules.count))"), ("logs", "日志")], id: \.0) { id, label in
-                Button(label) {
-                    activeTab = id
-                    if id == "logs" {
-                        Task { await viewModel.loadUDPRelayLogs() }
-                    }
-                }
-                .buttonStyle(.bordered)
-                .tint(activeTab == id ? .accentColor : .secondary)
-            }
-        }
-    }
-
     private var dashboardTab: some View {
         let m = viewModel.udpRelayStatus.metrics
         return VStack(alignment: .leading, spacing: 16) {
@@ -1870,12 +1945,7 @@ private struct UDPDiscoveryRelayPluginView: View {
             ) {
                 VStack(alignment: .leading, spacing: 12) {
                     LazyVGrid(
-                        columns: [
-                            GridItem(.flexible(), spacing: 10),
-                            GridItem(.flexible(), spacing: 10),
-                            GridItem(.flexible(), spacing: 10),
-                            GridItem(.flexible(), spacing: 10)
-                        ],
+                        columns: [GridItem(.adaptive(minimum: 160), spacing: 10)],
                         spacing: 10
                     ) {
                         metricCell(title: "接收报文", value: m?.received.map(String.init) ?? "—", tint: .blue)
@@ -2018,10 +2088,11 @@ private struct UDPDiscoveryRelayPluginView: View {
                 }
 
                 if indexedRules.isEmpty {
-                    Text("暂无中继规则")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 12)
+                    EmptyInlineStateView(
+                        title: draftSettings.rules.isEmpty ? "暂无中继规则" : "未找到匹配的规则",
+                        systemImage: draftSettings.rules.isEmpty ? "list.bullet" : "magnifyingglass",
+                        description: draftSettings.rules.isEmpty ? "点击上方按钮添加 LocalSend 或自定义 UDP 转发规则。" : "没有符合“\(ruleSearch)”的规则。"
+                    )
                 } else {
                     ForEach(indexedRules, id: \.element.id) { index, rule in
                         VStack(alignment: .leading, spacing: 8) {
@@ -2187,47 +2258,56 @@ private struct UDPRelayRuleEditorSheet: View {
                 .font(.headline)
             Divider()
 
-            HStack {
-                TextField("规则名称", text: $rule.name)
-                    .textFieldStyle(.roundedBorder)
-                Toggle("启用", isOn: $rule.enabled)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        TextField("规则名称", text: $rule.name)
+                            .textFieldStyle(.roundedBorder)
+                        Toggle("启用", isOn: $rule.enabled)
+                    }
+
+                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+                        GridRow {
+                            Text("UDP 端口")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 100, alignment: .leading)
+                            TextField("53317", value: $rule.port, format: .number)
+                                .textFieldStyle(.roundedBorder)
+                                .monospacedDigit()
+                        }
+                        GridRow {
+                            Text("组播/广播 IP")
+                                .foregroundStyle(.secondary)
+                            TextField("224.0.0.167", text: $rule.multicast)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(.body, design: .monospaced))
+                        }
+                    }
+
+                    Picker("转发方向", selection: $rule.direction) {
+                        Text("双向 (bidirectional)").tag("bidirectional")
+                        Text("单向 (oneway)").tag("oneway")
+                    }
+                    .pickerStyle(.segmented)
+
+                    if rule.direction == "bidirectional" {
+                        interfaceSelector(title: "参与网络（至少 2 个）", selection: $rule.network)
+                    } else {
+                        interfaceSelector(title: "输入网络", selection: $rule.input)
+                        interfaceSelector(title: "输出网络", selection: $rule.output)
+                    }
+
+                    if let validationError {
+                        InlineBannerView(tone: .critical, title: "", message: validationError)
+                    }
+                }
             }
 
             HStack {
-                Text("UDP 端口")
-                    .frame(width: 90, alignment: .leading)
-                TextField("53317", value: $rule.port, format: .number)
-                    .textFieldStyle(.roundedBorder)
-                Text("组播/广播 IP")
-                TextField("224.0.0.167", text: $rule.multicast)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            Picker("转发方向", selection: $rule.direction) {
-                Text("双向 (bidirectional)").tag("bidirectional")
-                Text("单向 (oneway)").tag("oneway")
-            }
-            .pickerStyle(.segmented)
-
-            if rule.direction == "bidirectional" {
-                interfaceSelector(title: "参与网络（至少 2 个）", selection: $rule.network)
-            } else {
-                interfaceSelector(title: "输入网络", selection: $rule.input)
-                interfaceSelector(title: "输出网络", selection: $rule.output)
-            }
-
-            if let validationError {
-                Text(validationError)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-            }
-
-            Spacer()
-
-            HStack {
+                Spacer()
                 Button("取消", action: onCancel)
                     .buttonStyle(.bordered)
-                Spacer()
+                    .keyboardShortcut(.cancelAction)
                 Button("完成编辑") {
                     var normalized = rule
                     if normalized.direction == "oneway" {
@@ -2247,10 +2327,11 @@ private struct UDPRelayRuleEditorSheet: View {
                     onSave(normalized)
                 }
                 .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 540, height: 420)
+        .frame(minWidth: 520, minHeight: 420)
     }
 
     private func interfaceSelector(title: String, selection: Binding<[String]>) -> some View {
@@ -2312,81 +2393,99 @@ private struct GenericSDK4PluginView: View {
                 await viewModel.loadGenericSDK4Plugin(module: entry.view)
             }
         ) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    SectionCardView(
-                        title: entry.displayTitle,
-                        systemImage: "puzzlepiece",
-                        subtitle: "SDK4 扩展插件模块：\(entry.view)"
-                    ) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack(spacing: 10) {
-                                Button("启动服务") {
-                                    Task { await viewModel.performGenericSDK4ServiceAction(module: entry.view, action: "start") }
-                                }
-                                .buttonStyle(.bordered)
-                                Button("停止服务") {
-                                    Task { await viewModel.performGenericSDK4ServiceAction(module: entry.view, action: "stop") }
-                                }
-                                .buttonStyle(.bordered)
-                                Button("重启服务") {
-                                    Task { await viewModel.performGenericSDK4ServiceAction(module: entry.view, action: "restart") }
-                                }
-                                .buttonStyle(.bordered)
-                                Spacer()
+            PageScrollContainer(maxWidth: .wide, spacing: 18) {
+                SectionCardView(
+                    title: entry.displayTitle,
+                    systemImage: "puzzlepiece",
+                    subtitle: "扩展插件模块：\(entry.view)"
+                ) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 10) {
+                            Button("启动服务") {
+                                Task { await viewModel.performGenericSDK4ServiceAction(module: entry.view, action: "start") }
                             }
-                            .disabled(viewModel.isMutatingGenericPlugin)
+                            .buttonStyle(.bordered)
+                            Button("停止服务") {
+                                Task { await viewModel.performGenericSDK4ServiceAction(module: entry.view, action: "stop") }
+                            }
+                            .buttonStyle(.bordered)
+                            Button("重启服务") {
+                                Task { await viewModel.performGenericSDK4ServiceAction(module: entry.view, action: "restart") }
+                            }
+                            .buttonStyle(.bordered)
+                            if viewModel.isMutatingGenericPlugin {
+                                ProgressView().controlSize(.small)
+                            }
+                            Spacer()
+                        }
+                        .disabled(viewModel.isMutatingGenericPlugin)
 
-                            if let statusVal = viewModel.genericPluginStatus {
-                                Divider()
-                                Text("运行状态 (`get_status`)")
+                        if let statusVal = viewModel.genericPluginStatus {
+                            Divider()
+                            HStack {
+                                Text("运行状态")
                                     .font(.subheadline.weight(.medium))
+                                Spacer()
+                                CopyIconButton(text: statusVal.prettyJSONString, help: "复制运行状态", toastManager: appViewModel.toastManager)
+                            }
+                            ScrollView {
                                 Text(statusVal.prettyJSONString)
                                     .font(.caption.monospaced())
                                     .textSelection(.enabled)
                                     .padding(10)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                             }
+                            .frame(maxHeight: 220)
+                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                        }
 
-                            if let configVal = viewModel.genericPluginConfig {
-                                Divider()
-                                Text("配置信息 (`get_config`)")
+                        if let configVal = viewModel.genericPluginConfig {
+                            Divider()
+                            HStack {
+                                Text("配置信息")
                                     .font(.subheadline.weight(.medium))
+                                Spacer()
+                                CopyIconButton(text: configVal.prettyJSONString, help: "复制配置信息", toastManager: appViewModel.toastManager)
+                            }
+                            ScrollView {
                                 Text(configVal.prettyJSONString)
                                     .font(.caption.monospaced())
                                     .textSelection(.enabled)
                                     .padding(10)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                             }
+                            .frame(maxHeight: 220)
+                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                        }
 
-                            if let logs = viewModel.genericPluginLogs, !logs.isEmpty {
-                                Divider()
-                                Text("运行日志 (`get_logs`)")
+                        if let logs = viewModel.genericPluginLogs, !logs.isEmpty {
+                            Divider()
+                            HStack {
+                                Text("运行日志")
                                     .font(.subheadline.weight(.medium))
+                                Spacer()
+                                CopyIconButton(text: logs, help: "复制运行日志", toastManager: appViewModel.toastManager)
+                            }
+                            ScrollView {
                                 Text(logs)
                                     .font(.caption.monospaced())
                                     .textSelection(.enabled)
                                     .padding(10)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                             }
+                            .frame(maxHeight: 260)
+                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                         }
                     }
                 }
-                .padding(24)
             }
         }
         .navigationTitle(entry.displayTitle)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadGenericSDK4Plugin(module: entry.view) }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoadingGenericPlugin) {
+                    await viewModel.loadGenericSDK4Plugin(module: entry.view)
                 }
-                .disabled(viewModel.isLoadingGenericPlugin)
             }
         }
         .task(id: reloadTrigger) {

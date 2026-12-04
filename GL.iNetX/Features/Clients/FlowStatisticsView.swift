@@ -9,6 +9,16 @@ struct FlowStatisticsView: View {
     @State private var isShowingNetNatAlert = false
     @State private var isConfirmingClear = false
     @State private var activeAppEntry: FlowAppEntry?
+    @State private var appSearchQuery = ""
+    @State private var hoveredAppID: String?
+
+    private var filteredApplications: [FlowAppEntry] {
+        let q = appSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return viewModel.flowStats.applications }
+        return viewModel.flowStats.applications.filter {
+            !$0.isTotalRow && $0.label.localizedCaseInsensitiveContains(q)
+        }
+    }
 
     init(appViewModel: RouterAppViewModel, viewModel: ClientsViewModel) {
         self._appViewModel = Bindable(appViewModel)
@@ -60,19 +70,12 @@ struct FlowStatisticsView: View {
         }
         .navigationTitle("数据统计")
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if viewModel.isRefreshingFlowStats {
-                    ProgressView()
-                        .controlSize(.small)
+            ToolbarItem(placement: .primaryAction) {
+                ToolbarRefreshControls(
+                    isRefreshing: viewModel.isRefreshingFlowStats || viewModel.isLoadingFlowStats
+                ) {
+                    await viewModel.loadFlowStatistics(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
                 }
-                Button {
-                    Task {
-                        await viewModel.loadFlowStatistics(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
-                }
-                .disabled(viewModel.isLoadingFlowStats)
             }
         }
         .task(id: reloadTrigger) {
@@ -154,13 +157,13 @@ struct FlowStatisticsView: View {
                 Toggle("启用应用流量统计", isOn: $draftEnable)
                     .toggleStyle(.switch)
 
-                HStack(spacing: 16) {
+                FlowLayout(spacing: 16, lineSpacing: 10) {
                     Picker("统计周期", selection: $draftTimeframe) {
                         ForEach(FlowTimeframe.allCases) { tf in
                             Text(tf.title).tag(tf)
                         }
                     }
-                    .frame(width: 240)
+                    .frame(minWidth: 200, maxWidth: 260)
 
                     Picker(
                         "筛选客户端",
@@ -183,9 +186,7 @@ struct FlowStatisticsView: View {
                                 .tag(client.normalizedMAC)
                         }
                     }
-                    .frame(minWidth: 260)
-
-                    Spacer()
+                    .frame(minWidth: 220, maxWidth: 340)
                 }
 
                 HStack {
@@ -267,17 +268,48 @@ struct FlowStatisticsView: View {
         SectionCardView(
             title: "全部应用流量明细",
             systemImage: "list.bullet.rectangle",
-            subtitle: "点击具体应用查看设备流量分布或快捷屏蔽"
+            subtitle: "点击具体应用查看设备流量分布或快捷屏蔽",
+            headerAccessory: {
+                if !viewModel.flowStats.applications.isEmpty {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(.secondary)
+                        TextField("搜索应用...", text: $appSearchQuery)
+                            .textFieldStyle(.plain)
+                        if !appSearchQuery.isEmpty {
+                            Button {
+                                appSearchQuery = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+                    )
+                    .frame(width: 200)
+                }
+            }
         ) {
             if viewModel.flowStats.applications.isEmpty {
-                Text("暂无应用流量记录。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 6)
+                EmptyInlineStateView(title: "暂无应用流量记录", systemImage: "chart.bar.xaxis")
+            } else if filteredApplications.isEmpty {
+                EmptyInlineStateView(
+                    title: "未找到匹配的应用",
+                    systemImage: "magnifyingglass",
+                    description: "没有符合“\(appSearchQuery)”的应用记录。"
+                )
             } else {
-                VStack(spacing: 8) {
-                    ForEach(viewModel.flowStats.applications) { entry in
+                VStack(spacing: 6) {
+                    ForEach(filteredApplications) { entry in
                         let percentage = Double(entry.total.value) / Double(totalFlowBytes) * 100.0
+                        let isHovered = !entry.isTotalRow && hoveredAppID == entry.id
                         Button {
                             if !entry.isTotalRow {
                                 activeAppEntry = entry
@@ -294,6 +326,7 @@ struct FlowStatisticsView: View {
                                         if !entry.isTotalRow {
                                             Text(String(format: "%.1f%%", percentage))
                                                 .font(.caption)
+                                                .monospacedDigit()
                                                 .foregroundStyle(.secondary)
                                         }
                                     }
@@ -324,11 +357,21 @@ struct FlowStatisticsView: View {
                                         .foregroundStyle(.tertiary)
                                 }
                             }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(
+                                isHovered ? Color.primary.opacity(0.05) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 6)
+                            )
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .onHover { hovering in
+                            guard !entry.isTotalRow else { return }
+                            hoveredAppID = hovering ? entry.id : (hoveredAppID == entry.id ? nil : hoveredAppID)
+                        }
 
-                        if entry.id != viewModel.flowStats.applications.last?.id {
+                        if entry.id != filteredApplications.last?.id {
                             Divider()
                         }
                     }
@@ -433,16 +476,24 @@ struct AppFlowDetailSheet: View {
                         }
                     }
                 }
-                .frame(minHeight: 220, maxHeight: 360)
+                .frame(minHeight: 220)
+            } else {
+                EmptyInlineStateView(
+                    title: "暂无应用详情",
+                    systemImage: "exclamationmark.circle",
+                    description: "未能获取该应用的设备流量分布详情。"
+                )
+                .frame(maxWidth: .infinity, minHeight: 160)
             }
 
             HStack {
                 Spacer()
                 Button("关闭") { dismiss() }
                     .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
-        .frame(width: 520)
+        .frame(minWidth: 520, minHeight: 360)
     }
 }

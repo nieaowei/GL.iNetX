@@ -7,6 +7,8 @@ struct RepeaterSectionView: View {
     @State private var showScanSheet = false
     @State private var showConnectSheet = false
     @State private var isOptionsExpanded = false
+    @State private var showDisconnectConfirmation = false
+    @State private var forgettingSavedAP: RepeaterSavedAP?
 
     private var statusBadge: (text: String, tone: StatusBadgeView.StatusTone) {
         switch viewModel.repeaterStatus?.state {
@@ -43,10 +45,9 @@ struct RepeaterSectionView: View {
         SectionCardView(
             title: "无线中继 (Wi-Fi Repeater)",
             systemImage: "wifi",
-            subtitle: "连接上级 Wi-Fi 无线网络作为互联网出口"
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
+            subtitle: "连接上级 Wi-Fi 无线网络作为互联网出口",
+            headerAccessory: {
+                FlowLayout(spacing: 6, lineSpacing: 6) {
                     StatusBadgeView(text: statusBadge.text, tone: statusBadge.tone)
 
                     if viewModel.repeaterStatus?.dfs == true {
@@ -55,14 +56,16 @@ struct RepeaterSectionView: View {
                     if viewModel.repeaterStatus?.portal == true {
                         StatusBadgeView(text: "需 Portal 认证", tone: .accent)
                     }
-
+                }
+            }
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
                     Spacer()
 
                     if viewModel.repeaterStatus?.state == 2 || viewModel.repeaterStatus?.state == 1 {
                         Button("断开连接") {
-                            Task {
-                                await viewModel.disconnectRepeater()
-                            }
+                            showDisconnectConfirmation = true
                         }
                         .buttonStyle(.bordered)
                         .disabled(viewModel.isRunningRepeaterAction)
@@ -83,13 +86,7 @@ struct RepeaterSectionView: View {
                 }
 
                 if let failDescription {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                        Text(failDescription)
-                            .font(.callout)
-                            .foregroundStyle(.orange)
-                    }
+                    InlineBannerView(tone: .warning, title: "", message: failDescription)
                 }
 
                 if let status = viewModel.repeaterStatus,
@@ -135,11 +132,13 @@ struct RepeaterSectionView: View {
                                 Task { await viewModel.exitBareMode() }
                             }
                             .buttonStyle(.bordered)
+                            .disabled(viewModel.isRunningRepeaterAction)
                         } else {
                             Button("进入无干扰模式") {
                                 Task { await viewModel.enterBareMode() }
                             }
                             .buttonStyle(.bordered)
+                            .disabled(viewModel.isRunningRepeaterAction)
                         }
                     }
                 }
@@ -176,6 +175,7 @@ struct RepeaterSectionView: View {
                                     }
                                 )
                             )
+                            .disabled(viewModel.isRunningRepeaterAction || viewModel.isSavingRepeaterConfig)
                         }
 
                         HStack {
@@ -215,7 +215,7 @@ struct RepeaterSectionView: View {
                                 .disabled(viewModel.isConnectingRepeater)
 
                                 Button("忘记", role: .destructive) {
-                                    Task { await viewModel.removeSavedAP(ssid: saved.ssid) }
+                                    forgettingSavedAP = saved
                                 }
                                 .buttonStyle(.bordered)
                                 .disabled(viewModel.isRunningRepeaterAction)
@@ -225,6 +225,41 @@ struct RepeaterSectionView: View {
                     }
                 }
             }
+        }
+        .confirmationDialog(
+            "断开当前无线中继",
+            isPresented: $showDisconnectConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("断开连接", role: .destructive) {
+                Task {
+                    await viewModel.disconnectRepeater()
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("断开后通过无线中继的上网连接将中断。")
+        }
+        .confirmationDialog(
+            "忘记已保存的网络",
+            isPresented: Binding(
+                get: { forgettingSavedAP != nil },
+                set: { if !$0 { forgettingSavedAP = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: forgettingSavedAP
+        ) { ap in
+            Button("忘记网络", role: .destructive) {
+                Task {
+                    await viewModel.removeSavedAP(ssid: ap.ssid)
+                    forgettingSavedAP = nil
+                }
+            }
+            Button("取消", role: .cancel) {
+                forgettingSavedAP = nil
+            }
+        } message: { ap in
+            Text("确定要删除已保存的 Wi-Fi “\(ap.ssid)” 及其密码吗？")
         }
         .sheet(isPresented: $showScanSheet) {
             RepeaterScanSheet(
@@ -252,9 +287,20 @@ private struct RepeaterScanSheet: View {
     @Bindable var viewModel: InternetViewModel
     let onSelectAP: (RepeaterScanAP) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var searchQuery = ""
 
     private var supportsEAP: Bool {
         appViewModel.systemInfo?.softwareFeature?.repeaterEap ?? true
+    }
+
+    private var filteredAPs: [RepeaterScanAP] {
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return viewModel.repeaterScanAPs }
+        return viewModel.repeaterScanAPs.filter {
+            $0.ssid.localizedCaseInsensitiveContains(q)
+                || $0.bssid.localizedCaseInsensitiveContains(q)
+                || $0.band.localizedCaseInsensitiveContains(q)
+        }
     }
 
     var body: some View {
@@ -263,6 +309,9 @@ private struct RepeaterScanSheet: View {
                 Text("选择上游 Wi-Fi 网络")
                     .font(.headline)
                 Spacer()
+                if viewModel.isScanningRepeater {
+                    ProgressView().controlSize(.small)
+                }
                 Button {
                     Task {
                         await viewModel.scanRepeater(
@@ -275,18 +324,33 @@ private struct RepeaterScanSheet: View {
                 }
                 .disabled(viewModel.isScanningRepeater)
                 Button("关闭") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
             }
 
             Divider()
 
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("搜索 SSID、BSSID 或频段...", text: $searchQuery)
+                    .textFieldStyle(.roundedBorder)
+                if !searchQuery.isEmpty {
+                    Button {
+                        searchQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
             if !supportsEAP {
-                Text("提示：当前固件不支持 802.1X 企业认证 (EAP) Wi-Fi 中继。")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                InlineBannerView(tone: .warning, title: "", message: "当前固件不支持 802.1X 企业认证 (EAP) Wi-Fi 中继。")
             }
 
             LoadingStateView(
-                isLoading: viewModel.isScanningRepeater,
+                isLoading: viewModel.isScanningRepeater && viewModel.repeaterScanAPs.isEmpty,
                 errorMessage: nil,
                 isEmpty: viewModel.repeaterScanAPs.isEmpty,
                 loadingMessage: "正在扫描周围 Wi-Fi 信号...",
@@ -299,49 +363,62 @@ private struct RepeaterScanSheet: View {
                     )
                 }
             ) {
-                List(viewModel.repeaterScanAPs) { ap in
-                    let isUnsupportedEAP = ap.securityMode == .enterpriseEAP && !supportsEAP
-                    HStack(spacing: 12) {
-                        Image(systemName: ap.securityMode == .open ? "wifi" : "wifi.exclamationmark")
-                            .foregroundStyle(Color.accentColor)
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(ap.ssid.isEmpty ? "(隐藏网络)" : ap.ssid)
-                                    .font(.callout.weight(.medium))
-                                if ap.saved == true {
-                                    StatusBadgeView(text: "已保存", tone: .positive)
+                if filteredAPs.isEmpty {
+                    EmptyInlineStateView(
+                        title: "未找到匹配的 Wi-Fi",
+                        systemImage: "magnifyingglass",
+                        description: "没有符合“\(searchQuery)”的扫描结果。"
+                    )
+                    .frame(maxHeight: .infinity)
+                } else {
+                    List(filteredAPs) { ap in
+                        let isUnsupportedEAP = ap.securityMode == .enterpriseEAP && !supportsEAP
+                        HStack(spacing: 12) {
+                            Image(systemName: ap.securityMode == .open ? "wifi" : "lock.fill")
+                                .foregroundStyle(Color.accentColor)
+                            VStack(alignment: .leading, spacing: 4) {
+                                FlowLayout(spacing: 6, lineSpacing: 4) {
+                                    Text(ap.ssid.isEmpty ? "(隐藏网络)" : ap.ssid)
+                                        .font(.callout.weight(.medium))
+                                    if ap.saved == true {
+                                        StatusBadgeView(text: "已保存", tone: .positive)
+                                    }
+                                    if ap.dfs == true {
+                                        StatusBadgeView(text: "DFS", tone: .warning)
+                                    }
+                                    if ap.mloSupport == true {
+                                        StatusBadgeView(text: "MLO", tone: .accent)
+                                    }
+                                    if isUnsupportedEAP {
+                                        StatusBadgeView(text: "不支持 EAP", tone: .warning)
+                                    }
                                 }
-                                if ap.dfs == true {
-                                    StatusBadgeView(text: "DFS", tone: .warning)
+                                HStack(spacing: 4) {
+                                    Text("\(ap.band.uppercased()) · 信道 \(ap.channel) · \(ap.securityMode.title) ·")
+                                    Text(ap.bssid)
+                                        .monospaced()
                                 }
-                                if ap.mloSupport == true {
-                                    StatusBadgeView(text: "MLO", tone: .accent)
-                                }
-                                if isUnsupportedEAP {
-                                    StatusBadgeView(text: "不支持 EAP", tone: .warning)
-                                }
-                            }
-                            Text("\(ap.band.uppercased()) · 信道 \(ap.channel) · \(ap.securityMode.title) · \(ap.bssid)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("\(ap.signal) dBm")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                            Button("选择") {
+                                onSelectAP(ap)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(isUnsupportedEAP)
                         }
-                        Spacer()
-                        Text("\(ap.signal) dBm")
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                        Button("选择") {
-                            onSelectAP(ap)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(isUnsupportedEAP)
+                        .padding(.vertical, 4)
                     }
-                    .padding(.vertical, 4)
                 }
             }
         }
         .padding(20)
-        .frame(minWidth: 580, minHeight: 440)
+        .frame(minWidth: 580, minHeight: 460)
     }
 }
 
@@ -358,6 +435,16 @@ private struct RepeaterConnectSheet: View {
         appViewModel.systemInfo?.softwareFeature?.repeaterEap ?? true
     }
 
+    private var isFormInvalid: Bool {
+        if viewModel.connectSSID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return true
+        }
+        if securityMode == .enterpriseEAP && !supportsEAP {
+            return true
+        }
+        return false
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("连接 Wi-Fi 中继")
@@ -369,14 +456,18 @@ private struct RepeaterConnectSheet: View {
                 if securityMode == .enterpriseEAP {
                     if supportsEAP {
                         TextField("802.1X 身份 (Identity)", text: $viewModel.connectIdentity)
-                        SecureField("密码", text: $viewModel.connectKey)
+                        LabeledContent("密码") {
+                            RevealableSecureField("密码", text: $viewModel.connectKey, roundedBorder: false)
+                        }
                     } else {
                         Text("当前路由器固件不支持 802.1X 企业认证 (EAP) Wi-Fi 中继，无法连接此网络。")
                             .font(.callout)
                             .foregroundStyle(.red)
                     }
                 } else if securityMode != .open {
-                    SecureField("Wi-Fi 密码", text: $viewModel.connectKey)
+                    LabeledContent("Wi-Fi 密码") {
+                        RevealableSecureField("Wi-Fi 密码", text: $viewModel.connectKey, roundedBorder: false)
+                    }
                 }
 
                 Toggle("记住此网络", isOn: $viewModel.connectRemember)
@@ -408,17 +499,16 @@ private struct RepeaterConnectSheet: View {
                     if viewModel.connectMacMode == "clone" {
                         TextField("MAC 地址", text: $viewModel.connectManualMac)
                     } else if viewModel.connectMacMode == "random" {
-                        HStack {
-                            Text("随机 MAC 地址")
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text(viewModel.connectRandomMac)
-                                .font(.callout.monospaced())
-                                .textSelection(.enabled)
-                            Button("随机生成") {
-                                viewModel.regenerateConnectRandomMac()
+                        LabeledContent("随机 MAC 地址") {
+                            HStack(spacing: 8) {
+                                Text(viewModel.connectRandomMac)
+                                    .font(.callout.monospaced())
+                                    .textSelection(.enabled)
+                                Button("随机生成") {
+                                    viewModel.regenerateConnectRandomMac()
+                                }
+                                .buttonStyle(.bordered)
                             }
-                            .buttonStyle(.bordered)
                         }
                         Picker("轮换频率", selection: $viewModel.connectRandomUpdate) {
                             Text("仅本次").tag("none")
@@ -440,16 +530,18 @@ private struct RepeaterConnectSheet: View {
             HStack {
                 Spacer()
                 Button("取消") { isPresented = false }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: "连接",
                     savingTitle: "连接中...",
                     isSaving: viewModel.isConnectingRepeater,
-                    isDisabled: securityMode == .enterpriseEAP && !supportsEAP
+                    isDisabled: isFormInvalid
                 ) {
                     if await viewModel.connectRepeaterFromForm(supportsEAP: supportsEAP) {
                         isPresented = false
                     }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)

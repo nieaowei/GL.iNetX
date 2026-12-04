@@ -54,6 +54,19 @@ struct VPNClientView: View {
     @State private var providerUsername = ""
     @State private var providerPassword = ""
 
+    // Search & confirmations
+    @State private var wgPeerSearch = ""
+    @State private var ovpnConfigSearch = ""
+    @State private var isGeneratingWGKeypair = false
+    @State private var confirmDeleteWGGroup: WGClientGroupItem?
+    @State private var confirmLogoutWGGroup: WGClientGroupItem?
+    @State private var confirmClearAllWGGroup: WGClientGroupItem?
+    @State private var confirmDeleteWGPeer: (groupID: Int, peer: WGClientPeerItem)?
+    @State private var confirmDeleteOVPNGroup: OVPNClientGroupItem?
+    @State private var confirmClearOVPNCredsGroup: OVPNClientGroupItem?
+    @State private var confirmClearAllOVPNGroup: OVPNClientGroupItem?
+    @State private var confirmDeleteOVPNConfig: (groupID: Int, item: OVPNClientConfigItem)?
+
     private var reloadTrigger: VPNReloadTrigger {
         VPNReloadTrigger(
             connectionState: appViewModel.connectionState,
@@ -66,36 +79,7 @@ struct VPNClientView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Picker("客户端协议", selection: $activeTab) {
-                    ForEach(VPNClientTab.allCases) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 320)
-
-                Spacer()
-
-                Button {
-                    Task {
-                        if activeTab == .wireguard {
-                            await viewModel.loadWGClientData(isBackgroundRefresh: true)
-                        } else {
-                            await viewModel.loadOVPNClientData(isBackgroundRefresh: true)
-                        }
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(.bordered)
-            }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
-
-            Divider()
-
+        Group {
             if activeTab == .wireguard {
                 wireGuardBody
             } else {
@@ -103,6 +87,38 @@ struct VPNClientView: View {
             }
         }
         .navigationTitle("VPN 客户端")
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("客户端协议", selection: $activeTab) {
+                    ForEach(VPNClientTab.allCases) { tab in
+                        Text(tab.rawValue).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    newGroupName = ""
+                    showAddGroupSheet = true
+                } label: {
+                    Label("新建分组", systemImage: "plus")
+                }
+                .help(activeTab == .wireguard ? "新建自定义分组" : "新建分组")
+
+                ToolbarRefreshControls(
+                    isRefreshing: activeTab == .wireguard ? viewModel.isRefreshingWGClient : viewModel.isRefreshingOVPNClient
+                ) {
+                    if activeTab == .wireguard {
+                        await viewModel.loadWGClientData(isBackgroundRefresh: true)
+                    } else {
+                        await viewModel.loadOVPNClientData(isBackgroundRefresh: true)
+                    }
+                }
+            }
+        }
         .task(id: reloadTrigger) {
             if case .connecting = appViewModel.connectionState { return }
             async let wg: Void = viewModel.loadWGClientData()
@@ -200,6 +216,106 @@ struct VPNClientView: View {
                 viewModel.clearPendingOVPNUpload()
             }
         }
+        .confirmationDialog(
+            "确认删除 WireGuard 分组？",
+            isPresented: Binding(get: { confirmDeleteWGGroup != nil }, set: { if !$0 { confirmDeleteWGGroup = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmDeleteWGGroup
+        ) { group in
+            Button("删除「\(group.groupName)」", role: .destructive) {
+                confirmDeleteWGGroup = nil
+                Task { await viewModel.removeWGGroup(groupID: group.groupID) }
+            }
+            Button("取消", role: .cancel) { confirmDeleteWGGroup = nil }
+        } message: { group in
+            Text("将永久删除该分组及其内部的所有节点配置。")
+        }
+        .confirmationDialog(
+            "确认退出服务商账号？",
+            isPresented: Binding(get: { confirmLogoutWGGroup != nil }, set: { if !$0 { confirmLogoutWGGroup = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmLogoutWGGroup
+        ) { group in
+            Button("退出账号", role: .destructive) {
+                confirmLogoutWGGroup = nil
+                Task { await viewModel.clearWGUserPass(groupID: group.groupID) }
+            }
+            Button("取消", role: .cancel) { confirmLogoutWGGroup = nil }
+        }
+        .confirmationDialog(
+            "确认清空分组内所有节点？",
+            isPresented: Binding(get: { confirmClearAllWGGroup != nil }, set: { if !$0 { confirmClearAllWGGroup = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmClearAllWGGroup
+        ) { group in
+            Button("清空全部", role: .destructive) {
+                confirmClearAllWGGroup = nil
+                Task { await viewModel.deleteWGPeers(groupID: group.groupID, clearAll: true) }
+            }
+            Button("取消", role: .cancel) { confirmClearAllWGGroup = nil }
+        }
+        .confirmationDialog(
+            "确认删除节点？",
+            isPresented: Binding(get: { confirmDeleteWGPeer != nil }, set: { if !$0 { confirmDeleteWGPeer = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let target = confirmDeleteWGPeer {
+                Button("删除「\(target.peer.name)」", role: .destructive) {
+                    confirmDeleteWGPeer = nil
+                    Task { await viewModel.deleteWGPeers(groupID: target.groupID, peerID: target.peer.peerID, clearAll: false) }
+                }
+            }
+            Button("取消", role: .cancel) { confirmDeleteWGPeer = nil }
+        }
+        .confirmationDialog(
+            "确认删除 OpenVPN 分组？",
+            isPresented: Binding(get: { confirmDeleteOVPNGroup != nil }, set: { if !$0 { confirmDeleteOVPNGroup = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmDeleteOVPNGroup
+        ) { group in
+            Button("删除「\(group.groupName)」", role: .destructive) {
+                confirmDeleteOVPNGroup = nil
+                Task { await viewModel.removeOVPNGroup(groupID: group.groupID) }
+            }
+            Button("取消", role: .cancel) { confirmDeleteOVPNGroup = nil }
+        }
+        .confirmationDialog(
+            "确认清除认证凭据？",
+            isPresented: Binding(get: { confirmClearOVPNCredsGroup != nil }, set: { if !$0 { confirmClearOVPNCredsGroup = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmClearOVPNCredsGroup
+        ) { group in
+            Button("清除凭据", role: .destructive) {
+                confirmClearOVPNCredsGroup = nil
+                Task { await viewModel.clearOVPNUserPass(groupID: group.groupID) }
+            }
+            Button("取消", role: .cancel) { confirmClearOVPNCredsGroup = nil }
+        }
+        .confirmationDialog(
+            "确认清空分组内所有 OpenVPN 配置？",
+            isPresented: Binding(get: { confirmClearAllOVPNGroup != nil }, set: { if !$0 { confirmClearAllOVPNGroup = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmClearAllOVPNGroup
+        ) { group in
+            Button("清空全部", role: .destructive) {
+                confirmClearAllOVPNGroup = nil
+                Task { await viewModel.deleteOVPNConfigs(groupID: group.groupID, clearAll: true) }
+            }
+            Button("取消", role: .cancel) { confirmClearAllOVPNGroup = nil }
+        }
+        .confirmationDialog(
+            "确认删除 OpenVPN 配置？",
+            isPresented: Binding(get: { confirmDeleteOVPNConfig != nil }, set: { if !$0 { confirmDeleteOVPNConfig = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let target = confirmDeleteOVPNConfig {
+                Button("删除「\(target.item.name)」", role: .destructive) {
+                    confirmDeleteOVPNConfig = nil
+                    Task { await viewModel.deleteOVPNConfigs(groupID: target.groupID, clientID: target.item.clientID, clearAll: false) }
+                }
+            }
+            Button("取消", role: .cancel) { confirmDeleteOVPNConfig = nil }
+        }
     }
 
     // MARK: - WireGuard Client View
@@ -249,9 +365,10 @@ struct VPNClientView: View {
                         .buttonStyle(.bordered)
 
                         Button("删除分组", role: .destructive) {
-                            Task { await viewModel.removeWGGroup(groupID: group.groupID) }
+                            confirmDeleteWGGroup = group
                         }
                         .buttonStyle(.bordered)
+                        .disabled(viewModel.isSavingWGClient)
                     }
                 }
 
@@ -298,38 +415,48 @@ struct VPNClientView: View {
                 if let user = group.username, !user.isEmpty {
                     KeyValueRow(label: "已绑定账号", value: user)
                     HStack(spacing: 10) {
-                        Button("同步节点配置") {
+                        Button {
                             Task { await viewModel.updateWGProviderConfig(group: group) }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if viewModel.isSavingWGClient {
+                                    ProgressView().controlSize(.small)
+                                }
+                                Text(viewModel.isSavingWGClient ? "正在同步..." : "同步节点配置")
+                            }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(viewModel.isSavingWGClient)
 
                         Button("退出账号", role: .destructive) {
-                            Task { await viewModel.clearWGUserPass(groupID: group.groupID) }
+                            confirmLogoutWGGroup = group
                         }
                         .buttonStyle(.bordered)
+                        .disabled(viewModel.isSavingWGClient)
                     }
                 } else {
-                    HStack(spacing: 10) {
+                    FlowLayout(spacing: 10, lineSpacing: 8) {
                         TextField("账号 / Token", text: $providerUsername)
                             .textFieldStyle(.roundedBorder)
-                        SecureField("密码（如需要）", text: $providerPassword)
-                            .textFieldStyle(.roundedBorder)
-                        Button("绑定") {
-                            Task {
-                                let ok = await viewModel.createWGProviderAccount(
-                                    groupID: group.groupID,
-                                    username: providerUsername,
-                                    password: providerPassword
-                                )
-                                if ok {
-                                    providerUsername = ""
-                                    providerPassword = ""
-                                }
+                            .frame(minWidth: 160, maxWidth: 260)
+                        RevealableSecureField("密码（如需要）", text: $providerPassword, prompt: "密码（如需要）")
+                            .frame(minWidth: 160, maxWidth: 260)
+                        SaveActionButton(
+                            title: "绑定",
+                            savingTitle: "绑定中...",
+                            isSaving: viewModel.isSavingWGClient,
+                            isDisabled: providerUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ) {
+                            let ok = await viewModel.createWGProviderAccount(
+                                groupID: group.groupID,
+                                username: providerUsername,
+                                password: providerPassword
+                            )
+                            if ok {
+                                providerUsername = ""
+                                providerPassword = ""
                             }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(providerUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isSavingWGClient)
                     }
                 }
             }
@@ -366,9 +493,10 @@ struct VPNClientView: View {
 
                     if !viewModel.wgConfigList.peers.isEmpty && group.isCustom {
                         Button("清空全部", role: .destructive) {
-                            Task { await viewModel.deleteWGPeers(groupID: group.groupID, clearAll: true) }
+                            confirmClearAllWGGroup = group
                         }
                         .buttonStyle(.bordered)
+                        .disabled(viewModel.isSavingWGClient)
                     }
                 }
 
@@ -376,26 +504,49 @@ struct VPNClientView: View {
                     uploadCheckBanner(
                         passed: check.passed,
                         unpassed: check.unpassed,
-                        conflict: check.conflict
+                        conflict: check.conflict,
+                        isSubmitting: viewModel.isUploadingWGConfig
                     ) {
                         Task { await viewModel.confirmWGUpload(groupID: group.groupID) }
                     }
                 }
 
+                if !viewModel.wgConfigList.peers.isEmpty {
+                    TextField("搜索节点名称、Endpoint 或地址...", text: $wgPeerSearch)
+                        .textFieldStyle(.roundedBorder)
+                }
+
+                let pq = wgPeerSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+                let filteredPeers = pq.isEmpty
+                    ? viewModel.wgConfigList.peers
+                    : viewModel.wgConfigList.peers.filter {
+                        $0.name.localizedCaseInsensitiveContains(pq)
+                            || $0.endPoint.localizedCaseInsensitiveContains(pq)
+                            || $0.addressV4.localizedCaseInsensitiveContains(pq)
+                    }
+
                 if viewModel.wgConfigList.peers.isEmpty {
-                    Text("当前分组暂无节点配置。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    EmptyInlineStateView(title: "当前分组暂无节点配置", systemImage: "network.slash")
+                } else if filteredPeers.isEmpty {
+                    EmptyInlineStateView(title: "未找到匹配的节点", systemImage: "magnifyingglass")
                 } else {
-                    ForEach(viewModel.wgConfigList.peers) { peer in
+                    ForEach(filteredPeers) { peer in
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack {
+                            HStack(spacing: 8) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(peer.name)
                                         .font(.headline)
-                                    Text("Endpoint: \(peer.endPoint.isEmpty ? "—" : peer.endPoint) · Address: \(peer.addressV4)")
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                    HStack(spacing: 6) {
+                                        Text("Endpoint: \(peer.endPoint.isEmpty ? "—" : peer.endPoint) · Address: \(peer.addressV4)")
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                        if !peer.endPoint.isEmpty {
+                                            CopyIconButton(text: peer.endPoint, help: "复制 Endpoint", toastManager: viewModel.toastManager)
+                                        }
+                                    }
                                 }
                                 Spacer()
                                 Button("连接") {
@@ -409,6 +560,7 @@ struct VPNClientView: View {
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .controlSize(.small)
+                                .disabled(viewModel.isSavingWGClient)
 
                                 if group.isCustom {
                                     Button("编辑") {
@@ -417,17 +569,21 @@ struct VPNClientView: View {
                                     }
                                     .buttonStyle(.bordered)
                                     .controlSize(.small)
+                                    .disabled(viewModel.isSavingWGClient)
 
                                     Button("删除", role: .destructive) {
-                                        Task { await viewModel.deleteWGPeers(groupID: group.groupID, peerID: peer.peerID, clearAll: false) }
+                                        confirmDeleteWGPeer = (group.groupID, peer)
                                     }
                                     .buttonStyle(.bordered)
                                     .controlSize(.small)
+                                    .disabled(viewModel.isSavingWGClient)
                                 }
                             }
                         }
                         .padding(.vertical, 4)
-                        Divider()
+                        if peer.id != filteredPeers.last?.id {
+                            Divider()
+                        }
                     }
                 }
             }
@@ -479,9 +635,10 @@ struct VPNClientView: View {
                             .buttonStyle(.bordered)
 
                             Button("删除分组", role: .destructive) {
-                                Task { await viewModel.removeOVPNGroup(groupID: group.groupID) }
+                                confirmDeleteOVPNGroup = group
                             }
                             .buttonStyle(.bordered)
+                            .disabled(viewModel.isSavingOVPNClient)
                         }
                     }
                 }
@@ -546,19 +703,21 @@ struct VPNClientView: View {
                         }
                         .buttonStyle(.bordered)
 
-                        Button("清除凭据") {
-                            Task { await viewModel.clearOVPNUserPass(groupID: group.groupID) }
+                        Button("清除凭据", role: .destructive) {
+                            confirmClearOVPNCredsGroup = group
                         }
                         .buttonStyle(.bordered)
+                        .disabled(viewModel.isSavingOVPNClient)
                     }
 
                     Spacer()
 
                     if !viewModel.ovpnConfigList.clients.isEmpty && !group.isProvider {
                         Button("清空全部", role: .destructive) {
-                            Task { await viewModel.deleteOVPNConfigs(groupID: group.groupID, clearAll: true) }
+                            confirmClearAllOVPNGroup = group
                         }
                         .buttonStyle(.bordered)
+                        .disabled(viewModel.isSavingOVPNClient)
                     }
                 }
 
@@ -567,7 +726,8 @@ struct VPNClientView: View {
                         passed: check.passed,
                         unpassed: check.unpassed,
                         conflict: check.conflict,
-                        extraNote: (check.requiresAskpass || check.requiresAuth) ? "检测到需要填写认证凭据，请补充后确认导入。" : nil
+                        extraNote: (check.requiresAskpass || check.requiresAuth) ? "检测到需要填写认证凭据，请补充后确认导入。" : nil,
+                        isSubmitting: viewModel.isUploadingOVPNConfig
                     ) {
                         if check.requiresAskpass || check.requiresAuth {
                             ovpnAskpassInput = ""
@@ -580,25 +740,44 @@ struct VPNClientView: View {
                     }
                 }
 
+                if !viewModel.ovpnConfigList.clients.isEmpty {
+                    TextField("搜索配置文件名称或服务器地址...", text: $ovpnConfigSearch)
+                        .textFieldStyle(.roundedBorder)
+                }
+
+                let cq = ovpnConfigSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+                let filteredClients = cq.isEmpty
+                    ? viewModel.ovpnConfigList.clients
+                    : viewModel.ovpnConfigList.clients.filter {
+                        $0.name.localizedCaseInsensitiveContains(cq)
+                            || ($0.host?.localizedCaseInsensitiveContains(cq) ?? false)
+                    }
+
                 if viewModel.ovpnConfigList.clients.isEmpty {
-                    Text("当前分组暂无 OpenVPN 配置文件。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    EmptyInlineStateView(title: "当前分组暂无 OpenVPN 配置文件", systemImage: "doc")
+                } else if filteredClients.isEmpty {
+                    EmptyInlineStateView(title: "未找到匹配的配置文件", systemImage: "magnifyingglass")
                 } else {
-                    ForEach(viewModel.ovpnConfigList.clients) { client in
-                        HStack {
+                    ForEach(filteredClients) { client in
+                        HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
                                     Text(client.name)
                                         .font(.headline)
+                                        .lineLimit(1)
                                     if client.tap {
                                         StatusBadgeView(text: "TAP", tone: .accent)
                                     }
                                 }
                                 if let host = client.host, !host.isEmpty {
-                                    Text("\(client.proto?.uppercased() ?? "OVPN") · \(host)\(client.port.map { ":\($0)" } ?? "")")
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(.secondary)
+                                    HStack(spacing: 6) {
+                                        Text("\(client.proto?.uppercased() ?? "OVPN") · \(host)\(client.port.map { ":\($0)" } ?? "")")
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                        CopyIconButton(text: host, help: "复制服务器地址", toastManager: viewModel.toastManager)
+                                    }
                                 }
                             }
                             Spacer()
@@ -614,6 +793,7 @@ struct VPNClientView: View {
                             }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.small)
+                            .disabled(viewModel.isSavingOVPNClient)
 
                             Button("重命名") {
                                 renameOVPNText = client.name
@@ -621,17 +801,21 @@ struct VPNClientView: View {
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                            .disabled(viewModel.isSavingOVPNClient)
 
                             if !group.isProvider {
                                 Button("删除", role: .destructive) {
-                                    Task { await viewModel.deleteOVPNConfigs(groupID: group.groupID, clientID: client.clientID, clearAll: false) }
+                                    confirmDeleteOVPNConfig = (group.groupID, client)
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
+                                .disabled(viewModel.isSavingOVPNClient)
                             }
                         }
                         .padding(.vertical, 4)
-                        Divider()
+                        if client.id != filteredClients.last?.id {
+                            Divider()
+                        }
                     }
                 }
             }
@@ -645,6 +829,7 @@ struct VPNClientView: View {
         unpassed: [String],
         conflict: Bool,
         extraNote: String? = nil,
+        isSubmitting: Bool = false,
         onConfirm: @escaping () -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -665,11 +850,17 @@ struct VPNClientView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
-            Button("确认导入") {
+            Button {
                 onConfirm()
+            } label: {
+                HStack(spacing: 6) {
+                    if isSubmitting { ProgressView().controlSize(.small) }
+                    Text(isSubmitting ? "正在导入..." : "确认导入")
+                }
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
+            .disabled(isSubmitting)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -758,28 +949,7 @@ struct VPNClientView: View {
         isSaving: Bool,
         onSave: @escaping @MainActor () async -> Void
     ) -> some View {
-        NavigationStack {
-            Form {
-                TextField("名称", text: name)
-            }
-            .formStyle(.grouped)
-            .navigationTitle(title)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") {
-                        showAddGroupSheet = false
-                        renameGroupTarget = nil
-                        renameOVPNTarget = nil
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    SaveActionButton(title: "确定", isSaving: isSaving) {
-                        await onSave()
-                    }
-                }
-            }
-        }
-        .frame(minWidth: 360, minHeight: 180)
+        VPNGroupNameSheet(title: title, name: name, isSaving: isSaving, onSave: onSave)
     }
 
     private func allowedConfigTypes(includeOVPN: Bool) -> [UTType] {
@@ -851,6 +1021,7 @@ private struct WGClientPeerEditorSheet: View {
     @State private var presharedKeyEnable = false
     @State private var presharedKey = ""
     @State private var amnezia = ""
+    @State private var isGeneratingKeypair = false
 
     var body: some View {
         NavigationStack {
@@ -860,6 +1031,10 @@ private struct WGClientPeerEditorSheet: View {
                     TextEditor(text: $rawINIText)
                         .font(.system(.caption, design: .monospaced))
                         .frame(minHeight: 80)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(Color.primary.opacity(0.14), lineWidth: 1)
+                        )
                     HStack {
                         Button("从上方 INI 文本解析填充") {
                             applyParsedINI()
@@ -868,38 +1043,57 @@ private struct WGClientPeerEditorSheet: View {
 
                         Spacer()
 
-                        Button("生成密钥对") {
+                        Button {
                             Task {
+                                isGeneratingKeypair = true
+                                defer { isGeneratingKeypair = false }
                                 if let pair = await viewModel.generateWGKeypair() {
                                     privateKey = pair.privateKey
                                     derivedPublicKey = pair.publicKey
                                 }
                             }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if isGeneratingKeypair { ProgressView().controlSize(.small) }
+                                Text(isGeneratingKeypair ? "生成中..." : "生成密钥对")
+                            }
                         }
                         .buttonStyle(.bordered)
+                        .disabled(isGeneratingKeypair || viewModel.isSavingWGClient)
                     }
                 }
 
                 Section("[Interface] 接口配置") {
                     TextField("Address (IPv4 CIDR)", text: $addressV4)
+                        .font(.system(.body, design: .monospaced))
                     TextField("Address (IPv6 CIDR，可选)", text: $addressV6)
+                        .font(.system(.body, design: .monospaced))
                     TextField("PrivateKey (44 位 Base64)", text: $privateKey)
+                        .font(.system(.body, design: .monospaced))
                     if !derivedPublicKey.isEmpty {
                         KeyValueRow(label: "本机公钥", value: derivedPublicKey, monospaced: true)
                     }
                     TextField("DNS（可选，逗号分隔）", text: $dns)
+                        .font(.system(.body, design: .monospaced))
                     TextField("ListenPort（可选，1–65535）", text: $listenPortText)
+                        .monospacedDigit()
                     TextField("MTU（可选，68–65535）", text: $mtuText)
+                        .monospacedDigit()
                 }
 
                 Section("[Peer] 对端配置") {
                     TextField("PublicKey (对端公钥，44 位 Base64)", text: $peerPublicKey)
+                        .font(.system(.body, design: .monospaced))
                     TextField("Endpoint (host:port)", text: $endPoint)
+                        .font(.system(.body, design: .monospaced))
                     TextField("AllowedIPs", text: $allowedIPs)
+                        .font(.system(.body, design: .monospaced))
                     TextField("PersistentKeepalive（秒，可选）", text: $keepaliveText)
+                        .monospacedDigit()
                     Toggle("启用 PresharedKey", isOn: $presharedKeyEnable)
                     if presharedKeyEnable {
                         TextField("PresharedKey", text: $presharedKey)
+                            .font(.system(.body, design: .monospaced))
                     }
                 }
 
@@ -908,6 +1102,10 @@ private struct WGClientPeerEditorSheet: View {
                         TextEditor(text: $amnezia)
                             .font(.system(.caption, design: .monospaced))
                             .frame(minHeight: 70)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(Color.primary.opacity(0.14), lineWidth: 1)
+                            )
                     }
                 }
             }
@@ -916,9 +1114,13 @@ private struct WGClientPeerEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    SaveActionButton(isSaving: viewModel.isSavingWGClient) {
+                    SaveActionButton(
+                        isSaving: viewModel.isSavingWGClient,
+                        isDisabled: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ) {
                         let listenPortResult = VPNValidation.parseOptionalIntField(listenPortText, fieldName: "ListenPort")
                         if let err = listenPortResult.error {
                             viewModel.toastManager.showError(err)
@@ -1014,5 +1216,39 @@ private struct WGClientPeerEditorSheet: View {
         if supportsObfuscation {
             amnezia = parsed.amnezia
         }
+    }
+}
+
+private struct VPNGroupNameSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    @Binding var name: String
+    let isSaving: Bool
+    let onSave: @MainActor () async -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("名称", text: $name)
+            }
+            .formStyle(.grouped)
+            .navigationTitle(title)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    SaveActionButton(
+                        title: "确定",
+                        isSaving: isSaving,
+                        isDisabled: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ) {
+                        await onSave()
+                    }
+                }
+            }
+        }
+        .frame(minWidth: 360, minHeight: 180)
     }
 }

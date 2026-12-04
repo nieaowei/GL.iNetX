@@ -95,13 +95,40 @@ struct NetworkStorageView: View {
         }
         .navigationTitle("网络存储")
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadNAS(module: storageModule, isBackgroundRefresh: true) }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+            if viewModel.hasLoadedNAS && viewModel.nasServiceRunning {
+                ToolbarItem(placement: .principal) {
+                    Picker("管理模块", selection: $selectedTab) {
+                        ForEach(NASSectionTab.allCases) { tab in
+                            Text(tab.rawValue).tag(tab)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                .disabled(viewModel.isRefreshingNAS)
+            }
+
+            ToolbarItemGroup(placement: .primaryAction) {
+                if viewModel.hasLoadedNAS && viewModel.nasServiceRunning {
+                    if selectedTab == .shares {
+                        Button {
+                            shareSheetMode = .create
+                        } label: {
+                            Label("添加共享", systemImage: "plus")
+                        }
+                        .disabled(viewModel.nasUniqueSharedFolderCount >= 10 || viewModel.nasShareSupportingProtos.isEmpty)
+                    } else if selectedTab == .users {
+                        Button {
+                            userSheetMode = .create
+                        } label: {
+                            Label("添加用户", systemImage: "plus")
+                        }
+                    }
+                }
+
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingNAS) {
+                    await viewModel.loadNAS(module: storageModule, isBackgroundRefresh: true)
+                }
             }
         }
         .onAppear {
@@ -337,23 +364,15 @@ struct NetworkStorageView: View {
 
     // MARK: - Active NAS Management Tabs
 
+    @ViewBuilder
     private var nasManagementSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Picker("管理模块", selection: $selectedTab) {
-                ForEach(NASSectionTab.allCases) { tab in
-                    Text(tab.rawValue).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            switch selectedTab {
-            case .protocols:
-                protocolsTab
-            case .shares:
-                sharesTab
-            case .users:
-                usersTab
-            }
+        switch selectedTab {
+        case .protocols:
+            protocolsTab
+        case .shares:
+            sharesTab
+        case .users:
+            usersTab
         }
     }
 
@@ -563,16 +582,21 @@ struct NetworkStorageView: View {
                                 shareLinkItem = share
                             }
                             .buttonStyle(.bordered)
+                            .controlSize(.small)
 
                             Button("编辑") {
                                 shareSheetMode = .edit(share)
                             }
                             .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(viewModel.isMutatingNASShare)
 
                             Button("移除", role: .destructive) {
                                 shareToDelete = share
                             }
                             .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(viewModel.isMutatingNASShare)
                         }
                         .padding(.vertical, 6)
 
@@ -613,14 +637,12 @@ struct NetworkStorageView: View {
                 }
 
                 if viewModel.nasUsers.isEmpty {
-                    Text("尚未创建网络存储用户。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 8)
+                    EmptyInlineStateView(title: "尚未创建网络存储用户", systemImage: "person.2")
                 } else {
                     ForEach(viewModel.nasUsers) { user in
                         NASUserRowView(
                             user: user,
+                            isMutating: viewModel.isMutatingNASUser,
                             onEditPassword: { userSheetMode = .editPassword(user) },
                             onDelete: { userToDelete = user }
                         )
@@ -673,6 +695,7 @@ struct NetworkStorageView: View {
 
 private struct NASUserRowView: View {
     let user: NASUserItem
+    let isMutating: Bool
     let onEditPassword: () -> Void
     let onDelete: () -> Void
 
@@ -681,8 +704,11 @@ private struct NASUserRowView: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(user.name)
-                    .font(.callout.weight(.semibold))
+                HStack(spacing: 6) {
+                    Text(user.name)
+                        .font(.callout.weight(.semibold))
+                    CopyIconButton(text: user.name, help: "复制用户名")
+                }
                 HStack(spacing: 6) {
                     Text(revealPassword ? user.password : String(repeating: "•", count: max(8, min(16, user.password.count))))
                         .font(.caption.monospaced())
@@ -695,6 +721,8 @@ private struct NASUserRowView: View {
                             .font(.caption)
                     }
                     .buttonStyle(.plain)
+                    .help(revealPassword ? "隐藏密码" : "显示密码")
+                    CopyIconButton(text: user.password, help: "复制密码")
                 }
             }
 
@@ -702,8 +730,12 @@ private struct NASUserRowView: View {
 
             Button("修改密码", action: onEditPassword)
                 .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(isMutating)
             Button("删除", role: .destructive, action: onDelete)
                 .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(isMutating)
         }
         .padding(.vertical, 4)
     }
@@ -753,31 +785,34 @@ private struct NASUserEditorSheet: View {
             Text(isEditing ? "修改存储用户密码" : "添加存储用户")
                 .font(.title3.weight(.semibold))
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("用户名（4–64 位英文字母或数字）")
-                    .font(.callout.weight(.medium))
-                TextField("例如：mediauser", text: $username)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(isEditing)
-                if !username.isEmpty, let usernameError {
-                    Text(usernameError)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("用户名（4–64 位英文字母或数字）")
+                            .font(.callout.weight(.medium))
+                        TextField("例如：mediauser", text: $username)
+                            .textFieldStyle(.roundedBorder)
+                            .disabled(isEditing)
+                        if !username.isEmpty, let usernameError {
+                            Text(usernameError)
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                    }
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("密码")
-                    .font(.callout.weight(.medium))
-                SecureField("请输入符合安全要求的密码", text: $password)
-                    .textFieldStyle(.roundedBorder)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("密码")
+                            .font(.callout.weight(.medium))
+                        RevealableSecureField("请输入符合安全要求的密码", text: $password, prompt: "请输入符合安全要求的密码")
 
-                VStack(alignment: .leading, spacing: 4) {
-                    ruleRow("长度 10–64 个字符", satisfied: AppsValidation.meetsNASPasswordLength(password))
-                    ruleRow("仅限字母、数字及 !@#$%^&*()_+", satisfied: AppsValidation.meetsNASPasswordAllowedChars(password))
-                    ruleRow("至少包含数字、小写、大写、特殊字符中的两种", satisfied: AppsValidation.meetsNASPasswordComplexity(password))
+                        VStack(alignment: .leading, spacing: 4) {
+                            ruleRow("长度 10–64 个字符", satisfied: AppsValidation.meetsNASPasswordLength(password))
+                            ruleRow("仅限字母、数字及 !@#$%^&*()_+", satisfied: AppsValidation.meetsNASPasswordAllowedChars(password))
+                            ruleRow("至少包含数字、小写、大写、特殊字符中的两种", satisfied: AppsValidation.meetsNASPasswordComplexity(password))
+                        }
+                        .padding(.top, 4)
+                    }
                 }
-                .padding(.top, 4)
             }
 
             HStack {
@@ -809,10 +844,11 @@ private struct NASUserEditorSheet: View {
                         dismiss()
                     }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)
-        .frame(width: 440)
+        .frame(minWidth: 440, minHeight: 330)
         .onAppear {
             if case .editPassword(let user) = mode {
                 username = user.name
@@ -905,94 +941,95 @@ private struct NASShareEditorSheet: View {
             Text(editingItem == nil ? "添加共享文件夹" : "编辑共享文件夹")
                 .font(.title3.weight(.semibold))
 
-            if editingItem == nil {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("选择文件夹路径")
-                        .font(.callout.weight(.medium))
-                    NASDirectoryBrowserView(
-                        storageModule: storageModule,
-                        viewModel: viewModel,
-                        selectedPath: $selectedPath
-                    )
-                    .frame(height: 190)
-                }
-            } else {
-                KeyValueRow(label: "文件夹路径", value: selectedPath, monospaced: true)
-            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if editingItem == nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("选择文件夹路径")
+                                .font(.callout.weight(.medium))
+                            NASDirectoryBrowserView(
+                                storageModule: storageModule,
+                                viewModel: viewModel,
+                                selectedPath: $selectedPath
+                            )
+                            .frame(minHeight: 160, maxHeight: 220)
+                        }
+                    } else {
+                        KeyValueRow(label: "文件夹路径", value: selectedPath, monospaced: true)
+                    }
 
-            HStack {
-                Text("共享协议")
-                    .font(.callout.weight(.medium))
-                Spacer()
-                if editingItem == nil, !selectedPath.isEmpty, availableProtocols.isEmpty {
-                    Text("该目录已在所有支持协议下创建共享")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                } else {
-                    Picker("共享协议", selection: $selectedProto) {
-                        ForEach(availableProtocols) { proto in
-                            Text(proto.displayName).tag(proto.name)
+                    HStack {
+                        Text("共享协议")
+                            .font(.callout.weight(.medium))
+                        Spacer()
+                        if editingItem == nil, !selectedPath.isEmpty, availableProtocols.isEmpty {
+                            Text("该目录已在所有支持协议下创建共享")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        } else {
+                            Picker("共享协议", selection: $selectedProto) {
+                                ForEach(availableProtocols) { proto in
+                                    Text(proto.displayName).tag(proto.name)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(minWidth: 150, maxWidth: 220)
+                            .disabled(editingItem != nil)
                         }
                     }
-                    .labelsHidden()
-                    .frame(width: 180)
-                    .disabled(editingItem != nil)
-                }
-            }
 
-            if selectedProto.lowercased() == "samba",
-               editingItem != nil || selectedPath.isEmpty || !availableProtocols.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("共享名称（Samba）")
-                        .font(.callout.weight(.medium))
-                    TextField("例如：MediaShare", text: $shareName)
-                        .textFieldStyle(.roundedBorder)
-                    if let err = shareNameValidationError {
-                        Text(err)
-                            .font(.caption)
-                            .foregroundStyle(.red)
+                    if selectedProto.lowercased() == "samba",
+                       editingItem != nil || selectedPath.isEmpty || !availableProtocols.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("共享名称（Samba）")
+                                .font(.callout.weight(.medium))
+                            TextField("例如：MediaShare", text: $shareName)
+                                .textFieldStyle(.roundedBorder)
+                            if let err = shareNameValidationError {
+                                Text(err)
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                            }
+                        }
                     }
-                }
-            }
 
-            Divider()
+                    Divider()
 
-            Toggle("允许匿名公开访问", isOn: $isPublic)
+                    Toggle("允许匿名公开访问", isOn: $isPublic)
 
-            if isPublic {
-                Picker("公开访问权限", selection: $publicReadonly) {
-                    Text("仅只读").tag(true)
-                    Text("可读写").tag(false)
-                }
-                .pickerStyle(.segmented)
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("授权用户权限（至少选择一位用户）")
-                        .font(.callout.weight(.medium))
-                    if viewModel.nasUsers.isEmpty {
-                        Text("暂无存储用户，请先在“用户管理”中添加用户或开启匿名公开访问。")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
+                    if isPublic {
+                        Picker("公开访问权限", selection: $publicReadonly) {
+                            Text("仅只读").tag(true)
+                            Text("可读写").tag(false)
+                        }
+                        .pickerStyle(.segmented)
                     } else {
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 6) {
-                                ForEach(viewModel.nasUsers) { user in
-                                    HStack {
-                                        Text(user.name)
-                                            .font(.callout)
-                                        Spacer()
-                                        Picker("", selection: permissionBinding(for: user.name)) {
-                                            Text("无权限").tag(0)
-                                            Text("只读").tag(1)
-                                            Text("读写").tag(2)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("授权用户权限（至少选择一位用户）")
+                                .font(.callout.weight(.medium))
+                            if viewModel.nasUsers.isEmpty {
+                                Text("暂无存储用户，请先在“用户管理”中添加用户或开启匿名公开访问。")
+                                    .font(.caption)
+                                    .foregroundStyle(.orange)
+                            } else {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    ForEach(viewModel.nasUsers) { user in
+                                        HStack {
+                                            Text(user.name)
+                                                .font(.callout)
+                                            Spacer()
+                                            Picker("", selection: permissionBinding(for: user.name)) {
+                                                Text("无权限").tag(0)
+                                                Text("只读").tag(1)
+                                                Text("读写").tag(2)
+                                            }
+                                            .pickerStyle(.segmented)
+                                            .frame(width: 210)
                                         }
-                                        .pickerStyle(.segmented)
-                                        .frame(width: 210)
                                     }
                                 }
                             }
                         }
-                        .frame(maxHeight: 130)
                     }
                 }
             }
@@ -1010,10 +1047,11 @@ private struct NASShareEditorSheet: View {
                 ) {
                     await submitShare()
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)
-        .frame(width: 520)
+        .frame(minWidth: 520, minHeight: 460)
         .task {
             if editingItem == nil {
                 _ = await viewModel.loadNASDirectory(module: storageModule, path: "")
@@ -1135,7 +1173,7 @@ private struct NASMediaDirectoryPickerSheet: View {
                 viewModel: viewModel,
                 selectedPath: $selectedPath
             )
-            .frame(height: 240)
+            .frame(minHeight: 220)
 
             HStack {
                 Spacer()
@@ -1150,7 +1188,7 @@ private struct NASMediaDirectoryPickerSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 460)
+        .frame(minWidth: 460, minHeight: 360)
         .onAppear {
             selectedPath = initialPath
         }
@@ -1329,34 +1367,35 @@ private struct NASShareLinkSheet: View {
             Text("共享访问地址 (\(item.displayProto))")
                 .font(.title3.weight(.semibold))
 
-            ForEach(linkRows, id: \.label) { row in
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(row.label)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(row.url)
-                            .font(.callout.monospaced())
-                            .textSelection(.enabled)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(linkRows, id: \.label) { row in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(row.label)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text(row.url)
+                                    .font(.callout.monospaced())
+                                    .textSelection(.enabled)
+                            }
+                            Spacer()
+                            CopyIconButton(text: row.url, help: "复制 \(row.label)")
+                        }
+                        .padding(10)
+                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
                     }
-                    Spacer()
-                    Button("复制") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(row.url, forType: .string)
-                    }
-                    .buttonStyle(.bordered)
                 }
-                .padding(10)
-                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
             }
 
             HStack {
                 Spacer()
                 Button("关闭") { dismiss() }
                     .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(24)
-        .frame(width: 480)
+        .frame(minWidth: 480, minHeight: 240)
     }
 }

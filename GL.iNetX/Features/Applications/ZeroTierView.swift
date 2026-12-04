@@ -73,12 +73,9 @@ struct ZeroTierView: View {
         .navigationTitle("ZeroTier")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.loadZeroTier(isBackgroundRefresh: true) }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingZeroTier) {
+                    await viewModel.loadZeroTier(isBackgroundRefresh: true)
                 }
-                .disabled(viewModel.isRefreshingZeroTier)
             }
         }
         .onAppear {
@@ -113,14 +110,6 @@ struct ZeroTierView: View {
                 HStack(spacing: 10) {
                     StatusBadgeView(text: connState.label, tone: connState.tone)
                     Spacer()
-                    if let ztIP = viewModel.zeroTierStatus?.zerotierIP,
-                       !ztIP.isEmpty,
-                       connState == .online {
-                        Text(ztIP)
-                            .font(.callout.weight(.medium))
-                            .monospacedDigit()
-                            .textSelection(.enabled)
-                    }
                 }
 
                 if !viewModel.zeroTierConfig.enabled {
@@ -164,7 +153,7 @@ struct ZeroTierView: View {
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(.secondary)
                                 ForEach(Array(interfaceRouteRows.enumerated()), id: \.offset) { _, row in
-                                    HStack {
+                                    HStack(spacing: 8) {
                                         Text(row.label)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
@@ -179,6 +168,11 @@ struct ZeroTierView: View {
                                             .font(.caption.monospaced())
                                             .textSelection(.enabled)
                                         Spacer()
+                                        CopyIconButton(
+                                            text: "\(row.dest) via \(row.via)",
+                                            help: "复制路由映射",
+                                            toastManager: appViewModel.toastManager
+                                        )
                                     }
                                 }
                             }
@@ -209,9 +203,12 @@ struct ZeroTierView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Network ID")
                             .font(.callout.weight(.medium))
-                        TextField("例如：8056c2e21c000001（16 位十六进制）", text: $networkID)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.body.monospaced())
+                        HStack(spacing: 8) {
+                            TextField("例如：8056c2e21c000001（16 位十六进制）", text: $networkID)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.body.monospaced())
+                            CopyIconButton(text: networkID, help: "复制 Network ID", toastManager: appViewModel.toastManager)
+                        }
                         if let msg = networkIDValidationMessage {
                             Text(msg)
                                 .font(.caption)
@@ -226,7 +223,7 @@ struct ZeroTierView: View {
                         title: "应用",
                         savingTitle: "正在应用...",
                         isSaving: viewModel.isSavingZeroTier,
-                        isDisabled: !hasUnsavedChanges
+                        isDisabled: !hasUnsavedChanges || networkIDValidationMessage != nil
                     ) {
                         await viewModel.saveZeroTierConfig(
                             enabled: enabled,

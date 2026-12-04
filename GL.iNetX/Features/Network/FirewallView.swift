@@ -15,6 +15,7 @@ struct FirewallView: View {
 
     @State private var isReordering: Bool = false
     @State private var draftOrderList: [NetworkFirewallPortForwardItem] = []
+    @State private var searchQuery: String = ""
 
     private var reloadTrigger: NetworkReloadTrigger {
         NetworkReloadTrigger(
@@ -180,9 +181,7 @@ struct FirewallView: View {
                 }
 
                 if let dmzValidationError {
-                    Text(dmzValidationError)
-                        .font(.callout)
-                        .foregroundStyle(.red)
+                    InlineBannerView(tone: .critical, title: "", message: dmzValidationError)
                 }
 
                 HStack {
@@ -213,76 +212,117 @@ struct FirewallView: View {
     // MARK: - Port Forwarding Section
 
     private var portForwardSection: some View {
-        SectionCardView(
+        let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let baseRules = isReordering ? draftOrderList : viewModel.portForwardList
+        let displayedRules: [NetworkFirewallPortForwardItem] = if isReordering || trimmedQuery.isEmpty {
+            baseRules
+        } else {
+            baseRules.filter { rule in
+                rule.displayName.lowercased().contains(trimmedQuery)
+                    || rule.destIP.lowercased().contains(trimmedQuery)
+                    || rule.srcDport.lowercased().contains(trimmedQuery)
+                    || rule.destPort.lowercased().contains(trimmedQuery)
+                    || rule.proto.lowercased().contains(trimmedQuery)
+            }
+        }
+
+        return SectionCardView(
             title: "端口转发规则",
             systemImage: "arrow.triangle.branch",
             subtitle: "将 WAN / VPN 等外部区域的端口流量转发到内网指定主机和端口（单次端口范围跨度不超过 99）。"
         ) {
+            HStack(spacing: 8) {
+                if isReordering {
+                    Button("取消排序") {
+                        isReordering = false
+                        draftOrderList = viewModel.portForwardList
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(viewModel.isSavingPortForward)
+
+                    SaveActionButton(
+                        title: "应用优先级",
+                        savingTitle: "正在保存...",
+                        isSaving: viewModel.isSavingPortForward
+                    ) {
+                        let ids = draftOrderList.map(\.id)
+                        if await viewModel.orderPortForwards(idList: ids) {
+                            isReordering = false
+                        }
+                    }
+                } else {
+                    if viewModel.portForwardList.count > 1 {
+                        Button {
+                            searchQuery = ""
+                            draftOrderList = viewModel.portForwardList
+                            isReordering = true
+                        } label: {
+                            Label("调整优先级", systemImage: "arrow.up.arrow.down")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(isOperationLocked || viewModel.isSavingPortForward)
+                    }
+
+                    if !viewModel.portForwardList.isEmpty {
+                        Button(role: .destructive) {
+                            isConfirmingDeleteAll = true
+                        } label: {
+                            Label("清空", systemImage: "trash")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(isOperationLocked || viewModel.isSavingPortForward)
+                    }
+                }
+            }
+        } content: {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
+                    if !isReordering && !viewModel.portForwardList.isEmpty {
+                        HStack(spacing: 6) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(.secondary)
+                            TextField("搜索规则名称、端口或内部 IP...", text: $searchQuery)
+                                .textFieldStyle(.plain)
+                            if !searchQuery.isEmpty {
+                                Button {
+                                    searchQuery = ""
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                    }
+
                     Text("共 \(viewModel.portForwardList.count) 条规则")
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                        .monospacedDigit()
+
                     Spacer()
-
-                    if isReordering {
-                        Button("取消排序") {
-                            isReordering = false
-                            draftOrderList = viewModel.portForwardList
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(viewModel.isSavingPortForward)
-
-                        SaveActionButton(
-                            title: "应用优先级",
-                            savingTitle: "正在保存...",
-                            isSaving: viewModel.isSavingPortForward
-                        ) {
-                            let ids = draftOrderList.map(\.id)
-                            if await viewModel.orderPortForwards(idList: ids) {
-                                isReordering = false
-                            }
-                        }
-                    } else {
-                        if viewModel.portForwardList.count > 1 {
-                            Button {
-                                draftOrderList = viewModel.portForwardList
-                                isReordering = true
-                            } label: {
-                                Label("调整优先级", systemImage: "arrow.up.arrow.down")
-                            }
-                            .buttonStyle(.bordered)
-                            .disabled(isOperationLocked || viewModel.isSavingPortForward)
-                        }
-
-                        if !viewModel.portForwardList.isEmpty {
-                            Button(role: .destructive) {
-                                isConfirmingDeleteAll = true
-                            } label: {
-                                Label("清空", systemImage: "trash")
-                            }
-                            .buttonStyle(.bordered)
-                            .disabled(isOperationLocked || viewModel.isSavingPortForward)
-                        }
-
-                        Button {
-                            editorContext = .create
-                        } label: {
-                            Label("添加规则", systemImage: "plus")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(isOperationLocked || viewModel.isSavingPortForward)
-                    }
                 }
 
                 Divider()
 
-                let displayedRules = isReordering ? draftOrderList : viewModel.portForwardList
-                if displayedRules.isEmpty {
-                    Text("暂无端口转发规则，点击右上角“添加规则”创建。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 8)
+                if viewModel.portForwardList.isEmpty {
+                    EmptyInlineStateView(
+                        title: "暂无端口转发规则",
+                        systemImage: "arrow.triangle.branch",
+                        description: "点击右上角工具栏“添加端口转发”创建规则。"
+                    )
+                } else if displayedRules.isEmpty {
+                    EmptyInlineStateView(
+                        title: "未找到匹配的规则",
+                        systemImage: "magnifyingglass",
+                        description: "请尝试调整搜索关键词。"
+                    )
                 } else {
                     VStack(spacing: 8) {
                         ForEach(Array(displayedRules.enumerated()), id: \.element.id) { index, rule in
@@ -302,7 +342,7 @@ struct FirewallView: View {
                 .frame(width: 28, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
+                FlowLayout(spacing: 6) {
                     Text(rule.displayName)
                         .font(.headline)
                     StatusBadgeView(text: protocolLabel(rule.proto), tone: .accent)
@@ -489,10 +529,6 @@ private struct NetworkPortForwardEditorSheet: View {
                 Text(isEditing ? "编辑端口转发规则" : "添加端口转发规则")
                     .font(.headline)
                 Spacer()
-                Button("取消") {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
             }
             .padding()
 
@@ -500,8 +536,7 @@ private struct NetworkPortForwardEditorSheet: View {
 
             Form {
                 Section("基本信息") {
-                    TextField("规则名称（可选，不能为 DMZ，最多 32 字符）", text: $name)
-                        .textFieldStyle(.roundedBorder)
+                    TextField("规则名称", text: $name, prompt: Text("可选，不能为 DMZ，最多 32 字符"))
                         .disabled(isLocked)
 
                     Picker("协议", selection: $proto) {
@@ -523,8 +558,7 @@ private struct NetworkPortForwardEditorSheet: View {
                     }
                     .disabled(isLocked)
 
-                    TextField("外部端口（单端口如 80，或范围如 8000-8010，跨度 ≤ 99）", text: $srcDport)
-                        .textFieldStyle(.roundedBorder)
+                    TextField("外部端口", text: $srcDport, prompt: Text("如 80 或 8000-8010（跨度 ≤ 99）"))
                         .font(.system(.body, design: .monospaced))
                         .disabled(isLocked)
                 }
@@ -537,35 +571,34 @@ private struct NetworkPortForwardEditorSheet: View {
                     }
                     .disabled(isLocked)
 
-                    HStack(spacing: 8) {
-                        TextField("内部主机 IPv4 地址", text: $destIP)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(.body, design: .monospaced))
-                            .disabled(isLocked)
+                    LabeledContent("内部主机 IPv4") {
+                        HStack(spacing: 8) {
+                            TextField("", text: $destIP, prompt: Text("例如 192.168.8.50"))
+                                .labelsHidden()
+                                .font(.system(.body, design: .monospaced))
+                                .disabled(isLocked)
 
-                        if !ipOptions.isEmpty {
-                            Menu("选择 IP") {
-                                ForEach(ipOptions, id: \.ip) { option in
-                                    Button(option.label) {
-                                        destIP = option.ip
+                            if !ipOptions.isEmpty {
+                                Menu("选择 IP") {
+                                    ForEach(ipOptions, id: \.ip) { option in
+                                        Button(option.label) {
+                                            destIP = option.ip
+                                        }
                                     }
                                 }
+                                .disabled(isLocked)
                             }
-                            .disabled(isLocked)
                         }
                     }
 
-                    TextField("内部端口（留空提交前可与外部保持一致）", text: $destPort)
-                        .textFieldStyle(.roundedBorder)
+                    TextField("内部端口", text: $destPort, prompt: Text("留空则与外部端口保持一致"))
                         .font(.system(.body, design: .monospaced))
                         .disabled(isLocked)
                 }
 
                 if let validationError {
                     Section {
-                        Text(validationError)
-                            .font(.callout)
-                            .foregroundStyle(.red)
+                        InlineBannerView(tone: .critical, title: "", message: validationError)
                     }
                 }
             }
@@ -575,6 +608,11 @@ private struct NetworkPortForwardEditorSheet: View {
 
             HStack {
                 Spacer()
+                Button("取消") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+
                 SaveActionButton(
                     title: isEditing ? "保存修改" : "添加规则",
                     savingTitle: "正在提交...",
@@ -583,10 +621,11 @@ private struct NetworkPortForwardEditorSheet: View {
                 ) {
                     await submit()
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }
-        .frame(width: 540, height: 560)
+        .frame(minWidth: 540, idealWidth: 560, minHeight: 500, idealHeight: 540)
     }
 
     private var isEditing: Bool {

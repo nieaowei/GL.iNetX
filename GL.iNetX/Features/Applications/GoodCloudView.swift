@@ -50,15 +50,10 @@ struct GoodCloudView: View {
         .navigationTitle("GoodCloud")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadGoodCloud(isBackgroundRefresh: true)
-                        syncFormFromConfig()
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingGoodCloud) {
+                    await viewModel.loadGoodCloud(isBackgroundRefresh: true)
+                    syncFormFromConfig()
                 }
-                .disabled(viewModel.isRefreshingGoodCloud)
             }
         }
         .onAppear {
@@ -128,7 +123,7 @@ struct GoodCloudView: View {
                     }
                     .pickerStyle(.menu)
 
-                    HStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
                         KeyValueRow(label: "远程 Web 访问 (RTTY)", value: cfg.rttyWeb ? "支持" : "关闭")
                         KeyValueRow(label: "远程 SSH (RTTY)", value: cfg.rttySSH ? "支持" : "关闭")
                     }
@@ -218,13 +213,15 @@ struct GoodCloudView: View {
                     .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
                 }
 
-                HStack(spacing: 12) {
+                FlowLayout(spacing: 12, lineSpacing: 8) {
                     Button {
                         Task { await viewModel.fetchGoodCloudBindURL() }
                     } label: {
                         if viewModel.isFetchingGoodCloudBindURL {
-                            ProgressView()
-                                .controlSize(.small)
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.small)
+                                Text("获取中...")
+                            }
                         } else {
                             Label("获取绑定 / 云平台链接", systemImage: "link.badge.plus")
                         }
@@ -239,11 +236,14 @@ struct GoodCloudView: View {
                         .buttonStyle(.bordered)
                     }
 
-                    Spacer()
-
                     if cfg.isBound || cfg.tokenInvalid {
-                        Button("解除绑定", role: .destructive) {
+                        Button(role: .destructive) {
                             showUnbindConfirm = true
+                        } label: {
+                            HStack(spacing: 6) {
+                                if viewModel.isUnbindingGoodCloud { ProgressView().controlSize(.small) }
+                                Text(viewModel.isUnbindingGoodCloud ? "解绑中..." : "解除绑定")
+                            }
                         }
                         .buttonStyle(.bordered)
                         .disabled(viewModel.isUnbindingGoodCloud)
@@ -275,32 +275,40 @@ struct GoodCloudView: View {
     }
 
     private var logsCard: some View {
-        SectionCardView(
+        let logText = viewModel.goodCloudLogs.prefix(20).map { entry in
+            entry.timestamp.isEmpty ? entry.message : "\(entry.timestamp)  \(entry.message)"
+        }.joined(separator: "\n")
+
+        return SectionCardView(
             title: "GoodCloud 运行日志 (gl-cloud)",
             systemImage: "doc.text.magnifyingglass",
-            subtitle: "每 10 秒自动刷新最近的云端连接与认证日志"
-        ) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Spacer()
+            subtitle: "每 10 秒自动刷新最近的云端连接与认证日志",
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    if !viewModel.goodCloudLogs.isEmpty {
+                        CopyIconButton(text: logText, help: "复制日志", toastManager: appViewModel.toastManager)
+                    }
+                    if viewModel.isLoadingGoodCloudLogs {
+                        ProgressView().controlSize(.small)
+                    }
                     Button {
                         Task { await viewModel.refreshGoodCloudLogs() }
                     } label: {
                         Label("刷新日志", systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .disabled(viewModel.isLoadingGoodCloudLogs)
                 }
-
-                if viewModel.goodCloudLogs.isEmpty {
-                    Text("暂无 gl-cloud 运行日志")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 12)
-                } else {
+            }
+        ) {
+            if viewModel.goodCloudLogs.isEmpty {
+                EmptyInlineStateView(title: "暂无 gl-cloud 运行日志", systemImage: "doc.text")
+            } else {
+                let entries = Array(viewModel.goodCloudLogs.prefix(20))
+                ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(viewModel.goodCloudLogs.prefix(20)) { entry in
+                        ForEach(entries) { entry in
                             HStack(alignment: .top, spacing: 8) {
                                 if !entry.timestamp.isEmpty {
                                     Text(entry.timestamp)
@@ -314,10 +322,19 @@ struct GoodCloudView: View {
                                     .textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            Divider()
+                            if entry.id != entries.last?.id {
+                                Divider()
+                            }
                         }
                     }
+                    .padding(10)
                 }
+                .frame(maxHeight: 260)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                )
             }
         }
     }

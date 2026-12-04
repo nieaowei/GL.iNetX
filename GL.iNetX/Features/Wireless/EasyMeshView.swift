@@ -10,6 +10,8 @@ struct EasyMeshView: View {
     @State private var renameDraft = ""
     @State private var removingNode: MeshTopologyNode?
     @State private var rebootingNode: MeshTopologyNode?
+    @State private var upgradingNode: MeshTopologyNode?
+    @State private var hoveredNodeID: String?
 
     private var hasConfig: Bool {
         viewModel.meshConfig != nil
@@ -35,14 +37,9 @@ struct EasyMeshView: View {
             .navigationTitle("EasyMesh")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        Task {
-                            await viewModel.loadEasyMesh()
-                        }
-                    } label: {
-                        Label("刷新", systemImage: "arrow.clockwise")
+                    ToolbarRefreshControls(isRefreshing: viewModel.isLoadingMesh) {
+                        await viewModel.loadEasyMesh()
                     }
-                    .disabled(viewModel.isLoadingMesh)
                 }
             }
             .task(id: reloadTrigger) {
@@ -73,14 +70,35 @@ struct EasyMeshView: View {
                 Button("取消", role: .cancel) { renamingNode = nil }
                 Button("保存") {
                     if let target = renamingNode {
+                        let trimmed = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                         renamingNode = nil
+                        guard !trimmed.isEmpty else { return }
                         Task {
-                            _ = await viewModel.setNodeName(mac: target.mac, name: renameDraft)
+                            _ = await viewModel.setNodeName(mac: target.mac, name: String(trimmed.prefix(32)))
                         }
                     }
                 }
             } message: {
-                Text("请输入新的 Mesh 节点名称。")
+                Text("请输入新的 Mesh 节点名称（1–32 字符）。")
+            }
+            .alert(
+                "确认升级节点 \(upgradingNode?.displayName ?? "") 固件？",
+                isPresented: Binding(
+                    get: { upgradingNode != nil },
+                    set: { if !$0 { upgradingNode = nil } }
+                )
+            ) {
+                Button("取消", role: .cancel) { upgradingNode = nil }
+                Button("确认升级") {
+                    if let target = upgradingNode {
+                        upgradingNode = nil
+                        Task {
+                            _ = await viewModel.upgradeNodeFirmware(mac: target.mac)
+                        }
+                    }
+                }
+            } message: {
+                Text("升级期间子节点将下载固件并自动重启，过程可能需要数分钟，请勿断电。")
             }
             .alert(
                 "确认移除节点 \(removingNode?.displayName ?? "")？",
@@ -210,7 +228,7 @@ struct EasyMeshView: View {
         SectionCardView(
             title: "LAN 网络信息",
             systemImage: "network",
-            subtitle: "来自 mesh.get_lan_status"
+            subtitle: "当前 Mesh 网络局域网地址、前缀、网关与 DNS 配置"
         ) {
             VStack(alignment: .leading, spacing: 8) {
                 if let ip = lan.ip, !ip.isEmpty {
@@ -253,7 +271,7 @@ struct EasyMeshView: View {
         ) {
             VStack(alignment: .leading, spacing: 8) {
                 let status = viewModel.meshConnectionStatus
-                HStack(spacing: 8) {
+                FlowLayout(spacing: 8, lineSpacing: 6) {
                     StatusBadgeView(
                         text: status?.initialized == true ? "Mesh 服务已就绪" : "正在初始化",
                         tone: status?.initialized == true ? .positive : .warning
@@ -298,7 +316,7 @@ struct EasyMeshView: View {
             subtitle: "查看主从节点层级、客户端数、LED 灯控与固件升级"
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+                FlowLayout(spacing: 10, lineSpacing: 8) {
                     if isControllerMode {
                         Button {
                             showOnboardingSheet = true
@@ -330,7 +348,9 @@ struct EasyMeshView: View {
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isRunningMeshAction)
 
-                    Spacer()
+                    if viewModel.isRunningMeshAction {
+                        ProgressView().controlSize(.small)
+                    }
                 }
 
                 let flattened = viewModel.flattenedTopologyNodes
@@ -355,11 +375,12 @@ struct EasyMeshView: View {
         let fwItem = viewModel.meshFirmwareVersions[upperMAC]
         let upgradeProgress = viewModel.meshConnectionStatus?.upgradeStatusByUpperMAC[upperMAC]
         let isRoot = item.level == 0
+        let isHovered = hoveredNodeID == node.mac
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
+                    FlowLayout(spacing: 6, lineSpacing: 4) {
                         Text(node.displayName)
                             .font(.body.weight(.semibold))
                         StatusBadgeView(
@@ -378,18 +399,24 @@ struct EasyMeshView: View {
                         }
                     }
 
-                    HStack(spacing: 12) {
+                    FlowLayout(spacing: 12, lineSpacing: 4) {
                         Text("MAC: \(node.mac)")
+                            .monospaced()
+                            .textSelection(.enabled)
                         if let ip = node.ip, !ip.isEmpty {
                             Text("IP: \(ip)")
+                                .monospaced()
+                                .textSelection(.enabled)
                         }
                         if let model = node.model, !model.isEmpty {
                             Text("型号: \(model)")
                         }
                         if let fw = node.firmwareVersion, !fw.isEmpty {
                             Text("固件: \(fw)")
+                                .monospacedDigit()
                         }
                         Text("客户端: \(node.clients.count)")
+                            .monospacedDigit()
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -415,9 +442,7 @@ struct EasyMeshView: View {
                         HStack(spacing: 8) {
                             StatusBadgeView(text: "发现新固件：\(newVersion)", tone: .warning)
                             Button("升级固件") {
-                                Task {
-                                    _ = await viewModel.upgradeNodeFirmware(mac: node.mac)
-                                }
+                                upgradingNode = node
                             }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.small)
@@ -450,6 +475,7 @@ struct EasyMeshView: View {
                         renamingNode = node
                     }
                     .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .disabled(viewModel.isRunningMeshAction)
 
                     if !isRoot {
@@ -457,12 +483,14 @@ struct EasyMeshView: View {
                             rebootingNode = node
                         }
                         .buttonStyle(.bordered)
+                        .controlSize(.small)
                         .disabled(viewModel.isRunningMeshAction || !node.online)
 
                         Button("移除", role: .destructive) {
                             removingNode = node
                         }
                         .buttonStyle(.bordered)
+                        .controlSize(.small)
                         .disabled(viewModel.isRunningMeshAction)
                     }
                 }
@@ -470,6 +498,35 @@ struct EasyMeshView: View {
         }
         .padding(12)
         .padding(.leading, CGFloat(min(item.level, 4) * 16))
-        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
+        .background(
+            isHovered ? Color.primary.opacity(0.06) : Color.primary.opacity(0.03),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+        .onHover { hovering in
+            hoveredNodeID = hovering ? node.mac : (hoveredNodeID == node.mac ? nil : hoveredNodeID)
+        }
+        .contextMenu {
+            Button("复制 MAC 地址") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(node.mac, forType: .string)
+            }
+            if let ip = node.ip, !ip.isEmpty {
+                Button("复制 IP 地址") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(ip, forType: .string)
+                }
+            }
+            Divider()
+            Button("重命名") {
+                renameDraft = node.nodeName ?? node.displayName
+                renamingNode = node
+            }
+            if !isRoot {
+                if node.online {
+                    Button("重启节点") { rebootingNode = node }
+                }
+                Button("移除节点", role: .destructive) { removingNode = node }
+            }
+        }
     }
 }

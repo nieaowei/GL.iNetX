@@ -150,7 +150,7 @@ struct NetworkQualityView: View {
         SectionCardView(
             title: "缓冲膨胀测速 (Bufferbloat Speedtest)",
             systemImage: "gauge.with.dots.needle.33percent",
-            subtitle: "触发路由器执行网络质量与缓冲膨胀测速（通过 network-quality.set_speedtest，超时 60s）。"
+            subtitle: "触发路由器执行网络质量与缓冲膨胀测速（单次测速超时约 60 秒）。"
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if !viewModel.networkQualityConfig.enabled {
@@ -193,7 +193,7 @@ struct NetworkQualityView: View {
 
     private var telemetryPreviewCard: some View {
         SectionCardView(
-            title: "实时质量指标 (`network_quality.status`)",
+            title: "实时质量指标",
             systemImage: "waveform.path.ecg.rectangle",
             subtitle: "展示质量评分、响应延迟、可靠性丢包与实时速率指标。"
         ) {
@@ -248,10 +248,11 @@ struct NetworkQualityView: View {
                         }
                     }
                 } else {
-                    Text("当前应用架构采用单 `URLSession` JSON-RPC 传输，实时 WebSocket 推送 (`network_quality.status`) 将在后续 WebSocket 通道接入后自动刷新此面板。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    EmptyInlineStateView(
+                        title: "暂未收到实时质量指标",
+                        systemImage: "waveform.path.ecg",
+                        description: "开启持续监测并触发测速后，系统将刷新响应延迟、丢包率与上下行速率。"
+                    )
                 }
             }
         }

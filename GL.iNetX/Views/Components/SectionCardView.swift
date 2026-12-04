@@ -12,15 +12,21 @@ enum PageMaxWidth: CGFloat, Sendable {
 struct PageScrollContainer<Content: View>: View {
     let maxWidth: PageMaxWidth
     let spacing: CGFloat
+    let horizontalPadding: CGFloat
+    let verticalPadding: CGFloat
     @ViewBuilder let content: () -> Content
 
     init(
         maxWidth: PageMaxWidth = .standard,
         spacing: CGFloat = 16,
+        horizontalPadding: CGFloat = 24,
+        verticalPadding: CGFloat = 20,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.maxWidth = maxWidth
         self.spacing = spacing
+        self.horizontalPadding = horizontalPadding
+        self.verticalPadding = verticalPadding
         self.content = content
     }
 
@@ -29,8 +35,8 @@ struct PageScrollContainer<Content: View>: View {
             VStack(alignment: .leading, spacing: spacing) {
                 content()
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 20)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
             .frame(maxWidth: maxWidth.rawValue, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
         }
@@ -42,33 +48,71 @@ struct FlowLayout: Layout {
     var spacing: CGFloat = 8
     var lineSpacing: CGFloat = 8
 
+    private struct RowItem {
+        let subview: LayoutSubview
+        let size: CGSize
+    }
+
+    private struct Row {
+        var items: [RowItem] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func resolvedMaxWidth(_ width: CGFloat?) -> CGFloat {
+        guard let width, width.isFinite else { return .infinity }
+        return max(0, width)
+    }
+
+    private func computeRows(maxWidth: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var currentRow = Row()
+        let itemProposal = ProposedViewSize(width: maxWidth.isFinite ? maxWidth : nil, height: nil)
+
+        for subview in subviews {
+            let measured = subview.sizeThatFits(itemProposal)
+            let itemSize = CGSize(
+                width: maxWidth.isFinite ? min(measured.width, maxWidth) : measured.width,
+                height: measured.height
+            )
+            let neededWidth = currentRow.items.isEmpty
+                ? itemSize.width
+                : currentRow.width + spacing + itemSize.width
+
+            if !currentRow.items.isEmpty && neededWidth > maxWidth {
+                rows.append(currentRow)
+                currentRow = Row(
+                    items: [RowItem(subview: subview, size: itemSize)],
+                    width: itemSize.width,
+                    height: itemSize.height
+                )
+            } else {
+                currentRow.items.append(RowItem(subview: subview, size: itemSize))
+                currentRow.width = neededWidth
+                currentRow.height = max(currentRow.height, itemSize.height)
+            }
+        }
+
+        if !currentRow.items.isEmpty {
+            rows.append(currentRow)
+        }
+        return rows
+    }
+
     func sizeThatFits(
         proposal: ProposedViewSize,
         subviews: Subviews,
         cache: inout ()
     ) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var currentX: CGFloat = 0
-        var currentY: CGFloat = 0
-        var lineHeight: CGFloat = 0
-        var totalWidth: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if currentX > 0 && currentX + size.width > maxWidth {
-                totalWidth = max(totalWidth, currentX - spacing)
-                currentX = 0
-                currentY += lineHeight + lineSpacing
-                lineHeight = 0
-            }
-            currentX += size.width + spacing
-            lineHeight = max(lineHeight, size.height)
-        }
-
-        totalWidth = max(totalWidth, max(0, currentX - spacing))
-        let totalHeight = currentY + lineHeight
-        let resolvedWidth = proposal.width ?? totalWidth
-        return CGSize(width: resolvedWidth, height: totalHeight)
+        let maxWidth = resolvedMaxWidth(proposal.width)
+        let rows = computeRows(maxWidth: maxWidth, subviews: subviews)
+        let maxRowWidth = rows.map(\.width).max() ?? 0
+        let totalHeight = rows.reduce(CGFloat(0)) { $0 + $1.height }
+            + CGFloat(max(0, rows.count - 1)) * lineSpacing
+        return CGSize(
+            width: maxWidth.isFinite ? maxWidth : maxRowWidth,
+            height: totalHeight
+        )
     }
 
     func placeSubviews(
@@ -77,25 +121,22 @@ struct FlowLayout: Layout {
         subviews: Subviews,
         cache: inout ()
     ) {
-        let maxWidth = bounds.width
-        var currentX: CGFloat = bounds.minX
-        var currentY: CGFloat = bounds.minY
-        var lineHeight: CGFloat = 0
+        let maxWidth = resolvedMaxWidth(bounds.width)
+        let rows = computeRows(maxWidth: maxWidth, subviews: subviews)
+        var currentY = bounds.minY
 
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if currentX > bounds.minX && currentX - bounds.minX + size.width > maxWidth {
-                currentX = bounds.minX
-                currentY += lineHeight + lineSpacing
-                lineHeight = 0
+        for row in rows {
+            var currentX = bounds.minX
+            for item in row.items {
+                let centeredY = currentY + (row.height - item.size.height) / 2
+                item.subview.place(
+                    at: CGPoint(x: currentX, y: centeredY),
+                    anchor: .topLeading,
+                    proposal: ProposedViewSize(item.size)
+                )
+                currentX += item.size.width + spacing
             }
-            subview.place(
-                at: CGPoint(x: currentX, y: currentY),
-                anchor: .topLeading,
-                proposal: ProposedViewSize(size)
-            )
-            currentX += size.width + spacing
-            lineHeight = max(lineHeight, size.height)
+            currentY += row.height + lineSpacing
         }
     }
 }
@@ -105,6 +146,7 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
     let systemImage: String?
     let subtitle: String?
     let minHeight: CGFloat?
+    let compact: Bool
     @ViewBuilder let headerAccessory: () -> HeaderAccessory
     @ViewBuilder let content: () -> Content
 
@@ -113,6 +155,7 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
         systemImage: String? = nil,
         subtitle: String? = nil,
         minHeight: CGFloat? = nil,
+        compact: Bool = false,
         @ViewBuilder headerAccessory: @escaping () -> HeaderAccessory,
         @ViewBuilder content: @escaping () -> Content
     ) {
@@ -120,31 +163,35 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
         self.systemImage = systemImage
         self.subtitle = subtitle
         self.minHeight = minHeight
+        self.compact = compact
         self.headerAccessory = headerAccessory
         self.content = content
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
+        let cornerRadius: CGFloat = compact ? 10 : 12
+        VStack(alignment: .leading, spacing: compact ? 8 : 12) {
+            HStack(alignment: compact ? .center : .top, spacing: compact ? 8 : 12) {
+                VStack(alignment: .leading, spacing: compact ? 2 : 4) {
                     if let systemImage, !systemImage.isEmpty {
                         Label {
                             Text(title)
-                                .font(.headline)
+                                .font(compact ? .subheadline.weight(.semibold) : .headline)
                         } icon: {
                             Image(systemName: systemImage)
+                                .font(compact ? .subheadline : .body)
                                 .foregroundStyle(.tint)
                         }
                     } else {
                         Text(title)
-                            .font(.headline)
+                            .font(compact ? .subheadline.weight(.semibold) : .headline)
                     }
 
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
-                            .font(.caption)
+                            .font(compact ? .caption2 : .caption)
                             .foregroundStyle(.secondary)
+                            .lineLimit(compact ? 1 : nil)
                     }
                 }
 
@@ -157,18 +204,23 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
 
             content()
 
-            if minHeight != nil {
+            if minHeight != nil || compact {
                 Spacer(minLength: 0)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+        .padding(compact ? 11 : 16)
+        .frame(
+            maxWidth: .infinity,
+            minHeight: minHeight,
+            maxHeight: compact ? .infinity : nil,
+            alignment: .topLeading
+        )
         .background(
             Color(nsColor: .controlBackgroundColor),
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .stroke(Color.primary.opacity(0.07), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.03), radius: 2, y: 1)
@@ -181,6 +233,7 @@ extension SectionCardView where HeaderAccessory == EmptyView {
         systemImage: String? = nil,
         subtitle: String? = nil,
         minHeight: CGFloat? = nil,
+        compact: Bool = false,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.init(
@@ -188,6 +241,7 @@ extension SectionCardView where HeaderAccessory == EmptyView {
             systemImage: systemImage,
             subtitle: subtitle,
             minHeight: minHeight,
+            compact: compact,
             headerAccessory: { EmptyView() },
             content: content
         )
@@ -199,15 +253,23 @@ struct KeyValueRow: View {
     let value: String
     let monospaced: Bool
     let copyable: Bool
+    let compact: Bool
 
     @State private var isHovered = false
     @State private var didCopy = false
 
-    init(label: String, value: String, monospaced: Bool = false, copyable: Bool = false) {
+    init(
+        label: String,
+        value: String,
+        monospaced: Bool = false,
+        copyable: Bool = false,
+        compact: Bool = false
+    ) {
         self.label = label
         self.value = value
         self.monospaced = monospaced
         self.copyable = copyable
+        self.compact = compact
     }
 
     private var allowsCopy: Bool {
@@ -215,24 +277,29 @@ struct KeyValueRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        let labelFont: Font = compact ? .caption : .callout
+        let valueFont: Font = compact ? .caption.weight(.medium) : .callout.weight(.medium)
+
+        HStack(alignment: .firstTextBaseline, spacing: compact ? 6 : 8) {
             Text(label)
-                .font(.callout)
+                .font(labelFont)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            Spacer(minLength: 16)
-            HStack(spacing: 6) {
+            Spacer(minLength: compact ? 8 : 16)
+            HStack(spacing: compact ? 4 : 6) {
                 if monospaced {
                     Text(value)
-                        .font(.callout.weight(.medium))
+                        .font(valueFont)
                         .monospacedDigit()
                         .textSelection(.enabled)
                         .multilineTextAlignment(.trailing)
+                        .lineLimit(compact ? 1 : nil)
                 } else {
                     Text(value)
-                        .font(.callout.weight(.medium))
+                        .font(valueFont)
                         .textSelection(.enabled)
                         .multilineTextAlignment(.trailing)
+                        .lineLimit(compact ? 1 : nil)
                 }
 
                 if allowsCopy {
@@ -309,5 +376,284 @@ struct StatusBadgeView: View {
         .padding(.vertical, 3)
         .background(tone.color.opacity(0.14), in: Capsule())
         .foregroundStyle(tone.color)
+    }
+}
+
+struct InlineBannerView: View {
+    enum Tone: Sendable {
+        case info
+        case warning
+        case critical
+        case positive
+
+        var color: Color {
+            switch self {
+            case .info: return .accentColor
+            case .warning: return .orange
+            case .critical: return .red
+            case .positive: return .green
+            }
+        }
+
+        var defaultSystemImage: String {
+            switch self {
+            case .info: return "info.circle.fill"
+            case .warning: return "exclamationmark.triangle.fill"
+            case .critical: return "xmark.octagon.fill"
+            case .positive: return "checkmark.circle.fill"
+            }
+        }
+    }
+
+    let tone: Tone
+    let title: String
+    let message: String
+    let systemImage: String?
+    let actionTitle: String?
+    let action: (@MainActor () -> Void)?
+
+    init(
+        tone: Tone = .warning,
+        title: String,
+        message: String,
+        systemImage: String? = nil,
+        actionTitle: String? = nil,
+        action: (@MainActor () -> Void)? = nil
+    ) {
+        self.tone = tone
+        self.title = title
+        self.message = message
+        self.systemImage = systemImage
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: systemImage ?? tone.defaultSystemImage)
+                .font(title.isEmpty ? .body : .title3)
+                .foregroundStyle(tone.color)
+                .padding(.top, title.isEmpty ? 1 : 2)
+
+            VStack(alignment: .leading, spacing: 4) {
+                if !title.isEmpty {
+                    Text(title)
+                        .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !message.isEmpty {
+                    Text(message)
+                        .font(.callout)
+                        .foregroundStyle(title.isEmpty ? .primary : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            if let actionTitle, let action {
+                Button(actionTitle) {
+                    action()
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(title.isEmpty ? 10 : 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tone.color.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(tone.color.opacity(0.32), lineWidth: 1)
+        )
+    }
+}
+
+@MainActor
+struct ToolbarRefreshControls: View {
+    let isRefreshing: Bool
+    let isDisabled: Bool
+    let helpText: String
+    let action: @MainActor () async -> Void
+
+    init(
+        isRefreshing: Bool,
+        isDisabled: Bool = false,
+        helpText: String = "刷新",
+        action: @escaping @MainActor () async -> Void
+    ) {
+        self.isRefreshing = isRefreshing
+        self.isDisabled = isDisabled
+        self.helpText = helpText
+        self.action = action
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if isRefreshing {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            Button {
+                Task {
+                    await action()
+                }
+            } label: {
+                Label("刷新", systemImage: "arrow.clockwise")
+            }
+            .disabled(isRefreshing || isDisabled)
+            .help(helpText)
+        }
+    }
+}
+
+struct RevealableSecureField: View {
+    let title: String
+    let prompt: String?
+    @Binding var text: String
+    let roundedBorder: Bool
+    let onSubmit: (() -> Void)?
+
+    @State private var isRevealed = false
+
+    init(
+        _ title: String = "密码",
+        text: Binding<String>,
+        prompt: String? = nil,
+        roundedBorder: Bool = true,
+        onSubmit: (() -> Void)? = nil
+    ) {
+        self.title = title
+        self._text = text
+        self.prompt = prompt
+        self.roundedBorder = roundedBorder
+        self.onSubmit = onSubmit
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                if isRevealed {
+                    if let prompt {
+                        TextField(title, text: $text, prompt: Text(prompt))
+                    } else {
+                        TextField(title, text: $text)
+                    }
+                } else {
+                    if let prompt {
+                        SecureField(title, text: $text, prompt: Text(prompt))
+                    } else {
+                        SecureField(title, text: $text)
+                    }
+                }
+            }
+            .modifier(OptionalRoundedBorderModifier(enabled: roundedBorder))
+            .onSubmit {
+                onSubmit?()
+            }
+
+            Button {
+                isRevealed.toggle()
+            } label: {
+                Image(systemName: isRevealed ? "eye.slash" : "eye")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(isRevealed ? "隐藏密码" : "显示密码")
+            .accessibilityLabel(isRevealed ? "隐藏密码" : "显示密码")
+        }
+    }
+}
+
+private struct OptionalRoundedBorderModifier: ViewModifier {
+    let enabled: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content.textFieldStyle(.roundedBorder)
+        } else {
+            content
+        }
+    }
+}
+
+@MainActor
+struct CopyIconButton: View {
+    let text: String
+    let help: String
+    let toastMessage: String?
+    let toastManager: ToastManager?
+
+    @State private var didCopy = false
+
+    init(
+        text: String,
+        help: String = "复制",
+        toastMessage: String? = nil,
+        toastManager: ToastManager? = nil
+    ) {
+        self.text = text
+        self.help = help
+        self.toastMessage = toastMessage
+        self.toastManager = toastManager
+    }
+
+    var body: some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            if let toastManager {
+                toastManager.showInfo(toastMessage ?? "已复制到剪贴板")
+            }
+            didCopy = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                didCopy = false
+            }
+        } label: {
+            Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(didCopy ? Color.green : Color.secondary)
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!text.contains(where: { !$0.isWhitespace && !$0.isNewline }))
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
+struct EmptyInlineStateView: View {
+    let title: String
+    let systemImage: String
+    let description: String?
+
+    init(title: String, systemImage: String = "tray", description: String? = nil) {
+        self.title = title
+        self.systemImage = systemImage
+        self.description = description
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+            Text(title)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.secondary)
+            if let description, !description.isEmpty {
+                Text(description)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+        .padding(.horizontal, 12)
     }
 }

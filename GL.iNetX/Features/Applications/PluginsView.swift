@@ -65,6 +65,20 @@ struct PluginsView: View {
         }
         .navigationTitle("软件包")
         .toolbar {
+            if viewModel.hasLoadedPlugins {
+                ToolbarItem(placement: .principal) {
+                    Picker("状态筛选", selection: pluginFilterBinding) {
+                        ForEach(PluginsFilterStatus.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .disabled(viewModel.repoStatus.isUpdating)
+                }
+            }
+
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     showSourcesSheet = true
@@ -215,7 +229,11 @@ struct PluginsView: View {
 
                 Divider()
 
-                HStack(spacing: 16) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 180), spacing: 14)],
+                    alignment: .leading,
+                    spacing: 10
+                ) {
                     KeyValueRow(label: "全部软件包", value: "\(repo.countAll)", monospaced: true)
                     KeyValueRow(label: "已安装", value: "\(repo.countInstalled)", monospaced: true)
                     KeyValueRow(label: "可更新", value: "\(repo.countUpdatable)", monospaced: true)
@@ -231,7 +249,17 @@ struct PluginsView: View {
             systemImage: "safari",
             subtitle: viewModel.luciInstalledForPlugins
                 ? "检测到以下 LuCI 插件，可在内置 LuCI WebView 容器中免密打开并自动注入会话 Cookie"
-                : "检测到已安装的 luci-app-* 插件；点击打开时将检查并引导安装 LuCI 基础组件"
+                : "检测到已安装的 luci-app-* 插件；点击打开时将检查并引导安装 LuCI 基础组件",
+            headerAccessory: {
+                Button("LuCI 首页") {
+                    luciLaunchTarget = PluginsLuCILaunchTarget(
+                        title: "LuCI",
+                        subpath: nil
+                    )
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(viewModel.installedLuCIApps) { pkg in
@@ -241,6 +269,7 @@ struct PluginsView: View {
                                 .font(.callout.weight(.medium))
                             Text("版本：\(pkg.version)")
                                 .font(.caption)
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -251,14 +280,7 @@ struct PluginsView: View {
                             )
                         }
                         .buttonStyle(.borderedProminent)
-
-                        Button("LuCI 首页") {
-                            luciLaunchTarget = PluginsLuCILaunchTarget(
-                                title: "LuCI",
-                                subpath: nil
-                            )
-                        }
-                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
                     if pkg.id != viewModel.installedLuCIApps.last?.id {
                         Divider()
@@ -276,16 +298,6 @@ struct PluginsView: View {
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    Picker("状态筛选", selection: pluginFilterBinding) {
-                        ForEach(PluginsFilterStatus.allCases) { option in
-                            Text("\(option.title) (\(option.count(in: viewModel.repoStatus)))")
-                                .tag(option)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: 240)
-                    .disabled(viewModel.repoStatus.isUpdating)
-
                     TextField("搜索软件包名称...", text: $searchInput)
                         .textFieldStyle(.roundedBorder)
                         .disabled(viewModel.repoStatus.isUpdating)
@@ -378,6 +390,7 @@ struct PluginsView: View {
                             goToPageInput = "\(viewModel.pluginPage)"
                             Task { await viewModel.loadPluginList() }
                         }
+                        .buttonStyle(.bordered)
                         .disabled(viewModel.pluginPage <= 1 || viewModel.isLoadingPackageList)
 
                         Button("下一页") {
@@ -386,10 +399,12 @@ struct PluginsView: View {
                             goToPageInput = "\(viewModel.pluginPage)"
                             Task { await viewModel.loadPluginList() }
                         }
+                        .buttonStyle(.bordered)
                         .disabled(viewModel.pluginPage >= totalPages || viewModel.isLoadingPackageList)
 
                         TextField("页码", text: $goToPageInput)
                             .textFieldStyle(.roundedBorder)
+                            .monospacedDigit()
                             .frame(width: 56)
                             .onSubmit {
                                 jumpToPage()
@@ -398,6 +413,7 @@ struct PluginsView: View {
                         Button("跳转") {
                             jumpToPage()
                         }
+                        .buttonStyle(.bordered)
                         .disabled(viewModel.isLoadingPackageList)
                     }
                 }
@@ -432,12 +448,14 @@ struct PluginsView: View {
                 HStack(spacing: 10) {
                     Text("版本：\(pkg.version.isEmpty ? "—" : pkg.version)")
                         .font(.caption)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                     if let newVer = pkg.newVersion, !newVer.isEmpty {
                         StatusBadgeView(text: "新版本：\(newVer)", tone: .warning)
                     }
                     Text("大小：\(pkg.formattedSize)")
                         .font(.caption)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }
@@ -513,8 +531,12 @@ private struct PluginsPackageInfoSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("软件包信息 · \(title)")
-                .font(.headline)
+            HStack {
+                Text("软件包信息 · \(title)")
+                    .font(.headline)
+                Spacer()
+                CopyIconButton(text: infoText, help: "复制软件包信息")
+            }
             Divider()
             ScrollView {
                 Text(infoText)
@@ -550,10 +572,11 @@ private struct PluginsPackageInfoSheet: View {
                 Spacer()
                 Button("关闭", action: onClose)
                     .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
-        .frame(width: 520, height: 380)
+        .frame(minWidth: 520, minHeight: 380)
     }
 }
 
@@ -575,6 +598,7 @@ private struct PluginsUninstallSheet: View {
             HStack {
                 Button("取消", action: onCancel)
                     .buttonStyle(.bordered)
+                    .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("确认卸载", role: .destructive, action: onConfirm)
                     .buttonStyle(.borderedProminent)
@@ -582,7 +606,7 @@ private struct PluginsUninstallSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 400, height: 200)
+        .frame(minWidth: 400, minHeight: 200)
     }
 }
 
@@ -680,6 +704,7 @@ private struct PluginsSourcesSheet: View {
             HStack {
                 Button("取消", action: onClose)
                     .buttonStyle(.bordered)
+                    .keyboardShortcut(.cancelAction)
                 Spacer()
                 SaveActionButton(
                     title: "应用",
@@ -693,7 +718,7 @@ private struct PluginsSourcesSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 620, height: 460)
+        .frame(minWidth: 600, minHeight: 440)
         .onAppear {
             editableSources = viewModel.pluginSources
         }

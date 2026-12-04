@@ -12,6 +12,7 @@ struct TailscaleView: View {
     @State private var confirmationTitle: String = ""
     @State private var confirmationMessage: String = ""
     @State private var pendingActionEnableMasq: Bool = false
+    @State private var showLogoutConfirmation: Bool = false
 
     private var reloadTrigger: AppsReloadTrigger {
         AppsReloadTrigger(
@@ -61,15 +62,10 @@ struct TailscaleView: View {
         .navigationTitle("Tailscale")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadTailscale(isBackgroundRefresh: true)
-                        syncFormFromConfig()
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingTailscale) {
+                    await viewModel.loadTailscale(isBackgroundRefresh: true)
+                    syncFormFromConfig()
                 }
-                .disabled(viewModel.isRefreshingTailscale)
             }
         }
         .onAppear {
@@ -101,6 +97,14 @@ struct TailscaleView: View {
         } message: {
             Text(confirmationMessage)
         }
+        .confirmationDialog("确认退出 Tailscale 登录？", isPresented: $showLogoutConfirmation, titleVisibility: .visible) {
+            Button("退出登录", role: .destructive) {
+                Task { await viewModel.logoutTailscale() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("退出登录将注销当前设备在 Tailscale 网络中的认证状态，需要重新授权登录。")
+        }
     }
 
     private var statusCard: some View {
@@ -117,22 +121,22 @@ struct TailscaleView: View {
                 HStack(spacing: 10) {
                     StatusBadgeView(text: connState.label, tone: connState.tone)
                     Spacer()
-                    if let address = viewModel.tailscaleStatus.addressV4, !address.isEmpty {
-                        Text(address)
-                            .font(.callout.weight(.medium))
-                            .monospacedDigit()
-                            .textSelection(.enabled)
-                    }
                 }
 
                 if viewModel.tailscaleConfig.enabled {
                     if let loginName = viewModel.tailscaleStatus.loginName, !loginName.isEmpty {
-                        HStack {
+                        HStack(spacing: 12) {
                             KeyValueRow(label: "登录账号", value: loginName)
-                            Button("退出登录", role: .destructive) {
-                                Task { await viewModel.logoutTailscale() }
+                            Button(role: .destructive) {
+                                showLogoutConfirmation = true
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if viewModel.isLoggingOutTailscale { ProgressView().controlSize(.small) }
+                                    Text(viewModel.isLoggingOutTailscale ? "退出中..." : "退出登录")
+                                }
                             }
                             .buttonStyle(.bordered)
+                            .controlSize(.small)
                             .disabled(viewModel.isLoggingOutTailscale)
                         }
                     }
@@ -157,14 +161,17 @@ struct TailscaleView: View {
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
 
-                            HStack(spacing: 10) {
+                            FlowLayout(spacing: 10, lineSpacing: 8) {
                                 Button {
                                     Task { await viewModel.fetchTailscaleAuthURL() }
                                 } label: {
-                                    Label(
-                                        viewModel.isFetchingTailscaleAuthURL ? "正在获取授权链接..." : "获取授权链接",
-                                        systemImage: "key.fill"
-                                    )
+                                    HStack(spacing: 6) {
+                                        if viewModel.isFetchingTailscaleAuthURL { ProgressView().controlSize(.small) }
+                                        Label(
+                                            viewModel.isFetchingTailscaleAuthURL ? "正在获取授权链接..." : "获取授权链接",
+                                            systemImage: "key.fill"
+                                        )
+                                    }
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .disabled(viewModel.isFetchingTailscaleAuthURL)
@@ -183,7 +190,7 @@ struct TailscaleView: View {
 
                             if let authURL = viewModel.tailscaleAuthURL {
                                 Text(authURL)
-                                    .font(.caption)
+                                    .font(.caption.monospaced())
                                     .textSelection(.enabled)
                                     .foregroundStyle(.secondary)
                             }
@@ -254,19 +261,28 @@ struct TailscaleView: View {
                                 Button {
                                     Task { await viewModel.refreshTailscaleExitNodes(showSuccessToast: true) }
                                 } label: {
-                                    Label("刷新节点", systemImage: "arrow.clockwise")
+                                    HStack(spacing: 4) {
+                                        if viewModel.isRefreshingTailscaleNodes { ProgressView().controlSize(.small) }
+                                        Label("刷新节点", systemImage: "arrow.clockwise")
+                                    }
                                 }
                                 .buttonStyle(.bordered)
                                 .disabled(viewModel.isRefreshingTailscaleNodes)
                             }
 
-                            Picker("选择出口节点", selection: exitNodeSelectionBinding) {
-                                Text("请选择出口节点").tag("")
-                                ForEach(displayedExitNodes) { node in
-                                    Text(nodeLabel(node)).tag(node.ip)
+                            if displayedExitNodes.isEmpty {
+                                Text(exitNodeFilter.isEmpty ? "暂无可用出口节点，请先刷新节点列表。" : "没有匹配“\(exitNodeFilter)”的出口节点。")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Picker("选择出口节点", selection: exitNodeSelectionBinding) {
+                                    Text("请选择出口节点").tag("")
+                                    ForEach(displayedExitNodes) { node in
+                                        Text(nodeLabel(node)).tag(node.ip)
+                                    }
                                 }
+                                .pickerStyle(.menu)
                             }
-                            .pickerStyle(.menu)
 
                             if viewModel.tailscaleStatus.hasPrivateDNSWarning {
                                 Text("警告：Tailscale 当前下发的 DNS (\(viewModel.tailscaleStatus.dns.joined(separator: ", "))) 均为私网地址，使用出口节点时可能影响域名解析。")

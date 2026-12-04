@@ -7,6 +7,7 @@ struct ParentalControlView: View {
     @State private var isAddingGroup = false
     @State private var editingGroup: ParentalControlGroup?
     @State private var deletingGroup: ParentalControlGroup?
+    @State private var hoveredGroupID: String?
 
     private var reloadTrigger: ClientsReloadTrigger {
         ClientsReloadTrigger(
@@ -35,14 +36,9 @@ struct ParentalControlView: View {
         .navigationTitle("家长控制")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await viewModel.loadParentalControl(systemInfo: appViewModel.systemInfo)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                ToolbarRefreshControls(isRefreshing: viewModel.isLoadingParentalControl) {
+                    await viewModel.loadParentalControl(systemInfo: appViewModel.systemInfo)
                 }
-                .disabled(viewModel.isLoadingParentalControl)
             }
         }
         .task(id: reloadTrigger) {
@@ -94,15 +90,11 @@ struct ParentalControlView: View {
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if viewModel.systemStatus?.netnatEnabled == true {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                        Text("路由器当前启用了网络加速 (NetNat)，无法开启家长控制。请先前往「网络 -> 网络加速」关闭 NetNat。")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(10)
-                    .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    InlineBannerView(
+                        tone: .warning,
+                        title: "",
+                        message: "路由器当前启用了网络加速 (NetNat)，无法开启家长控制。请先前往「网络 -> 网络加速」关闭 NetNat。"
+                    )
                 }
 
                 HStack {
@@ -124,14 +116,6 @@ struct ParentalControlView: View {
                     .disabled(viewModel.isSavingParentalControl || (viewModel.systemStatus?.netnatEnabled == true && !viewModel.parentalControlConfig.enable))
 
                     Spacer()
-
-                    Button {
-                        isAddingGroup = true
-                    } label: {
-                        Label("新建分组", systemImage: "plus")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!canAddMoreGroups || viewModel.isSavingParentalControl)
                 }
             }
         }
@@ -141,19 +125,31 @@ struct ParentalControlView: View {
         SectionCardView(
             title: "控制分组列表 (\(viewModel.parentalControlConfig.groups.count)/\(ClientsValidation.maxParentalGroups))",
             systemImage: "person.3",
-            subtitle: "每个分组支持 1 ~ \(ClientsValidation.maxParentalGroupMACs) 台设备"
+            subtitle: "每个分组支持 1 ~ \(ClientsValidation.maxParentalGroupMACs) 台设备",
+            headerAccessory: {
+                Button {
+                    isAddingGroup = true
+                } label: {
+                    Label("新建分组", systemImage: "plus")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(!canAddMoreGroups || viewModel.isSavingParentalControl)
+            }
         ) {
             if viewModel.parentalControlConfig.groups.isEmpty {
-                Text("暂未创建任何家长控制分组，点击右上角「新建分组」开始配置。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 8)
+                EmptyInlineStateView(
+                    title: "暂未创建任何家长控制分组",
+                    systemImage: "person.3",
+                    description: "点击右上角「新建分组」开始配置设备上网规则。"
+                )
             } else {
-                VStack(spacing: 12) {
+                VStack(spacing: 10) {
                     ForEach(viewModel.parentalControlConfig.groups) { group in
+                        let isHovered = hoveredGroupID == group.id
                         HStack(alignment: .top, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 8) {
+                                FlowLayout(spacing: 8, lineSpacing: 4) {
                                     Text(group.name)
                                         .font(.headline)
                                     StatusBadgeView(
@@ -173,6 +169,7 @@ struct ParentalControlView: View {
                                     "设备数：\(group.macs.count) · 拦截分类：\(group.category.count) · 拦截应用：\(group.apps.count) · 黑名单规则：\(group.blacklist.count)"
                                 )
                                 .font(.caption)
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
 
                                 if !group.macs.isEmpty {
@@ -219,6 +216,19 @@ struct ParentalControlView: View {
                                 .disabled(viewModel.isSavingParentalControl)
                             }
                         }
+                        .padding(8)
+                        .background(
+                            isHovered ? Color.primary.opacity(0.035) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 8)
+                        )
+                        .onHover { hovering in
+                            hoveredGroupID = hovering ? group.id : (hoveredGroupID == group.id ? nil : hoveredGroupID)
+                        }
+                        .contextMenu {
+                            Button("编辑分组") { editingGroup = group }
+                            Button("删除分组", role: .destructive) { deletingGroup = group }
+                        }
+
                         if group.id != viewModel.parentalControlConfig.groups.last?.id {
                             Divider()
                         }
@@ -237,6 +247,7 @@ struct ParentalGroupEditorSheet: View {
 
     @State private var draft: ClientsViewModel.ParentalGroupDraft
     @State private var manualMACInput: String = ""
+    @State private var deviceSearchQuery: String = ""
     @State private var appSearchQuery: String = ""
 
     init(
@@ -304,11 +315,12 @@ struct ParentalGroupEditorSheet: View {
                 }
                 .padding(4)
             }
-            .frame(minHeight: 420, maxHeight: 580)
+            .frame(minHeight: 420)
 
             HStack {
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: existingGroup == nil ? "创建分组" : "保存修改",
                     isSaving: viewModel.isSavingParentalControl,
@@ -329,10 +341,11 @@ struct ParentalGroupEditorSheet: View {
                     }
                     if ok { dismiss() }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 640)
+        .frame(minWidth: 620, minHeight: 540)
     }
 
     private var basicInfoSection: some View {
@@ -359,6 +372,7 @@ struct ParentalGroupEditorSheet: View {
                 HStack {
                     TextField("手动添加 MAC 地址 (如 AA:BB:CC:DD:EE:FF)", text: $manualMACInput)
                         .textFieldStyle(.roundedBorder)
+                        .monospaced()
                     Button("添加 MAC") {
                         if let normalized = ClientsValidation.normalizeMAC(manualMACInput) {
                             draft.selectedMACs.insert(normalized)
@@ -370,7 +384,18 @@ struct ParentalGroupEditorSheet: View {
                 }
 
                 if !viewModel.visibleClients.isEmpty {
-                    ForEach(viewModel.visibleClients) { client in
+                    TextField("筛选已有设备名称或 MAC...", text: $deviceSearchQuery)
+                        .textFieldStyle(.roundedBorder)
+
+                    let dq = deviceSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let matchingClients = dq.isEmpty
+                        ? viewModel.visibleClients
+                        : viewModel.visibleClients.filter {
+                            $0.displayName.localizedCaseInsensitiveContains(dq)
+                                || $0.normalizedMAC.localizedCaseInsensitiveContains(dq)
+                        }
+
+                    ForEach(matchingClients) { client in
                         Toggle(
                             isOn: Binding(
                                 get: { draft.selectedMACs.contains(client.normalizedMAC) },
@@ -461,9 +486,11 @@ struct ParentalGroupEditorSheet: View {
                         }.map { (cat.displayTitle, $0) }
                     }
 
-                    ScrollView {
+                    if matchingApps.isEmpty {
+                        EmptyInlineStateView(title: "未找到匹配的应用", systemImage: "magnifyingglass")
+                    } else {
                         LazyVStack(alignment: .leading, spacing: 4) {
-                            ForEach(Array(matchingApps.prefix(150).enumerated()), id: \.offset) { _, pair in
+                            ForEach(Array(matchingApps.prefix(80)), id: \.1.name) { pair in
                                 Toggle(
                                     isOn: Binding(
                                         get: { draft.selectedApps.contains(pair.1.name) },
@@ -486,8 +513,12 @@ struct ParentalGroupEditorSheet: View {
                                 }
                             }
                         }
+                        if matchingApps.count > 80 {
+                            Text("共匹配 \(matchingApps.count) 项，当前展示前 80 项；请输入关键字缩小范围。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    .frame(height: 150)
                 }
             }
         }
@@ -578,6 +609,7 @@ struct ParentalGroupEditorSheet: View {
 
             TextField("开始 HH:mm", text: entry.begin)
                 .textFieldStyle(.roundedBorder)
+                .monospacedDigit()
                 .frame(width: 85)
                 .disabled(showToggle && !entry.wrappedValue.enabled)
 
@@ -586,6 +618,7 @@ struct ParentalGroupEditorSheet: View {
 
             TextField("结束 HH:mm", text: entry.end)
                 .textFieldStyle(.roundedBorder)
+                .monospacedDigit()
                 .frame(width: 85)
                 .disabled(showToggle && !entry.wrappedValue.enabled)
 

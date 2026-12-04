@@ -23,6 +23,7 @@ struct ManagementControlView: View {
     @State private var draftWANWhitelistEnabled: Bool = false
     @State private var draftWANWhitelist: [NetworkWANAccessWhitelistEntry] = []
     @State private var whitelistEditorContext: NetworkWhitelistEditorContext?
+    @State private var openPortSearchQuery: String = ""
 
     // Open Ports Draft
     @State private var openPortEditorContext: NetworkOpenPortEditorContext?
@@ -179,7 +180,7 @@ struct ManagementControlView: View {
 
                 Toggle("启用本地 SSH 服务", isOn: $draftSSHEnabled)
 
-                HStack(spacing: 16) {
+                FlowLayout(spacing: 16) {
                     portInputField(label: "SSH 端口", text: $draftSSHPortText)
 
                     VStack(alignment: .leading, spacing: 4) {
@@ -190,7 +191,8 @@ struct ManagementControlView: View {
                             TextField("分钟", text: $draftSessionTimeoutMinutesText)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(.body, design: .monospaced))
-                                .frame(width: 90)
+                                .monospacedDigit()
+                                .frame(minWidth: 80, maxWidth: 110)
                             Text("分钟")
                                 .foregroundStyle(.secondary)
                             Menu("预设") {
@@ -202,7 +204,6 @@ struct ManagementControlView: View {
                             }
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 if let localAccessValidationError {
@@ -278,9 +279,11 @@ struct ManagementControlView: View {
                         }
 
                         if draftWANWhitelist.isEmpty {
-                            Text("白名单为空，点击右上角添加允许访问的 IPv4/IPv6 地址。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            EmptyInlineStateView(
+                                title: "白名单为空",
+                                systemImage: "checklist",
+                                description: "点击右上角添加允许访问的 IPv4/IPv6 地址。"
+                            )
                         } else {
                             VStack(spacing: 6) {
                                 ForEach(Array(draftWANWhitelist.enumerated()), id: \.offset) { index, entry in
@@ -337,19 +340,53 @@ struct ManagementControlView: View {
     // MARK: - Open Ports Card
 
     private var openPortsCard: some View {
-        SectionCardView(
+        let trimmedQuery = openPortSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let filteredRules: [NetworkFirewallOpenPortRule] = if trimmedQuery.isEmpty {
+            viewModel.openPortRules
+        } else {
+            viewModel.openPortRules.filter { rule in
+                rule.displayName.lowercased().contains(trimmedQuery)
+                    || rule.destPort.lowercased().contains(trimmedQuery)
+                    || rule.proto.lowercased().contains(trimmedQuery)
+                    || rule.src.lowercased().contains(trimmedQuery)
+            }
+        }
+
+        return SectionCardView(
             title: "路由器开放端口",
             systemImage: "network.badge.shield.half.filled",
             subtitle: "管理在路由器本机 WAN 防火墙上开放的入站服务端口（系统内置规则由路由器功能自动维护）。"
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
+                    if !viewModel.openPortRules.isEmpty {
+                        HStack(spacing: 6) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(.secondary)
+                            TextField("搜索规则名称、端口或协议...", text: $openPortSearchQuery)
+                                .textFieldStyle(.plain)
+                            if !openPortSearchQuery.isEmpty {
+                                Button {
+                                    openPortSearchQuery = ""
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                    }
+
                     Text("共 \(viewModel.openPortRules.count) 条开放端口规则")
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                        .monospacedDigit()
                     Spacer()
 
-                    if viewModel.openPortRules.count >= 2 {
+                    if !viewModel.openPortRules.isEmpty {
                         Button(role: .destructive) {
                             isConfirmingDeleteAllOpenPorts = true
                         } label: {
@@ -371,13 +408,20 @@ struct ManagementControlView: View {
                 Divider()
 
                 if viewModel.openPortRules.isEmpty {
-                    Text("当前没有开放的路由器端口规则。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 8)
+                    EmptyInlineStateView(
+                        title: "当前没有开放的路由器端口规则",
+                        systemImage: "network.badge.shield.half.filled",
+                        description: "点击右上角“添加开放端口”创建规则。"
+                    )
+                } else if filteredRules.isEmpty {
+                    EmptyInlineStateView(
+                        title: "未找到匹配的开放端口规则",
+                        systemImage: "magnifyingglass",
+                        description: "请尝试调整搜索关键词。"
+                    )
                 } else {
                     VStack(spacing: 8) {
-                        ForEach(viewModel.openPortRules) { rule in
+                        ForEach(filteredRules) { rule in
                             openPortRow(rule)
                         }
                     }
@@ -389,7 +433,7 @@ struct ManagementControlView: View {
     private func openPortRow(_ rule: NetworkFirewallOpenPortRule) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
+                FlowLayout(spacing: 6) {
                     Text(rule.displayName)
                         .font(.headline)
                     if rule.isSystemRule {
@@ -573,25 +617,19 @@ private struct NetworkWANWhitelistEditorSheet: View {
                 Text(editingIndex == nil ? "添加白名单 IP" : "编辑白名单 IP")
                     .font(.headline)
                 Spacer()
-                Button("取消") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
             }
             .padding()
 
             Divider()
 
             Form {
-                TextField("IP 地址 (IPv4 或 IPv6)", text: $ipaddr)
-                    .textFieldStyle(.roundedBorder)
+                TextField("IP 地址", text: $ipaddr, prompt: Text("IPv4 或 IPv6"))
                     .font(.system(.body, design: .monospaced))
 
-                TextField("备注名称（可选，最多 64 字符）", text: $name)
-                    .textFieldStyle(.roundedBorder)
+                TextField("备注名称", text: $name, prompt: Text("可选，最多 64 字符"))
 
                 if let validationError {
-                    Text(validationError)
-                        .font(.callout)
-                        .foregroundStyle(.red)
+                    InlineBannerView(tone: .critical, title: "", message: validationError)
                 }
             }
             .formStyle(.grouped)
@@ -600,6 +638,9 @@ private struct NetworkWANWhitelistEditorSheet: View {
 
             HStack {
                 Spacer()
+                Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+
                 Button("确定") {
                     let trimmedIP = ipaddr.trimmingCharacters(in: .whitespacesAndNewlines)
                     let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -611,10 +652,11 @@ private struct NetworkWANWhitelistEditorSheet: View {
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }
-        .frame(width: 440, height: 280)
+        .frame(minWidth: 440, idealWidth: 460, minHeight: 280, idealHeight: 300)
     }
 }
 
@@ -679,16 +721,13 @@ private struct NetworkOpenPortEditorSheet: View {
                 Text(isEditing ? "编辑开放端口规则" : "添加开放端口规则")
                     .font(.headline)
                 Spacer()
-                Button("取消") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
             }
             .padding()
 
             Divider()
 
             Form {
-                TextField("规则名称（必填，不能为 DMZ，最多 32 字符）", text: $name)
-                    .textFieldStyle(.roundedBorder)
+                TextField("规则名称", text: $name, prompt: Text("必填，不能为 DMZ，最多 32 字符"))
                     .disabled(isLocked)
 
                 Picker("协议", selection: $proto) {
@@ -698,18 +737,16 @@ private struct NetworkOpenPortEditorSheet: View {
                 }
                 .disabled(isLocked)
 
-                TextField("开放端口号 (1~65535)", text: $destPort)
-                    .textFieldStyle(.roundedBorder)
+                TextField("开放端口号", text: $destPort, prompt: Text("1 ~ 65535"))
                     .font(.system(.body, design: .monospaced))
+                    .monospacedDigit()
                     .disabled(isLocked)
 
                 Toggle("启用此规则", isOn: $enabled)
                     .disabled(isLocked)
 
                 if let validationError {
-                    Text(validationError)
-                        .font(.callout)
-                        .foregroundStyle(.red)
+                    InlineBannerView(tone: .critical, title: "", message: validationError)
                 }
             }
             .formStyle(.grouped)
@@ -718,6 +755,9 @@ private struct NetworkOpenPortEditorSheet: View {
 
             HStack {
                 Spacer()
+                Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+
                 SaveActionButton(
                     title: isEditing ? "保存修改" : "添加端口",
                     savingTitle: "正在提交...",
@@ -726,10 +766,11 @@ private struct NetworkOpenPortEditorSheet: View {
                 ) {
                     await submit()
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }
-        .frame(width: 460, height: 340)
+        .frame(minWidth: 460, idealWidth: 480, minHeight: 340, idealHeight: 360)
     }
 
     private func submit() async {

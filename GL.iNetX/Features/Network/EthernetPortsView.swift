@@ -46,18 +46,12 @@ struct EthernetPortsView: View {
         .navigationTitle("网络端口")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                if viewModel.isRefreshingEthernet {
-                    ProgressView()
-                        .controlSize(.small)
+                ToolbarRefreshControls(
+                    isRefreshing: viewModel.isRefreshingEthernet,
+                    isDisabled: viewModel.isLoadingEthernet
+                ) {
+                    await viewModel.loadEthernetPortsData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
                 }
-                Button {
-                    Task {
-                        await viewModel.loadEthernetPortsData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
-                }
-                .disabled(viewModel.isLoadingEthernet || viewModel.isRefreshingEthernet)
             }
         }
         .task(id: reloadTrigger) {
@@ -86,7 +80,7 @@ struct EthernetPortsView: View {
             systemImage: "cable.connector",
             subtitle: "管理路由器物理以太网接口的 WAN/LAN 角色切换、WAN MAC 克隆/随机策略以及 LAN 口 802.1Q VLAN Trunk 配置。"
         ) {
-            HStack(spacing: 20) {
+            FlowLayout(spacing: 20, lineSpacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("物理端口数")
                         .font(.caption)
@@ -95,7 +89,6 @@ struct EthernetPortsView: View {
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
-                Divider().frame(height: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("当前 WAN 口")
                         .font(.caption)
@@ -104,7 +97,6 @@ struct EthernetPortsView: View {
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
-                Divider().frame(height: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("已连接端口")
                         .font(.caption)
@@ -113,7 +105,6 @@ struct EthernetPortsView: View {
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
-                Spacer()
             }
         }
     }
@@ -149,7 +140,7 @@ struct EthernetPortsView: View {
             subtitle: port.portGroup.map { "端口组：\($0)" }
         ) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 6) {
+                FlowLayout(spacing: 6, lineSpacing: 6) {
                     StatusBadgeView(
                         text: port.isWANMode ? "WAN 模式" : "LAN 模式",
                         tone: port.isWANMode ? .accent : .neutral
@@ -324,10 +315,6 @@ private struct NetworkEthernetPortEditorSheet: View {
                 Text("配置端口：\(port.displaySilk) (\(port.name))")
                     .font(.headline)
                 Spacer()
-                Button("取消") {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
             }
             .padding()
 
@@ -423,7 +410,7 @@ private struct NetworkEthernetPortEditorSheet: View {
                                 if updateMode == .time {
                                     HStack {
                                         TextField("更新周期 (1~180 天)", text: $updateDaysText)
-                                            .textFieldStyle(.roundedBorder)
+                                            .monospacedDigit()
                                             .frame(width: 120)
                                         Text("天")
                                             .foregroundStyle(.secondary)
@@ -516,6 +503,11 @@ private struct NetworkEthernetPortEditorSheet: View {
 
             HStack {
                 Spacer()
+                Button("取消") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+
                 SaveActionButton(
                     title: "保存配置",
                     savingTitle: "正在应用...",
@@ -524,10 +516,11 @@ private struct NetworkEthernetPortEditorSheet: View {
                 ) {
                     await submit()
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .padding()
         }
-        .frame(width: 540, height: 540)
+        .frame(minWidth: 540, minHeight: 500)
     }
 
     private func submit() async {

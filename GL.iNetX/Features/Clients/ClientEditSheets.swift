@@ -60,8 +60,9 @@ struct ClientEditInfoSheet: View {
             .formStyle(.grouped)
 
             HStack {
-                Button("取消") { dismiss() }
                 Spacer()
+                Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: "保存",
                     isSaving: viewModel.isSavingClientAction,
@@ -75,10 +76,11 @@ struct ClientEditInfoSheet: View {
                     )
                     if ok { dismiss() }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 440)
+        .frame(minWidth: 440, minHeight: 340)
         .onAppear {
             aliasText = client.alias ?? ""
             selectedClass = client.resolvedDeviceClass
@@ -96,6 +98,7 @@ struct ClientSpeedLimitSheet: View {
 
     @State private var downloadInput: String
     @State private var uploadInput: String
+    @State private var isConfirmingRemoveLimit = false
 
     init(client: ClientInfo, appViewModel: RouterAppViewModel, viewModel: ClientsViewModel) {
         self.client = client
@@ -139,7 +142,9 @@ struct ClientSpeedLimitSheet: View {
                 }
 
                 TextField("下载限速 (KB/s，0 或留空为不限速)", text: $downloadInput)
+                    .monospacedDigit()
                 TextField("上传限速 (KB/s，0 或留空为不限速)", text: $uploadInput)
+                    .monospacedDigit()
 
                 if let validationError {
                     Text(validationError)
@@ -151,7 +156,7 @@ struct ClientSpeedLimitSheet: View {
                         .foregroundStyle(.secondary)
                 }
 
-                HStack(spacing: 8) {
+                FlowLayout(spacing: 8, lineSpacing: 6) {
                     Text("快捷预设：")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -166,19 +171,15 @@ struct ClientSpeedLimitSheet: View {
             HStack {
                 if client.hasSpeedLimit {
                     Button("移除限速", role: .destructive) {
-                        Task {
-                            let ok = await viewModel.removeSpeedLimit(
-                                mac: client.normalizedMAC,
-                                systemInfo: appViewModel.systemInfo
-                            )
-                            if ok { dismiss() }
-                        }
+                        isConfirmingRemoveLimit = true
                     }
+                    .buttonStyle(.bordered)
                     .disabled(viewModel.isSavingClientAction || !viewModel.isSpeedLimitAvailable())
                 }
 
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: "应用",
                     isSaving: viewModel.isSavingClientAction,
@@ -195,10 +196,25 @@ struct ClientSpeedLimitSheet: View {
                     )
                     if ok { dismiss() }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 480)
+        .frame(minWidth: 480, minHeight: 380)
+        .confirmationDialog("确认移除设备限速？", isPresented: $isConfirmingRemoveLimit, titleVisibility: .visible) {
+            Button("移除限速", role: .destructive) {
+                Task {
+                    let ok = await viewModel.removeSpeedLimit(
+                        mac: client.normalizedMAC,
+                        systemInfo: appViewModel.systemInfo
+                    )
+                    if ok { dismiss() }
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将恢复「\(client.displayName)」的上下行速率为不限速。")
+        }
     }
 
     private func presetButton(_ title: String, dl: Int64, ul: Int64) -> some View {
@@ -223,6 +239,7 @@ struct ClientStaticBindSheet: View {
     @State private var bindName: String
     @State private var hostname: String
     @State private var selectedDisplayName: String
+    @State private var isConfirmingUnbind = false
 
     private var existingEntry: StaticBindEntry? {
         viewModel.staticBindEntry(for: client)
@@ -274,6 +291,7 @@ struct ClientStaticBindSheet: View {
                 }
 
                 TextField("保留 IPv4 地址", text: $ipAddress)
+                    .font(.system(.body, design: .monospaced))
                 TextField("设备名称（可选）", text: $bindName)
                 TextField("主机名（可选）", text: $hostname)
 
@@ -288,21 +306,15 @@ struct ClientStaticBindSheet: View {
             HStack {
                 if existingEntry != nil {
                     Button("解除绑定", role: .destructive) {
-                        Task {
-                            let ok = await viewModel.removeStaticBind(
-                                mac: client.normalizedMAC,
-                                mode: 0,
-                                displayName: existingEntry?.displayName,
-                                systemInfo: appViewModel.systemInfo
-                            )
-                            if ok { dismiss() }
-                        }
+                        isConfirmingUnbind = true
                     }
+                    .buttonStyle(.bordered)
                     .disabled(viewModel.isSavingClientAction)
                 }
 
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: existingEntry == nil ? "添加绑定" : "保存修改",
                     isSaving: viewModel.isSavingClientAction,
@@ -331,10 +343,27 @@ struct ClientStaticBindSheet: View {
                     }
                     if ok { dismiss() }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 460)
+        .frame(minWidth: 460, minHeight: 380)
+        .confirmationDialog("确认解除静态 IP 绑定？", isPresented: $isConfirmingUnbind, titleVisibility: .visible) {
+            Button("解除绑定", role: .destructive) {
+                Task {
+                    let ok = await viewModel.removeStaticBind(
+                        mac: client.normalizedMAC,
+                        mode: 0,
+                        displayName: existingEntry?.displayName,
+                        systemInfo: appViewModel.systemInfo
+                    )
+                    if ok { dismiss() }
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将移除「\(client.displayName)」(\(client.normalizedMAC)) 的静态 IP 分配规则。")
+        }
     }
 }
 
@@ -424,6 +453,7 @@ struct ClientVPNTunnelsSheet: View {
             HStack {
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: "应用 VPN 策略",
                     isSaving: viewModel.isSavingClientAction,
@@ -437,10 +467,11 @@ struct ClientVPNTunnelsSheet: View {
                     )
                     if ok { dismiss() }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 520)
+        .frame(minWidth: 520, minHeight: 380)
     }
 }
 
@@ -522,7 +553,7 @@ struct AccessControlSheet: View {
 
             TextEditor(text: activeTextBinding)
                 .font(.system(.body, design: .monospaced))
-                .frame(height: 220)
+                .frame(minHeight: 180, maxHeight: 320)
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
                         .stroke(Color.primary.opacity(0.15), lineWidth: 1)
@@ -548,6 +579,7 @@ struct AccessControlSheet: View {
 
                 Spacer()
                 Button("取消") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 SaveActionButton(
                     title: "保存列表",
                     isSaving: viewModel.isSavingClientAction,
@@ -560,10 +592,11 @@ struct AccessControlSheet: View {
                     )
                     if ok { dismiss() }
                 }
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 560)
+        .frame(minWidth: 560, minHeight: 440)
         .fileImporter(
             isPresented: $isShowingImporter,
             allowedContentTypes: [.plainText, .commaSeparatedText],
