@@ -150,55 +150,23 @@ extension M3cJSONValue {
 
 private extension KeyedDecodingContainer {
     func decodeM3cString(forKey key: Key, default defaultValue: String = "") -> String {
-        if let str = try? decodeIfPresent(String.self, forKey: key) {
-            return str
-        }
-        if let intVal = try? decodeIfPresent(Int64.self, forKey: key) {
-            return String(intVal)
-        }
-        if let boolVal = try? decodeIfPresent(Bool.self, forKey: key) {
-            return boolVal ? "true" : "false"
-        }
-        return defaultValue
+        decodeLossyString(forKey: key, default: defaultValue)
     }
 
     func decodeM3cOptionalString(forKey key: Key) -> String? {
-        if let str = try? decodeIfPresent(String.self, forKey: key) {
-            return str
-        }
-        if let intVal = try? decodeIfPresent(Int64.self, forKey: key) {
-            return String(intVal)
-        }
-        return nil
+        decodeLossyStringIfPresent(forKey: key)
     }
 
     func decodeM3cInt(forKey key: Key, default defaultValue: Int = 0) -> Int {
-        if let intVal = try? decodeIfPresent(Int.self, forKey: key) {
-            return intVal
-        }
-        if let strVal = try? decodeIfPresent(String.self, forKey: key),
-           let parsed = Int(strVal.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            return parsed
-        }
-        return defaultValue
+        decodeLossyInt(forKey: key, default: defaultValue)
     }
 
     func decodeM3cOptionalInt(forKey key: Key) -> Int? {
-        if let intVal = try? decodeIfPresent(Int.self, forKey: key) {
-            return intVal
-        }
-        if let strVal = try? decodeIfPresent(String.self, forKey: key),
-           let parsed = Int(strVal.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            return parsed
-        }
-        return nil
+        decodeLossyIntIfPresent(forKey: key)
     }
 
     func decodeM3cInt64(forKey key: Key, default defaultValue: Int64 = 0) -> Int64 {
-        if let intVal = try? decodeIfPresent(FlexibleInt64.self, forKey: key)?.value {
-            return intVal
-        }
-        return defaultValue
+        decodeLossyFlexibleInt64(forKey: key, default: defaultValue).value
     }
 
     func decodeM3cOptionalInt64(forKey key: Key) -> Int64? {

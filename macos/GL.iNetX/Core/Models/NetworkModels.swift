@@ -2,201 +2,33 @@ import Foundation
 import Darwin
 
 // MARK: - Tolerant M2.4 Primitives
-
-/// Decodes `Int`, finite in-range `Double`, or numeric `String` safely without trapping on `2^63` (`9223372036854775808.0`).
-struct NetworkFlexibleInt: Codable, Equatable, Hashable, Sendable, ExpressibleByIntegerLiteral {
-    let value: Int
-
-    init(_ value: Int) {
-        self.value = value
-    }
-
-    init(integerLiteral value: Int) {
-        self.value = value
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let intVal = try? container.decode(Int.self) {
-            self.value = intVal
-            return
-        }
-        if let int64Val = try? container.decode(Int64.self),
-           let exactInt = Int(exactly: int64Val) {
-            self.value = exactInt
-            return
-        }
-        if let doubleVal = try? container.decode(Double.self),
-           let safeVal = Self.safeInt(from: doubleVal) {
-            self.value = safeVal
-            return
-        }
-        if let strVal = try? container.decode(String.self) {
-            let trimmed = strVal.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let intVal = Int(trimmed) {
-                self.value = intVal
-                return
-            }
-            if let doubleVal = Double(trimmed),
-               let safeVal = Self.safeInt(from: doubleVal) {
-                self.value = safeVal
-                return
-            }
-        }
-        throw DecodingError.dataCorruptedError(
-            in: container,
-            debugDescription: "Expected Int, finite in-range Double, or numeric String"
-        )
-    }
-
-    private static func safeInt(from doubleVal: Double) -> Int? {
-        // Double(Int.max) rounds up to 2^63 (9223372036854775808.0), which traps in Int(doubleVal).
-        guard doubleVal.isFinite,
-              doubleVal >= -9223372036854775808.0,
-              doubleVal < 9223372036854775808.0
-        else {
-            return nil
-        }
-        return Int(exactly: Int64(doubleVal))
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(value)
-    }
-}
-
-/// Decodes `String`, `Int`, or `Int64` into a canonical string + optional integer value.
-struct NetworkFlexibleID: Codable, Equatable, Hashable, Sendable {
-    let stringValue: String
-    let intValue: Int?
-
-    init(_ stringValue: String) {
-        let trimmed = stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.stringValue = trimmed
-        self.intValue = Int(trimmed)
-    }
-
-    init(_ intValue: Int) {
-        self.stringValue = String(intValue)
-        self.intValue = intValue
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let intVal = try? container.decode(Int.self) {
-            self.stringValue = String(intVal)
-            self.intValue = intVal
-            return
-        }
-        if let int64Val = try? container.decode(Int64.self) {
-            self.stringValue = String(int64Val)
-            self.intValue = Int(exactly: int64Val)
-            return
-        }
-        if let strVal = try? container.decode(String.self) {
-            let trimmed = strVal.trimmingCharacters(in: .whitespacesAndNewlines)
-            self.stringValue = trimmed
-            self.intValue = Int(trimmed)
-            return
-        }
-        throw DecodingError.dataCorruptedError(
-            in: container,
-            debugDescription: "Expected String or Int for NetworkFlexibleID"
-        )
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        if let intValue {
-            try container.encode(intValue)
-        } else {
-            try container.encode(stringValue)
-        }
-    }
-}
-
-/// Decodes `String`, `Int`, `Int64`, `Double`, or `Bool` tolerantly into a `String`.
-struct NetworkFlexibleString: Codable, Equatable, Hashable, Sendable, ExpressibleByStringLiteral {
-    let value: String
-
-    init(_ value: String) {
-        self.value = value
-    }
-
-    init(stringLiteral value: String) {
-        self.value = value
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let strVal = try? container.decode(String.self) {
-            self.value = strVal
-            return
-        }
-        if let intVal = try? container.decode(Int64.self) {
-            self.value = String(intVal)
-            return
-        }
-        if let doubleVal = try? container.decode(Double.self), doubleVal.isFinite {
-            if doubleVal.rounded(.towardZero) == doubleVal,
-               doubleVal >= -9223372036854775808.0,
-               doubleVal < 9223372036854775808.0 {
-                self.value = String(Int64(doubleVal))
-            } else {
-                self.value = String(doubleVal)
-            }
-            return
-        }
-        if let boolVal = try? container.decode(Bool.self) {
-            self.value = boolVal ? "true" : "false"
-            return
-        }
-        throw DecodingError.dataCorruptedError(
-            in: container,
-            debugDescription: "Expected String, number, or Bool for NetworkFlexibleString"
-        )
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(value)
-    }
-}
+// `NetworkFlexibleInt`, `NetworkFlexibleID`, and `NetworkFlexibleString` are aliased in `Core/Shared/FlexibleCodable.swift`.
 
 // MARK: - Internal KeyedDecodingContainer Helpers
 
 extension KeyedDecodingContainer {
     func decodeNetworkFlexibleBoolIfPresent(forKey key: Key) -> Bool? {
-        guard contains(key) else { return nil }
-        if (try? decodeNil(forKey: key)) == true { return nil }
-        return (try? decode(FlexibleBool.self, forKey: key))?.value
+        decodeFlexibleBoolIfPresent(forKey: key)
     }
 
     func decodeNetworkFlexibleBoolValue(forKey key: Key, default defaultValue: Bool = false) -> Bool {
-        decodeNetworkFlexibleBoolIfPresent(forKey: key) ?? defaultValue
+        decodeFlexibleBool(forKey: key, default: defaultValue)
     }
 
     func decodeNetworkLossyInt(forKey key: Key, default defaultValue: Int = 0) -> Int {
-        guard contains(key) else { return defaultValue }
-        if (try? decodeNil(forKey: key)) == true { return defaultValue }
-        return (try? decode(NetworkFlexibleInt.self, forKey: key))?.value ?? defaultValue
+        decodeLossyInt(forKey: key, default: defaultValue)
     }
 
     func decodeNetworkLossyOptionalInt(forKey key: Key) -> Int? {
-        guard contains(key) else { return nil }
-        if (try? decodeNil(forKey: key)) == true { return nil }
-        return (try? decode(NetworkFlexibleInt.self, forKey: key))?.value
+        decodeLossyIntIfPresent(forKey: key)
     }
 
     func decodeNetworkLossyOptionalString(forKey key: Key) -> String? {
-        guard contains(key) else { return nil }
-        if (try? decodeNil(forKey: key)) == true { return nil }
-        return (try? decode(NetworkFlexibleString.self, forKey: key))?.value
+        decodeLossyStringIfPresent(forKey: key)
     }
 
     func decodeNetworkLossyString(forKey key: Key, default defaultValue: String = "") -> String {
-        decodeNetworkLossyOptionalString(forKey: key) ?? defaultValue
+        decodeLossyString(forKey: key, default: defaultValue)
     }
 }
 

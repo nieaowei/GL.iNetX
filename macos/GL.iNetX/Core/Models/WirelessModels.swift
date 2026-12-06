@@ -70,39 +70,12 @@ struct FlexibleIntOrBool: Codable, Equatable, Hashable, Sendable {
 }
 
 private extension KeyedDecodingContainer {
-    func decodeFlexibleBoolValue(forKey key: Key, default defaultValue: Bool = false) -> Bool {
-        guard contains(key) else { return defaultValue }
-        if (try? decodeNil(forKey: key)) == true { return defaultValue }
-        if let value = try? decode(FlexibleBool.self, forKey: key) {
-            return value.value
-        }
-        return defaultValue
-    }
-
     func decodeFlexibleOptionalBool(forKey key: Key) -> Bool? {
-        guard contains(key) else { return nil }
-        if (try? decodeNil(forKey: key)) == true { return nil }
-        return (try? decode(FlexibleBool.self, forKey: key))?.value
+        decodeFlexibleBoolIfPresent(forKey: key)
     }
 
     func decodeLossyIntValue(forKey key: Key, default defaultValue: Int = 0) -> Int {
-        guard contains(key) else { return defaultValue }
-        if (try? decodeNil(forKey: key)) == true { return defaultValue }
-        if let intVal = try? decode(Int.self, forKey: key) { return intVal }
-        if let strVal = try? decode(String.self, forKey: key), let parsed = Int(strVal.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            return parsed
-        }
-        return defaultValue
-    }
-
-    func decodeLossyOptionalInt(forKey key: Key) -> Int? {
-        guard contains(key) else { return nil }
-        if (try? decodeNil(forKey: key)) == true { return nil }
-        if let intVal = try? decode(Int.self, forKey: key) { return intVal }
-        if let strVal = try? decode(String.self, forKey: key), let parsed = Int(strVal.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            return parsed
-        }
-        return nil
+        decodeLossyInt(forKey: key, default: defaultValue)
     }
 }
 

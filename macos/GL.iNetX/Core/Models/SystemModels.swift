@@ -78,103 +78,7 @@ extension Optional: NullResultRepresentable where Wrapped: Decodable {
 extension EmptyArrayOrObject: Equatable where T: Equatable {}
 extension EmptyArrayOrObject: Hashable where T: Hashable {}
 
-/// Decodes `Int64`, `Double`, or numeric `String` (e.g. `"130604476"` in `clients.get_list`).
-struct FlexibleInt64: Codable, Equatable, Hashable, Sendable, ExpressibleByIntegerLiteral {
-    let value: Int64
-
-    init(_ value: Int64) {
-        self.value = value
-    }
-
-    init(integerLiteral value: Int64) {
-        self.value = value
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let intVal = try? container.decode(Int64.self) {
-            self.value = intVal
-            return
-        }
-        if let doubleVal = try? container.decode(Double.self),
-           let safeVal = Self.safeInt64(from: doubleVal) {
-            self.value = safeVal
-            return
-        }
-        if let strVal = try? container.decode(String.self) {
-            let trimmed = strVal.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let intVal = Int64(trimmed) {
-                self.value = intVal
-                return
-            }
-            if let doubleVal = Double(trimmed),
-               let safeVal = Self.safeInt64(from: doubleVal) {
-                self.value = safeVal
-                return
-            }
-        }
-        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Expected Int64, Double, or numeric String")
-    }
-
-    private static func safeInt64(from doubleVal: Double) -> Int64? {
-        // Double(Int64.max) rounds up to 2^63 (9223372036854775808.0), which traps in Int64(doubleVal).
-        guard doubleVal.isFinite,
-              doubleVal >= -9223372036854775808.0,
-              doubleVal < 9223372036854775808.0
-        else {
-            return nil
-        }
-        return Int64(doubleVal)
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(value)
-    }
-}
-
-/// Decodes `Bool`, `0`/`1` `Int`, or `"true"`/`"false"`/`"1"`/`"0"` `String`.
-struct FlexibleBool: Codable, Equatable, Hashable, Sendable, ExpressibleByBooleanLiteral {
-    let value: Bool
-
-    init(_ value: Bool) {
-        self.value = value
-    }
-
-    init(booleanLiteral value: Bool) {
-        self.value = value
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let boolVal = try? container.decode(Bool.self) {
-            self.value = boolVal
-            return
-        }
-        if let intVal = try? container.decode(Int.self) {
-            self.value = intVal != 0
-            return
-        }
-        if let strVal = try? container.decode(String.self) {
-            switch strVal.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-            case "true", "1", "yes", "on":
-                self.value = true
-                return
-            case "false", "0", "no", "off", "":
-                self.value = false
-                return
-            default:
-                break
-            }
-        }
-        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Expected Bool, Int, or Bool-like String")
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(value)
-    }
-}
+// `FlexibleInt64` and `FlexibleBool` are defined canonically in `Core/Shared/FlexibleCodable.swift`.
 
 // MARK: - Auth Models
 
@@ -370,11 +274,7 @@ struct SystemInfoResponse: Decodable, Equatable, Sendable {
     }
 }
 
-private extension KeyedDecodingContainer {
-    func decodeFlexibleBoolIfPresent(forKey key: Key) throws -> Bool? {
-        try decodeIfPresent(FlexibleBool.self, forKey: key)?.value
-    }
-}
+// `decodeFlexibleBoolIfPresent` is provided by `Core/Shared/FlexibleCodable.swift`.
 
 struct HardwareFeature: Decodable, Equatable, Sendable {
     let wan: String?
@@ -504,24 +404,24 @@ struct HardwareFeature: Decodable, Equatable, Sendable {
         usbPower = try container.decodeIfPresent(String.self, forKey: .usbPower)
         microsd = try container.decodeIfPresent(String.self, forKey: .microsd)
         buildInModem = try container.decodeIfPresent(String.self, forKey: .buildInModem)
-        simo = try container.decodeFlexibleBoolIfPresent(forKey: .simo)
-        fan = try container.decodeFlexibleBoolIfPresent(forKey: .fan)
-        noled = try container.decodeFlexibleBoolIfPresent(forKey: .noled)
-        novlan = try container.decodeFlexibleBoolIfPresent(forKey: .novlan)
-        nowds = try container.decodeFlexibleBoolIfPresent(forKey: .nowds)
-        hwnat = try container.decodeFlexibleBoolIfPresent(forKey: .hwnat)
-        screen = try container.decodeFlexibleBoolIfPresent(forKey: .screen)
-        lcdSched = try container.decodeFlexibleBoolIfPresent(forKey: .lcdSched)
-        mcu = try container.decodeFlexibleBoolIfPresent(forKey: .mcu)
-        bluetooth = try container.decodeFlexibleBoolIfPresent(forKey: .bluetooth)
-        gps = try container.decodeFlexibleBoolIfPresent(forKey: .gps)
-        rs485 = try container.decodeFlexibleBoolIfPresent(forKey: .rs485)
-        nand = try container.decodeFlexibleBoolIfPresent(forKey: .nand)
-        meshButton = try container.decodeFlexibleBoolIfPresent(forKey: .meshButton)
-        modemReset = try container.decodeFlexibleBoolIfPresent(forKey: .modemReset)
+        simo = container.decodeFlexibleBoolIfPresent(forKey: .simo)
+        fan = container.decodeFlexibleBoolIfPresent(forKey: .fan)
+        noled = container.decodeFlexibleBoolIfPresent(forKey: .noled)
+        novlan = container.decodeFlexibleBoolIfPresent(forKey: .novlan)
+        nowds = container.decodeFlexibleBoolIfPresent(forKey: .nowds)
+        hwnat = container.decodeFlexibleBoolIfPresent(forKey: .hwnat)
+        screen = container.decodeFlexibleBoolIfPresent(forKey: .screen)
+        lcdSched = container.decodeFlexibleBoolIfPresent(forKey: .lcdSched)
+        mcu = container.decodeFlexibleBoolIfPresent(forKey: .mcu)
+        bluetooth = container.decodeFlexibleBoolIfPresent(forKey: .bluetooth)
+        gps = container.decodeFlexibleBoolIfPresent(forKey: .gps)
+        rs485 = container.decodeFlexibleBoolIfPresent(forKey: .rs485)
+        nand = container.decodeFlexibleBoolIfPresent(forKey: .nand)
+        meshButton = container.decodeFlexibleBoolIfPresent(forKey: .meshButton)
+        modemReset = container.decodeFlexibleBoolIfPresent(forKey: .modemReset)
         switchButton = try container.decodeIfPresent(String.self, forKey: .switchButton)
         resetButton = try container.decodeIfPresent(String.self, forKey: .resetButton)
-        cellularUpgrade = try container.decodeFlexibleBoolIfPresent(forKey: .cellularUpgrade)
+        cellularUpgrade = container.decodeFlexibleBoolIfPresent(forKey: .cellularUpgrade)
     }
 
     func supportsHardwareKey(_ rawKey: String) -> Bool {
@@ -654,25 +554,25 @@ struct SoftwareFeature: Decodable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        vpn = try container.decodeFlexibleBoolIfPresent(forKey: .vpn)
-        obfuscation = try container.decodeFlexibleBoolIfPresent(forKey: .obfuscation)
-        adguard = try container.decodeFlexibleBoolIfPresent(forKey: .adguard)
-        tor = try container.decodeFlexibleBoolIfPresent(forKey: .tor)
-        mlo = try container.decodeFlexibleBoolIfPresent(forKey: .mlo)
-        ipv6 = try container.decodeFlexibleBoolIfPresent(forKey: .ipv6)
-        vlan = try container.decodeFlexibleBoolIfPresent(forKey: .vlan)
-        nas = try container.decodeFlexibleBoolIfPresent(forKey: .nas)
-        ksmbd = try container.decodeFlexibleBoolIfPresent(forKey: .ksmbd)
-        secondwan = try container.decodeFlexibleBoolIfPresent(forKey: .secondwan)
-        dfsSupport = try container.decodeFlexibleBoolIfPresent(forKey: .dfsSupport)
-        repeaterEap = try container.decodeFlexibleBoolIfPresent(forKey: .repeaterEap)
-        smsForward = try container.decodeFlexibleBoolIfPresent(forKey: .smsForward)
-        bark = try container.decodeFlexibleBoolIfPresent(forKey: .bark)
-        idsIps = try container.decodeFlexibleBoolIfPresent(forKey: .idsIps)
-        passthrough = try container.decodeFlexibleBoolIfPresent(forKey: .passthrough)
-        astrowarpLite = try container.decodeFlexibleBoolIfPresent(forKey: .astrowarpLite)
-        nomwan = try container.decodeFlexibleBoolIfPresent(forKey: .nomwan)
-        cellularUpgrade = try container.decodeFlexibleBoolIfPresent(forKey: .cellularUpgrade)
+        vpn = container.decodeFlexibleBoolIfPresent(forKey: .vpn)
+        obfuscation = container.decodeFlexibleBoolIfPresent(forKey: .obfuscation)
+        adguard = container.decodeFlexibleBoolIfPresent(forKey: .adguard)
+        tor = container.decodeFlexibleBoolIfPresent(forKey: .tor)
+        mlo = container.decodeFlexibleBoolIfPresent(forKey: .mlo)
+        ipv6 = container.decodeFlexibleBoolIfPresent(forKey: .ipv6)
+        vlan = container.decodeFlexibleBoolIfPresent(forKey: .vlan)
+        nas = container.decodeFlexibleBoolIfPresent(forKey: .nas)
+        ksmbd = container.decodeFlexibleBoolIfPresent(forKey: .ksmbd)
+        secondwan = container.decodeFlexibleBoolIfPresent(forKey: .secondwan)
+        dfsSupport = container.decodeFlexibleBoolIfPresent(forKey: .dfsSupport)
+        repeaterEap = container.decodeFlexibleBoolIfPresent(forKey: .repeaterEap)
+        smsForward = container.decodeFlexibleBoolIfPresent(forKey: .smsForward)
+        bark = container.decodeFlexibleBoolIfPresent(forKey: .bark)
+        idsIps = container.decodeFlexibleBoolIfPresent(forKey: .idsIps)
+        passthrough = container.decodeFlexibleBoolIfPresent(forKey: .passthrough)
+        astrowarpLite = container.decodeFlexibleBoolIfPresent(forKey: .astrowarpLite)
+        nomwan = container.decodeFlexibleBoolIfPresent(forKey: .nomwan)
+        cellularUpgrade = container.decodeFlexibleBoolIfPresent(forKey: .cellularUpgrade)
         minimumTemperature = try container.decodeIfPresent(Int.self, forKey: .minimumTemperature)
         cellularRef = try container.decodeIfPresent(String.self, forKey: .cellularRef)
     }
@@ -1012,15 +912,15 @@ struct SystemStatusDetail: Decodable, Equatable, Sendable {
         flashApp = (try? c.decodeIfPresent(FlexibleInt64.self, forKey: .flashApp))?.value
         lanIP = c.decodeNetworkLossyOptionalString(forKey: .lanIP)
         guestIP = c.decodeNetworkLossyOptionalString(forKey: .guestIP)
-        netnatEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .netnatEnabled)
-        prioEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .prioEnabled)
-        qosEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .qosEnabled)
-        sqmEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .sqmEnabled)
-        flowStatisticsEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .flowStatisticsEnabled)
-        contentProtectionEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .contentProtectionEnabled)
-        ipv6Enabled = try? c.decodeFlexibleBoolIfPresent(forKey: .ipv6Enabled)
-        networkQualityEnabled = try? c.decodeFlexibleBoolIfPresent(forKey: .networkQualityEnabled)
-        timeSyncStatus = try? c.decodeFlexibleBoolIfPresent(forKey: .timeSyncStatus)
+        netnatEnabled = c.decodeFlexibleBoolIfPresent(forKey: .netnatEnabled)
+        prioEnabled = c.decodeFlexibleBoolIfPresent(forKey: .prioEnabled)
+        qosEnabled = c.decodeFlexibleBoolIfPresent(forKey: .qosEnabled)
+        sqmEnabled = c.decodeFlexibleBoolIfPresent(forKey: .sqmEnabled)
+        flowStatisticsEnabled = c.decodeFlexibleBoolIfPresent(forKey: .flowStatisticsEnabled)
+        contentProtectionEnabled = c.decodeFlexibleBoolIfPresent(forKey: .contentProtectionEnabled)
+        ipv6Enabled = c.decodeFlexibleBoolIfPresent(forKey: .ipv6Enabled)
+        networkQualityEnabled = c.decodeFlexibleBoolIfPresent(forKey: .networkQualityEnabled)
+        timeSyncStatus = c.decodeFlexibleBoolIfPresent(forKey: .timeSyncStatus)
         dpiInfo = try? c.decodeIfPresent(EmptyArrayOrObject<DPIBaseServiceInfo>.self, forKey: .dpiInfo)?.value
     }
 }

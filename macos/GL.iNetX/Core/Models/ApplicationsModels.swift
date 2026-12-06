@@ -7,155 +7,23 @@ struct AppsReloadTrigger: Equatable, Sendable {
     let systemInfo: SystemInfoResponse?
 }
 
-struct AppsFlexibleInt: Codable, Equatable, Hashable, Sendable, ExpressibleByIntegerLiteral {
-    let value: Int
-
-    init(_ value: Int) {
-        self.value = value
-    }
-
-    init(integerLiteral value: Int) {
-        self.value = value
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let intVal = try? container.decode(Int.self) {
-            self.value = intVal
-            return
-        }
-        if let decimalVal = try? container.decode(Decimal.self) {
-            if let safe = Self.safeInt(from: decimalVal) {
-                self.value = safe
-                return
-            }
-            throw DecodingError.dataCorruptedError(
-                in: container,
-                debugDescription: "Numeric value out of range or non-integer for AppsFlexibleInt"
-            )
-        }
-        if let strVal = try? container.decode(String.self) {
-            let trimmed = strVal.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let intVal = Int(trimmed) {
-                self.value = intVal
-                return
-            }
-            if let doubleVal = Double(trimmed),
-               doubleVal.isFinite,
-               !trimmed.lowercased().contains("x"),
-               let decimalVal = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")),
-               let safe = Self.safeInt(from: decimalVal) {
-                self.value = safe
-                return
-            }
-        }
-        throw DecodingError.dataCorruptedError(
-            in: container,
-            debugDescription: "Expected Int, Double, or numeric String for AppsFlexibleInt"
-        )
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(value)
-    }
-
-    fileprivate static func safeInt(from decimal: Decimal) -> Int? {
-        guard !decimal.isNaN else { return nil }
-        var rounded = Decimal()
-        var original = decimal
-        NSDecimalRound(&rounded, &original, 0, .plain)
-        guard rounded == decimal else { return nil }
-        guard decimal >= Decimal(Int.min), decimal <= Decimal(Int.max) else {
-            return nil
-        }
-        return Int(exactly: NSDecimalNumber(decimal: decimal).int64Value)
-    }
-}
-
-enum AppsFlexibleID: Codable, Equatable, Hashable, Sendable {
-    case int(Int)
-    case string(String)
-
-    var intValue: Int? {
-        switch self {
-        case .int(let value):
-            return value
-        case .string(let value):
-            return Int(value.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-    }
-
-    var stringValue: String {
-        switch self {
-        case .int(let value):
-            return String(value)
-        case .string(let value):
-            return value
-        }
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let intVal = try? container.decode(Int.self) {
-            self = .int(intVal)
-            return
-        }
-        if let decimalVal = try? container.decode(Decimal.self) {
-            if let exact = AppsFlexibleInt.safeInt(from: decimalVal) {
-                self = .int(exact)
-                return
-            }
-            throw DecodingError.dataCorruptedError(
-                in: container,
-                debugDescription: "Numeric value out of range or non-integer for AppsFlexibleID"
-            )
-        }
-        if let strVal = try? container.decode(String.self) {
-            self = .string(strVal)
-            return
-        }
-        throw DecodingError.dataCorruptedError(
-            in: container,
-            debugDescription: "Expected Int or String for AppsFlexibleID"
-        )
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        switch self {
-        case .int(let value):
-            try container.encode(value)
-        case .string(let value):
-            try container.encode(value)
-        }
-    }
-}
+// `AppsFlexibleInt` and `AppsFlexibleID` are aliased in `Core/Shared/FlexibleCodable.swift`.
 
 private extension KeyedDecodingContainer {
     func decodeAppsFlexibleBool(forKey key: Key, default defaultValue: Bool = false) -> Bool {
-        (try? decodeIfPresent(FlexibleBool.self, forKey: key))?.value ?? defaultValue
+        decodeFlexibleBool(forKey: key, default: defaultValue)
     }
 
     func decodeAppsFlexibleIntIfPresent(forKey key: Key) -> Int? {
-        (try? decodeIfPresent(AppsFlexibleInt.self, forKey: key))?.value
+        decodeLossyIntIfPresent(forKey: key)
     }
 
     func decodeAppsFlexibleInt(forKey key: Key, default defaultValue: Int = 0) -> Int {
-        decodeAppsFlexibleIntIfPresent(forKey: key) ?? defaultValue
+        decodeLossyInt(forKey: key, default: defaultValue)
     }
 
     func decodeAppsFlexibleDoubleIfPresent(forKey key: Key) -> Double? {
-        if let doubleVal = try? decodeIfPresent(Double.self, forKey: key) {
-            return doubleVal
-        }
-        if let intVal = try? decodeIfPresent(Int64.self, forKey: key) {
-            return Double(intVal)
-        }
-        if let strVal = try? decodeIfPresent(String.self, forKey: key) {
-            return Double(strVal.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-        return nil
+        decodeLossyDoubleIfPresent(forKey: key)
     }
 }
 

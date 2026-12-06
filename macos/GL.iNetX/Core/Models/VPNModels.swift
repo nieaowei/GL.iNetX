@@ -7,140 +7,23 @@ struct VPNReloadTrigger: Equatable, Sendable {
     let systemInfo: SystemInfoResponse?
 }
 
-struct VPNFlexibleInt: Codable, Equatable, Hashable, Sendable, ExpressibleByIntegerLiteral {
-    let value: Int
-
-    init(_ value: Int) {
-        self.value = value
-    }
-
-    init(integerLiteral value: Int) {
-        self.value = value
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let intVal = try? container.decode(Int.self) {
-            self.value = intVal
-            return
-        }
-        if let doubleVal = try? container.decode(Double.self),
-           let safe = Self.safeInt(from: doubleVal) {
-            self.value = safe
-            return
-        }
-        if let strVal = try? container.decode(String.self) {
-            let trimmed = strVal.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let intVal = Int(trimmed) {
-                self.value = intVal
-                return
-            }
-            if let doubleVal = Double(trimmed),
-               let safe = Self.safeInt(from: doubleVal) {
-                self.value = safe
-                return
-            }
-        }
-        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Expected Int or numeric value for VPNFlexibleInt")
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(value)
-    }
-
-    private static func safeInt(from doubleVal: Double) -> Int? {
-        guard doubleVal.isFinite,
-              doubleVal >= -9223372036854775808.0,
-              doubleVal < 9223372036854775808.0
-        else {
-            return nil
-        }
-        return Int(exactly: Int64(doubleVal))
-    }
-}
-
-enum VPNFlexibleID: Codable, Equatable, Hashable, Sendable {
-    case int(Int)
-    case string(String)
-
-    var intValue: Int? {
-        switch self {
-        case .int(let value):
-            return value
-        case .string(let value):
-            return Int(value.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-    }
-
-    var stringValue: String {
-        switch self {
-        case .int(let value):
-            return String(value)
-        case .string(let value):
-            return value
-        }
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let intVal = try? container.decode(Int.self) {
-            self = .int(intVal)
-            return
-        }
-        if let doubleVal = try? container.decode(Double.self),
-           doubleVal.isFinite,
-           doubleVal >= -9223372036854775808.0,
-           doubleVal < 9223372036854775808.0,
-           let exact = Int(exactly: Int64(doubleVal)) {
-            self = .int(exact)
-            return
-        }
-        if let strVal = try? container.decode(String.self) {
-            self = .string(strVal)
-            return
-        }
-        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Expected Int or String for VPNFlexibleID")
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        switch self {
-        case .int(let value):
-            try container.encode(value)
-        case .string(let value):
-            try container.encode(value)
-        }
-    }
-}
+// `VPNFlexibleInt` and `VPNFlexibleID` are aliased in `Core/Shared/FlexibleCodable.swift`.
 
 extension KeyedDecodingContainer {
     func decodeVPNFlexibleBool(forKey key: Key, default defaultValue: Bool = false) -> Bool {
-        (try? decodeIfPresent(FlexibleBool.self, forKey: key))?.value ?? defaultValue
+        decodeFlexibleBool(forKey: key, default: defaultValue)
     }
 
     func decodeVPNLossyInt(forKey key: Key) -> Int? {
-        if let intVal = try? decodeIfPresent(Int.self, forKey: key) {
-            return intVal
-        }
-        if let flexVal = try? decodeIfPresent(VPNFlexibleInt.self, forKey: key) {
-            return flexVal.value
-        }
-        return nil
+        decodeLossyIntIfPresent(forKey: key)
     }
 
     func decodeVPNLossyInt(forKey key: Key, default defaultValue: Int) -> Int {
-        decodeVPNLossyInt(forKey: key) ?? defaultValue
+        decodeLossyInt(forKey: key, default: defaultValue)
     }
 
     func decodeVPNLossyString(forKey key: Key) -> String? {
-        if let str = try? decodeIfPresent(String.self, forKey: key) {
-            return str
-        }
-        if let intVal = try? decodeIfPresent(Int64.self, forKey: key) {
-            return String(intVal)
-        }
-        return nil
+        decodeLossyStringIfPresent(forKey: key)
     }
 }
 

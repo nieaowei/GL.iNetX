@@ -2,58 +2,9 @@ import Foundation
 
 // MARK: - Internet Tolerant Codable Helpers
 
-/// Decodes `Int`, finite `Double`, or numeric `String` (e.g. `"100"` -> `100`), encodes `Int`.
-struct FlexibleInt: Codable, Equatable, Hashable, Sendable, ExpressibleByIntegerLiteral {
-    let value: Int
-
-    init(_ value: Int) {
-        self.value = value
-    }
-
-    init(integerLiteral value: Int) {
-        self.value = value
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let intVal = try? container.decode(Int.self) {
-            self.value = intVal
-            return
-        }
-        if let doubleVal = try? container.decode(Double.self),
-           let safeInt = SafeNumericCast.int(from: doubleVal) {
-            self.value = safeInt
-            return
-        }
-        if let strVal = try? container.decode(String.self) {
-            let trimmed = strVal.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let intVal = Int(trimmed) {
-                self.value = intVal
-                return
-            }
-            if let doubleVal = Double(trimmed),
-               let safeInt = SafeNumericCast.int(from: doubleVal) {
-                self.value = safeInt
-                return
-            }
-        }
-        throw DecodingError.dataCorruptedError(
-            in: container,
-            debugDescription: "Expected Int, finite Double, or numeric String"
-        )
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(value)
-    }
-}
-
 private extension KeyedDecodingContainer {
     func decodeLossyFlexibleIntIfPresent(forKey key: Key) -> FlexibleInt? {
-        guard contains(key) else { return nil }
-        if (try? decodeNil(forKey: key)) == true { return nil }
-        return try? decode(FlexibleInt.self, forKey: key)
+        decodeLossyIntIfPresent(forKey: key).map { FlexibleInt($0) }
     }
 }
 

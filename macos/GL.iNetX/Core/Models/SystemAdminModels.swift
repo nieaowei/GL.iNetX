@@ -20,37 +20,15 @@ struct SystemAdminReloadTrigger: Equatable, Sendable {
 
 private extension KeyedDecodingContainer {
     func decodeTolerantIntIfPresent(forKey key: Key) -> Int? {
-        if let intVal = try? decodeIfPresent(Int.self, forKey: key) {
-            return intVal
-        }
-        if let doubleVal = try? decodeIfPresent(Double.self, forKey: key),
-           let safeInt = SafeNumericCast.int(from: doubleVal) {
-            return safeInt
-        }
-        if let strVal = try? decodeIfPresent(String.self, forKey: key),
-           let parsed = Int(strVal.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            return parsed
-        }
-        return nil
+        decodeLossyIntIfPresent(forKey: key)
     }
 
     func decodeTolerantInt64IfPresent(forKey key: Key) -> Int64? {
-        if let int64Val = try? decodeIfPresent(Int64.self, forKey: key) {
-            return int64Val
-        }
-        if let doubleVal = try? decodeIfPresent(Double.self, forKey: key),
-           let safeInt64 = SafeNumericCast.int64(from: doubleVal) {
-            return safeInt64
-        }
-        if let strVal = try? decodeIfPresent(String.self, forKey: key),
-           let parsed = Int64(strVal.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            return parsed
-        }
-        return nil
+        decodeLossyOptionalFlexibleInt64(forKey: key)?.value
     }
 
     func decodeTolerantBoolIfPresent(forKey key: Key) -> Bool? {
-        (try? decodeIfPresent(FlexibleBool.self, forKey: key))?.value
+        decodeFlexibleBoolIfPresent(forKey: key)
     }
 
     func decodeZeroPaddedTwoDigitsIfPresent(forKey key: Key) -> String? {
