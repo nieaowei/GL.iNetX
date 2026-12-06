@@ -192,6 +192,9 @@
     "*99#" : {
 
     },
+    "/ 100" : {
+
+    },
     "/8 (255.0.0.0) 掩码仅适用于 10.0.0.x 网段。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -374,6 +377,16 @@
         }
       }
     },
+    "%@ %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "%@ 传输协议" : {
       "localizations" : {
         "en" : {
@@ -476,6 +489,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@%% 可用 (%2$@ / %3$@)"
+          }
+        }
+      }
+    },
+    "%@历史记录，共 %lld 个时间段" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@历史记录，共 %2$lld 个时间段"
           }
         }
       }
@@ -824,6 +847,16 @@
     },
     "30" : {
 
+    },
+    "30 分钟前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 min ago"
+          }
+        }
+      }
     },
     "44 位 Base64 私钥" : {
       "localizations" : {
@@ -1326,6 +1359,9 @@
         }
       }
     },
+    "B/s" : {
+
+    },
     "Bark 家长控制兼容提示" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1336,6 +1372,9 @@
           }
         }
       }
+    },
+    "bps" : {
+
     },
     "BSSID" : {
 
@@ -1859,6 +1898,16 @@
         }
       }
     },
+    "DNS 探针：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DNS Probe: %@"
+          }
+        }
+      }
+    },
     "DNS 服务器" : {
       "localizations" : {
         "en" : {
@@ -1911,6 +1960,7 @@
       }
     },
     "DNS 解析延迟" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3252,6 +3302,9 @@
 
     },
     "MBIM" : {
+
+    },
+    "Mbps" : {
 
     },
     "mDNS 反射" : {
@@ -5400,6 +5453,7 @@
       }
     },
     "WAN 网关延迟" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7053,6 +7107,7 @@
       }
     },
     "互联网延迟" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10135,6 +10190,7 @@
       }
     },
     "典型延迟" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10360,6 +10416,7 @@
       }
     },
     "最差延迟" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10417,6 +10474,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last 24 Hours"
+          }
+        }
+      }
+    },
+    "最近 30 秒实时上下行吞吐趋势" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-time upload and download throughput over the last 30s"
           }
         }
       }
@@ -12899,7 +12966,18 @@
         }
       }
     },
+    "可靠性" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reliability"
+          }
+        }
+      }
+    },
     "可靠性状态" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12910,6 +12988,7 @@
       }
     },
     "可靠性评分" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13968,7 +14047,18 @@
         }
       }
     },
+    "响应性" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responsiveness"
+          }
+        }
+      }
+    },
     "响应性评分" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14931,6 +15021,16 @@
         }
       }
     },
+    "外网探测：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Internet Target: %@"
+          }
+        }
+      }
+    },
     "外置存储 (%lld)" : {
       "localizations" : {
         "en" : {
@@ -15698,6 +15798,7 @@
       }
     },
     "实时上行速率" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15708,6 +15809,7 @@
       }
     },
     "实时下行速率" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15738,6 +15840,7 @@
       }
     },
     "实时总速率" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15753,6 +15856,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Receive real-time security scan progress and remediation results"
+          }
+        }
+      }
+    },
+    "实时更新中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
           }
         }
       }
@@ -15807,12 +15920,33 @@
         }
       }
     },
+    "实时通道异常：%@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-time stream error: %@"
+          }
+        }
+      }
+    },
     "实时通道未连接" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Live Channel Disconnected"
+          }
+        }
+      }
+    },
+    "实时速率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-Time Rate"
           }
         }
       }
@@ -16687,7 +16821,18 @@
         }
       }
     },
+    "展示综合评分、响应延迟、可靠性丢包历史与实时吞吐曲线。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Displays overall score, response latency, reliability history, and real-time throughput chart."
+          }
+        }
+      }
+    },
     "展示质量评分、响应延迟、可靠性丢包与实时速率指标。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18080,6 +18225,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "On · %@"
+          }
+        }
+      }
+    },
+    "已开启 NetNAT 硬件加速，硬件直通流量可能不计入实时速率。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NetNAT hardware acceleration is enabled; offloaded traffic may be excluded from real-time rates."
           }
         }
       }
@@ -19550,6 +19705,17 @@
         }
       }
     },
+    "开启上方“网络质量持续监测”并应用后，系统将实时刷新质量评分、响应延迟、丢包历史与吞吐曲线。" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable and apply \"Continuous Network Quality Monitoring\" above to stream live quality scores, latency, packet loss history, and throughput charts."
+          }
+        }
+      }
+    },
     "开启后，未命中上方任何 VPN 策略隧道的网络流量将被全部丢弃，直连设备将无法访问互联网。" : {
       "localizations" : {
         "en" : {
@@ -20814,6 +20980,16 @@
         }
       }
     },
+    "总吞吐速率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total Throughput"
+          }
+        }
+      }
+    },
     "总查询" : {
       "localizations" : {
         "en" : {
@@ -21547,7 +21723,19 @@
         }
       }
     },
+    "抖动" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jitter"
+          }
+        }
+      }
+    },
     "抖动 (Jitter)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23209,6 +23397,17 @@
         }
       }
     },
+    "无数据" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Data"
+          }
+        }
+      }
+    },
     "无权限" : {
       "localizations" : {
         "en" : {
@@ -24007,6 +24206,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No active UPnP port mappings"
+          }
+        }
+      }
+    },
+    "暂无测速曲线数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No speedtest curve data yet"
           }
         }
       }
@@ -26196,6 +26405,16 @@
         }
       }
     },
+    "正在停止..." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopping..."
+          }
+        }
+      }
+    },
     "正在切换..." : {
       "localizations" : {
         "en" : {
@@ -27018,6 +27237,17 @@
         }
       }
     },
+    "正常" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal"
+          }
+        }
+      }
+    },
     "此操作不可撤销！设备恢复期间请勿断开电源，整个过程约需 3 分钟。" : {
       "localizations" : {
         "en" : {
@@ -27339,6 +27569,17 @@
         }
       }
     },
+    "波动" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fluctuating"
+          }
+        }
+      }
+    },
     "波动 (Fluctuating)" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -27528,6 +27769,7 @@
       }
     },
     "测速上行" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27538,6 +27780,7 @@
       }
     },
     "测速下行" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27608,11 +27851,22 @@
       }
     },
     "测速状态" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Speed Test Status"
+          }
+        }
+      }
+    },
+    "测量满载上下行带宽、测速延迟及缓冲膨胀等级（单次测速超时约 60 秒）。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Measures loaded download/upload bandwidth, ping, and bufferbloat grade (~60s timeout per test)."
           }
         }
       }
@@ -28588,6 +28842,16 @@
         }
       }
     },
+    "点击切换速率单位（B/s / bps）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click to switch rate unit (B/s / bps)"
+          }
+        }
+      }
+    },
     "点击右上角“添加开放端口”创建规则。" : {
       "localizations" : {
         "en" : {
@@ -28779,6 +29043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Status Filter"
+          }
+        }
+      }
+    },
+    "现在" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
           }
         }
       }
@@ -31958,6 +32232,16 @@
         }
       }
     },
+    "综合评分 %lld 分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overall score %lld"
+          }
+        }
+      }
+    },
     "综合评分：%.0f" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -32261,6 +32545,16 @@
         }
       }
     },
+    "网关、外网与 DNS 解析延迟分布" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gateway, internet, and DNS lookup latency breakdown"
+          }
+        }
+      }
+    },
     "网关: %@ · Metric: %lld · MTU: %lld" : {
       "localizations" : {
         "en" : {
@@ -32498,6 +32792,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Network quality monitor settings applied"
+          }
+        }
+      }
+    },
+    "网络质量综合评分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network Quality Score"
           }
         }
       }
@@ -33390,6 +33694,7 @@
       }
     },
     "触发路由器执行网络质量与缓冲膨胀测速（单次测速超时约 60 秒）。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34272,12 +34577,33 @@
         }
       }
     },
+    "请点击上方「应用」启动持续监测，启用后系统将实时刷新质量评分、响应延迟、丢包历史与吞吐曲线。" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click \"Apply\" above to start continuous monitoring and stream live quality scores, latency, packet loss history, and throughput charts."
+          }
+        }
+      }
+    },
     "请点击下方“启动服务”初始化网络存储守护进程，启动后即可配置 Samba / WebDAV / DLNA 协议、共享文件夹与访问账户。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Click \"Start Service\" below to initialize the network storage daemon, then configure Samba / WebDAV / DLNA, shared folders, and access accounts."
+          }
+        }
+      }
+    },
+    "请点击右侧「应用」以启动持续监测" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click \"Apply\" on the right to start continuous monitoring"
           }
         }
       }
@@ -35949,6 +36275,16 @@
         }
       }
     },
+    "近 30 分钟连接稳定性与丢包时间线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection stability and packet loss timeline over the last 30 minutes"
+          }
+        }
+      }
+    },
     "还没有订阅" : {
       "localizations" : {
         "en" : {
@@ -36202,6 +36538,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connection Time"
+          }
+        }
+      }
+    },
+    "连接状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection Status"
           }
         }
       }
@@ -36701,6 +37047,16 @@
         }
       }
     },
+    "速率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate"
+          }
+        }
+      }
+    },
     "配对码" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -37023,6 +37379,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configure the router as a main router (Controller) or Mesh node (Agent)"
+          }
+        }
+      }
+    },
+    "采样" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sample"
           }
         }
       }
