@@ -35,6 +35,10 @@ struct TailscaleView: View {
         form.hasUnsavedChanges(comparedTo: viewModel.tailscaleConfig)
     }
 
+    private var shouldWarnUnsavedChanges: Bool {
+        viewModel.hasLoadedTailscale && !viewModel.isSavingTailscale && hasUnsavedChanges
+    }
+
     private var exitNodeSelectionBinding: Binding<String> {
         Binding(
             get: { form.selectedExitNodeIP },
@@ -69,6 +73,9 @@ struct TailscaleView: View {
             }
         }
         .onAppear {
+            if viewModel.hasLoadedTailscale {
+                syncFormFromConfig()
+            }
             viewModel.activateTailscaleView()
         }
         .task(id: reloadTrigger) {
@@ -80,7 +87,11 @@ struct TailscaleView: View {
         .onChange(of: viewModel.tailscaleConfig) { _, _ in
             syncFormFromConfig()
         }
+        .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "Tailscale")
+        }
         .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "Tailscale")
             viewModel.deactivateTailscaleView()
         }
         .alert(confirmationTitle, isPresented: $showConfirmationAlert) {

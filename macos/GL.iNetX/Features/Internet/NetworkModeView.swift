@@ -133,7 +133,7 @@ struct NetworkModeView: View {
                 )
             }
         }
-        .navigationTitle("网络模式")
+        .navigationTitle("工作模式")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: isRefreshingAny) {

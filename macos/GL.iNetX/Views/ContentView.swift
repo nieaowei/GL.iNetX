@@ -24,7 +24,10 @@ struct ContentView: View {
     }
 
     private var activeHubTabs: [SidebarDestination] {
-        viewModel.visibleTabs(for: viewModel.selectedDestination.sidebarHub)
+        guard let hub = viewModel.selectedDestination.sidebarHub else {
+            return []
+        }
+        return viewModel.visibleTabs(for: hub)
     }
 
     private var shouldShowHubTabBar: Bool {
@@ -125,7 +128,7 @@ struct ContentView: View {
             Text("检测到已保存的路由器凭据（\(viewModel.host)）未启用 HTTPS。继续以 HTTP 连接会在局域网内明文传输会话令牌与配置数据，建议升级为 HTTPS 后再连接。")
         }
         .onChange(of: viewModel.selectedDestination) { _, newDestination in
-            if let group = newDestination.sidebarHub.group {
+            if let group = newDestination.sidebarHub?.group {
                 expandedGroups.insert(group)
             }
         }
@@ -155,8 +158,8 @@ struct ContentView: View {
                         HStack(spacing: 6) {
                             Label(destination.title, systemImage: destination.systemImage)
                             Spacer(minLength: 4)
-                            if destination.sidebarHub.orderedDestinations.count > 1 {
-                                Text(destination.sidebarHub.title)
+                            if let hub = destination.sidebarHub, hub.orderedDestinations.count > 1 {
+                                Text(viewModel.displayTitle(for: hub))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -170,7 +173,7 @@ struct ContentView: View {
             List(selection: hubSelectionBinding) {
                 ForEach(SidebarHub.pinnedHubs) { hub in
                     if !viewModel.visibleTabs(for: hub).isEmpty {
-                        Label(hub.title, systemImage: hub.systemImage)
+                        Label(viewModel.displayTitle(for: hub), systemImage: hub.systemImage)
                             .tag(hub)
                     }
                 }
@@ -180,7 +183,7 @@ struct ContentView: View {
                     if !hubs.isEmpty {
                         Section(isExpanded: expansionBinding(for: group)) {
                             ForEach(hubs) { hub in
-                                Label(hub.title, systemImage: hub.systemImage)
+                                Label(viewModel.displayTitle(for: hub), systemImage: hub.systemImage)
                                     .tag(hub)
                             }
                         } header: {
@@ -202,20 +205,23 @@ struct ContentView: View {
             && !keepVisibleForRecovery {
             DisconnectedGateView(appViewModel: viewModel, destinationTitle: destination.title)
         } else {
-            switch destination.category {
-            case .internet:
+            switch destination {
+            case .internetAccess, .multiWAN, .networkMode:
                 InternetDetailContainer(destination: destination, appViewModel: viewModel)
-            case .wireless:
+            case .wireless, .easyMesh:
                 WirelessDetailContainer(destination: destination, appViewModel: viewModel)
-            case .clients:
+            case .clients, .flowStatistics, .parentalControl, .contentProtection:
                 ClientsDetailContainer(destination: destination, appViewModel: viewModel)
-            case .vpn:
+            case .vpnDashboard, .wireGuardClient, .openVPNClient, .wireGuardServer, .openVPNServer, .tor:
                 VPNDetailContainer(destination: destination, appViewModel: viewModel)
-            case .applications:
+            case .adGuardHome, .tailscale, .zeroTier, .networkStorage, .dynamicDNS, .goodCloud, .plugins, .sdk4Plugin:
                 ApplicationsDetailContainer(destination: destination, appViewModel: viewModel)
-            case .network:
+            case .ethernetPorts, .vlan, .staticIPReservation, .igmp, .ipv6, .dns,
+                 .natAcceleration, .qos, .sqm, .acl, .firewall, .openPorts, .natAndUPnP,
+                 .managementControl, .networkQuality:
                 NetworkDetailContainer(destination: destination, appViewModel: viewModel)
-            case .system:
+            case .overview, .adminPassword, .securityScan, .switchButton, .timezone, .timedTask,
+                 .upgrade, .reset, .logView, .advancedLuCI, .connectionSettings:
                 SystemDetailContainer(destination: destination, appViewModel: viewModel)
             }
         }
@@ -223,12 +229,18 @@ struct ContentView: View {
 
     private func matchesSearch(_ destination: SidebarDestination) -> Bool {
         guard isSearching else { return true }
+        let hubMatches: Bool
+        if let hub = destination.sidebarHub {
+            hubMatches = viewModel.displayTitle(for: hub).localizedCaseInsensitiveContains(trimmedSearchQuery)
+                || hub.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
+                || (hub.group?.title.localizedCaseInsensitiveContains(trimmedSearchQuery) ?? false)
+        } else {
+            hubMatches = false
+        }
         return destination.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
             || destination.shortTabTitle.localizedCaseInsensitiveContains(trimmedSearchQuery)
             || destination.webViewKey.localizedCaseInsensitiveContains(trimmedSearchQuery)
-            || destination.sidebarHub.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
-            || (destination.sidebarHub.group?.title.localizedCaseInsensitiveContains(trimmedSearchQuery) ?? false)
-            || destination.category.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
+            || hubMatches
             || destination.searchKeywords.contains { $0.localizedCaseInsensitiveContains(trimmedSearchQuery) }
     }
 
@@ -335,8 +347,8 @@ struct ContentView: View {
                 if tabs.contains(viewModel.selectedDestination) {
                     return
                 }
-                if let firstTab = tabs.first {
-                    viewModel.requestNavigation(to: firstTab)
+                if let preferredTab = viewModel.preferredDestination(for: newHub) {
+                    viewModel.requestNavigation(to: preferredTab)
                 }
             }
         )
@@ -384,6 +396,10 @@ private struct SidebarStatusFooterView: View {
     let viewModel: RouterAppViewModel
     @State private var isFooterHovered: Bool = false
 
+    private var isSelected: Bool {
+        viewModel.selectedDestination == .connectionSettings
+    }
+
     private var canQuickReconnect: Bool {
         switch viewModel.connectionState {
         case .error:
@@ -428,8 +444,14 @@ private struct SidebarStatusFooterView: View {
                     .padding(.vertical, 6)
                     .contentShape(Rectangle())
                     .background(
-                        isFooterHovered ? Color.primary.opacity(0.06) : Color.clear,
+                        isSelected
+                            ? Color.accentColor.opacity(0.16)
+                            : (isFooterHovered ? Color.primary.opacity(0.06) : Color.clear),
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .stroke(isSelected ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)

@@ -35,6 +35,43 @@ struct ManagementControlView: View {
         viewModel.isTapS2sActive
     }
 
+    private var hasUnsavedLocalAccessChanges: Bool {
+        let cfg = viewModel.localAccessConfig
+        if draftRedirectHTTPS != cfg.redirectHTTPS
+            || draftHTTPPortText.trimmingCharacters(in: .whitespacesAndNewlines) != String(cfg.httpPort)
+            || draftHTTPSPortText.trimmingCharacters(in: .whitespacesAndNewlines) != String(cfg.httpsPort)
+            || draftSSHEnabled != cfg.sshEnabled
+            || draftSSHPortText.trimmingCharacters(in: .whitespacesAndNewlines) != String(cfg.sshPort)
+            || draftSessionTimeoutMinutesText.trimmingCharacters(in: .whitespacesAndNewlines) != String(cfg.sessionTimeoutMinutes) {
+            return true
+        }
+        if viewModel.luciStatus.isLuCIInstalled {
+            if draftLuCIRedirectHTTPS != cfg.luciRedirectHTTPS
+                || draftLuCIHTTPPortText.trimmingCharacters(in: .whitespacesAndNewlines) != String(cfg.luciHTTPPort)
+                || draftLuCIHTTPSPortText.trimmingCharacters(in: .whitespacesAndNewlines) != String(cfg.luciHTTPSPort) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private var hasUnsavedWANAccessChanges: Bool {
+        guard !viewModel.isAgentMode else { return false }
+        let cfg = viewModel.wanAccessConfig
+        return draftWANHTTPS != cfg.enableHTTPS
+            || draftWANPING != cfg.enablePING
+            || draftWANSSH != cfg.enableSSH
+            || draftWANWhitelistEnabled != cfg.enableWhitelist
+            || draftWANWhitelist != cfg.whitelist
+    }
+
+    private var shouldWarnUnsavedChanges: Bool {
+        viewModel.hasLoadedManagement
+            && !viewModel.isSavingLocalAccess
+            && !viewModel.isSavingWANAccess
+            && (hasUnsavedLocalAccessChanges || hasUnsavedWANAccessChanges)
+    }
+
     var body: some View {
         LoadingStateView(
             isLoading: viewModel.isLoadingManagement && !viewModel.hasLoadedManagement,
@@ -70,12 +107,23 @@ struct ManagementControlView: View {
                 }
                 Button {
                     Task {
-                        await viewModel.loadManagementControlData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
+                        await viewModel.loadManagementControlData(
+                            systemInfo: appViewModel.systemInfo,
+                            isBackgroundRefresh: viewModel.hasLoadedManagement
+                        )
+                        syncLocalAccessDraft()
+                        syncWANAccessDraft()
                     }
                 } label: {
                     Label("刷新", systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingManagement || viewModel.isRefreshingManagement)
+            }
+        }
+        .onAppear {
+            if viewModel.hasLoadedManagement {
+                syncLocalAccessDraft()
+                syncWANAccessDraft()
             }
         }
         .task(id: reloadTrigger) {
@@ -94,6 +142,12 @@ struct ManagementControlView: View {
         }
         .onChange(of: viewModel.wanAccessConfig) { _, _ in
             syncWANAccessDraft()
+        }
+        .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "管理员访问")
+        }
+        .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "管理员访问")
         }
         .sheet(item: $whitelistEditorContext) { context in
             NetworkWANWhitelistEditorSheet(context: context) { entry, editingIndex in

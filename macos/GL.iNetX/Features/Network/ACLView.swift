@@ -34,13 +34,13 @@ struct ACLView: View {
             PageScrollContainer(maxWidth: .standard) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "访问控制 (ACL)"
+                    featureName: "ACL 访问控制"
                 )
 
                 aclRulesCard
             }
         }
-        .navigationTitle("访问控制 (ACL)")
+        .navigationTitle("ACL 访问控制")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingACL {

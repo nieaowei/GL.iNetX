@@ -523,7 +523,7 @@ struct AccessControlSheet: View {
         let currentValidationError = validationError(for: parsed, selfMAC: selfMAC)
 
         VStack(alignment: .leading, spacing: 14) {
-            Text("黑白名单访问控制")
+            Text("MAC 接入黑白名单")
                 .font(.title3.bold())
 
             Picker("控制模式", selection: $selectedMode) {

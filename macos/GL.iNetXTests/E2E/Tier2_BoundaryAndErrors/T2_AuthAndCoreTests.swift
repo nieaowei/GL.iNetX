@@ -213,8 +213,8 @@ final class T2_AuthAndCoreTests: XCTestCase {
         await appVM.connectAndSave(persistToKeychain: false)
 
         XCTAssertEqual(appVM.connectionState, .connected)
-        XCTAssertEqual(SidebarCategory.allCases.count, 7)
-        XCTAssertFalse(appVM.visibleDestinations(for: .system).isEmpty)
+        XCTAssertEqual(SidebarHubGroup.allCases.count, 6)
+        XCTAssertFalse(appVM.visibleHubs(for: .system).isEmpty)
     }
 
     func test_T2_02_B_systemGetInfoMalformedJSONDecodingError() async throws {

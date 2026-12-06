@@ -44,8 +44,11 @@ struct DPIActivationGateCard: View {
                         InlineBannerView(
                             tone: .warning,
                             title: "",
-                            message: "注意：路由器当前开启了网络加速 (NetNat)。硬件加速会绕过部分 DPI 流量检测；如需完整统计或过滤效果，建议在「网络 -> 网络加速」中关闭。"
-                        )
+                            message: "注意：路由器当前开启了网络加速 (NetNat)。硬件加速会绕过部分 DPI 流量检测；如需完整统计或过滤效果，建议在「\(SidebarDestination.natAcceleration.breadcrumbPath)」中关闭。",
+                            actionTitle: "前往网络加速"
+                        ) {
+                            appViewModel.requestNavigation(to: .natAcceleration)
+                        }
                     }
 
                     if let version = viewModel.systemStatus?.system?.dpiInfo?.libVersion, !version.isEmpty {

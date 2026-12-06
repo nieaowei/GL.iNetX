@@ -40,21 +40,24 @@ struct EthernetPortsView: View {
             PageScrollContainer(maxWidth: .standard) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "网络端口管理"
+                    featureName: "物理网口"
                 )
 
                 overviewCard
                 portsGridSection
             }
         }
-        .navigationTitle("网络端口")
+        .navigationTitle("物理网口")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 ToolbarRefreshControls(
                     isRefreshing: viewModel.isRefreshingEthernet,
-                    isDisabled: viewModel.isLoadingEthernet
+                    isDisabled: viewModel.isLoadingEthernet || viewModel.isRefreshingEthernet
                 ) {
-                    await viewModel.loadEthernetPortsData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
+                    await viewModel.loadEthernetPortsData(
+                        systemInfo: appViewModel.systemInfo,
+                        isBackgroundRefresh: viewModel.hasLoadedEthernet
+                    )
                 }
             }
         }
@@ -120,7 +123,7 @@ struct EthernetPortsView: View {
 
             if viewModel.ethernetPorts.isEmpty {
                 SectionCardView(title: "暂无端口信息", systemImage: "cable.connector") {
-                    Text("未检测到可用的网络端口数据，请点击右上角刷新。")
+                    Text("未检测到可用的物理网口数据，请点击右上角刷新。")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

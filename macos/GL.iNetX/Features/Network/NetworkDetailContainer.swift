@@ -7,7 +7,11 @@ struct NetworkDetailContainer: View {
     var body: some View {
         switch destination {
         case .vlan:
-            VLANSettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF29ViewModel)
+            VLANSettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF29ViewModel, mode: .subnets)
+                .id("lan-subnets")
+        case .staticIPReservation:
+            VLANSettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF29ViewModel, mode: .staticBinds)
+                .id("lan-static-binds")
         case .dns:
             DNSSettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF29ViewModel)
         case .ethernetPorts:
@@ -20,16 +24,14 @@ struct NetworkDetailContainer: View {
             ACLView(appViewModel: appViewModel, viewModel: appViewModel.networkF210ViewModel)
         case .managementControl:
             ManagementControlView(appViewModel: appViewModel, viewModel: appViewModel.networkF210ViewModel)
-        case .upnp:
-            UPnPSettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
+        case .natAndUPnP:
+            NATAndUPnPView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
         case .ipv6:
             IPv6SettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
         case .igmp:
             IGMPSettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
         case .natAcceleration:
             NATAccelerationView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
-        case .natAdvanced:
-            NATAdvancedView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
         case .qos:
             QoSSettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
         case .sqm:

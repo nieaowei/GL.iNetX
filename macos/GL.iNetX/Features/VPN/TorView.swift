@@ -46,7 +46,7 @@ struct TorView: View {
                 }
             }
         }
-        .navigationTitle("Tor")
+        .navigationTitle("Tor 匿名网络")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingTor) {

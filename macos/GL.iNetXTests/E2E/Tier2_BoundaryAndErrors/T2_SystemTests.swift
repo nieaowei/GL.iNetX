@@ -395,8 +395,8 @@ final class T2_SystemTests: XCTestCase {
         XCTAssertFalse(systemInfo.supportsLED)
 
         appVM.systemInfo = systemInfo
-        let systemDestinations = appVM.visibleDestinations(for: .system)
-        XCTAssertFalse(systemDestinations.contains(.switchButton))
+        let visible = appVM.visibleDestinationSet()
+        XCTAssertFalse(visible.contains(.switchButton))
     }
 
     func test_T2_38_C_switchButtonEmptyFuncsList() async throws {

@@ -55,14 +55,14 @@ struct FirewallView: View {
             PageScrollContainer(maxWidth: .wide) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "防火墙与端口转发"
+                    featureName: "端口转发与 DMZ"
                 )
 
                 dmzCard
                 portForwardSection
             }
         }
-        .navigationTitle("防火墙与端口转发")
+        .navigationTitle("端口转发与 DMZ")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingFirewall {

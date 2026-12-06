@@ -111,8 +111,11 @@ struct ParentalControlView: View {
             InlineBannerView(
                 tone: .warning,
                 title: "",
-                message: "路由器当前启用了网络加速 (NetNat)，无法开启家长控制。请先前往「网络 -> 网络加速」关闭 NetNat。"
-            )
+                message: "路由器当前启用了网络加速 (NetNat)，无法开启家长控制。请先前往「\(SidebarDestination.natAcceleration.breadcrumbPath)」关闭 NetNat。",
+                actionTitle: "前往网络加速"
+            ) {
+                appViewModel.requestNavigation(to: .natAcceleration)
+            }
         }
     }
 

@@ -731,7 +731,7 @@ final class SystemOverviewDashboardViewModel {
     ) -> [OverviewServiceTile] {
         var tiles: [OverviewServiceTile] = []
 
-        if visibleDestinations.contains(.vpnClient) {
+        if visibleDestinations.contains(.vpnDashboard) {
             let activeVPNs = overview.vpnClientStatuses.filter { ($0.status ?? 0) == 1 || $0.enabled }
             let connectedVPN = overview.vpnClientStatuses.first { ($0.status ?? 0) == 1 }
             let statusText: String
@@ -753,7 +753,7 @@ final class SystemOverviewDashboardViewModel {
                 isActive: isActive,
                 isWarning: !isActive && !activeVPNs.isEmpty,
                 systemImage: "network.badge.shield.half.filled",
-                destination: .vpnClient
+                destination: .vpnDashboard
             ))
         }
 

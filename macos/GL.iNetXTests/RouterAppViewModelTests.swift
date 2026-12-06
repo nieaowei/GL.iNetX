@@ -11,14 +11,20 @@ final class RouterAppViewModelTests: XCTestCase {
         super.tearDown()
     }
 
-    func testSidebarCategoriesAndStaticDestinationsAreComplete() {
+    func testSidebarHubGroupsAndStaticDestinationsAreComplete() {
         XCTAssertEqual(
-            SidebarCategory.allCases.map(\.title),
-            ["互联网", "无线", "客户端", "VPN", "应用程序", "网络", "系统"]
+            SidebarHubGroup.allCases.map(\.title),
+            ["接入与无线", "本地网络与流量", "防火墙与管控", "VPN 与远程访问", "扩展服务", "系统与运维"]
         )
-        XCTAssertEqual(SidebarDestination.staticDestinations.count, 47)
-        XCTAssertEqual(Set(SidebarDestination.staticDestinations.map(\.id)).count, 47)
+        XCTAssertEqual(SidebarDestination.routerStaticDestinations.count, 47)
+        XCTAssertEqual(SidebarDestination.appLevelDestinations, [.connectionSettings])
+        XCTAssertEqual(SidebarDestination.staticDestinations.count, 48)
+        XCTAssertEqual(Set(SidebarDestination.staticDestinations.map(\.id)).count, 48)
         XCTAssertTrue(SidebarDestination.knownBuiltInViews.contains("edgerouter"))
+        XCTAssertTrue(SidebarDestination.knownBuiltInViews.contains("vpn-client"))
+        XCTAssertTrue(SidebarDestination.knownBuiltInViews.contains("upnp"))
+        XCTAssertTrue(SidebarDestination.knownBuiltInViews.contains("netadvanced"))
+        XCTAssertTrue(SidebarDestination.knownBuiltInViews.contains("vlan"))
     }
 
     func testChinaCountryCodeNeverCensorsVPNAdGuardDDNSOrTor() {
@@ -41,20 +47,18 @@ final class RouterAppViewModelTests: XCTestCase {
             )
         )
 
-        let vpnItems = viewModel.visibleDestinations(for: .vpn)
-        XCTAssertTrue(vpnItems.contains(.vpnDashboard))
-        XCTAssertTrue(vpnItems.contains(.vpnClient))
-        XCTAssertTrue(vpnItems.contains(.wireGuardServer))
-        XCTAssertTrue(vpnItems.contains(.openVPNServer))
-        XCTAssertTrue(vpnItems.contains(.tor))
-
-        let appItems = viewModel.visibleDestinations(for: .applications)
-        XCTAssertTrue(appItems.contains(.adGuardHome))
-        XCTAssertTrue(appItems.contains(.dynamicDNS))
-        XCTAssertTrue(appItems.contains(.networkStorage))
-
-        let systemItems = viewModel.visibleDestinations(for: .system)
-        XCTAssertTrue(systemItems.contains(.switchButton))
+        let visible = viewModel.visibleDestinationSet()
+        XCTAssertTrue(visible.contains(.vpnDashboard))
+        XCTAssertTrue(visible.contains(.wireGuardClient))
+        XCTAssertTrue(visible.contains(.openVPNClient))
+        XCTAssertTrue(visible.contains(.wireGuardServer))
+        XCTAssertTrue(visible.contains(.openVPNServer))
+        XCTAssertTrue(visible.contains(.tor))
+        XCTAssertTrue(visible.contains(.adGuardHome))
+        XCTAssertTrue(visible.contains(.dynamicDNS))
+        XCTAssertTrue(visible.contains(.networkStorage))
+        XCTAssertTrue(visible.contains(.switchButton))
+        XCTAssertEqual(viewModel.displayTitle(for: .dnsHub), "DNS 与广告过滤")
 
         XCTAssertEqual(viewModel.storageModuleName, "nas-web")
     }
@@ -81,13 +85,27 @@ final class RouterAppViewModelTests: XCTestCase {
         )
 
         XCTAssertEqual(viewModel.storageModuleName, "ksmbd")
-        XCTAssertTrue(viewModel.visibleDestinations(for: .vpn).isEmpty)
-        XCTAssertFalse(viewModel.visibleDestinations(for: .applications).contains(.adGuardHome))
-        XCTAssertFalse(viewModel.visibleDestinations(for: .applications).contains(.networkStorage))
-        XCTAssertFalse(viewModel.visibleDestinations(for: .internet).contains(.multiWAN))
-        XCTAssertFalse(viewModel.visibleDestinations(for: .network).contains(.vlan))
-        XCTAssertFalse(viewModel.visibleDestinations(for: .network).contains(.ipv6))
-        XCTAssertFalse(viewModel.visibleDestinations(for: .system).contains(.switchButton))
+        let visible = viewModel.visibleDestinationSet()
+        XCTAssertFalse(visible.contains(.vpnDashboard))
+        XCTAssertFalse(visible.contains(.wireGuardClient))
+        XCTAssertFalse(visible.contains(.openVPNClient))
+        XCTAssertFalse(visible.contains(.wireGuardServer))
+        XCTAssertFalse(visible.contains(.openVPNServer))
+        XCTAssertFalse(visible.contains(.tor))
+        XCTAssertFalse(visible.contains(.adGuardHome))
+        XCTAssertFalse(visible.contains(.networkStorage))
+        XCTAssertFalse(visible.contains(.multiWAN))
+        XCTAssertFalse(visible.contains(.vlan))
+        XCTAssertTrue(visible.contains(.staticIPReservation))
+        XCTAssertFalse(visible.contains(.ipv6))
+        XCTAssertFalse(visible.contains(.switchButton))
+
+        // Capability-aware dynamic hub titles degrade accurately
+        XCTAssertEqual(viewModel.displayTitle(for: .dnsHub), "DNS")
+        XCTAssertEqual(viewModel.displayTitle(for: .lanHub), "局域网与组播")
+
+        // Non-VLAN static bind switches RPC module from `vlan_subnet` to `lan`
+        XCTAssertEqual(viewModel.networkF29ViewModel.staticBindModuleName(systemInfo: viewModel.systemInfo), "lan")
     }
 
     func testSwitchButtonGatingConsistencyBetweenNilAndEmptyHardwareSwitchButton() {
@@ -99,7 +117,7 @@ final class RouterAppViewModelTests: XCTestCase {
         )
         viewModel.systemInfo = nilSwitchNoHardwareInfo
         XCTAssertFalse(nilSwitchNoHardwareInfo.supportsPhysicalSwitch)
-        XCTAssertFalse(viewModel.visibleDestinations(for: .system).contains(.switchButton))
+        XCTAssertFalse(viewModel.visibleDestinationSet().contains(.switchButton))
 
         let emptySwitchNoHardwareInfo = SystemInfoResponse(
             model: "custom",
@@ -107,7 +125,7 @@ final class RouterAppViewModelTests: XCTestCase {
         )
         viewModel.systemInfo = emptySwitchNoHardwareInfo
         XCTAssertFalse(emptySwitchNoHardwareInfo.supportsPhysicalSwitch)
-        XCTAssertFalse(viewModel.visibleDestinations(for: .system).contains(.switchButton))
+        XCTAssertFalse(viewModel.visibleDestinationSet().contains(.switchButton))
 
         let fanOnlyInfo = SystemInfoResponse(
             model: "custom-fan",
@@ -115,7 +133,7 @@ final class RouterAppViewModelTests: XCTestCase {
         )
         viewModel.systemInfo = fanOnlyInfo
         XCTAssertFalse(fanOnlyInfo.supportsPhysicalSwitch)
-        XCTAssertTrue(viewModel.visibleDestinations(for: .system).contains(.switchButton))
+        XCTAssertTrue(viewModel.visibleDestinationSet().contains(.switchButton))
 
         let enabledSwitchInfo = SystemInfoResponse(
             model: "mt3600be",
@@ -123,7 +141,7 @@ final class RouterAppViewModelTests: XCTestCase {
         )
         viewModel.systemInfo = enabledSwitchInfo
         XCTAssertTrue(enabledSwitchInfo.supportsPhysicalSwitch)
-        XCTAssertTrue(viewModel.visibleDestinations(for: .system).contains(.switchButton))
+        XCTAssertTrue(viewModel.visibleDestinationSet().contains(.switchButton))
     }
 
     func testExtractInstalledSDK4PluginsFiltersBuiltInsExcludedAndRootMenus() {
@@ -237,30 +255,32 @@ final class RouterAppViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.storageModuleName, "nas-web")
         XCTAssertEqual(viewModel.installedSDK4Plugins.map(\.view), ["momo", "avahi-daemon", "udp-discovery-relay"])
 
-        let appViews = viewModel.visibleDestinations(for: .applications).map(\.webViewKey)
-        XCTAssertTrue(appViews.contains("momo"))
-        XCTAssertTrue(appViews.contains("avahi-daemon"))
-        XCTAssertTrue(appViews.contains("udp-discovery-relay"))
-        XCTAssertFalse(appViews.contains("bark"))
-        XCTAssertFalse(appViews.contains("goodpas"))
+        let allViews = viewModel.allVisibleDestinations().map(\.webViewKey)
+        XCTAssertTrue(allViews.contains("momo"))
+        XCTAssertTrue(allViews.contains("avahi-daemon"))
+        XCTAssertTrue(allViews.contains("udp-discovery-relay"))
+        XCTAssertFalse(allViews.contains("bark"))
+        XCTAssertFalse(allViews.contains("goodpas"))
         for groupView in ["vpn", "network", "flowcontrol", "security", "applications", "system", "home"] {
-            XCTAssertFalse(appViews.contains(groupView), "Group header \(groupView) must not leak into applications")
+            XCTAssertFalse(allViews.contains(groupView), "Group header \(groupView) must not leak into visible destinations")
         }
         // Built-in view is not duplicated as sdk4Plugin
-        XCTAssertEqual(appViews.filter { $0 == "vpndashboard" }.count, 0)
-        XCTAssertTrue(viewModel.visibleDestinations(for: .vpn).contains(.vpnDashboard))
+        XCTAssertEqual(allViews.filter { $0 == "vpndashboard" }.count, 1)
+        XCTAssertTrue(viewModel.visibleDestinationSet().contains(.vpnDashboard))
     }
 
     func testSidebarHubsPartitionAllStaticDestinationsAndRespectGating() {
         XCTAssertEqual(SidebarHubGroup.allCases.count, 6)
         XCTAssertEqual(SidebarHub.pinnedHubs, [.overview, .clientsHub])
-        XCTAssertEqual(SidebarHub.staticHubs.count, 22)
+        XCTAssertEqual(SidebarHub.staticHubs.count, 24)
         XCTAssertEqual(SidebarHubGroup.defaultExpanded, Set(SidebarHubGroup.allCases))
 
         let allPartitioned = SidebarHub.staticHubs.flatMap(\.orderedDestinations)
         XCTAssertEqual(allPartitioned.count, 47)
         XCTAssertEqual(Set(allPartitioned.map(\.id)).count, 47)
-        XCTAssertEqual(Set(allPartitioned), Set(SidebarDestination.staticDestinations))
+        XCTAssertEqual(Set(allPartitioned), Set(SidebarDestination.routerStaticDestinations))
+        XCTAssertNil(SidebarDestination.connectionSettings.sidebarHub)
+        XCTAssertTrue(SidebarDestination.connectionSettings.isAppLevelDestination)
 
         for hub in SidebarHub.staticHubs {
             for destination in hub.orderedDestinations {
@@ -268,14 +288,40 @@ final class RouterAppViewModelTests: XCTestCase {
             }
         }
         XCTAssertEqual(SidebarHub.internetHub.orderedDestinations, [.internetAccess, .multiWAN])
-        XCTAssertEqual(SidebarHub.modeAndPortsHub.orderedDestinations, [.networkMode, .ethernetPorts])
+        XCTAssertEqual(SidebarHub.networkMode.orderedDestinations, [.networkMode])
+        XCTAssertEqual(SidebarHub.ethernetPorts.orderedDestinations, [.ethernetPorts])
         XCTAssertTrue(SidebarDestination.networkMode.searchKeywords.contains("Drop-in Gateway"))
         XCTAssertTrue(SidebarDestination.networkMode.searchKeywords.contains("edgerouter"))
-        XCTAssertEqual(SidebarHub.vlan.orderedDestinations, [.vlan, .igmp])
-        XCTAssertEqual(SidebarHub.firewallPortsHub.orderedDestinations, [.firewall, .openPorts, .natAdvanced, .upnp, .acl])
-        XCTAssertEqual(SidebarHub.systemSecurityHub.orderedDestinations, [.managementControl, .adminPassword, .securityScan])
-        XCTAssertEqual(SidebarHub.vpnClient.orderedDestinations, [.vpnClient, .tor])
+        XCTAssertEqual(SidebarHub.lanHub.orderedDestinations, [.vlan, .staticIPReservation, .igmp])
+        XCTAssertEqual(SidebarHub.dnsHub.orderedDestinations, [.dns, .adGuardHome])
+        XCTAssertEqual(SidebarHub.trafficAccelerationHub.orderedDestinations, [.natAcceleration, .qos, .sqm])
+        XCTAssertEqual(SidebarHub.firewallPortsHub.orderedDestinations, [.firewall, .openPorts, .natAndUPnP, .acl])
+        XCTAssertEqual(SidebarDestination.firewall.shortTabTitle, "端口转发")
+        XCTAssertEqual(SidebarDestination.openPorts.shortTabTitle, "开放端口")
+        XCTAssertEqual(SidebarDestination.acl.shortTabTitle, "ACL")
+        XCTAssertEqual(SidebarDestination.dynamicDNS.shortTabTitle, "DDNS")
+        XCTAssertEqual(SidebarDestination.staticIPReservation.shortTabTitle, "静态 IP")
+        XCTAssertEqual(SidebarDestination.igmp.shortTabTitle, "IGMP")
+        XCTAssertEqual(SidebarDestination.clients.shortTabTitle, "客户端")
+        XCTAssertEqual(SidebarDestination.flowStatistics.shortTabTitle, "应用流量")
+        XCTAssertTrue(SidebarDestination.wireless.searchKeywords.contains("Wi-Fi"))
+        XCTAssertTrue(SidebarDestination.internetAccess.searchKeywords.contains("PPPoE"))
+        XCTAssertTrue(SidebarDestination.dynamicDNS.searchKeywords.contains("DDNS"))
+        XCTAssertTrue(SidebarDestination.networkStorage.searchKeywords.contains("SMB"))
+        XCTAssertTrue(SidebarDestination.managementControl.searchKeywords.contains("SSH"))
+        XCTAssertTrue(SidebarDestination.advancedLuCI.searchKeywords.contains("OpenWrt"))
+        XCTAssertEqual(SidebarHub.accessProtectionHub.orderedDestinations, [.parentalControl, .contentProtection])
+        XCTAssertEqual(SidebarHub.vpnClientHub.orderedDestinations, [.vpnDashboard, .wireGuardClient, .openVPNClient])
         XCTAssertEqual(SidebarHub.vpnServerHub.orderedDestinations, [.wireGuardServer, .openVPNServer])
+        XCTAssertEqual(SidebarHub.tor.orderedDestinations, [.tor])
+        XCTAssertEqual(SidebarHub.systemSecurityHub.orderedDestinations, [.managementControl, .adminPassword, .securityScan])
+        XCTAssertEqual(SidebarHub.hardwareHub.orderedDestinations, [.switchButton])
+        XCTAssertEqual(SidebarHub.timeScheduleHub.orderedDestinations, [.timezone, .timedTask])
+        XCTAssertEqual(SidebarHub.diagnosticsHub.orderedDestinations, [.networkQuality, .logView])
+
+        // Dynamic breadcrumb path derived from single source of truth
+        XCTAssertEqual(SidebarDestination.natAcceleration.breadcrumbPath, "本地网络与流量 -> 流量与加速 -> 网络加速")
+        XCTAssertEqual(SidebarDestination.connectionSettings.breadcrumbPath, "连接设置")
 
         let viewModel = makeTestViewModel()
         viewModel.systemInfo = SystemInfoResponse(
@@ -295,11 +341,11 @@ final class RouterAppViewModelTests: XCTestCase {
             UIMenuEntry(view: "momo", parent: "applications", level: 2, index: 50, title: "Momo")
         ]
 
-        // VPN disabled hides VPN hubs, but remoteAccessHub remains with Tailscale/ZeroTier/DDNS/GoodCloud
+        // VPN disabled hides VPN hubs & Tor, while remoteAccessHub remains with Tailscale/ZeroTier/DDNS/GoodCloud
         let vpnGroupHubs = viewModel.visibleHubs(for: .vpnRemote)
-        XCTAssertFalse(vpnGroupHubs.contains(.vpnDashboard))
-        XCTAssertFalse(vpnGroupHubs.contains(.vpnClient))
+        XCTAssertFalse(vpnGroupHubs.contains(.vpnClientHub))
         XCTAssertFalse(vpnGroupHubs.contains(.vpnServerHub))
+        XCTAssertFalse(vpnGroupHubs.contains(.tor))
         XCTAssertTrue(vpnGroupHubs.contains(.remoteAccessHub))
 
         // Multi-WAN hidden inside internetHub
@@ -307,28 +353,30 @@ final class RouterAppViewModelTests: XCTestCase {
         XCTAssertFalse(internetTabs.contains(.multiWAN))
         XCTAssertTrue(internetTabs.contains(.internetAccess))
 
-        // AdGuard hidden inside accessProtectionHub
-        let protectionTabs = viewModel.visibleTabs(for: .accessProtectionHub)
-        XCTAssertFalse(protectionTabs.contains(.adGuardHome))
-        XCTAssertTrue(protectionTabs.contains(.parentalControl))
+        // AdGuard hidden inside dnsHub, and dnsHub title degrades to "DNS"
+        let dnsTabs = viewModel.visibleTabs(for: .dnsHub)
+        XCTAssertEqual(dnsTabs, [.dns])
+        XCTAssertEqual(viewModel.displayTitle(for: .dnsHub), "DNS")
 
-        // Physical switch hidden inside generalSettingsHub
-        let generalTabs = viewModel.visibleTabs(for: .generalSettingsHub)
-        XCTAssertFalse(generalTabs.contains(.switchButton))
-        XCTAssertEqual(generalTabs, [.timezone, .timedTask])
+        // novlan hides `.vlan` but keeps `.staticIPReservation` and `.igmp`, degrading hub title
+        let lanTabs = viewModel.visibleTabs(for: .lanHub)
+        XCTAssertEqual(lanTabs, [.staticIPReservation, .igmp])
+        XCTAssertEqual(viewModel.displayTitle(for: .lanHub), "局域网与组播")
 
-        // Dynamic SDK4 plugin appears inside extensions while NAS is hidden; system hubs remain separated
+        // Dynamic SDK4 plugin appears inside extensions while NAS is hidden
         let extHubs = viewModel.visibleHubs(for: .extensions)
         XCTAssertFalse(extHubs.contains(.networkStorage))
         XCTAssertTrue(extHubs.contains(.plugins))
         XCTAssertTrue(extHubs.contains(.sdk4Plugin(viewModel.installedSDK4Plugins[0])))
-        XCTAssertFalse(extHubs.contains(.generalSettingsHub))
 
+        // Hardware hub hidden when no switch/fan/LED/USB; connectionSettings excluded from system list yet searchable
         let systemHubs = viewModel.visibleHubs(for: .system)
         XCTAssertEqual(
             systemHubs,
-            [.generalSettingsHub, .firmwareMaintenanceHub, .logView, .advancedLuCI, .connectionSettings]
+            [.systemSecurityHub, .timeScheduleHub, .firmwareMaintenanceHub, .diagnosticsHub, .advancedLuCI]
         )
+        XCTAssertFalse(systemHubs.contains(.hardwareHub))
+        XCTAssertTrue(viewModel.allVisibleDestinations().contains(.connectionSettings))
     }
 
     private func makeTestViewModel() -> RouterAppViewModel {
@@ -406,9 +454,53 @@ final class RouterAppViewModelTests: XCTestCase {
             items: items,
             selection: Binding(get: { selected }, set: { selected = $0 })
         )
-        fitControl.selectedSegment = 3 // UPnP
+        fitControl.selectedSegment = 2 // NAT & UPnP
         coordinator.selectionChanged(fitControl)
-        XCTAssertEqual(selected, .upnp)
+        XCTAssertEqual(selected, .natAndUPnP)
+        fitControl.selectedSegment = 3 // ACL
+        coordinator.selectionChanged(fitControl)
+        XCTAssertEqual(selected, .acl)
+    }
+
+    func testHubSelectionMemoryRemembersLastTabAndFallsBackWhenGated() {
+        let viewModel = makeTestViewModel()
+
+        // Default preferred destination is the hub's first visible tab
+        XCTAssertEqual(viewModel.preferredDestination(for: .firewallPortsHub), .firewall)
+        XCTAssertEqual(viewModel.preferredDestination(for: .trafficAccelerationHub), .natAcceleration)
+
+        // Switching to SQM and then navigating away remembers SQM for trafficAccelerationHub
+        viewModel.requestNavigation(to: .sqm)
+        viewModel.requestNavigation(to: .networkQuality)
+        XCTAssertEqual(viewModel.preferredDestination(for: .trafficAccelerationHub), .sqm)
+        XCTAssertEqual(viewModel.preferredDestination(for: .diagnosticsHub), .networkQuality)
+
+        // Navigating to VLAN and then gating out VLAN falls back cleanly to staticIPReservation
+        viewModel.requestNavigation(to: .vlan)
+        XCTAssertEqual(viewModel.preferredDestination(for: .lanHub), .vlan)
+        viewModel.systemInfo = SystemInfoResponse(
+            model: "custom",
+            hardwareFeature: HardwareFeature(novlan: true)
+        )
+        XCTAssertEqual(viewModel.preferredDestination(for: .lanHub), .staticIPReservation)
+    }
+
+    func testSoftwareFeatureVLANFalseAlignsNavigationAndStaticBindModule() {
+        let viewModel = makeTestViewModel()
+        let info = SystemInfoResponse(
+            model: "custom-no-sw-vlan",
+            hardwareFeature: HardwareFeature(novlan: false),
+            softwareFeature: SoftwareFeature(vlan: false)
+        )
+        viewModel.systemInfo = info
+
+        XCTAssertFalse(info.supportsVLAN)
+        XCTAssertFalse(viewModel.visibleDestinationSet().contains(.vlan))
+        XCTAssertTrue(viewModel.visibleDestinationSet().contains(.staticIPReservation))
+        XCTAssertEqual(viewModel.visibleTabs(for: .lanHub), [.staticIPReservation, .igmp])
+        XCTAssertEqual(viewModel.displayTitle(for: .lanHub), "局域网与组播")
+        XCTAssertEqual(viewModel.networkF29ViewModel.staticBindModuleName(systemInfo: info), "lan")
+        XCTAssertEqual(viewModel.clientsViewModel.staticBindModuleName(systemInfo: info), "lan")
     }
 }
 

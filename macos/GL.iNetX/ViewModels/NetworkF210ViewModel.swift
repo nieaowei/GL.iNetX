@@ -175,7 +175,7 @@ final class NetworkF210ViewModel {
             let message = NetworkF210ErrorMapper.mapEthernetPortError(error)
             self.ethernetErrorMessage = message
             if isBackgroundRefresh || hasLoadedEthernet {
-                toastManager.showError("加载网络端口失败：\(message)")
+                toastManager.showError("加载物理网口失败：\(message)")
             }
         }
     }

@@ -30,7 +30,7 @@ final class ApplicationsM3cTests: XCTestCase {
         }
         """
         appVM.systemInfo = try JSONDecoder().decode(SystemInfoResponse.self, from: Data(infoJSON.utf8))
-        let destinations = appVM.visibleDestinations(for: .applications)
+        let destinations = appVM.visibleDestinationSet()
         XCTAssertTrue(destinations.contains(.dynamicDNS))
 
         let cfg = try JSONDecoder().decode(

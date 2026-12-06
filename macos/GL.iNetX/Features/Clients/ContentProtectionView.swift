@@ -92,6 +92,17 @@ struct ContentProtectionView: View {
                             }
                         }
                     }
+
+                    if appViewModel.visibleDestinationSet().contains(.adGuardHome) {
+                        InlineBannerView(
+                            tone: .info,
+                            title: "DNS 层广告与追踪器过滤",
+                            message: "如需在 DNS 解析层拦截全网广告与追踪器，可前往「\(SidebarDestination.adGuardHome.breadcrumbPath)」启用 AdGuard Home。",
+                            actionTitle: "前往 AdGuard Home"
+                        ) {
+                            appViewModel.requestNavigation(to: .adGuardHome)
+                        }
+                    }
                 }
             }
         }
@@ -144,9 +155,16 @@ struct ContentProtectionView: View {
     private var netNatWarningCard: some View {
         SectionCardView(
             title: "硬件加速 (NetNat) 已启用",
-            systemImage: "exclamationmark.triangle.fill"
+            systemImage: "exclamationmark.triangle.fill",
+            headerAccessory: {
+                Button("前往网络加速") {
+                    appViewModel.requestNavigation(to: .natAcceleration)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
         ) {
-            Text("开启 NetNat 加速时，部分流量可能绕过 DPI 内容过滤规则；建议在「网络 -> 网络加速」中关闭以获得完整过滤效果。")
+            Text("开启 NetNat 加速时，部分流量可能绕过 DPI 内容过滤规则；建议在「\(SidebarDestination.natAcceleration.breadcrumbPath)」中关闭以获得完整过滤效果。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

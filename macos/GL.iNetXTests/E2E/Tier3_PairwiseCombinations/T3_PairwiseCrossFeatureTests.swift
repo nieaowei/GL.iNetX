@@ -73,7 +73,7 @@ final class T3_PairwiseCrossFeatureTests: XCTestCase {
         await appVM.connectAndSave()
 
         XCTAssertTrue(appVM.connectionState.isConnected)
-        XCTAssertEqual(SidebarCategory.allCases.count, 7)
+        XCTAssertEqual(SidebarHubGroup.allCases.count, 6)
 
         let info = try XCTUnwrap(appVM.systemInfo)
         XCTAssertEqual(info.countryCode, "CN")
@@ -84,19 +84,18 @@ final class T3_PairwiseCrossFeatureTests: XCTestCase {
         XCTAssertFalse(info.supportsLCDSchedule)
         XCTAssertFalse(info.supportsPassthrough)
 
-        let vpnVisible = appVM.visibleDestinations(for: .vpn)
-        XCTAssertTrue(vpnVisible.contains(.vpnDashboard))
-        XCTAssertTrue(vpnVisible.contains(.vpnClient))
-        XCTAssertTrue(vpnVisible.contains(.wireGuardServer))
-        XCTAssertTrue(vpnVisible.contains(.openVPNServer))
-        XCTAssertTrue(vpnVisible.contains(.tor))
+        let visible = appVM.visibleDestinationSet()
+        XCTAssertTrue(visible.contains(.vpnDashboard))
+        XCTAssertTrue(visible.contains(.wireGuardClient))
+        XCTAssertTrue(visible.contains(.openVPNClient))
+        XCTAssertTrue(visible.contains(.wireGuardServer))
+        XCTAssertTrue(visible.contains(.openVPNServer))
+        XCTAssertTrue(visible.contains(.tor))
+        XCTAssertTrue(visible.contains(.adGuardHome))
+        XCTAssertTrue(visible.contains(.dynamicDNS))
+        XCTAssertTrue(visible.contains(.networkStorage))
 
-        let appsVisible = appVM.visibleDestinations(for: .applications)
-        XCTAssertTrue(appsVisible.contains(.adGuardHome))
-        XCTAssertTrue(appsVisible.contains(.dynamicDNS))
-        XCTAssertTrue(appsVisible.contains(.networkStorage))
-
-        let allVisible = SidebarCategory.allCases.flatMap { appVM.visibleDestinations(for: $0) }
+        let allVisible = appVM.allVisibleDestinations()
         let viewKeys = Set(allVisible.map(\.webViewKey))
         for excluded in ["bark", "goodpas", "cellular-detail", "sms", "esim"] {
             XCTAssertFalse(viewKeys.contains(excluded), "Unsupported view \(excluded) must be excluded")
@@ -113,13 +112,20 @@ final class T3_PairwiseCrossFeatureTests: XCTestCase {
         """
         harness.setSystemInfoJSON(gatedJSON)
         await appVM.refreshSystemStatus()
-        XCTAssertTrue(appVM.visibleDestinations(for: .vpn).isEmpty)
-        XCTAssertFalse(appVM.visibleDestinations(for: .applications).contains(.adGuardHome))
-        XCTAssertFalse(appVM.visibleDestinations(for: .applications).contains(.networkStorage))
-        XCTAssertFalse(appVM.visibleDestinations(for: .network).contains(.vlan))
-        XCTAssertFalse(appVM.visibleDestinations(for: .network).contains(.ipv6))
-        XCTAssertFalse(appVM.visibleDestinations(for: .internet).contains(.multiWAN))
-        XCTAssertFalse(appVM.visibleDestinations(for: .system).contains(.switchButton))
+        let gatedVisible = appVM.visibleDestinationSet()
+        XCTAssertFalse(gatedVisible.contains(.vpnDashboard))
+        XCTAssertFalse(gatedVisible.contains(.wireGuardClient))
+        XCTAssertFalse(gatedVisible.contains(.openVPNClient))
+        XCTAssertFalse(gatedVisible.contains(.wireGuardServer))
+        XCTAssertFalse(gatedVisible.contains(.openVPNServer))
+        XCTAssertFalse(gatedVisible.contains(.tor))
+        XCTAssertFalse(gatedVisible.contains(.adGuardHome))
+        XCTAssertFalse(gatedVisible.contains(.networkStorage))
+        XCTAssertFalse(gatedVisible.contains(.vlan))
+        XCTAssertTrue(gatedVisible.contains(.staticIPReservation))
+        XCTAssertFalse(gatedVisible.contains(.ipv6))
+        XCTAssertFalse(gatedVisible.contains(.multiWAN))
+        XCTAssertFalse(gatedVisible.contains(.switchButton))
     }
 
     // MARK: - T3-02: Port Switch x Multi-WAN x VLAN
@@ -211,12 +217,13 @@ final class T3_PairwiseCrossFeatureTests: XCTestCase {
         XCTAssertTrue(internetVM.isRepeaterSupported(systemInfo: appVM.systemInfo))
         XCTAssertEqual(Set(sysAdminVM.switchFuncs.map(\.funcName)), Set(["led", "wifi"]))
 
-        // RouterAppViewModel.visibleDestinations gates on systemInfo capabilities (not netmode)
-        XCTAssertTrue(appVM.visibleDestinations(for: .wireless).contains(.wireless))
-        XCTAssertTrue(appVM.visibleDestinations(for: .clients).contains(.clients))
-        XCTAssertTrue(appVM.visibleDestinations(for: .applications).contains(.dynamicDNS))
-        XCTAssertTrue(appVM.visibleDestinations(for: .applications).contains(.networkStorage))
-        XCTAssertTrue(appVM.visibleDestinations(for: .system).contains(.overview))
+        // RouterAppViewModel.visibleDestinationSet gates on systemInfo capabilities (not netmode)
+        let visible = appVM.visibleDestinationSet()
+        XCTAssertTrue(visible.contains(.wireless))
+        XCTAssertTrue(visible.contains(.clients))
+        XCTAssertTrue(visible.contains(.dynamicDNS))
+        XCTAssertTrue(visible.contains(.networkStorage))
+        XCTAssertTrue(visible.contains(.overview))
     }
 
     // MARK: - T3-04: QoS / SQM x NAT Acceleration
@@ -615,9 +622,9 @@ final class T3_PairwiseCrossFeatureTests: XCTestCase {
 
         let sdk4Views = Set(appVM.installedSDK4Plugins.map(\.view))
         XCTAssertEqual(sdk4Views, Set(["momo", "avahi-daemon", "udp-discovery-relay"]))
-        let appsDestinations = appVM.visibleDestinations(for: .applications)
+        let allVisible = appVM.allVisibleDestinations()
         for view in sdk4Views {
-            XCTAssertTrue(appsDestinations.contains { $0.webViewKey == view })
+            XCTAssertTrue(allVisible.contains { $0.webViewKey == view })
         }
 
         let m3cVM = ApplicationsM3cViewModel(rpcClient: client, toastManager: toast, timing: Self.fastM3cTiming)

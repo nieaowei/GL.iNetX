@@ -135,7 +135,7 @@ final class T1_ApplicationsTests: XCTestCase {
 
         XCTAssertEqual(appVM.systemInfo?.countryCode, "CN")
         XCTAssertEqual(appVM.systemInfo?.supportsAdGuard, true)
-        XCTAssertTrue(appVM.visibleDestinations(for: .applications).contains(.adGuardHome))
+        XCTAssertTrue(appVM.visibleDestinationSet().contains(.adGuardHome))
     }
 
     // MARK: - Feature #23: Tailscale (T1-23-A .. T1-23-E)
@@ -581,7 +581,7 @@ final class T1_ApplicationsTests: XCTestCase {
         await appVM.connectAndSave(persistToKeychain: false)
 
         XCTAssertEqual(appVM.systemInfo?.countryCode, "CN")
-        XCTAssertTrue(appVM.visibleDestinations(for: .applications).contains(.dynamicDNS))
+        XCTAssertTrue(appVM.visibleDestinationSet().contains(.dynamicDNS))
     }
 
     // MARK: - Feature #27: Plugins (opkg), SDK4 Plugins & LuCI Container (T1-27-A .. T1-27-E)

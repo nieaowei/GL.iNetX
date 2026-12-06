@@ -1,17 +1,25 @@
 import SwiftUI
 
-private enum VLANSectionTab: String, CaseIterable, Identifiable {
-    case subnets = "子网配置"
-    case staticBinds = "静态 IP 保留"
-
-    var id: String { rawValue }
+enum VLANSectionMode: Equatable, Sendable {
+    case subnets
+    case staticBinds
 }
 
 struct VLANSettingsView: View {
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: NetworkF29ViewModel
+    let mode: VLANSectionMode
 
-    @State private var selectedTab: VLANSectionTab = .subnets
+    init(
+        appViewModel: RouterAppViewModel,
+        viewModel: NetworkF29ViewModel,
+        mode: VLANSectionMode = .subnets
+    ) {
+        self._appViewModel = Bindable(appViewModel)
+        self._viewModel = Bindable(viewModel)
+        self.mode = mode
+    }
+
     @State private var editorContext: NetworkVLANEditorContext?
     @State private var deletingSubnet: NetworkVLANSubnet?
     @State private var staticBindEditorContext: NetworkStaticBindEditorContext?
@@ -34,31 +42,39 @@ struct VLANSettingsView: View {
         !viewModel.isRouterMode || viewModel.isTapS2sActive
     }
 
+    private var isInitialLoading: Bool {
+        switch mode {
+        case .subnets:
+            return viewModel.isLoadingVLAN && !viewModel.hasLoadedVLAN
+        case .staticBinds:
+            return viewModel.isLoadingStaticBind && !viewModel.hasLoadedStaticBind
+        }
+    }
+
+    private var initialErrorMessage: String? {
+        switch mode {
+        case .subnets:
+            return viewModel.hasLoadedVLAN ? nil : viewModel.vlanErrorMessage
+        case .staticBinds:
+            return viewModel.hasLoadedStaticBind ? nil : viewModel.staticBindErrorMessage
+        }
+    }
+
     var body: some View {
         LoadingStateView(
-            isLoading: viewModel.isLoadingVLAN && !viewModel.hasLoadedVLAN,
-            errorMessage: viewModel.hasLoadedVLAN ? nil : viewModel.vlanErrorMessage,
+            isLoading: isInitialLoading,
+            errorMessage: initialErrorMessage,
             retryAction: {
-                await viewModel.loadVLANData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
+                await reloadCurrentMode(isBackgroundRefresh: false)
             }
         ) {
             PageScrollContainer(maxWidth: .wide) {
-                HStack {
-                    ToolbarSegmentedPicker(
-                        "视图切换",
-                        selection: $selectedTab,
-                        data: VLANSectionTab.allCases,
-                        title: \.rawValue
-                    )
-                    Spacer()
-                }
-
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "局域网 / VLAN 与 DHCP"
+                    featureName: mode == .subnets ? "子网与 VLAN" : "静态 IP 保留"
                 )
 
-                if selectedTab == .subnets {
+                if mode == .subnets {
                     overviewHeaderCard
                     subnetsSection
                 } else {
@@ -66,17 +82,17 @@ struct VLANSettingsView: View {
                 }
             }
         }
-        .navigationTitle("局域网 / VLAN")
+        .navigationTitle(mode == .subnets ? "子网与 VLAN" : "静态 IP 保留")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                if selectedTab == .subnets && supportsVLAN {
+                if mode == .subnets && supportsVLAN {
                     Button {
                         editorContext = .createCustom
                     } label: {
                         Label("添加子网", systemImage: "plus")
                     }
                     .disabled(isOperationLocked || viewModel.isSavingVLAN)
-                } else if selectedTab == .staticBinds {
+                } else if mode == .staticBinds {
                     Button {
                         staticBindEditorContext = .add
                     } label: {
@@ -86,18 +102,21 @@ struct VLANSettingsView: View {
                 }
 
                 ToolbarRefreshControls(
-                    isRefreshing: viewModel.isRefreshingVLAN,
-                    isDisabled: viewModel.isLoadingVLAN
+                    isRefreshing: mode == .subnets ? viewModel.isRefreshingVLAN : viewModel.isRefreshingStaticBind,
+                    isDisabled: mode == .subnets
+                        ? (viewModel.isLoadingVLAN || viewModel.isRefreshingVLAN)
+                        : (viewModel.isLoadingStaticBind || viewModel.isRefreshingStaticBind)
                 ) {
-                    await viewModel.loadVLANData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
+                    await reloadCurrentMode(
+                        isBackgroundRefresh: mode == .subnets ? viewModel.hasLoadedVLAN : viewModel.hasLoadedStaticBind
+                    )
                 }
             }
         }
         .task(id: reloadTrigger) {
             if case .connecting = appViewModel.connectionState { return }
-            await viewModel.loadVLANData(
-                systemInfo: appViewModel.systemInfo,
-                isBackgroundRefresh: viewModel.hasLoadedVLAN
+            await reloadCurrentMode(
+                isBackgroundRefresh: mode == .subnets ? viewModel.hasLoadedVLAN : viewModel.hasLoadedStaticBind
             )
         }
         .sheet(item: $editorContext) { context in
@@ -111,6 +130,7 @@ struct VLANSettingsView: View {
         .sheet(item: $staticBindEditorContext) { context in
             NetworkStaticBindEditorSheet(
                 context: context,
+                systemInfo: appViewModel.systemInfo,
                 viewModel: viewModel
             )
         }
@@ -139,7 +159,11 @@ struct VLANSettingsView: View {
                 if let entry = deletingStaticBind {
                     deletingStaticBind = nil
                     Task {
-                        await viewModel.removeStaticBind(mac: entry.normalizedMAC, mode: 0)
+                        await viewModel.removeStaticBind(
+                            mac: entry.normalizedMAC,
+                            mode: 0,
+                            systemInfo: appViewModel.systemInfo
+                        )
                     }
                 }
             }
@@ -150,11 +174,30 @@ struct VLANSettingsView: View {
             Button("取消", role: .cancel) {}
             Button("全部清空", role: .destructive) {
                 Task {
-                    await viewModel.removeStaticBind(mac: nil, mode: 1)
+                    await viewModel.removeStaticBind(
+                        mac: nil,
+                        mode: 1,
+                        systemInfo: appViewModel.systemInfo
+                    )
                 }
             }
         } message: {
             Text("确定要清空主网络下全部 \(viewModel.staticBindList.count) 条静态 IP 保留记录吗？")
+        }
+    }
+
+    private func reloadCurrentMode(isBackgroundRefresh: Bool) async {
+        switch mode {
+        case .subnets:
+            await viewModel.loadVLANData(
+                systemInfo: appViewModel.systemInfo,
+                isBackgroundRefresh: isBackgroundRefresh
+            )
+        case .staticBinds:
+            await viewModel.loadStaticIPReservationData(
+                systemInfo: appViewModel.systemInfo,
+                isBackgroundRefresh: isBackgroundRefresh
+            )
         }
     }
 
@@ -351,7 +394,7 @@ struct VLANSettingsView: View {
         return SectionCardView(
             title: "静态 IP 地址保留（主网络 Main）",
             systemImage: "pin.fill",
-            subtitle: "为指定 MAC 地址的客户端分配固定内网 IPv4 地址（归属主网络 \(viewModel.mainSubnet?.ip ?? "192.168.8.1")）。"
+            subtitle: "为指定 MAC 地址的客户端分配固定内网 IPv4 地址（归属主网络 \(viewModel.effectiveMainRouterIP ?? "192.168.8.1")）。"
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -1033,6 +1076,7 @@ private struct NetworkStaticBindEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let context: NetworkStaticBindEditorContext
+    let systemInfo: SystemInfoResponse?
     @Bindable var viewModel: NetworkF29ViewModel
 
     @State private var mac: String = ""
@@ -1159,8 +1203,8 @@ private struct NetworkStaticBindEditorSheet: View {
     }
 
     private func submit() async {
-        let routerIP = viewModel.mainSubnet?.ip ?? ""
-        let netmask = viewModel.mainSubnet?.netmask ?? ""
+        let routerIP = viewModel.effectiveMainRouterIP ?? ""
+        let netmask = viewModel.effectiveMainNetmask ?? ""
 
         if let error = NetworkVLANHelpers.validateStaticBindDraft(
             mac: mac,
@@ -1179,9 +1223,21 @@ private struct NetworkStaticBindEditorSheet: View {
         validationError = nil
         let success: Bool
         if isEditing {
-            success = await viewModel.setStaticBind(mac: mac, ip: ip, hostname: hostname, name: name)
+            success = await viewModel.setStaticBind(
+                mac: mac,
+                ip: ip,
+                hostname: hostname,
+                name: name,
+                systemInfo: systemInfo
+            )
         } else {
-            success = await viewModel.addStaticBind(mac: mac, ip: ip, hostname: hostname, name: name)
+            success = await viewModel.addStaticBind(
+                mac: mac,
+                ip: ip,
+                hostname: hostname,
+                name: name,
+                systemInfo: systemInfo
+            )
         }
         if success {
             dismiss()

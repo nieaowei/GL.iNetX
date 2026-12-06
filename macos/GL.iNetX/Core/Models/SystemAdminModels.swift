@@ -2010,7 +2010,7 @@ enum SecurityScanCatalog {
             fixButtonTitle: "关闭 UPnP",
             category: .accessControl,
             confirmable: true,
-            jumpDestination: .upnp
+            jumpDestination: .natAndUPnP
         ),
         SecurityScanItemMetadata(
             id: "samba_wan",

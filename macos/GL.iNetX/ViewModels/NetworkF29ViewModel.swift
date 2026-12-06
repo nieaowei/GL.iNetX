@@ -19,6 +19,8 @@ final class NetworkF29ViewModel {
     var wanInfoItems: [NetworkWANInfoItem] = []
     var staticBindList: [NetworkVLANStaticBindEntry] = []
     var availableClients: [ClientInfo] = []
+    var nonVLANMainRouterIP: String?
+    var nonVLANMainNetmask: String?
 
     var isLoadingVLAN: Bool = false
     var isRefreshingVLAN: Bool = false
@@ -28,7 +30,11 @@ final class NetworkF29ViewModel {
     var isFetchingRecommendedIP: Bool = false
 
     var isLoadingStaticBind: Bool = false
+    var isRefreshingStaticBind: Bool = false
+    var hasLoadedStaticBind: Bool = false
+    var staticBindErrorMessage: String?
     var isSavingStaticBind: Bool = false
+    @ObservationIgnored private var lastStaticBindSupportsVLAN: Bool = true
 
     // MARK: - F2.9.2 DNS State
 
@@ -72,6 +78,14 @@ final class NetworkF29ViewModel {
         subnets.first { $0.isMain }
     }
 
+    var effectiveMainRouterIP: String? {
+        mainSubnet?.ip ?? nonVLANMainRouterIP
+    }
+
+    var effectiveMainNetmask: String? {
+        mainSubnet?.netmask ?? nonVLANMainNetmask
+    }
+
     var isRouterMode: Bool {
         systemStatus?.isRouterMode ?? true
     }
@@ -92,11 +106,21 @@ final class NetworkF29ViewModel {
         systemStatus?.isAstroWarpRunning ?? false
     }
 
+    func staticBindModuleName(systemInfo: SystemInfoResponse?) -> String {
+        if let systemInfo {
+            let supportsVLAN = systemInfo.supportsVLAN
+            lastStaticBindSupportsVLAN = supportsVLAN
+            return supportsVLAN ? "vlan_subnet" : "lan"
+        }
+        return lastStaticBindSupportsVLAN ? "vlan_subnet" : "lan"
+    }
+
     // MARK: - F2.9.1 VLAN Loading & Mutations
 
-    func loadVLANData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
+    func loadVLANData(systemInfo: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         vlanLoadGeneration &+= 1
         let loadGeneration = vlanLoadGeneration
+        let staticModule = staticBindModuleName(systemInfo: systemInfo)
 
         if isBackgroundRefresh {
             isRefreshingVLAN = true
@@ -128,7 +152,7 @@ final class NetworkF29ViewModel {
                 method: "get_wan_info"
             )
             async let staticTask: NetworkVLANStaticBindListResponse? = try? rpcClient.call(
-                module: "vlan_subnet",
+                module: staticModule,
                 method: "get_static_bind_list"
             )
             async let clientsTask: ClientsListResponse? = try? rpcClient.call(
@@ -156,6 +180,7 @@ final class NetworkF29ViewModel {
             }
             if let staticResp {
                 self.staticBindList = staticResp.staticBindList
+                self.hasLoadedStaticBind = true
             }
             if let clientsResp {
                 self.availableClients = clientsResp.clients
@@ -173,6 +198,97 @@ final class NetworkF29ViewModel {
             self.vlanErrorMessage = message
             if isBackgroundRefresh || hasLoadedVLAN {
                 toastManager.showError("刷新 VLAN 配置失败：\(message)")
+            }
+        }
+    }
+
+    func loadStaticIPReservationData(
+        systemInfo: SystemInfoResponse? = nil,
+        isBackgroundRefresh: Bool = false
+    ) async {
+        staticBindLoadGeneration &+= 1
+        let loadGeneration = staticBindLoadGeneration
+        let staticModule = staticBindModuleName(systemInfo: systemInfo)
+        let shouldFetchSubnets = lastStaticBindSupportsVLAN && subnets.isEmpty
+        let shouldFetchNonVLANConfig = !lastStaticBindSupportsVLAN
+            && (nonVLANMainRouterIP == nil || nonVLANMainNetmask == nil)
+
+        if isBackgroundRefresh {
+            isRefreshingStaticBind = true
+        } else {
+            if !hasLoadedStaticBind {
+                isLoadingStaticBind = true
+            }
+            staticBindErrorMessage = nil
+        }
+
+        defer {
+            if staticBindLoadGeneration == loadGeneration {
+                isLoadingStaticBind = false
+                isRefreshingStaticBind = false
+            }
+        }
+
+        do {
+            async let statusTask: NetworkSystemStatusResponse? = try? rpcClient.call(
+                module: "system",
+                method: "get_status"
+            )
+            async let staticTask: NetworkVLANStaticBindListResponse = rpcClient.call(
+                module: staticModule,
+                method: "get_static_bind_list"
+            )
+            async let clientsTask: ClientsListResponse? = try? rpcClient.call(
+                module: "clients",
+                method: "get_list"
+            )
+            async let subnetsTask: NetworkVLANSubnetsResponse? = shouldFetchSubnets
+                ? (try? rpcClient.call(module: "vlan_subnet", method: "get_subnets"))
+                : nil
+            async let lanConfigTask: NetworkLANMainConfigResponse? = shouldFetchNonVLANConfig
+                ? (try? rpcClient.call(module: "lan", method: "get_config"))
+                : nil
+
+            let staticResp = try await staticTask
+            let (statusResp, clientsResp, subnetsResp, lanConfigResp) = await (
+                statusTask,
+                clientsTask,
+                subnetsTask,
+                lanConfigTask
+            )
+            guard !Task.isCancelled, staticBindLoadGeneration == loadGeneration else { return }
+
+            if let statusResp {
+                self.systemStatus = statusResp
+            }
+            self.staticBindList = staticResp.staticBindList
+            if let clientsResp {
+                self.availableClients = clientsResp.clients
+            }
+            if let subnetsResp {
+                self.subnets = subnetsResp.subnets
+                self.bindablePorts = subnetsResp.bindablePorts
+            }
+            if let lanConfigResp {
+                if let ip = lanConfigResp.ip {
+                    self.nonVLANMainRouterIP = ip
+                }
+                if let mask = lanConfigResp.netmask {
+                    self.nonVLANMainNetmask = mask
+                }
+            }
+            self.hasLoadedStaticBind = true
+            self.staticBindErrorMessage = nil
+        } catch {
+            guard !NetworkErrorMapper.isCancellationError(error),
+                  staticBindLoadGeneration == loadGeneration
+            else {
+                return
+            }
+            let message = error.localizedDescription
+            self.staticBindErrorMessage = message
+            if isBackgroundRefresh || hasLoadedStaticBind {
+                toastManager.showError("加载静态 IP 分配列表失败：\(message)")
             }
         }
     }
@@ -296,9 +412,10 @@ final class NetworkF29ViewModel {
 
     // MARK: - Static IP Reservations (`vlan_subnet.*_static_bind`)
 
-    func loadStaticBindList() async {
+    func loadStaticBindList(systemInfo: SystemInfoResponse? = nil) async {
         staticBindLoadGeneration &+= 1
         let loadGeneration = staticBindLoadGeneration
+        let staticModule = staticBindModuleName(systemInfo: systemInfo)
         isLoadingStaticBind = true
 
         defer {
@@ -309,11 +426,13 @@ final class NetworkF29ViewModel {
 
         do {
             let response: NetworkVLANStaticBindListResponse = try await rpcClient.call(
-                module: "vlan_subnet",
+                module: staticModule,
                 method: "get_static_bind_list"
             )
             guard !Task.isCancelled, staticBindLoadGeneration == loadGeneration else { return }
             self.staticBindList = response.staticBindList
+            self.hasLoadedStaticBind = true
+            self.staticBindErrorMessage = nil
 
             let clientsResp: ClientsListResponse? = try? await rpcClient.call(
                 module: "clients",
@@ -329,12 +448,19 @@ final class NetworkF29ViewModel {
             else {
                 return
             }
+            self.staticBindErrorMessage = error.localizedDescription
             toastManager.showError("加载静态 IP 分配列表失败：\(error.localizedDescription)")
         }
     }
 
     @discardableResult
-    func addStaticBind(mac: String, ip: String, hostname: String, name: String) async -> Bool {
+    func addStaticBind(
+        mac: String,
+        ip: String,
+        hostname: String,
+        name: String,
+        systemInfo: SystemInfoResponse? = nil
+    ) async -> Bool {
         guard let normalizedMAC = NetworkValidation.normalizeMAC(mac) else {
             toastManager.showError("MAC 地址格式无效。")
             return false
@@ -357,6 +483,7 @@ final class NetworkF29ViewModel {
 
         isSavingStaticBind = true
         defer { isSavingStaticBind = false }
+        let staticModule = staticBindModuleName(systemInfo: systemInfo)
 
         do {
             let params = NetworkVLANAddStaticBindParams(
@@ -367,12 +494,12 @@ final class NetworkF29ViewModel {
                 displayName: "main"
             )
             try await rpcClient.callVoid(
-                module: "vlan_subnet",
+                module: staticModule,
                 method: "add_static_bind",
                 params: params
             )
             toastManager.showSuccess("已添加静态 IP 分配 (\(trimmedIP))")
-            await loadStaticBindList()
+            await loadStaticBindList(systemInfo: systemInfo)
             return true
         } catch {
             if !NetworkErrorMapper.isCancellationError(error) {
@@ -383,7 +510,13 @@ final class NetworkF29ViewModel {
     }
 
     @discardableResult
-    func setStaticBind(mac: String, ip: String, hostname: String, name: String) async -> Bool {
+    func setStaticBind(
+        mac: String,
+        ip: String,
+        hostname: String,
+        name: String,
+        systemInfo: SystemInfoResponse? = nil
+    ) async -> Bool {
         guard let normalizedMAC = NetworkValidation.normalizeMAC(mac) else {
             toastManager.showError("MAC 地址格式无效。")
             return false
@@ -406,6 +539,7 @@ final class NetworkF29ViewModel {
 
         isSavingStaticBind = true
         defer { isSavingStaticBind = false }
+        let staticModule = staticBindModuleName(systemInfo: systemInfo)
 
         do {
             let params = NetworkVLANSetStaticBindParams(
@@ -416,12 +550,12 @@ final class NetworkF29ViewModel {
                 displayName: "main"
             )
             try await rpcClient.callVoid(
-                module: "vlan_subnet",
+                module: staticModule,
                 method: "set_static_bind",
                 params: params
             )
             toastManager.showSuccess("已更新静态 IP 分配 (\(trimmedIP))")
-            await loadStaticBindList()
+            await loadStaticBindList(systemInfo: systemInfo)
             return true
         } catch {
             if !NetworkErrorMapper.isCancellationError(error) {
@@ -451,7 +585,12 @@ final class NetworkF29ViewModel {
     }
 
     @discardableResult
-    func removeStaticBind(mac: String?, mode: Int = 0, displayName: String = "main") async -> Bool {
+    func removeStaticBind(
+        mac: String?,
+        mode: Int = 0,
+        displayName: String = "main",
+        systemInfo: SystemInfoResponse? = nil
+    ) async -> Bool {
         guard !isSavingStaticBind else { return false }
         let normalizedMAC: String?
         if mode == 0 {
@@ -466,6 +605,7 @@ final class NetworkF29ViewModel {
 
         isSavingStaticBind = true
         defer { isSavingStaticBind = false }
+        let staticModule = staticBindModuleName(systemInfo: systemInfo)
 
         do {
             let params = NetworkVLANRemoveStaticBindParams(
@@ -474,12 +614,12 @@ final class NetworkF29ViewModel {
                 mac: normalizedMAC
             )
             try await rpcClient.callVoid(
-                module: "vlan_subnet",
+                module: staticModule,
                 method: "remove_static_bind",
                 params: params
             )
             toastManager.showSuccess(mode == 1 ? "已清空所有静态 IP 分配" : "已移除静态 IP 分配")
-            await loadStaticBindList()
+            await loadStaticBindList(systemInfo: systemInfo)
             return true
         } catch {
             if !NetworkErrorMapper.isCancellationError(error) {

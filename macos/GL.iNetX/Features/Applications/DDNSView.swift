@@ -38,6 +38,10 @@ struct DDNSView: View {
         enableDDNS != viewModel.ddnsConfig.enableDDNS
     }
 
+    private var shouldWarnUnsavedChanges: Bool {
+        viewModel.hasLoadedDDNS && !viewModel.isSavingDDNS && hasUnsavedChanges
+    }
+
     private var applyDisabled: Bool {
         if !hasUnsavedChanges { return true }
         if requiresTermsAgreement && enableDDNS && !agreedTerms { return true }
@@ -72,6 +76,9 @@ struct DDNSView: View {
             }
         }
         .onAppear {
+            if viewModel.hasLoadedDDNS {
+                syncFormFromConfig()
+            }
             viewModel.activateDDNSView()
         }
         .task(id: reloadTrigger) {
@@ -83,7 +90,11 @@ struct DDNSView: View {
         .onChange(of: viewModel.ddnsConfig) { _, _ in
             syncFormFromConfig()
         }
+        .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "动态 DNS")
+        }
         .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "动态 DNS")
             viewModel.deactivateDDNSView()
         }
         .sheet(isPresented: $showTestSheet) {

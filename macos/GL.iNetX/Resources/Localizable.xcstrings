@@ -495,6 +495,12 @@
     },
     "%@历史记录，共 %lld 个时间段" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ history (%2$lld intervals)"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "new",
@@ -1380,7 +1386,14 @@
 
     },
     "BSSID：%@" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BSSID: %@"
+          }
+        }
+      }
     },
     "CA 根证书 (ca)" : {
       "extractionState" : "stale",
@@ -1743,9 +1756,6 @@
         }
       }
     },
-    "DNS" : {
-
-    },
     "DNS 1" : {
 
     },
@@ -1836,11 +1846,22 @@
       }
     },
     "DNS 与 IPv6" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "DNS & IPv6"
+          }
+        }
+      }
+    },
+    "DNS 与广告过滤" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DNS & Ad Blocking"
           }
         }
       }
@@ -1873,6 +1894,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invalid DNS address format: %@"
+          }
+        }
+      }
+    },
+    "DNS 层广告与追踪器过滤" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DNS-level ad and tracker blocking"
           }
         }
       }
@@ -1981,7 +2012,6 @@
       }
     },
     "DNS 设置" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2079,6 +2109,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DPI QoS and SQM cannot be used together. Disable SQM under Network -> SQM before enabling QoS."
+          }
+        }
+      }
+    },
+    "DPI QoS 与 SQM 互斥。启用 QoS 前请先前往「%@」关闭 SQM 功能。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DPI QoS and SQM are mutually exclusive. Disable SQM in \"%@\" before enabling QoS."
           }
         }
       }
@@ -2452,9 +2492,6 @@
       }
     },
     "https://..." : {
-
-    },
-    "IGMP Snooping" : {
 
     },
     "IGMP Snooping / 组播代理" : {
@@ -3282,6 +3319,32 @@
         }
       }
     },
+    "MAC 接入黑白名单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAC Access Control List"
+          }
+        }
+      }
+    },
+    "MAC 接入黑白名单：%@ (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAC Access List: %1$@ (%2$lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "MAC 接入黑白名单：%1$@ (%2$lld)"
+          }
+        }
+      }
+    },
     "MAC 模式" : {
       "localizations" : {
         "en" : {
@@ -3296,7 +3359,14 @@
 
     },
     "MAC：%@" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAC: %@"
+          }
+        }
+      }
     },
     "MB" : {
 
@@ -3593,6 +3663,16 @@
         }
       }
     },
+    "NAT 与 UPnP" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAT & UPnP"
+          }
+        }
+      }
+    },
     "NAT 穿透" : {
       "localizations" : {
         "en" : {
@@ -3680,7 +3760,6 @@
       }
     },
     "OpenVPN 客户端" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4324,6 +4403,16 @@
         }
       }
     },
+    "SQM 与 DPI QoS 互斥。启用 SQM 前请先前往「%@」关闭 QoS。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SQM and DPI QoS are mutually exclusive. Disable QoS in \"%@\" before enabling SQM."
+          }
+        }
+      }
+    },
     "SQM 智能队列管理" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4602,9 +4691,6 @@
         }
       }
     },
-    "Tor" : {
-
-    },
     "Tor 匿名网络" : {
       "localizations" : {
         "en" : {
@@ -4657,7 +4743,6 @@
       }
     },
     "Tor 正在接管 DNS" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4835,9 +4920,6 @@
           }
         }
       }
-    },
-    "UPnP" : {
-
     },
     "UPnP (IGD) 允许局域网内的软件或游戏主机自动向路由器申请外网端口映射。启用后可能扩大内网服务的外部暴露面，请仅在可信局域网环境开启。" : {
       "extractionState" : "stale",
@@ -5653,7 +5735,6 @@
       }
     },
     "WireGuard 客户端" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6803,6 +6884,16 @@
         }
       }
     },
+    "中继" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeater"
+          }
+        }
+      }
+    },
     "中继 (Repeater) 开关" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7071,6 +7162,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cloud Logs"
+          }
+        }
+      }
+    },
+    "云管理" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloud Management"
           }
         }
       }
@@ -7716,6 +7817,16 @@
         }
       }
     },
+    "仪表盘" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dashboard"
+          }
+        }
+      }
+    },
     "任意地址 (0.0.0.0/0)" : {
       "localizations" : {
         "en" : {
@@ -7922,6 +8033,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Low Data"
+          }
+        }
+      }
+    },
+    "体检" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health Check"
           }
         }
       }
@@ -9358,6 +9479,16 @@
         }
       }
     },
+    "儿童" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kids"
+          }
+        }
+      }
+    },
     "允许" : {
       "localizations" : {
         "en" : {
@@ -9849,6 +9980,16 @@
         }
       }
     },
+    "公网" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Public IP"
+          }
+        }
+      }
+    },
     "共 %lld 条开放端口规则" : {
       "localizations" : {
         "en" : {
@@ -10211,6 +10352,16 @@
         }
       }
     },
+    "内存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memory"
+          }
+        }
+      }
+    },
     "内存占用" : {
       "localizations" : {
         "en" : {
@@ -10288,6 +10439,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kernel Version"
+          }
+        }
+      }
+    },
+    "内网穿透" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAT Traversal"
           }
         }
       }
@@ -10599,6 +10760,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exit Node Routing Tip"
+          }
+        }
+      }
+    },
+    "分流" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split Tunneling"
           }
         }
       }
@@ -11442,12 +11613,62 @@
         }
       }
     },
+    "刷机" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flash Firmware"
+          }
+        }
+      }
+    },
+    "前往 AdGuard Home" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to AdGuard Home"
+          }
+        }
+      }
+    },
+    "前往 QoS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to QoS"
+          }
+        }
+      }
+    },
+    "前往 SQM" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to SQM"
+          }
+        }
+      }
+    },
     "前往 Tailscale 控制台" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Go to Tailscale Console"
+          }
+        }
+      }
+    },
+    "前往 Tor 匿名网络" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to Tor Network"
           }
         }
       }
@@ -11544,6 +11765,26 @@
         }
       }
     },
+    "前往网络加速" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to Network Acceleration"
+          }
+        }
+      }
+    },
+    "前往网络质量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to Network Quality"
+          }
+        }
+      }
+    },
     "前往设置" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11565,12 +11806,33 @@
         }
       }
     },
+    "前往配置 OpenVPN" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure OpenVPN"
+          }
+        }
+      }
+    },
     "前往配置 VPN 客户端" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configure VPN Client"
+          }
+        }
+      }
+    },
+    "前往配置 WireGuard" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure WireGuard"
           }
         }
       }
@@ -11618,7 +11880,6 @@
       }
     },
     "加密 DNS" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11758,6 +12019,17 @@
         }
       }
     },
+    "加载 NAT 穿透配置失败" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load NAT Traversal configuration"
+          }
+        }
+      }
+    },
     "加载 OpenVPN 客户端失败：%@" : {
       "localizations" : {
         "en" : {
@@ -11828,6 +12100,17 @@
         }
       }
     },
+    "加载 UPnP 配置失败" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load UPnP configuration"
+          }
+        }
+      }
+    },
     "加载 UPnP 配置失败：%@" : {
       "localizations" : {
         "en" : {
@@ -11839,11 +12122,22 @@
       }
     },
     "加载 VPN 仪表盘失败：%@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to load VPN Dashboard: %@"
+          }
+        }
+      }
+    },
+    "加载 VPN 策略与连接失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load VPN Policies & Connections: %@"
           }
         }
       }
@@ -11979,6 +12273,16 @@
         }
       }
     },
+    "加载物理网口失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load ethernet ports: %@"
+          }
+        }
+      }
+    },
     "加载管理员访问配置失败：%@" : {
       "localizations" : {
         "en" : {
@@ -12020,6 +12324,7 @@
       }
     },
     "加载网络端口失败：%@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12230,6 +12535,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "区域：%1$@ · 端口：%2$@ · 动作：%3$@"
+          }
+        }
+      }
+    },
+    "匿名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anonymous"
           }
         }
       }
@@ -12558,6 +12873,16 @@
         }
       }
     },
+    "去广告" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad Removal"
+          }
+        }
+      }
+    },
     "参与网络（至少 2 个）" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12649,6 +12974,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select 2 to 16 distinct logical networks for a bidirectional rule."
+          }
+        }
+      }
+    },
+    "双线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dual WAN"
           }
         }
       }
@@ -13151,6 +13486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name cannot contain commas (,) or double quotes (\")."
+          }
+        }
+      }
+    },
+    "后台访问" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Admin Portal"
           }
         }
       }
@@ -14353,6 +14698,16 @@
         }
       }
     },
+    "固定 IP" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed IP"
+          }
+        }
+      }
+    },
     "固定子网（主网络/访客/IoT）不可删除 (-17)。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14580,6 +14935,16 @@
         }
       }
     },
+    "在线设备" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Online Devices"
+          }
+        }
+      }
+    },
     "在线设备 (%lld)" : {
       "localizations" : {
         "en" : {
@@ -14601,7 +14966,6 @@
       }
     },
     "域名" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15250,6 +15614,16 @@
         }
       }
     },
+    "如需在 DNS 解析层拦截全网广告与追踪器，可前往「%@」启用 AdGuard Home。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To block network-wide ads and trackers at the DNS layer, enable AdGuard Home in \"%@\"."
+          }
+        }
+      }
+    },
     "媒体共享目录" : {
       "localizations" : {
         "en" : {
@@ -15276,6 +15650,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subnet %@ settings updated"
+          }
+        }
+      }
+    },
+    "子网与 VLAN" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subnets & VLAN"
           }
         }
       }
@@ -15459,6 +15843,16 @@
         }
       }
     },
+    "子节点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sub-Node"
+          }
+        }
+      }
+    },
     "子节点 (Agent)" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -15546,11 +15940,22 @@
       }
     },
     "安全与管控" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Security & Control"
+          }
+        }
+      }
+    },
+    "安全与访问" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security & Access"
           }
         }
       }
@@ -15595,6 +16000,16 @@
         }
       }
     },
+    "安全检测" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Check"
+          }
+        }
+      }
+    },
     "安全检测项目" : {
       "localizations" : {
         "en" : {
@@ -15631,6 +16046,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Security Email"
+          }
+        }
+      }
+    },
+    "安全防护" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Protection"
           }
         }
       }
@@ -16005,6 +16430,7 @@
       }
     },
     "客户端协议" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16359,6 +16785,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import TXT/CSV"
+          }
+        }
+      }
+    },
+    "导出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
           }
         }
       }
@@ -16793,7 +17229,18 @@
         }
       }
     },
+    "局域网" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LAN"
+          }
+        }
+      }
+    },
     "局域网 / VLAN" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16814,12 +17261,33 @@
         }
       }
     },
+    "局域网与子网" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LAN & Subnets"
+          }
+        }
+      }
+    },
     "局域网与流量" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "LAN & Traffic"
+          }
+        }
+      }
+    },
+    "局域网与组播" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LAN & Multicast"
           }
         }
       }
@@ -16877,7 +17345,6 @@
       }
     },
     "崩溃日志" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19297,6 +19764,16 @@
         }
       }
     },
+    "带宽" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandwidth"
+          }
+        }
+      }
+    },
     "带宽测速失败，请检查网络连接或手动输入带宽。" : {
       "localizations" : {
         "en" : {
@@ -19338,6 +19815,7 @@
       }
     },
     "常规设置" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19364,6 +19842,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Concurrent Probes (1–9)"
+          }
+        }
+      }
+    },
+    "广告拦截" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad Blocking"
+          }
+        }
+      }
+    },
+    "广告过滤" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad Filtering"
           }
         }
       }
@@ -19561,7 +20059,28 @@
         }
       }
     },
+    "应用流量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Traffic"
+          }
+        }
+      }
+    },
+    "应用流量统计" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Traffic Statistics"
+          }
+        }
+      }
+    },
     "应用程序" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19587,6 +20106,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apply Remote Access Settings"
+          }
+        }
+      }
+    },
+    "延迟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latency"
           }
         }
       }
@@ -19686,7 +20215,18 @@
         }
       }
     },
+    "开启 NetNat 加速时，部分流量可能绕过 DPI 内容过滤规则；建议在「%@」中关闭以获得完整过滤效果。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When NetNat acceleration is enabled, some traffic may bypass DPI content filtering rules. Disable it in \"%@\" for full filtering coverage."
+          }
+        }
+      }
+    },
     "开启 NetNat 加速时，部分流量可能绕过 DPI 内容过滤规则；建议在「网络 -> 网络加速」中关闭以获得完整过滤效果。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19931,6 +20471,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start on Boot"
+          }
+        }
+      }
+    },
+    "异地组网" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesh VPN"
+          }
+        }
+      }
+    },
+    "异地组网与远程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesh & Remote Access"
           }
         }
       }
@@ -20275,7 +20835,18 @@
         }
       }
     },
+    "当前处于 NetNat 加速模式，部分转发流量可能绕过 DPI 引擎；如需完整应用流量统计，请在「%@」中关闭。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NetNat acceleration is currently enabled, so some forwarded traffic may bypass the DPI engine. Disable it in \"%@\" for complete app traffic statistics."
+          }
+        }
+      }
+    },
     "当前处于 NetNat 加速模式，部分转发流量可能绕过 DPI 引擎；如需完整应用流量统计，请在「网络 -> 网络加速」中关闭。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20326,6 +20897,17 @@
         }
       }
     },
+    "当前存在活跃的 TAP-S2S 隧道，UPnP 端口映射的相关修改已被路由器锁定 (错误码 20016008)。" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An active TAP-S2S tunnel is present; UPnP port mapping changes are locked by the router (error 20016008)."
+          }
+        }
+      }
+    },
     "当前存在活跃的 TAP-S2S 隧道，路由器开放端口的相关修改已被路由器锁定 (错误码 20016008)。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -20348,7 +20930,6 @@
       }
     },
     "当前已启用 Tor 服务，所有 DNS 查询将通过 Tor 网络解析，手动 DNS 设置已锁定。" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20359,7 +20940,6 @@
       }
     },
     "当前已开启 DPI QoS" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20370,7 +20950,6 @@
       }
     },
     "当前已开启 SQM 队列管理" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21319,6 +21898,17 @@
         }
       }
     },
+    "所有客户端 DNS 请求均由 AdGuard Home 处理（当前上游：%@），手动 DNS 表单已禁用。" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All client DNS queries are handled by AdGuard Home (current upstream: %@); manual DNS settings are disabled."
+          }
+        }
+      }
+    },
     "所有目标" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -21663,11 +22253,22 @@
       }
     },
     "扩展" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extender"
+          }
+        }
+      }
+    },
+    "扩展服务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensions"
           }
         }
       }
@@ -21866,6 +22467,16 @@
         }
       }
     },
+    "拦截" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block"
+          }
+        }
+      }
+    },
     "拦截所有非 VPN 流量（全局 Kill Switch）" : {
       "localizations" : {
         "en" : {
@@ -21902,6 +22513,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Block Non-VPN Traffic"
+          }
+        }
+      }
+    },
+    "拨动开关" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle Switch"
+          }
+        }
+      }
+    },
+    "拨号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dial-up"
           }
         }
       }
@@ -22289,6 +22920,16 @@
         }
       }
     },
+    "接入与无线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access & Wireless"
+          }
+        }
+      }
+    },
     "接口 WAN IP" : {
       "localizations" : {
         "en" : {
@@ -22490,6 +23131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Note: Enable the master switch on the Content Filtering page before quick-blocking individual apps."
+          }
+        }
+      }
+    },
+    "插件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugins"
           }
         }
       }
@@ -22899,7 +23550,6 @@
       }
     },
     "故障转移" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22976,6 +23626,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Statistics"
+          }
+        }
+      }
+    },
+    "文件共享" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File Sharing"
           }
         }
       }
@@ -23125,6 +23785,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disconnect"
+          }
+        }
+      }
+    },
+    "断网" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Internet"
           }
         }
       }
@@ -23536,6 +24206,7 @@
       }
     },
     "无线" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23782,6 +24453,7 @@
       }
     },
     "时区" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23831,6 +24503,16 @@
         }
       }
     },
+    "时钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clock"
+          }
+        }
+      }
+    },
     "时钟未同步" : {
       "localizations" : {
         "en" : {
@@ -23847,6 +24529,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Time"
+          }
+        }
+      }
+    },
+    "时间与定时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time & Schedules"
+          }
+        }
+      }
+    },
+    "时间限制" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time Limit"
           }
         }
       }
@@ -24807,7 +25509,6 @@
       }
     },
     "服务器" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25381,7 +26082,18 @@
         }
       }
     },
+    "未检测到可用的物理网口数据，请点击右上角刷新。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ethernet port data detected. Click Refresh in the top right."
+          }
+        }
+      }
+    },
     "未检测到可用的网络端口数据，请点击右上角刷新。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25738,6 +26450,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Local admin access settings applied (if you changed the admin port or HTTPS policy, verify your connection port)"
+          }
+        }
+      }
+    },
+    "本地网络与流量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local Network & Traffic"
           }
         }
       }
@@ -26399,6 +27121,7 @@
       }
     },
     "模式与端口" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26602,11 +27325,22 @@
       }
     },
     "正在加载 VPN 仪表盘..." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loading VPN Dashboard..."
+          }
+        }
+      }
+    },
+    "正在加载 VPN 策略与连接..." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading VPN Policies & Connections..."
           }
         }
       }
@@ -27656,6 +28390,16 @@
         }
       }
     },
+    "注意：路由器当前开启了网络加速 (NetNat)。硬件加速会绕过部分 DPI 流量检测；如需完整统计或过滤效果，建议在「%@」中关闭。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note: Network Acceleration (NetNat) is currently enabled. Hardware offloading bypasses part of DPI inspection; disable it in \"%@\" for complete statistics or filtering."
+          }
+        }
+      }
+    },
     "注意：路由器当前开启了网络加速 (NetNat)。硬件加速会绕过部分 DPI 流量检测；如需完整统计或过滤效果，建议在「网络 -> 网络加速」中关闭。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -27663,6 +28407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Note: Network acceleration (NetNat) is currently enabled. Hardware acceleration bypasses some DPI traffic inspection; disable it in Network -> Network Acceleration for full statistics or filtering."
+          }
+        }
+      }
+    },
+    "洋葱路由" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onion Routing"
           }
         }
       }
@@ -27721,6 +28475,16 @@
         }
       }
     },
+    "流量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traffic"
+          }
+        }
+      }
+    },
     "流量与加速" : {
       "localizations" : {
         "en" : {
@@ -27741,6 +28505,16 @@
         }
       }
     },
+    "流量卸载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flow Offload"
+          }
+        }
+      }
+    },
     "流量引导方式" : {
       "localizations" : {
         "en" : {
@@ -27751,12 +28525,33 @@
         }
       }
     },
+    "流量按隧道从上到下依次匹配；可使用右侧“优先级”调整顺序" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traffic matches tunnels from top to bottom; use \"Priority\" on the right to reorder."
+          }
+        }
+      }
+    },
     "流量按隧道从上到下依次匹配；可使用工具栏“优先级”调整顺序" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Traffic matches tunnels from top to bottom; use \"Priority\" in the toolbar to reorder"
+          }
+        }
+      }
+    },
+    "流量控制" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traffic Control"
           }
         }
       }
@@ -27829,6 +28624,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Traffic limit threshold must be an integer between 1 and 99999."
+          }
+        }
+      }
+    },
+    "测速" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speed Test"
           }
         }
       }
@@ -28721,6 +29526,16 @@
         }
       }
     },
+    "漏洞" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vulnerability"
+          }
+        }
+      }
+    },
     "激活 DPI 基础服务" : {
       "localizations" : {
         "en" : {
@@ -28990,7 +29805,6 @@
       }
     },
     "版本" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29041,6 +29855,16 @@
         }
       }
     },
+    "物理网口" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ethernet Ports"
+          }
+        }
+      }
+    },
     "物理网口概览" : {
       "localizations" : {
         "en" : {
@@ -29077,6 +29901,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signature database is up to date"
+          }
+        }
+      }
+    },
+    "状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
           }
         }
       }
@@ -29387,6 +30221,16 @@
         }
       }
     },
+    "登录凭据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login Credentials"
+          }
+        }
+      }
+    },
     "登录凭据（通过 macOS Keychain 加密保存）" : {
       "localizations" : {
         "en" : {
@@ -29417,6 +30261,16 @@
         }
       }
     },
+    "登录密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login Password"
+          }
+        }
+      }
+    },
     "登录服务商失败：%@" : {
       "localizations" : {
         "en" : {
@@ -29438,7 +30292,6 @@
       }
     },
     "白名单" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29791,6 +30644,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hardware & Peripherals"
+          }
+        }
+      }
+    },
+    "硬件加速" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hardware Acceleration"
           }
         }
       }
@@ -30926,6 +31789,7 @@
       }
     },
     "视图切换" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31317,7 +32181,6 @@
       }
     },
     "端口" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31369,6 +32232,16 @@
         }
       }
     },
+    "端口映射" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port Mapping"
+          }
+        }
+      }
+    },
     "端口模式" : {
       "localizations" : {
         "en" : {
@@ -31405,6 +32278,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Port is already in use; choose another port [-1]."
+          }
+        }
+      }
+    },
+    "端口转发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port Forward"
           }
         }
       }
@@ -31630,6 +32513,16 @@
         }
       }
     },
+    "策略与连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Policies & Connections"
+          }
+        }
+      }
+    },
     "策略模式：%@" : {
       "localizations" : {
         "en" : {
@@ -31647,6 +32540,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Policy type does not match by MAC"
+          }
+        }
+      }
+    },
+    "策略路由" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Policy Routing"
           }
         }
       }
@@ -31982,11 +32885,22 @@
       }
     },
     "系统" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "System"
+          }
+        }
+      }
+    },
+    "系统与运维" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System & Operations"
           }
         }
       }
@@ -32003,6 +32917,7 @@
       }
     },
     "系统安全" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -32116,12 +33031,32 @@
         }
       }
     },
+    "组播" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multicast"
+          }
+        }
+      }
+    },
     "组播/广播 IP" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Multicast / Broadcast IP"
+          }
+        }
+      }
+    },
+    "组网" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesh Networking"
           }
         }
       }
@@ -32314,6 +33249,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Overall Score: %.0f"
+          }
+        }
+      }
+    },
+    "缓冲膨胀" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bufferbloat"
           }
         }
       }
@@ -32657,6 +33602,16 @@
         }
       }
     },
+    "网站过滤" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web Filtering"
+          }
+        }
+      }
+    },
     "网线已插入" : {
       "localizations" : {
         "en" : {
@@ -32678,11 +33633,22 @@
       }
     },
     "网络" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Network"
+          }
+        }
+      }
+    },
+    "网络共享" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tethering"
           }
         }
       }
@@ -32894,6 +33860,7 @@
       }
     },
     "联网与无线" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -33066,6 +34033,16 @@
         }
       }
     },
+    "自动端口映射" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic Port Mapping"
+          }
+        }
+      }
+    },
     "自动获取 (Auto)" : {
       "localizations" : {
         "en" : {
@@ -33166,6 +34143,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Customize connectivity checks and failover sensitivity per interface"
+          }
+        }
+      }
+    },
+    "自定义域名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom Domain"
           }
         }
       }
@@ -33477,6 +34464,16 @@
         }
       }
     },
+    "蜂窝" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cellular"
+          }
+        }
+      }
+    },
     "蜂窝移动网络" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33538,6 +34535,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Override DNS Settings for All VPN Clients"
+          }
+        }
+      }
+    },
+    "规则" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rules"
           }
         }
       }
@@ -33769,6 +34776,16 @@
         }
       }
     },
+    "计划任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cron Jobs"
+          }
+        }
+      }
+    },
     "订阅" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33867,6 +34884,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remember This Network"
+          }
+        }
+      }
+    },
+    "设备" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devices"
           }
         }
       }
@@ -34262,7 +35289,6 @@
       }
     },
     "访问控制" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34273,6 +35299,7 @@
       }
     },
     "访问控制 (ACL)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34283,6 +35310,7 @@
       }
     },
     "访问控制：%@ (%lld)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34332,12 +35360,33 @@
         }
       }
     },
+    "诊断与日志" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics & Logs"
+          }
+        }
+      }
+    },
     "该功能模块属于“%@”分类。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This module belongs to the \"%@\" category."
+          }
+        }
+      }
+    },
+    "该功能模块暂未提供视图。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No view is available for this feature module yet."
           }
         }
       }
@@ -35333,6 +36382,16 @@
         }
       }
     },
+    "调整 SQM 参数后，可前往「%@」运行缓冲膨胀测速 (Bufferbloat Speedtest)。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After adjusting SQM parameters, go to \"%@\" to run a Bufferbloat speed test."
+          }
+        }
+      }
+    },
     "调整优先级" : {
       "localizations" : {
         "en" : {
@@ -35424,7 +36483,6 @@
       }
     },
     "负载均衡" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -35775,6 +36833,16 @@
         }
       }
     },
+    "路由器当前启用了网络加速 (NetNat)，无法开启家长控制。请先前往「%@」关闭 NetNat。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network Acceleration (NetNat) is currently enabled, so Parental Control cannot be turned on. Disable NetNat in \"%@\" first."
+          }
+        }
+      }
+    },
     "路由器当前启用了网络加速 (NetNat)，无法开启家长控制。请先前往「网络 -> 网络加速」关闭 NetNat。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -35806,7 +36874,18 @@
         }
       }
     },
+    "路由器当前开启了网络加速 (NetNat)，部分硬件加速流量可能无法被 DPI 应用流量统计捕获。是否继续应用？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network Acceleration (NetNat) is currently enabled, so some hardware-accelerated traffic may not be captured by DPI app traffic statistics. Apply anyway?"
+          }
+        }
+      }
+    },
     "路由器当前开启了网络加速 (NetNat)，部分硬件加速流量可能无法被 DPI 数据统计捕获。是否继续应用？" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36111,6 +37190,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Package List"
+          }
+        }
+      }
+    },
+    "软件源" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Package Feeds"
           }
         }
       }
@@ -36424,6 +37513,7 @@
       }
     },
     "远程与组网" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36439,6 +37529,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remote First"
+          }
+        }
+      }
+    },
+    "远程管理" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote Management"
+          }
+        }
+      }
+    },
+    "远程访问" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote Access"
           }
         }
       }
@@ -37489,6 +38599,7 @@
       }
     },
     "重启与恢复出厂" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -38083,6 +39194,16 @@
         }
       }
     },
+    "防火墙" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firewall"
+          }
+        }
+      }
+    },
     "防火墙与端口" : {
       "localizations" : {
         "en" : {
@@ -38094,11 +39215,22 @@
       }
     },
     "防火墙与端口转发" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Firewall & Port Forwarding"
+          }
+        }
+      }
+    },
+    "防火墙与管控" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firewall & Control"
           }
         }
       }
@@ -38668,6 +39800,26 @@
         }
       }
     },
+    "静态分配" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Static Assignment"
+          }
+        }
+      }
+    },
+    "静态绑定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Static Binding"
+          }
+        }
+      }
+    },
     "静态路由" : {
       "localizations" : {
         "en" : {
@@ -38841,6 +39993,16 @@
         }
       }
     },
+    "风险" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risks"
+          }
+        }
+      }
+    },
     "风险与建议" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -38888,6 +40050,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Primary DNS"
+          }
+        }
+      }
+    },
+    "验证缓冲膨胀优化效果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify bufferbloat optimization"
           }
         }
       }
@@ -38947,7 +40119,6 @@
       }
     },
     "高级" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -39092,7 +40263,6 @@
       }
     },
     "黑名单" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -39114,6 +40284,7 @@
       }
     },
     "黑白名单管理" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -39124,6 +40295,7 @@
       }
     },
     "黑白名单访问控制" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

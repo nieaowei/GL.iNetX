@@ -924,6 +924,7 @@ final class SystemAdminTests: XCTestCase {
             XCTAssertNotNil(meta.jumpDestination)
         }
         XCTAssertEqual(SecurityScanCatalog.metadata(for: "wan_open_ports")?.jumpDestination, .openPorts)
+        XCTAssertEqual(SecurityScanCatalog.metadata(for: "upnp")?.jumpDestination, .natAndUPnP)
     }
 
     func testF45SecurityScanWebSocketStreamScanAndFixItem() async throws {
@@ -1237,21 +1238,24 @@ final class SystemAdminTests: XCTestCase {
     }
 
     func testF45AllStaticDestinationsAndWebSocketURLBuilder() {
-        XCTAssertEqual(SidebarCategory.allCases.count, 7)
-        XCTAssertEqual(SidebarDestination.staticDestinations.count, 47)
+        XCTAssertEqual(SidebarHubGroup.allCases.count, 6)
+        XCTAssertEqual(SidebarDestination.routerStaticDestinations.count, 47)
+        XCTAssertEqual(SidebarDestination.staticDestinations.count, 48)
 
-        for category in SidebarCategory.allCases {
-            let items = SidebarDestination.staticDestinations(for: category)
-            XCTAssertFalse(items.isEmpty, "Category \(category.rawValue) has no destinations")
+        for group in SidebarHubGroup.allCases {
+            let hubs = SidebarHub.staticHubs(for: group)
+            XCTAssertFalse(hubs.isEmpty, "Group \(group.rawValue) has no hubs")
         }
 
-        let systemDestinations = SidebarDestination.staticDestinations(for: .system)
+        let systemDestinations = SidebarHub.staticHubs(for: .system).flatMap(\.orderedDestinations)
         XCTAssertEqual(systemDestinations.count, 11)
         XCTAssertTrue(systemDestinations.contains(.logView))
+        XCTAssertTrue(systemDestinations.contains(.networkQuality))
         XCTAssertTrue(systemDestinations.contains(.securityScan))
         XCTAssertTrue(systemDestinations.contains(.reset))
         XCTAssertTrue(systemDestinations.contains(.advancedLuCI))
-        XCTAssertTrue(systemDestinations.contains(.connectionSettings))
+        XCTAssertFalse(systemDestinations.contains(.connectionSettings))
+        XCTAssertTrue(SidebarDestination.appLevelDestinations.contains(.connectionSettings))
 
         let httpCreds = RouterCredentials(host: "192.168.8.1", useHTTPS: false, username: "root", password: "pw")
         XCTAssertEqual(

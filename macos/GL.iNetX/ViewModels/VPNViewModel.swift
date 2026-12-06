@@ -204,7 +204,7 @@ final class VPNViewModel {
             let message = VPNErrorHelper.mapMessage(error)
             self.dashboardErrorMessage = message
             if isBackgroundRefresh || hasLoadedDashboard {
-                toastManager.showError("加载 VPN 仪表盘失败：\(message)")
+                toastManager.showError("加载 VPN 策略与连接失败：\(message)")
             }
         }
     }

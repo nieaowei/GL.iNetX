@@ -95,8 +95,8 @@ final class T4_RealWorldWorkflowTests: XCTestCase {
         XCTAssertEqual(savedCreds?.host, "192.168.8.1")
         XCTAssertEqual(savedCreds?.username, "root")
 
-        // 7 categories populated + CN non-censorship + unsupported exclusion
-        XCTAssertEqual(SidebarCategory.allCases.count, 7)
+        // 6 hub groups populated + CN non-censorship + unsupported exclusion
+        XCTAssertEqual(SidebarHubGroup.allCases.count, 6)
         let info = try XCTUnwrap(appVM.systemInfo)
         XCTAssertEqual(info.countryCode, "CN")
         XCTAssertEqual(info.nasModuleName, "nas-web")
@@ -106,23 +106,18 @@ final class T4_RealWorldWorkflowTests: XCTestCase {
         XCTAssertFalse(info.supportsLCDSchedule)
         XCTAssertFalse(info.supportsPassthrough)
 
-        let vpnVisible = appVM.visibleDestinations(for: .vpn)
-        XCTAssertTrue(vpnVisible.contains(.vpnDashboard))
-        XCTAssertTrue(vpnVisible.contains(.vpnClient))
-        XCTAssertTrue(vpnVisible.contains(.wireGuardServer))
-        XCTAssertTrue(vpnVisible.contains(.openVPNServer))
-        XCTAssertTrue(vpnVisible.contains(.tor))
+        let visible = appVM.visibleDestinationSet()
+        XCTAssertTrue(visible.contains(.vpnDashboard))
+        XCTAssertTrue(visible.contains(.wireGuardClient))
+        XCTAssertTrue(visible.contains(.openVPNClient))
+        XCTAssertTrue(visible.contains(.wireGuardServer))
+        XCTAssertTrue(visible.contains(.openVPNServer))
+        XCTAssertTrue(visible.contains(.tor))
+        XCTAssertTrue(visible.contains(.adGuardHome))
+        XCTAssertTrue(visible.contains(.dynamicDNS))
+        XCTAssertTrue(visible.contains(.networkStorage))
 
-        let appsVisible = appVM.visibleDestinations(for: .applications)
-        XCTAssertTrue(appsVisible.contains(.adGuardHome))
-        XCTAssertTrue(appsVisible.contains(.dynamicDNS))
-        XCTAssertTrue(appsVisible.contains(.networkStorage))
-
-        let allViewKeys = Set(
-            SidebarCategory.allCases
-                .flatMap { appVM.visibleDestinations(for: $0) }
-                .map(\.webViewKey)
-        )
+        let allViewKeys = Set(appVM.allVisibleDestinations().map(\.webViewKey))
         for excluded in ["bark", "goodpas", "cellular-detail", "sms", "esim"] {
             XCTAssertFalse(allViewKeys.contains(excluded))
         }

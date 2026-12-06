@@ -19,7 +19,7 @@ struct ResetAndRebootView: View {
             rebootCard
             factoryResetCard
         }
-        .navigationTitle("重启与恢复出厂")
+        .navigationTitle("重启与重置")
         .onChange(of: appViewModel.connectionState.isConnected) { _, isConnected in
             if isConnected && !viewModel.isWaitingForRebootRecovery {
                 viewModel.stopPingPolling()

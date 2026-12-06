@@ -11,7 +11,7 @@ enum DPIServiceType: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .flowStatistics: return "数据统计"
+        case .flowStatistics: return "应用流量统计"
         case .contentProtection: return "内容过滤"
         case .qos: return "QoS"
         }

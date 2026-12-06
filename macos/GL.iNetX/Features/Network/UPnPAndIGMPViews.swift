@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct UPnPSettingsView: View {
+struct UPnPSectionView: View {
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: NetworkF211ViewModel
 
@@ -10,13 +10,6 @@ struct UPnPSettingsView: View {
     @State private var deletingMapping: NetworkUPnPMappingItem?
 
     private let pageSize = 20
-
-    private var reloadTrigger: NetworkReloadTrigger {
-        NetworkReloadTrigger(
-            connectionState: appViewModel.connectionState,
-            systemInfo: appViewModel.systemInfo
-        )
-    }
 
     private var isOperationLocked: Bool {
         !viewModel.isRouterMode || viewModel.isTapS2sActive
@@ -34,18 +27,50 @@ struct UPnPSettingsView: View {
     }
 
     var body: some View {
-        LoadingStateView(
-            isLoading: viewModel.isLoadingUPnP && !viewModel.hasLoadedUPnP,
-            errorMessage: viewModel.hasLoadedUPnP ? nil : viewModel.upnpErrorMessage,
-            retryAction: {
-                await viewModel.loadUPnPData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
-            }
-        ) {
-            PageScrollContainer(maxWidth: .standard) {
-                NetworkNonRouterModeBanner(
-                    systemStatus: viewModel.systemStatus,
-                    featureName: "UPnP 端口映射"
-                )
+        Group {
+            if viewModel.isLoadingUPnP && !viewModel.hasLoadedUPnP {
+                SectionCardView(
+                    title: "UPnP 服务设置",
+                    systemImage: "arrow.left.arrow.right.circle",
+                    subtitle: "自动响应局域网设备的 IGD 端口映射请求（每 5 秒自动刷新映射列表）。",
+                    showsContent: false,
+                    headerAccessory: {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                ) {
+                    EmptyView()
+                }
+            } else if !viewModel.hasLoadedUPnP, let errorMessage = viewModel.upnpErrorMessage {
+                SectionCardView(
+                    title: "UPnP 服务设置",
+                    systemImage: "arrow.left.arrow.right.circle",
+                    subtitle: "自动响应局域网设备的 IGD 端口映射请求（每 5 秒自动刷新映射列表）。"
+                ) {
+                    InlineBannerView(
+                        tone: .critical,
+                        title: "加载 UPnP 配置失败",
+                        message: errorMessage,
+                        actionTitle: "重试"
+                    ) {
+                        Task {
+                            await viewModel.loadUPnPData(
+                                systemInfo: appViewModel.systemInfo,
+                                isBackgroundRefresh: false
+                            )
+                            syncDraftFromConfig()
+                        }
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    if viewModel.isTapS2sActive {
+                        NetworkWarningBanner(
+                            tone: .warning,
+                            title: "已启用 TAP-S2S VPN 桥接模式",
+                            message: "当前存在活跃的 TAP-S2S 隧道，UPnP 端口映射的相关修改已被路由器锁定 (错误码 20016008)。"
+                        )
+                    }
 
                     NetworkWarningBanner(
                         tone: .info,
@@ -177,35 +202,19 @@ struct UPnPSettingsView: View {
                             }
                         }
                     }
+                }
             }
         }
-        .navigationTitle("UPnP")
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if viewModel.isRefreshingUPnP {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-                Button {
-                    Task {
-                        await viewModel.loadUPnPData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
-                }
-                .disabled(viewModel.isLoadingUPnP || viewModel.isRefreshingUPnP)
-            }
-        }
-        .task(id: reloadTrigger) {
-            if case .connecting = appViewModel.connectionState { return }
-            await viewModel.loadUPnPData(
-                systemInfo: appViewModel.systemInfo,
-                isBackgroundRefresh: viewModel.hasLoadedUPnP
-            )
+        .onAppear {
             syncDraftFromConfig()
         }
         .onChange(of: viewModel.upnpConfig) { _, _ in
             syncDraftFromConfig()
+        }
+        .onChange(of: viewModel.hasLoadedUPnP) { _, loaded in
+            if loaded {
+                syncDraftFromConfig()
+            }
         }
         .onChange(of: viewModel.upnpMappings.count) { _, _ in
             let pages = max(1, Int(ceil(Double(computeFilteredMappings().count) / Double(pageSize))))
@@ -281,6 +290,15 @@ struct UPnPSettingsView: View {
     }
 }
 
+struct UPnPSettingsView: View {
+    @Bindable var appViewModel: RouterAppViewModel
+    @Bindable var viewModel: NetworkF211ViewModel
+
+    var body: some View {
+        NATAndUPnPView(appViewModel: appViewModel, viewModel: viewModel)
+    }
+}
+
 // MARK: - IGMP Snooping View
 
 struct IGMPSettingsView: View {
@@ -302,7 +320,13 @@ struct IGMPSettingsView: View {
     }
 
     private var hasUnsavedChanges: Bool {
-        draftEnable != viewModel.igmpConfig.enable || draftVersion != viewModel.igmpConfig.version
+        viewModel.hasLoadedIGMP && (
+            draftEnable != viewModel.igmpConfig.enable || draftVersion != viewModel.igmpConfig.version
+        )
+    }
+
+    private var shouldWarnUnsavedChanges: Bool {
+        hasUnsavedChanges && !viewModel.isSavingIGMP && !viewModel.isSettlingIGMP
     }
 
     var body: some View {
@@ -393,7 +417,7 @@ struct IGMPSettingsView: View {
                     }
             }
         }
-        .navigationTitle("IGMP Snooping")
+        .navigationTitle("IGMP 组播")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingIGMP {
@@ -402,12 +426,21 @@ struct IGMPSettingsView: View {
                 }
                 Button {
                     Task {
-                        await viewModel.loadIGMPData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
+                        await viewModel.loadIGMPData(
+                            systemInfo: appViewModel.systemInfo,
+                            isBackgroundRefresh: viewModel.hasLoadedIGMP
+                        )
+                        syncDraftFromConfig()
                     }
                 } label: {
                     Label("刷新", systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingIGMP || viewModel.isRefreshingIGMP || viewModel.isSettlingIGMP)
+            }
+        }
+        .onAppear {
+            if viewModel.hasLoadedIGMP {
+                syncDraftFromConfig()
             }
         }
         .task(id: reloadTrigger) {
@@ -420,6 +453,12 @@ struct IGMPSettingsView: View {
         }
         .onChange(of: viewModel.igmpConfig) { _, _ in
             syncDraftFromConfig()
+        }
+        .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "IGMP 组播")
+        }
+        .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "IGMP 组播")
         }
     }
 

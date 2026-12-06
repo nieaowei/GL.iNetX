@@ -270,7 +270,7 @@ struct SystemInfoResponse: Decodable, Equatable, Sendable {
     }
 
     var supportsVLAN: Bool {
-        hardwareFeature?.novlan != true
+        hardwareFeature?.novlan != true && softwareFeature?.vlan != false
     }
 }
 

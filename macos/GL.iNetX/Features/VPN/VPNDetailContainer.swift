@@ -8,8 +8,12 @@ struct VPNDetailContainer: View {
         switch destination {
         case .vpnDashboard:
             VPNDashboardView(appViewModel: appViewModel, viewModel: appViewModel.vpnViewModel)
-        case .vpnClient:
-            VPNClientView(appViewModel: appViewModel, viewModel: appViewModel.vpnViewModel)
+        case .wireGuardClient:
+            VPNClientView(appViewModel: appViewModel, viewModel: appViewModel.vpnViewModel, protocolType: .wireguard)
+                .id("vpn-client-wireguard")
+        case .openVPNClient:
+            VPNClientView(appViewModel: appViewModel, viewModel: appViewModel.vpnViewModel, protocolType: .openvpn)
+                .id("vpn-client-openvpn")
         case .wireGuardServer:
             WireGuardServerView(appViewModel: appViewModel, viewModel: appViewModel.vpnServerViewModel)
         case .openVPNServer:

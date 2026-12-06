@@ -788,6 +788,82 @@ final class NetworkF29Tests: XCTestCase {
         XCTAssertNil(cancelVM.vlanErrorMessage)
         XCTAssertFalse(cancelVM.isLoadingVLAN)
     }
+
+    func testLoadStaticIPReservationOnNonVLANUsesLanModuleAndHydratesMainSubnetConfig() async throws {
+        // Decoder handles both `res`-wrapped and flat `lan.get_config` shapes
+        let wrapped = try JSONDecoder().decode(
+            NetworkLANMainConfigResponse.self,
+            from: Data(#"{"res":[{"type":"guest","ip":"192.168.9.1","mask":"255.255.255.0"},{"type":"lan","ip":"192.168.8.1","mask":"255.255.255.0"}]}"#.utf8)
+        )
+        XCTAssertEqual(wrapped.ip, "192.168.8.1")
+        XCTAssertEqual(wrapped.netmask, "255.255.255.0")
+
+        let flat = try JSONDecoder().decode(
+            NetworkLANMainConfigResponse.self,
+            from: Data(#"{"ip":"10.0.0.1","netmask":"255.255.255.0"}"#.utf8)
+        )
+        XCTAssertEqual(flat.ip, "10.0.0.1")
+        XCTAssertEqual(flat.netmask, "255.255.255.0")
+
+        let recorder = M2RPCCallRecorder()
+        let client = try await makeMockRPCClient(recorder: recorder) { call in
+            switch call.routeKey {
+            case "system.get_status":
+                return try M2MockURLProtocol.jsonResult(id: call.id, result: [
+                    "system": ["mode": 0],
+                    "service": [],
+                    "vpnclient_status": [],
+                    "network": []
+                ])
+            case "lan.get_static_bind_list":
+                return try M2MockURLProtocol.jsonResult(id: call.id, result: [
+                    "static_bind_list": [
+                        ["mac": "AA:BB:CC:DD:EE:01", "ip": "192.168.8.100", "hostname": "nas", "name": "NAS"]
+                    ]
+                ])
+            case "lan.get_config":
+                return try M2MockURLProtocol.jsonResult(id: call.id, result: [
+                    "res": [
+                        ["type": "lan", "ip": "192.168.8.1", "mask": "255.255.255.0"]
+                    ]
+                ])
+            case "clients.get_list":
+                return try M2MockURLProtocol.jsonResult(id: call.id, result: ["clients": []])
+            default:
+                XCTFail("Unexpected RPC call on non-VLAN router: \(call.routeKey)")
+                return try M2MockURLProtocol.rpcError(id: call.id, code: -32601, message: "Method not found")
+            }
+        }
+
+        let vm = NetworkF29ViewModel(rpcClient: client, toastManager: ToastManager())
+        let nonVLANInfo = SystemInfoResponse(
+            model: "custom-novlan",
+            hardwareFeature: HardwareFeature(novlan: true)
+        )
+
+        await vm.loadStaticIPReservationData(systemInfo: nonVLANInfo, isBackgroundRefresh: false)
+
+        XCTAssertTrue(vm.hasLoadedStaticBind)
+        XCTAssertEqual(vm.staticBindList.count, 1)
+        XCTAssertEqual(vm.effectiveMainRouterIP, "192.168.8.1")
+        XCTAssertEqual(vm.effectiveMainNetmask, "255.255.255.0")
+        XCTAssertFalse(recorder.calls(for: "lan.get_static_bind_list").isEmpty)
+        XCTAssertFalse(recorder.calls(for: "lan.get_config").isEmpty)
+        XCTAssertTrue(recorder.calls(for: "vlan_subnet.get_subnets").isEmpty)
+
+        // Out-of-subnet IP is now caught on non-VLAN routers
+        let outOfRangeError = NetworkVLANHelpers.validateStaticBindDraft(
+            mac: "AA:BB:CC:DD:EE:02",
+            ip: "192.168.99.50",
+            hostname: "printer",
+            name: "Printer",
+            routerIP: vm.effectiveMainRouterIP ?? "",
+            netmask: vm.effectiveMainNetmask ?? "",
+            existingEntries: vm.staticBindList,
+            isEditing: false
+        )
+        XCTAssertNotNil(outOfRangeError)
+    }
 }
 
 private final class NetworkF29AsyncDelayURLProtocol: URLProtocol, @unchecked Sendable {

@@ -67,6 +67,19 @@ struct SystemLogView: View {
             }
         ) {
             VStack(alignment: .leading, spacing: 14) {
+                if visibleTabs.count > 1 {
+                    HStack {
+                        ToolbarSegmentedPicker(
+                            "日志类别",
+                            selection: $viewModel.selectedLogTab,
+                            data: visibleTabs,
+                            title: \.shortTitle
+                        )
+                        .id(visibleTabs.map(\.id))
+                        Spacer()
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
                 if viewModel.selectedLogTab == .system {
                     headerControlsCard
                         .fixedSize(horizontal: false, vertical: true)
@@ -85,18 +98,6 @@ struct SystemLogView: View {
         }
         .navigationTitle("系统日志")
         .toolbar {
-            if visibleTabs.count > 1 {
-                ToolbarItem(placement: .principal) {
-                    ToolbarSegmentedPicker(
-                        "日志类别",
-                        selection: $viewModel.selectedLogTab,
-                        data: visibleTabs,
-                        title: \.shortTitle
-                    )
-                    .id(visibleTabs.map(\.id))
-                }
-            }
-
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.selectedLogTab == .crash {
                     Button(role: .destructive) {

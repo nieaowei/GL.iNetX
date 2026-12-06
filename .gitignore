@@ -33,5 +33,6 @@ Thumbs.db
 
 # Tooling & Local
 .codegraph/
+.workbuddy-ai/
 AGENTS.md
 dist/

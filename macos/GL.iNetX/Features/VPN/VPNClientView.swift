@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum VPNClientTab: String, CaseIterable, Identifiable {
+enum VPNClientProtocol: String, CaseIterable, Identifiable, Sendable {
     case wireguard = "WireGuard"
     case openvpn = "OpenVPN"
 
@@ -25,8 +25,17 @@ enum OVPNAuthPromptMode: Identifiable, Equatable, Sendable {
 struct VPNClientView: View {
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: VPNViewModel
+    let protocolType: VPNClientProtocol
 
-    @State private var activeTab: VPNClientTab = .wireguard
+    init(
+        appViewModel: RouterAppViewModel,
+        viewModel: VPNViewModel,
+        protocolType: VPNClientProtocol = .wireguard
+    ) {
+        self._appViewModel = Bindable(appViewModel)
+        self._viewModel = Bindable(viewModel)
+        self.protocolType = protocolType
+    }
 
     // Group management
     @State private var showAddGroupSheet = false
@@ -86,13 +95,13 @@ struct VPNClientView: View {
 
     var body: some View {
         Group {
-            if activeTab == .wireguard {
+            if protocolType == .wireguard {
                 wireGuardBody
             } else {
                 openVPNBody
             }
         }
-        .navigationTitle("VPN 客户端")
+        .navigationTitle(protocolType == .wireguard ? "WireGuard 客户端" : "OpenVPN 客户端")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
@@ -101,12 +110,12 @@ struct VPNClientView: View {
                 } label: {
                     Label("新建分组", systemImage: "plus")
                 }
-                .help(activeTab == .wireguard ? "新建自定义分组" : "新建分组")
+                .help(protocolType == .wireguard ? "新建自定义分组" : "新建分组")
 
                 ToolbarRefreshControls(
-                    isRefreshing: activeTab == .wireguard ? viewModel.isRefreshingWGClient : viewModel.isRefreshingOVPNClient
+                    isRefreshing: protocolType == .wireguard ? viewModel.isRefreshingWGClient : viewModel.isRefreshingOVPNClient
                 ) {
-                    if activeTab == .wireguard {
+                    if protocolType == .wireguard {
                         await viewModel.loadWGClientData(isBackgroundRefresh: true)
                     } else {
                         await viewModel.loadOVPNClientData(isBackgroundRefresh: true)
@@ -116,9 +125,11 @@ struct VPNClientView: View {
         }
         .task(id: reloadTrigger) {
             if case .connecting = appViewModel.connectionState { return }
-            async let wg: Void = viewModel.loadWGClientData()
-            async let ovpn: Void = viewModel.loadOVPNClientData()
-            _ = await (wg, ovpn)
+            if protocolType == .wireguard {
+                await viewModel.loadWGClientData(isBackgroundRefresh: viewModel.hasLoadedWGClient)
+            } else {
+                await viewModel.loadOVPNClientData(isBackgroundRefresh: viewModel.hasLoadedOVPNClient)
+            }
         }
         .fileImporter(
             isPresented: Binding(
@@ -134,12 +145,12 @@ struct VPNClientView: View {
         }
         .sheet(isPresented: $showAddGroupSheet) {
             groupNameSheet(
-                title: activeTab == .wireguard ? "新建 WireGuard 分组" : "新建 OpenVPN 分组",
+                title: protocolType == .wireguard ? "新建 WireGuard 分组" : "新建 OpenVPN 分组",
                 name: $newGroupName,
-                isSaving: activeTab == .wireguard ? viewModel.isSavingWGClient : viewModel.isSavingOVPNClient
+                isSaving: protocolType == .wireguard ? viewModel.isSavingWGClient : viewModel.isSavingOVPNClient
             ) {
                 let ok: Bool
-                if activeTab == .wireguard {
+                if protocolType == .wireguard {
                     ok = await viewModel.addWGGroup(name: newGroupName)
                 } else {
                     ok = await viewModel.addOVPNGroup(name: newGroupName)
@@ -309,20 +320,6 @@ struct VPNClientView: View {
         }
     }
 
-    // MARK: - Protocol Switcher Bar
-
-    private var protocolSwitcherBar: some View {
-        HStack {
-            ToolbarSegmentedPicker(
-                "客户端协议",
-                selection: $activeTab,
-                data: VPNClientTab.allCases,
-                title: \.rawValue
-            )
-            Spacer()
-        }
-    }
-
     // MARK: - WireGuard Client View
 
     private var wireGuardBody: some View {
@@ -333,7 +330,6 @@ struct VPNClientView: View {
             retryAction: { await viewModel.loadWGClientData() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
-                protocolSwitcherBar
                 wgGroupsCard
                 if let group = viewModel.selectedWGGroup {
                     if group.isProvider {
@@ -606,7 +602,6 @@ struct VPNClientView: View {
             retryAction: { await viewModel.loadOVPNClientData() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
-                protocolSwitcherBar
                 ovpnGroupsCard
                 if let group = viewModel.selectedOVPNGroup {
                     ovpnConfigsCard(group)

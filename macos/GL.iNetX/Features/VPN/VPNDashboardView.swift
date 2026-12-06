@@ -25,7 +25,7 @@ struct VPNDashboardView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingDashboard && !viewModel.hasLoadedDashboard,
             errorMessage: viewModel.hasLoadedDashboard ? nil : viewModel.dashboardErrorMessage,
-            loadingMessage: "正在加载 VPN 仪表盘...",
+            loadingMessage: "正在加载 VPN 策略与连接...",
             retryAction: {
                 await viewModel.loadDashboardData()
             }
@@ -36,34 +36,19 @@ struct VPNDashboardView: View {
                 defaultFallbackCard
             }
         }
-        .navigationTitle("VPN 仪表盘")
+        .navigationTitle("策略与连接")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingDashboard) {
-                    await viewModel.loadDashboardData(isBackgroundRefresh: true)
-                }
-
-                Button {
-                    showLogSheet = true
-                    Task { await viewModel.fetchSystemLog(module: logModule, lines: 20) }
-                } label: {
-                    Label("查看日志", systemImage: "doc.text.magnifyingglass")
-                }
-                .help("查看 VPN 客户端运行日志")
-
-                Button {
-                    showPrioritySheet = true
-                } label: {
-                    Label("优先级", systemImage: "arrow.up.arrow.down")
-                }
-                .disabled(viewModel.tunnelResponse.tunnels.count < 2)
-
                 Button {
                     showAddSheet = true
                 } label: {
                     Label("添加策略隧道", systemImage: "plus")
                 }
                 .disabled(!viewModel.canAddTunnel)
+
+                ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingDashboard) {
+                    await viewModel.loadDashboardData(isBackgroundRefresh: true)
+                }
             }
         }
         .task(id: reloadTrigger) {
@@ -204,7 +189,29 @@ struct VPNDashboardView: View {
         SectionCardView(
             title: "策略隧道列表",
             systemImage: "point.3.connected.trianglepath.dotted",
-            subtitle: "流量按隧道从上到下依次匹配；可使用工具栏“优先级”调整顺序"
+            subtitle: "流量按隧道从上到下依次匹配；可使用右侧“优先级”调整顺序",
+            headerAccessory: {
+                HStack(spacing: 8) {
+                    Button {
+                        showPrioritySheet = true
+                    } label: {
+                        Label("优先级", systemImage: "arrow.up.arrow.down")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(viewModel.tunnelResponse.tunnels.count < 2)
+
+                    Button {
+                        showLogSheet = true
+                        Task { await viewModel.fetchSystemLog(module: logModule, lines: 20) }
+                    } label: {
+                        Label("查看日志", systemImage: "doc.text.magnifyingglass")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("查看 VPN 客户端运行日志")
+                }
+            }
         ) {
             if viewModel.tunnelResponse.tunnels.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
@@ -217,8 +224,13 @@ struct VPNDashboardView: View {
                         }
                         .buttonStyle(.borderedProminent)
 
-                        Button("前往配置 VPN 客户端") {
-                            appViewModel.requestNavigation(to: .vpnClient)
+                        Button("前往配置 WireGuard") {
+                            appViewModel.requestNavigation(to: .wireGuardClient)
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button("前往配置 OpenVPN") {
+                            appViewModel.requestNavigation(to: .openVPNClient)
                         }
                         .buttonStyle(.bordered)
                     }
@@ -284,7 +296,9 @@ struct VPNDashboardView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("前往客户端") {
-                        appViewModel.requestNavigation(to: .vpnClient)
+                        appViewModel.requestNavigation(
+                            to: tunnel.via.policyType == .openvpn ? .openVPNClient : .wireGuardClient
+                        )
                     }
                     .font(.caption)
                     .buttonStyle(.bordered)

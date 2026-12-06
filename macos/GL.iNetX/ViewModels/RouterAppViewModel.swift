@@ -31,7 +31,11 @@ enum ConnectionState: Equatable, Sendable {
 @MainActor
 @Observable
 final class RouterAppViewModel {
-    private(set) var selectedDestination: SidebarDestination = .overview
+    private(set) var selectedDestination: SidebarDestination = .overview {
+        didSet {
+            recordSelectedDestinationForHub(selectedDestination)
+        }
+    }
     var connectionState: ConnectionState = .disconnected
 
     // Form fields
@@ -120,8 +124,8 @@ final class RouterAppViewModel {
     // Cached navigation visibility snapshots (invalidated whenever systemInfo or installedSDK4Plugins changes)
     @ObservationIgnored private var cachedAllVisibleDestinations: [SidebarDestination]?
     @ObservationIgnored private var cachedVisibleDestinationSet: Set<SidebarDestination>?
-    @ObservationIgnored private var cachedVisibleByCategory: [SidebarCategory: [SidebarDestination]] = [:]
     @ObservationIgnored private var cachedVisibleHubsByGroup: [SidebarHubGroup: [SidebarHub]] = [:]
+    @ObservationIgnored private var lastSelectedDestinationByHub: [SidebarHub: SidebarDestination] = [:]
 
     // Session-scoped lazy feature ViewModels so DetailContainers never re-allocate throwaway VMs
     // on parent re-renders and preserve loaded state across sidebar navigation.
@@ -262,12 +266,18 @@ final class RouterAppViewModel {
         LuCISharedWebDataStore.reset()
         unsavedChangesPageTitle = nil
         pendingNavigationDestination = nil
+        lastSelectedDestinationByHub.removeAll()
+    }
+
+    private func recordSelectedDestinationForHub(_ destination: SidebarDestination) {
+        if let hub = destination.sidebarHub {
+            lastSelectedDestinationByHub[hub] = destination
+        }
     }
 
     private func invalidateNavigationCache() {
         cachedAllVisibleDestinations = nil
         cachedVisibleDestinationSet = nil
-        cachedVisibleByCategory.removeAll(keepingCapacity: true)
         cachedVisibleHubsByGroup.removeAll(keepingCapacity: true)
     }
 
@@ -578,66 +588,19 @@ final class RouterAppViewModel {
         }
     }
 
-    /// Returns visible destinations for a sidebar category based on hardware/software capabilities.
+    /// Returns all capability-visible destinations across all router hubs, dynamic SDK4 plugins,
+    /// and app-level destinations (such as `.connectionSettings` so `⌘K` search always finds it).
     /// Note: Never applies WebUI `lang_hide: ["zh-cn"]` / `countryCode == "CN"` censorship to
     /// VPN, AdGuard Home, DDNS, or Tor.
-    func visibleDestinations(for category: SidebarCategory) -> [SidebarDestination] {
-        // Register @Observable dependencies even when serving from cache.
+    func allVisibleDestinations() -> [SidebarDestination] {
         let info = systemInfo
         let sdk4Plugins = installedSDK4Plugins
-
-        if let cached = cachedVisibleByCategory[category] {
-            return cached
-        }
-
-        var destinations = SidebarDestination.staticDestinations(for: category).filter { destination in
-            guard let info else { return true }
-            let hw = info.hardwareFeature
-            let sw = info.softwareFeature
-
-            switch destination {
-            case .networkStorage:
-                return sw?.nas != false
-            case .switchButton:
-                guard let hw else { return true }
-                let hasPhysicalSwitch = !(hw.switchButton ?? "").isEmpty
-                let hasFan = hw.fan == true
-                let hasLED = hw.noled != true
-                let hasUSB3 = !(hw.usb3 ?? "").isEmpty
-                return hasPhysicalSwitch || hasFan || hasLED || hasUSB3
-            case .vlan:
-                return hw?.novlan != true
-            case .vpnDashboard, .vpnClient, .wireGuardServer, .openVPNServer:
-                return sw?.vpn != false
-            case .adGuardHome:
-                return sw?.adguard != false
-            case .tor:
-                return sw?.tor != false
-            case .ipv6:
-                return sw?.ipv6 != false
-            case .multiWAN:
-                return sw?.nomwan != true
-            default:
-                return true
-            }
-        }
-
-        if category == .applications {
-            destinations.append(contentsOf: sdk4Plugins.map { .sdk4Plugin($0) })
-        }
-
-        cachedVisibleByCategory[category] = destinations
-        return destinations
-    }
-
-    /// Returns all capability-visible destinations across all categories.
-    func allVisibleDestinations() -> [SidebarDestination] {
-        _ = systemInfo
-        _ = installedSDK4Plugins
         if let cached = cachedAllVisibleDestinations {
             return cached
         }
-        let all = SidebarCategory.allCases.flatMap { visibleDestinations(for: $0) }
+        var all = SidebarDestination.routerStaticDestinations.filter { $0.isSupported(by: info) }
+        all.append(contentsOf: sdk4Plugins.map { .sdk4Plugin($0) })
+        all.append(contentsOf: SidebarDestination.appLevelDestinations)
         cachedAllVisibleDestinations = all
         return all
     }
@@ -663,6 +626,22 @@ final class RouterAppViewModel {
             let visibleSet = visibleDestinationSet()
             return hub.orderedDestinations.filter { visibleSet.contains($0) }
         }
+    }
+
+    /// Returns the remembered tab for a sidebar hub when still capability-visible,
+    /// falling back to the hub's first visible tab.
+    func preferredDestination(for hub: SidebarHub) -> SidebarDestination? {
+        let tabs = visibleTabs(for: hub)
+        guard !tabs.isEmpty else { return nil }
+        if let remembered = lastSelectedDestinationByHub[hub], tabs.contains(remembered) {
+            return remembered
+        }
+        return tabs.first
+    }
+
+    /// Capability-aware display title for a sidebar hub.
+    func displayTitle(for hub: SidebarHub) -> String {
+        hub.displayTitle(visibleTabs: visibleTabs(for: hub))
     }
 
     /// Returns visible consolidated hubs for a sidebar group, inserting dynamic SDK4 plugins

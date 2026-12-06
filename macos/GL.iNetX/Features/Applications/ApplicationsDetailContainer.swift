@@ -26,7 +26,7 @@ struct ApplicationsDetailContainer: View {
             ContentUnavailableView(
                 destination.title,
                 systemImage: destination.systemImage,
-                description: Text("该功能模块属于“\(destination.category.title)”分类。")
+                description: Text("该功能模块暂未提供视图。")
             )
             .navigationTitle(destination.title)
         }

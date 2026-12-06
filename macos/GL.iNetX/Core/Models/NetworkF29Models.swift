@@ -591,6 +591,64 @@ struct NetworkVLANStaticBindListResponse: Decodable, Equatable, Sendable {
     }
 }
 
+/// Resilient decoder for `lan.get_config` on non-VLAN routers so Static IP Reservations
+/// can still validate the main LAN gateway IP and subnet mask.
+struct NetworkLANMainConfigResponse: Decodable, Equatable, Sendable {
+    struct Entry: Decodable, Equatable, Sendable {
+        let type: String?
+        let ip: String
+        let netmask: String
+
+        enum CodingKeys: String, CodingKey {
+            case type
+            case ip
+            case mask
+            case netmask
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            type = try? c.decodeIfPresent(String.self, forKey: .type)
+            ip = (try? c.decodeIfPresent(String.self, forKey: .ip)) ?? ""
+            netmask = (try? c.decodeIfPresent(String.self, forKey: .netmask))
+                ?? (try? c.decodeIfPresent(String.self, forKey: .mask))
+                ?? ""
+        }
+    }
+
+    let ip: String?
+    let netmask: String?
+
+    enum CodingKeys: String, CodingKey {
+        case res
+        case ip
+        case mask
+        case netmask
+    }
+
+    init(ip: String? = nil, netmask: String? = nil) {
+        self.ip = ip
+        self.netmask = netmask
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if let entries = try? c.decodeIfPresent([Entry].self, forKey: .res), !entries.isEmpty {
+            let main = entries.first { ($0.type ?? "").lowercased() == "lan" } ?? entries.first
+            let resolvedIP = main?.ip.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let resolvedMask = main?.netmask.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            self.ip = resolvedIP.isEmpty ? nil : resolvedIP
+            self.netmask = resolvedMask.isEmpty ? nil : resolvedMask
+            return
+        }
+        let rawIP = (try? c.decodeIfPresent(String.self, forKey: .ip))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let rawMask = ((try? c.decodeIfPresent(String.self, forKey: .netmask))
+            ?? (try? c.decodeIfPresent(String.self, forKey: .mask)))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.ip = rawIP.isEmpty ? nil : rawIP
+        self.netmask = rawMask.isEmpty ? nil : rawMask
+    }
+}
+
 struct NetworkVLANAddStaticBindParams: Encodable, Equatable, Sendable {
     let mac: String
     let ip: String

@@ -18,7 +18,7 @@ struct OverviewEthernetPortsCard: View {
                     text: "\(activeCount) / \(ports.count) 已连接",
                     tone: activeCount > 0 ? .positive : .neutral
                 )
-                OverviewDestinationLinkButton("网络端口") {
+                OverviewDestinationLinkButton("物理网口") {
                     onNavigate(.ethernetPorts)
                 }
             }

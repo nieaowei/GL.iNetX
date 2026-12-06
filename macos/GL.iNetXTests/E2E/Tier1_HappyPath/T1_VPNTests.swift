@@ -677,7 +677,7 @@ final class T1_VPNTests: XCTestCase {
 
         XCTAssertEqual(appVM.systemInfo?.countryCode, "CN")
         XCTAssertEqual(appVM.systemInfo?.supportsTor, true)
-        XCTAssertTrue(appVM.visibleDestinations(for: .vpn).contains(.tor))
+        XCTAssertTrue(appVM.visibleDestinationSet().contains(.tor))
     }
 
     func test_T1_21_E_torDisable() async throws {

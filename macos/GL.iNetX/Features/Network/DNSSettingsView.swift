@@ -111,7 +111,7 @@ struct DNSSettingsView: View {
                 }
             }
         }
-        .navigationTitle("DNS")
+        .navigationTitle("DNS 设置")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingDNS {
@@ -157,10 +157,10 @@ struct DNSSettingsView: View {
             }
         }
         .onChange(of: hasUnsavedDNSChanges) { _, dirty in
-            appViewModel.setUnsavedChanges(dirty, forPage: "DNS")
+            appViewModel.setUnsavedChanges(dirty, forPage: "DNS 设置")
         }
         .onDisappear {
-            appViewModel.setUnsavedChanges(false, forPage: "DNS")
+            appViewModel.setUnsavedChanges(false, forPage: "DNS 设置")
             viewModel.stopDNSPolling()
         }
         .onChange(of: viewModel.dnsConfig) { oldValue, newValue in
@@ -191,20 +191,45 @@ struct DNSSettingsView: View {
                 message: "当前处于 AstroWarp 协同模式，所有 DNS 请求将通过 AstroWarp 隧道转发，手动 DNS 设置已锁定。"
             )
         } else if viewModel.isTorRunning && (appViewModel.systemInfo?.supportsVPN ?? true) {
-            NetworkWarningBanner(
-                tone: .info,
-                title: "Tor 正在接管 DNS",
-                message: "当前已启用 Tor 服务，所有 DNS 查询将通过 Tor 网络解析，手动 DNS 设置已锁定。"
-            )
+            if appViewModel.visibleDestinationSet().contains(.tor) {
+                NetworkWarningBanner(
+                    tone: .info,
+                    title: "Tor 正在接管 DNS",
+                    message: "当前已启用 Tor 服务，所有 DNS 查询将通过 Tor 网络解析，手动 DNS 设置已锁定。",
+                    actionTitle: "前往 Tor 匿名网络",
+                    action: {
+                        appViewModel.requestNavigation(to: .tor)
+                    }
+                )
+            } else {
+                NetworkWarningBanner(
+                    tone: .info,
+                    title: "Tor 正在接管 DNS",
+                    message: "当前已启用 Tor 服务，所有 DNS 查询将通过 Tor 网络解析，手动 DNS 设置已锁定。"
+                )
+            }
         } else if viewModel.isAdGuardHomeRunning && (appViewModel.systemInfo?.supportsVPN ?? true) {
             let upstream = viewModel.adGuardConfig?.dns.joined(separator: ", ") ?? ""
-            NetworkWarningBanner(
-                tone: .warning,
-                title: "AdGuard Home 正在接管 DNS",
-                message: upstream.isEmpty
-                    ? "所有客户端 DNS 请求均由 AdGuard Home 处理，手动 DNS 表单已禁用。"
-                    : "所有客户端 DNS 请求均由 AdGuard Home 处理（当前上游：\(upstream)），手动 DNS 表单已禁用。"
-            )
+            let message = upstream.isEmpty
+                ? "所有客户端 DNS 请求均由 AdGuard Home 处理，手动 DNS 表单已禁用。"
+                : "所有客户端 DNS 请求均由 AdGuard Home 处理（当前上游：\(upstream)），手动 DNS 表单已禁用。"
+            if appViewModel.visibleDestinationSet().contains(.adGuardHome) {
+                NetworkWarningBanner(
+                    tone: .warning,
+                    title: "AdGuard Home 正在接管 DNS",
+                    message: message,
+                    actionTitle: "前往 AdGuard Home",
+                    action: {
+                        appViewModel.requestNavigation(to: .adGuardHome)
+                    }
+                )
+            } else {
+                NetworkWarningBanner(
+                    tone: .warning,
+                    title: "AdGuard Home 正在接管 DNS",
+                    message: message
+                )
+            }
         } else if viewModel.dnsConfig.manualEnable && !viewModel.dnsConfig.overrideVPN {
             NetworkWarningBanner(
                 tone: .info,

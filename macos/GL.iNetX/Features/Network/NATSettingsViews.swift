@@ -199,14 +199,11 @@ struct NATAccelerationView: View {
     }
 }
 
-// MARK: - NAT & SIP ALG View
+// MARK: - Combined NAT & UPnP View
 
-struct NATAdvancedView: View {
+struct NATAndUPnPView: View {
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: NetworkF211ViewModel
-
-    @State private var draftNATEnable: Bool = false
-    @State private var draftSIPEnable: Bool = false
 
     private var reloadTrigger: NetworkReloadTrigger {
         NetworkReloadTrigger(
@@ -215,30 +212,136 @@ struct NATAdvancedView: View {
         )
     }
 
+    private var isRefreshingAny: Bool {
+        viewModel.isRefreshingNetAdvanced || viewModel.isRefreshingUPnP
+    }
+
+    private var isRefreshDisabled: Bool {
+        (viewModel.isLoadingNetAdvanced || viewModel.isRefreshingNetAdvanced || viewModel.isSettlingNetAdvanced)
+            && (viewModel.isLoadingUPnP || viewModel.isRefreshingUPnP)
+    }
+
+    var body: some View {
+        PageScrollContainer(maxWidth: .standard, spacing: 18) {
+            NetworkNonRouterModeBanner(
+                systemStatus: viewModel.systemStatus,
+                featureName: "NAT 与 UPnP",
+                checkTapS2s: false
+            )
+
+            NATAdvancedSectionView(appViewModel: appViewModel, viewModel: viewModel)
+            UPnPSectionView(appViewModel: appViewModel, viewModel: viewModel)
+        }
+        .navigationTitle("NAT 与 UPnP")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                ToolbarRefreshControls(
+                    isRefreshing: isRefreshingAny,
+                    isDisabled: isRefreshDisabled
+                ) {
+                    await reloadAll(isBackgroundRefresh: nil)
+                }
+            }
+        }
+        .task(id: reloadTrigger) {
+            if case .connecting = appViewModel.connectionState { return }
+            await reloadAll(isBackgroundRefresh: nil)
+        }
+        .onDisappear {
+            viewModel.stopUPnPMappingPolling()
+            appViewModel.setUnsavedChanges(false, forPage: "NAT 与 UPnP")
+        }
+    }
+
+    private func reloadAll(isBackgroundRefresh: Bool?) async {
+        let info = appViewModel.systemInfo
+        let shouldReloadNAT = !viewModel.isLoadingNetAdvanced
+            && !viewModel.isRefreshingNetAdvanced
+            && !viewModel.isSettlingNetAdvanced
+        let shouldReloadUPnP = !viewModel.isLoadingUPnP && !viewModel.isRefreshingUPnP
+        let natBackground = isBackgroundRefresh ?? viewModel.hasLoadedNetAdvanced
+        let upnpBackground = isBackgroundRefresh ?? viewModel.hasLoadedUPnP
+
+        async let natTask: Void = {
+            guard shouldReloadNAT else { return }
+            await viewModel.loadNetAdvancedData(
+                systemInfo: info,
+                isBackgroundRefresh: natBackground
+            )
+        }()
+        async let upnpTask: Void = {
+            guard shouldReloadUPnP else { return }
+            await viewModel.loadUPnPData(
+                systemInfo: info,
+                isBackgroundRefresh: upnpBackground
+            )
+        }()
+        _ = await (natTask, upnpTask)
+    }
+}
+
+// MARK: - NAT & SIP ALG Section View
+
+struct NATAdvancedSectionView: View {
+    @Bindable var appViewModel: RouterAppViewModel
+    @Bindable var viewModel: NetworkF211ViewModel
+
+    @State private var draftNATEnable: Bool = false
+    @State private var draftSIPEnable: Bool = false
+
     private var isOperationLocked: Bool {
         !viewModel.isRouterMode || viewModel.isSavingNetAdvanced || viewModel.isSettlingNetAdvanced
     }
 
     private var hasChanges: Bool {
-        draftNATEnable != viewModel.netAdvanceConfig.isFullConeNATEnabled
-            || draftSIPEnable != viewModel.netAdvanceConfig.isSIPALGEnabled
+        viewModel.hasLoadedNetAdvanced && (
+            draftNATEnable != viewModel.netAdvanceConfig.isFullConeNATEnabled
+                || draftSIPEnable != viewModel.netAdvanceConfig.isSIPALGEnabled
+        )
+    }
+
+    private var shouldWarnUnsavedChanges: Bool {
+        hasChanges && !viewModel.isSavingNetAdvanced && !viewModel.isSettlingNetAdvanced
     }
 
     var body: some View {
-        LoadingStateView(
-            isLoading: viewModel.isLoadingNetAdvanced && !viewModel.hasLoadedNetAdvanced,
-            errorMessage: viewModel.hasLoadedNetAdvanced ? nil : viewModel.netAdvancedErrorMessage,
-            retryAction: {
-                await viewModel.loadNetAdvancedData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
-            }
-        ) {
-            PageScrollContainer(maxWidth: .standard) {
-                NetworkNonRouterModeBanner(
-                    systemStatus: viewModel.systemStatus,
-                    featureName: "NAT 穿透",
-                    checkTapS2s: false
-                )
-
+        Group {
+            if viewModel.isLoadingNetAdvanced && !viewModel.hasLoadedNetAdvanced {
+                SectionCardView(
+                    title: "Full Cone NAT 与 SIP ALG",
+                    systemImage: "slider.horizontal.3",
+                    subtitle: "控制端口地址转换类型以及 VoIP/SIP 协议应用层网关穿透。",
+                    showsContent: false,
+                    headerAccessory: {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                ) {
+                    EmptyView()
+                }
+            } else if !viewModel.hasLoadedNetAdvanced, let errorMessage = viewModel.netAdvancedErrorMessage {
+                SectionCardView(
+                    title: "Full Cone NAT 与 SIP ALG",
+                    systemImage: "slider.horizontal.3",
+                    subtitle: "控制端口地址转换类型以及 VoIP/SIP 协议应用层网关穿透。"
+                ) {
+                    InlineBannerView(
+                        tone: .critical,
+                        title: "加载 NAT 穿透配置失败",
+                        message: errorMessage,
+                        actionTitle: "重试"
+                    ) {
+                        Task {
+                            await viewModel.loadNetAdvancedData(
+                                systemInfo: appViewModel.systemInfo,
+                                isBackgroundRefresh: false
+                            )
+                            syncDraftFromConfig()
+                        }
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
                     if viewModel.isSettlingNetAdvanced {
                         NetworkWarningBanner(
                             tone: .info,
@@ -295,40 +398,41 @@ struct NATAdvancedView: View {
                             }
                         }
                     }
+                }
             }
         }
-        .navigationTitle("NAT 穿透")
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if viewModel.isRefreshingNetAdvanced {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-                Button {
-                    Task {
-                        await viewModel.loadNetAdvancedData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
-                    }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
-                }
-                .disabled(viewModel.isLoadingNetAdvanced || viewModel.isRefreshingNetAdvanced || viewModel.isSettlingNetAdvanced)
-            }
-        }
-        .task(id: reloadTrigger) {
-            if case .connecting = appViewModel.connectionState { return }
-            await viewModel.loadNetAdvancedData(
-                systemInfo: appViewModel.systemInfo,
-                isBackgroundRefresh: viewModel.hasLoadedNetAdvanced
-            )
+        .onAppear {
             syncDraftFromConfig()
         }
         .onChange(of: viewModel.netAdvanceConfig) { _, _ in
             syncDraftFromConfig()
+        }
+        .onChange(of: viewModel.hasLoadedNetAdvanced) { _, loaded in
+            if loaded {
+                syncDraftFromConfig()
+            }
+        }
+        .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "NAT 与 UPnP")
+        }
+        .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "NAT 与 UPnP")
         }
     }
 
     private func syncDraftFromConfig() {
         draftNATEnable = viewModel.netAdvanceConfig.isFullConeNATEnabled
         draftSIPEnable = viewModel.netAdvanceConfig.isSIPALGEnabled
+    }
+}
+
+// MARK: - Standalone Legacy Wrapper (kept for direct previews/tests if needed)
+
+struct NATAdvancedView: View {
+    @Bindable var appViewModel: RouterAppViewModel
+    @Bindable var viewModel: NetworkF211ViewModel
+
+    var body: some View {
+        NATAndUPnPView(appViewModel: appViewModel, viewModel: viewModel)
     }
 }

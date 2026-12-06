@@ -32,6 +32,10 @@ struct AdGuardHomeView: View {
             || dnsEnabled != viewModel.adGuardConfig.dnsEnabled
     }
 
+    private var shouldWarnUnsavedChanges: Bool {
+        viewModel.hasLoadedAdGuard && !viewModel.isSavingAdGuard && hasUnsavedChanges
+    }
+
     var body: some View {
         LoadingStateView(
             isLoading: viewModel.isLoadingAdGuard && !viewModel.hasLoadedAdGuard,
@@ -60,6 +64,9 @@ struct AdGuardHomeView: View {
             }
         }
         .onAppear {
+            if viewModel.hasLoadedAdGuard {
+                syncFormFromConfig()
+            }
             viewModel.activateAdGuardView()
         }
         .task(id: reloadTrigger) {
@@ -74,7 +81,11 @@ struct AdGuardHomeView: View {
         .onChange(of: viewModel.adGuardConfigSyncToken) { _, _ in
             syncFormFromConfig()
         }
+        .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "AdGuard Home")
+        }
         .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "AdGuard Home")
             viewModel.deactivateAdGuardView()
         }
     }

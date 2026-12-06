@@ -29,6 +29,10 @@ struct ZeroTierView: View {
             || wanEnabled != cfg.wanEnabled
     }
 
+    private var shouldWarnUnsavedChanges: Bool {
+        viewModel.hasLoadedZeroTier && !viewModel.isSavingZeroTier && hasUnsavedChanges
+    }
+
     private var interfaceRouteRows: [(label: String, dest: String, via: String)] {
         guard let status = viewModel.zeroTierStatus,
               let ztIP = status.zerotierIP,
@@ -75,10 +79,14 @@ struct ZeroTierView: View {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingZeroTier) {
                     await viewModel.loadZeroTier(isBackgroundRefresh: true)
+                    syncFormFromConfig()
                 }
             }
         }
         .onAppear {
+            if viewModel.hasLoadedZeroTier {
+                syncFormFromConfig()
+            }
             viewModel.activateZeroTierView()
         }
         .task(id: reloadTrigger) {
@@ -90,7 +98,11 @@ struct ZeroTierView: View {
         .onChange(of: viewModel.zeroTierConfig) { _, _ in
             syncFormFromConfig()
         }
+        .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "ZeroTier")
+        }
         .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "ZeroTier")
             viewModel.deactivateZeroTierView()
         }
     }

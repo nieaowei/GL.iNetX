@@ -97,7 +97,7 @@ final class ApplicationsTests: XCTestCase {
         }
         """
         appVM.systemInfo = try? JSONDecoder().decode(SystemInfoResponse.self, from: Data(infoJSON.utf8))
-        let destinations = appVM.visibleDestinations(for: .applications)
+        let destinations = appVM.visibleDestinationSet()
         XCTAssertTrue(destinations.contains(.adGuardHome))
         XCTAssertEqual(appVM.storageModuleName, "nas-web")
     }

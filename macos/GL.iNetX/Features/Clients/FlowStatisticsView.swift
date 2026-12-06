@@ -67,7 +67,7 @@ struct FlowStatisticsView: View {
                 }
             }
         }
-        .navigationTitle("数据统计")
+        .navigationTitle("应用流量统计")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(
@@ -117,7 +117,7 @@ struct FlowStatisticsView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("路由器当前开启了网络加速 (NetNat)，部分硬件加速流量可能无法被 DPI 数据统计捕获。是否继续应用？")
+            Text("路由器当前开启了网络加速 (NetNat)，部分硬件加速流量可能无法被 DPI 应用流量统计捕获。是否继续应用？")
         }
         .confirmationDialog("确认清空所有历史流量统计数据？", isPresented: $isConfirmingClear) {
             Button("清空数据", role: .destructive) {
@@ -140,9 +140,16 @@ struct FlowStatisticsView: View {
     private var netNatWarningCard: some View {
         SectionCardView(
             title: "硬件加速 (NetNat) 已启用",
-            systemImage: "exclamationmark.triangle.fill"
+            systemImage: "exclamationmark.triangle.fill",
+            headerAccessory: {
+                Button("前往网络加速") {
+                    appViewModel.requestNavigation(to: .natAcceleration)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
         ) {
-            Text("当前处于 NetNat 加速模式，部分转发流量可能绕过 DPI 引擎；如需完整应用流量统计，请在「网络 -> 网络加速」中关闭。")
+            Text("当前处于 NetNat 加速模式，部分转发流量可能绕过 DPI 引擎；如需完整应用流量统计，请在「\(SidebarDestination.natAcceleration.breadcrumbPath)」中关闭。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

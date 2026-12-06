@@ -270,10 +270,11 @@ final class LiveRouterReadOnlyContractTests: XCTestCase {
 
         // Non-censorship on CN hardware: VPN, AdGuard, DDNS, Tor remain visible
         if info.countryCode == "CN" {
-            XCTAssertTrue(appVM.visibleDestinations(for: .vpn).contains(.vpnDashboard))
-            XCTAssertTrue(appVM.visibleDestinations(for: .applications).contains(.adGuardHome))
-            XCTAssertTrue(appVM.visibleDestinations(for: .applications).contains(.dynamicDNS))
-            XCTAssertTrue(appVM.visibleDestinations(for: .vpn).contains(.tor))
+            let visible = appVM.visibleDestinationSet()
+            XCTAssertTrue(visible.contains(.vpnDashboard))
+            XCTAssertTrue(visible.contains(.adGuardHome))
+            XCTAssertTrue(visible.contains(.dynamicDNS))
+            XCTAssertTrue(visible.contains(.tor))
         }
 
         // Quirk checks (strictly read-only allowlist)

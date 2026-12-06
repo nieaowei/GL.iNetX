@@ -40,16 +40,17 @@ final class T4_ArchitectureComplianceTests: XCTestCase {
         appVM.loadSavedCredentialsIntoForm()
         XCTAssertEqual(KeychainStore.secItemCallCount, 0)
 
-        // 2. 7-Category Sidebar & Static Destination Completeness (R1, F1.4)
+        // 2. Consolidated 6-Group Sidebar & Static Destination Completeness (R1, F1.4)
         XCTAssertEqual(
-            SidebarCategory.allCases,
-            [.internet, .wireless, .clients, .vpn, .applications, .network, .system]
+            SidebarHubGroup.allCases,
+            [.connectivity, .localNetwork, .securityControl, .vpnRemote, .extensions, .system]
         )
-        XCTAssertEqual(SidebarDestination.staticDestinations.count, 47)
-        for category in SidebarCategory.allCases {
+        XCTAssertEqual(SidebarDestination.routerStaticDestinations.count, 47)
+        XCTAssertEqual(SidebarDestination.staticDestinations.count, 48)
+        for group in SidebarHubGroup.allCases {
             XCTAssertFalse(
-                SidebarDestination.staticDestinations(for: category).isEmpty,
-                "Category \(category.rawValue) must contain static destinations"
+                SidebarHub.staticHubs(for: group).isEmpty,
+                "Group \(group.rawValue) must contain static hubs"
             )
         }
 
@@ -67,24 +68,19 @@ final class T4_ArchitectureComplianceTests: XCTestCase {
         XCTAssertFalse(NetworkModeOption.availableModes(for: info).contains(.passthrough))
 
         // CN non-censorship: VPN, AdGuard, DDNS, Tor remain visible despite lang_hide: ["zh-cn"]
-        let vpnDestinations = appVM.visibleDestinations(for: .vpn)
-        XCTAssertTrue(vpnDestinations.contains(.vpnDashboard))
-        XCTAssertTrue(vpnDestinations.contains(.vpnClient))
-        XCTAssertTrue(vpnDestinations.contains(.wireGuardServer))
-        XCTAssertTrue(vpnDestinations.contains(.openVPNServer))
-        XCTAssertTrue(vpnDestinations.contains(.tor))
+        let visible = appVM.visibleDestinationSet()
+        XCTAssertTrue(visible.contains(.vpnDashboard))
+        XCTAssertTrue(visible.contains(.wireGuardClient))
+        XCTAssertTrue(visible.contains(.openVPNClient))
+        XCTAssertTrue(visible.contains(.wireGuardServer))
+        XCTAssertTrue(visible.contains(.openVPNServer))
+        XCTAssertTrue(visible.contains(.tor))
+        XCTAssertTrue(visible.contains(.adGuardHome))
+        XCTAssertTrue(visible.contains(.dynamicDNS))
+        XCTAssertTrue(visible.contains(.networkStorage))
 
-        let appsDestinations = appVM.visibleDestinations(for: .applications)
-        XCTAssertTrue(appsDestinations.contains(.adGuardHome))
-        XCTAssertTrue(appsDestinations.contains(.dynamicDNS))
-        XCTAssertTrue(appsDestinations.contains(.networkStorage))
-
-        // SDK4 plugins discovered under Applications; unsupported views excluded
-        let allVisibleKeys = Set(
-            SidebarCategory.allCases
-                .flatMap { appVM.visibleDestinations(for: $0) }
-                .map(\.webViewKey)
-        )
+        // SDK4 plugins discovered under Extensions; unsupported views excluded
+        let allVisibleKeys = Set(appVM.allVisibleDestinations().map(\.webViewKey))
         XCTAssertTrue(allVisibleKeys.contains("momo"))
         XCTAssertTrue(allVisibleKeys.contains("avahi-daemon"))
         XCTAssertTrue(allVisibleKeys.contains("udp-discovery-relay"))
@@ -102,13 +98,20 @@ final class T4_ArchitectureComplianceTests: XCTestCase {
         }
         """)
         await appVM.refreshSystemStatus()
-        XCTAssertTrue(appVM.visibleDestinations(for: .vpn).isEmpty)
-        XCTAssertFalse(appVM.visibleDestinations(for: .applications).contains(.adGuardHome))
-        XCTAssertFalse(appVM.visibleDestinations(for: .applications).contains(.networkStorage))
-        XCTAssertFalse(appVM.visibleDestinations(for: .network).contains(.vlan))
-        XCTAssertFalse(appVM.visibleDestinations(for: .network).contains(.ipv6))
-        XCTAssertFalse(appVM.visibleDestinations(for: .internet).contains(.multiWAN))
-        XCTAssertFalse(appVM.visibleDestinations(for: .system).contains(.switchButton))
+        let gatedVisible = appVM.visibleDestinationSet()
+        XCTAssertFalse(gatedVisible.contains(.vpnDashboard))
+        XCTAssertFalse(gatedVisible.contains(.wireGuardClient))
+        XCTAssertFalse(gatedVisible.contains(.openVPNClient))
+        XCTAssertFalse(gatedVisible.contains(.wireGuardServer))
+        XCTAssertFalse(gatedVisible.contains(.openVPNServer))
+        XCTAssertFalse(gatedVisible.contains(.tor))
+        XCTAssertFalse(gatedVisible.contains(.adGuardHome))
+        XCTAssertFalse(gatedVisible.contains(.networkStorage))
+        XCTAssertFalse(gatedVisible.contains(.vlan))
+        XCTAssertTrue(gatedVisible.contains(.staticIPReservation))
+        XCTAssertFalse(gatedVisible.contains(.ipv6))
+        XCTAssertFalse(gatedVisible.contains(.multiWAN))
+        XCTAssertFalse(gatedVisible.contains(.switchButton))
         XCTAssertEqual(appVM.storageModuleName, "ksmbd")
 
         // 4. LuCI URL Building & Cookie Injection Contract (R3, F3.7)

@@ -77,7 +77,11 @@ struct QoSSettingsView: View {
                     NetworkWarningBanner(
                         tone: .warning,
                         title: "当前已开启 SQM 队列管理",
-                        message: "DPI QoS 与 SQM 互斥。启用 QoS 前请先前往“网络 -> SQM”关闭 SQM 功能。"
+                        message: "DPI QoS 与 SQM 互斥。启用 QoS 前请先前往「\(SidebarDestination.sqm.breadcrumbPath)」关闭 SQM 功能。",
+                        actionTitle: "前往 SQM",
+                        action: {
+                            appViewModel.requestNavigation(to: .sqm)
+                        }
                     )
                 }
 
@@ -839,7 +843,11 @@ struct SQMSettingsView: View {
                         NetworkWarningBanner(
                             tone: .warning,
                             title: "当前已开启 DPI QoS",
-                            message: "SQM 与 DPI QoS 互斥。启用 SQM 前请先前往“网络 -> QoS”关闭 QoS。"
+                            message: "SQM 与 DPI QoS 互斥。启用 SQM 前请先前往「\(SidebarDestination.qos.breadcrumbPath)」关闭 QoS。",
+                            actionTitle: "前往 QoS",
+                            action: {
+                                appViewModel.requestNavigation(to: .qos)
+                            }
                         )
                     } else if viewModel.isNetNATActive || viewModel.isSpeedLimitActive {
                         NetworkWarningBanner(
@@ -1076,6 +1084,15 @@ struct SQMSettingsView: View {
                                 }
                             }
                         }
+                    }
+
+                    InlineBannerView(
+                        tone: .info,
+                        title: "验证缓冲膨胀优化效果",
+                        message: "调整 SQM 参数后，可前往「\(SidebarDestination.networkQuality.breadcrumbPath)」运行缓冲膨胀测速 (Bufferbloat Speedtest)。",
+                        actionTitle: "前往网络质量"
+                    ) {
+                        appViewModel.requestNavigation(to: .networkQuality)
                     }
             }
         }

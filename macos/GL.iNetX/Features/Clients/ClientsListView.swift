@@ -207,7 +207,7 @@ struct ClientsListView: View {
             headerAccessory: {
                 HStack(spacing: 8) {
                     if viewModel.systemStatus?.supportsAccessControlMode ?? true {
-                        Button("黑白名单管理") {
+                        Button("MAC 接入黑白名单") {
                             isShowingAccessControlSheet = true
                         }
                         .buttonStyle(.bordered)
@@ -243,7 +243,7 @@ struct ClientsListView: View {
                         )
                     }
                     StatusBadgeView(
-                        text: "访问控制：\(viewModel.accessControlConfig.resolvedMode.shortTitle) (\(viewModel.accessControlConfig.activeMACList.count))",
+                        text: "MAC 接入黑白名单：\(viewModel.accessControlConfig.resolvedMode.shortTitle) (\(viewModel.accessControlConfig.activeMACList.count))",
                         tone: .neutral,
                         systemImage: "hand.raised"
                     )

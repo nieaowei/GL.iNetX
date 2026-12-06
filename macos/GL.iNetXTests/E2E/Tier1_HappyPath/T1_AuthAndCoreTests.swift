@@ -241,19 +241,18 @@ final class T1_AuthAndCoreTests: XCTestCase {
         await appVM.connectAndSave(persistToKeychain: false)
 
         XCTAssertEqual(appVM.systemInfo?.countryCode, "CN")
-        let vpnDests = appVM.visibleDestinations(for: .vpn)
-        XCTAssertTrue(vpnDests.contains(.vpnDashboard))
-        XCTAssertTrue(vpnDests.contains(.vpnClient))
-        XCTAssertTrue(vpnDests.contains(.wireGuardServer))
-        XCTAssertTrue(vpnDests.contains(.openVPNServer))
-        XCTAssertTrue(vpnDests.contains(.tor))
-
-        let appDests = appVM.visibleDestinations(for: .applications)
-        XCTAssertTrue(appDests.contains(.adGuardHome))
-        XCTAssertTrue(appDests.contains(.dynamicDNS))
+        let visible = appVM.visibleDestinationSet()
+        XCTAssertTrue(visible.contains(.vpnDashboard))
+        XCTAssertTrue(visible.contains(.wireGuardClient))
+        XCTAssertTrue(visible.contains(.openVPNClient))
+        XCTAssertTrue(visible.contains(.wireGuardServer))
+        XCTAssertTrue(visible.contains(.openVPNServer))
+        XCTAssertTrue(visible.contains(.tor))
+        XCTAssertTrue(visible.contains(.adGuardHome))
+        XCTAssertTrue(visible.contains(.dynamicDNS))
         XCTAssertEqual(appVM.storageModuleName, "nas-web")
 
-        let allVisible = SidebarCategory.allCases.flatMap { appVM.visibleDestinations(for: $0) }
+        let allVisible = appVM.allVisibleDestinations()
         let sdkViews = allVisible.compactMap { dest -> String? in
             if case .sdk4Plugin(let entry) = dest { return entry.view }
             return nil
@@ -274,12 +273,12 @@ final class T1_AuthAndCoreTests: XCTestCase {
         appVM.password = "goodpassword"
         await appVM.connectAndSave(persistToKeychain: false)
 
-        XCTAssertEqual(SidebarCategory.allCases.count, 7)
+        XCTAssertEqual(SidebarHubGroup.allCases.count, 6)
         XCTAssertEqual(appVM.installedSDK4Plugins.map(\.view), ["momo", "avahi-daemon", "udp-discovery-relay"])
 
-        let appDests = appVM.visibleDestinations(for: .applications)
-        let sdk4Entries = appDests.compactMap { dest -> UIMenuEntry? in
-            if case .sdk4Plugin(let entry) = dest { return entry }
+        let extHubs = appVM.visibleHubs(for: .extensions)
+        let sdk4Entries = extHubs.compactMap { hub -> UIMenuEntry? in
+            if case .sdk4Plugin(let entry) = hub { return entry }
             return nil
         }
         XCTAssertEqual(sdk4Entries.count, 3)

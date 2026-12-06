@@ -279,7 +279,7 @@ final class ClientsViewModel {
     }
 
     func staticBindModuleName(systemInfo: SystemInfoResponse?) -> String {
-        let supportsVLAN = systemInfo?.softwareFeature?.vlan ?? systemInfo?.supportsVLAN ?? true
+        let supportsVLAN = systemInfo?.supportsVLAN ?? true
         return supportsVLAN ? "vlan_subnet" : "lan"
     }
 

@@ -30,6 +30,10 @@ struct GoodCloudView: View {
         return selectedServerURL != currentURL
     }
 
+    private var shouldWarnUnsavedChanges: Bool {
+        viewModel.hasLoadedGoodCloud && !viewModel.isSavingGoodCloud && hasUnsavedChanges
+    }
+
     var body: some View {
         LoadingStateView(
             isLoading: viewModel.isLoadingGoodCloud && !viewModel.hasLoadedGoodCloud,
@@ -57,6 +61,9 @@ struct GoodCloudView: View {
             }
         }
         .onAppear {
+            if viewModel.hasLoadedGoodCloud {
+                syncFormFromConfig()
+            }
             viewModel.activateGoodCloudView()
         }
         .task(id: reloadTrigger) {
@@ -68,7 +75,11 @@ struct GoodCloudView: View {
         .onChange(of: viewModel.goodCloudConfig) { _, _ in
             syncFormFromConfig()
         }
+        .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "GoodCloud")
+        }
         .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "GoodCloud")
             viewModel.deactivateGoodCloudView()
         }
         .confirmationDialog(
