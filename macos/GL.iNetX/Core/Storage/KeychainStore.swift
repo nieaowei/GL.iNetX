@@ -9,14 +9,15 @@ enum KeychainError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .encodingFailed:
-            return "无法序列化路由器凭据。"
+            return String(localized: "无法序列化路由器凭据。")
         case .decodingFailed:
-            return "无法解析 Keychain 中保存的路由器凭据。"
+            return String(localized: "无法解析 Keychain 中保存的路由器凭据。")
         case .unexpectedStatus(let status):
+            let statusText = String(status)
             if let message = SecCopyErrorMessageString(status, nil) as String? {
-                return "Keychain 错误 (\(status)): \(message)"
+                return String(localized: "Keychain 错误 (\(statusText)): \(message)")
             }
-            return "Keychain 错误 (\(status))。"
+            return String(localized: "Keychain 错误 (\(statusText))。")
         }
     }
 }
@@ -170,9 +171,12 @@ private final class SecurityKeychainBackend: KeychainBackend, Sendable {
         KeychainStore.recordSecItemCall()
         precondition(!KeychainStore.isRunningXCTest, "SecItem* APIs must never execute during XCTest")
 #endif
+        // Note: macOS file-based login keychain ignores `kSecAttrAccessible`, and
+        // `kSecUseDataProtectionKeychain` requires a team-signed provisioning profile
+        // (unavailable in ad-hoc signed releases). `kSecAttrSynchronizable = false`
+        // keeps credentials local to this device's encrypted login keychain.
         let attributes: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            kSecValueData as String: data
         ]
         return SecItemUpdate(baseQuery(for: query) as CFDictionary, attributes as CFDictionary)
     }
@@ -184,7 +188,6 @@ private final class SecurityKeychainBackend: KeychainBackend, Sendable {
 #endif
         var addQuery = baseQuery(for: query)
         addQuery[kSecValueData as String] = data
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         return SecItemAdd(addQuery as CFDictionary, nil)
     }
 

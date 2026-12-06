@@ -327,4 +327,87 @@ final class CodeReviewRemediationTests: XCTestCase {
             XCTFail("Unexpected error: \(error)")
         }
     }
+
+    @MainActor
+    func testDefaultHTTPSAndExplicitSchemeNormalizationConsistency() {
+        XCTAssertTrue(RouterCredentials().useHTTPS)
+
+        let vm = RouterAppViewModel(
+            rpcClient: RPCClient(),
+            keychain: KeychainStore(backend: InMemoryKeychainBackend()),
+            toastManager: ToastManager()
+        )
+        XCTAssertTrue(vm.useHTTPS)
+
+        vm.host = "http://192.168.8.1:8080"
+        vm.normalizeHostSchemeIfNeeded()
+        XCTAssertEqual(vm.host, "192.168.8.1:8080")
+        XCTAssertFalse(vm.useHTTPS)
+
+        vm.host = "https://192.168.8.1"
+        vm.normalizeHostSchemeIfNeeded()
+        XCTAssertEqual(vm.host, "192.168.8.1")
+        XCTAssertTrue(vm.useHTTPS)
+
+        // Even if a conflicting scheme is passed directly to RouterCredentials, useHTTPS is authoritative.
+        XCTAssertEqual(
+            RouterCredentials(host: "http://192.168.8.1", useHTTPS: true).rpcURL?.absoluteString,
+            "https://192.168.8.1/rpc"
+        )
+        XCTAssertEqual(
+            RouterCredentials(host: "https://192.168.8.1", useHTTPS: false).rpcURL?.absoluteString,
+            "http://192.168.8.1/rpc"
+        )
+    }
+
+    @MainActor
+    func testRequestNavigationGuardsUnsavedChangesForMenuAndFooterTargets() {
+        let vm = RouterAppViewModel(
+            rpcClient: RPCClient(),
+            keychain: KeychainStore(backend: InMemoryKeychainBackend()),
+            toastManager: ToastManager()
+        )
+        vm.selectedDestination = .dns
+        vm.setUnsavedChanges(true, forPage: "DNS")
+
+        vm.requestNavigation(to: .overview)
+        XCTAssertEqual(vm.selectedDestination, .dns)
+        XCTAssertEqual(vm.pendingNavigationDestination, .overview)
+
+        vm.cancelPendingNavigation()
+        XCTAssertNil(vm.pendingNavigationDestination)
+
+        vm.requestNavigation(to: .connectionSettings)
+        XCTAssertEqual(vm.selectedDestination, .dns)
+        XCTAssertEqual(vm.pendingNavigationDestination, .connectionSettings)
+
+        vm.confirmDiscardUnsavedChangesAndNavigate()
+        XCTAssertEqual(vm.selectedDestination, .connectionSettings)
+        XCTAssertNil(vm.unsavedChangesPageTitle)
+    }
+
+    func testEnglishLocalizationCatalogCoversCoreNavigationAndInfoPlist() throws {
+        let enBundlePath = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj"))
+        let enBundle = try XCTUnwrap(Bundle(path: enBundlePath))
+
+        let coreChineseKeys = [
+            "系统概览", "客户端与统计", "联网与无线", "局域网与流量",
+            "安全与管控", "VPN 与远程访问", "扩展", "应用程序",
+            "未连接", "正在连接...", "已连接", "运行中", "已停用",
+            "未连接 · 点击配置", "正在保存...", "当前使用明文 HTTP 连接"
+        ]
+        for key in coreChineseKeys {
+            let translated = enBundle.localizedString(forKey: key, value: "__MISSING__", table: nil)
+            XCTAssertNotEqual(translated, "__MISSING__", "Missing English translation for key: \(key)")
+            XCTAssertNotEqual(translated, key, "English translation fell back to Chinese for key: \(key)")
+        }
+
+        let infoPlistDesc = enBundle.localizedString(
+            forKey: "NSLocalNetworkUsageDescription",
+            value: "__MISSING__",
+            table: "InfoPlist"
+        )
+        XCTAssertNotEqual(infoPlistDesc, "__MISSING__")
+        XCTAssertTrue(infoPlistDesc.contains("local network"))
+    }
 }

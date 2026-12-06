@@ -467,6 +467,7 @@ private struct RepeaterConnectSheet: View {
                         TextField("802.1X 身份 (Identity)", text: $viewModel.connectIdentity)
                         LabeledContent("密码") {
                             RevealableSecureField("密码", text: $viewModel.connectKey, roundedBorder: false)
+                                .labelsHidden()
                         }
                     } else {
                         Text("当前路由器固件不支持 802.1X 企业认证 (EAP) Wi-Fi 中继，无法连接此网络。")
@@ -476,6 +477,7 @@ private struct RepeaterConnectSheet: View {
                 } else if securityMode != .open {
                     LabeledContent("Wi-Fi 密码") {
                         RevealableSecureField("Wi-Fi 密码", text: $viewModel.connectKey, roundedBorder: false)
+                            .labelsHidden()
                     }
                 }
 

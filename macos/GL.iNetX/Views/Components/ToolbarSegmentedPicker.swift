@@ -14,36 +14,36 @@ struct ToolbarSegmentedPicker<SelectionValue: Hashable>: NSViewRepresentable {
     @Binding var selection: SelectionValue
 
     init(
-        _ accessibilityLabel: String,
+        _ accessibilityLabel: LocalizedStringResource,
         selection: Binding<SelectionValue>,
         items: [SegmentItem]
     ) {
-        self.accessibilityLabel = accessibilityLabel
+        self.accessibilityLabel = String(localized: accessibilityLabel)
         self._selection = selection
         self.items = items
     }
 
     init<Data: RandomAccessCollection>(
-        _ accessibilityLabel: String,
+        _ accessibilityLabel: LocalizedStringResource,
         selection: Binding<SelectionValue>,
         data: Data,
         title: (Data.Element) -> String
     ) where Data.Element == SelectionValue {
-        self.accessibilityLabel = accessibilityLabel
+        self.accessibilityLabel = String(localized: accessibilityLabel)
         self._selection = selection
-        self.items = data.map { SegmentItem(value: $0, title: title($0)) }
+        self.items = data.map { SegmentItem(value: $0, title: localizedDisplayString(title($0))) }
     }
 
     init<Data: RandomAccessCollection>(
-        _ accessibilityLabel: String,
+        _ accessibilityLabel: LocalizedStringResource,
         selection: Binding<SelectionValue>,
         data: Data,
         value: (Data.Element) -> SelectionValue,
         title: (Data.Element) -> String
     ) {
-        self.accessibilityLabel = accessibilityLabel
+        self.accessibilityLabel = String(localized: accessibilityLabel)
         self._selection = selection
-        self.items = data.map { SegmentItem(value: value($0), title: title($0)) }
+        self.items = data.map { SegmentItem(value: value($0), title: localizedDisplayString(title($0))) }
     }
 
     func makeCoordinator() -> Coordinator {

@@ -44,11 +44,11 @@ struct OverviewClientBucket: Identifiable, Equatable, Sendable {
 
         var label: String {
             switch self {
-            case .wired: return "有线"
+            case .wired: return String(localized: "有线")
             case .wifi5G: return "5 GHz"
             case .wifi2G: return "2.4 GHz"
             case .mlo: return "MLO"
-            case .guestOrIoT: return "访客 / IoT"
+            case .guestOrIoT: return String(localized: "访客 / IoT")
             }
         }
     }
@@ -549,8 +549,8 @@ final class SystemOverviewDashboardViewModel {
             let isUp = cable.status == 1
             return OverviewUplinkSummary(
                 isOnline: isUp || overview.isNetworkOnline,
-                uplinkName: "以太网 WAN",
-                statusText: isUp ? "已连接" : "正在连接",
+                uplinkName: String(localized: "以太网 WAN"),
+                statusText: isUp ? String(localized: "已连接") : String(localized: "正在连接"),
                 protocolText: protocolDisplayName(cable.protocolType),
                 ipv4Address: nonEmpty(cable.ipv4?.ip),
                 ipv6Address: nonEmpty(cable.ipv6?.first?.ip),
@@ -564,8 +564,8 @@ final class SystemOverviewDashboardViewModel {
             let isUp = second.status == 1
             return OverviewUplinkSummary(
                 isOnline: isUp || overview.isNetworkOnline,
-                uplinkName: "以太网 WAN 2",
-                statusText: isUp ? "已连接" : "正在连接",
+                uplinkName: String(localized: "以太网 WAN 2"),
+                statusText: isUp ? String(localized: "已连接") : String(localized: "正在连接"),
                 protocolText: protocolDisplayName(second.protocolType),
                 ipv4Address: nonEmpty(second.ipv4?.ip),
                 ipv6Address: nonEmpty(second.ipv6?.first?.ip),
@@ -577,11 +577,11 @@ final class SystemOverviewDashboardViewModel {
         // 3. Wireless Repeater
         if let rep = repeaterStatus, rep.state == 1 || !(rep.ipv4?.ip ?? "").isEmpty {
             let isUp = rep.state == 1
-            let title = rep.ssid.flatMap(nonEmpty).map { "无线中继 · \($0)" } ?? "无线中继"
+            let title = rep.ssid.flatMap(nonEmpty).map { String(localized: "无线中继 · \($0)") } ?? String(localized: "无线中继")
             return OverviewUplinkSummary(
                 isOnline: isUp || overview.isNetworkOnline,
                 uplinkName: title,
-                statusText: isUp ? "已连接" : "未就绪",
+                statusText: isUp ? String(localized: "已连接") : String(localized: "未就绪"),
                 protocolText: rep.band.map { $0.uppercased() },
                 ipv4Address: nonEmpty(rep.ipv4?.ip),
                 ipv6Address: nonEmpty(rep.ipv6Entries.first?.ip),
@@ -595,8 +595,8 @@ final class SystemOverviewDashboardViewModel {
             let isUp = teth.status == 1
             return OverviewUplinkSummary(
                 isOnline: isUp || overview.isNetworkOnline,
-                uplinkName: "USB 网络共享",
-                statusText: isUp ? "已连接" : "未就绪",
+                uplinkName: String(localized: "USB 网络共享"),
+                statusText: isUp ? String(localized: "已连接") : String(localized: "未就绪"),
                 protocolText: "Tethering",
                 ipv4Address: nonEmpty(teth.ipv4?.ip),
                 ipv6Address: nonEmpty(teth.ipv6?.ip),
@@ -610,8 +610,8 @@ final class SystemOverviewDashboardViewModel {
         if let active = activeIfaces.first {
             return OverviewUplinkSummary(
                 isOnline: overview.isNetworkOnline,
-                uplinkName: active.interface?.uppercased() ?? "上行接口",
-                statusText: active.online ? "已连接" : "仅链路连通",
+                uplinkName: active.interface?.uppercased() ?? String(localized: "上行接口"),
+                statusText: active.online ? String(localized: "已连接") : String(localized: "仅链路连通"),
                 protocolText: protocolDisplayName(cableStatus?.protocolType),
                 ipv4Address: nil,
                 ipv6Address: nil,
@@ -622,8 +622,8 @@ final class SystemOverviewDashboardViewModel {
 
         return OverviewUplinkSummary(
             isOnline: false,
-            uplinkName: "无活跃上行",
-            statusText: "未连接互联网",
+            uplinkName: String(localized: "无活跃上行"),
+            statusText: String(localized: "未连接互联网"),
             protocolText: protocolDisplayName(cableStatus?.protocolType),
             ipv4Address: nil,
             ipv6Address: nil,
@@ -655,7 +655,7 @@ final class SystemOverviewDashboardViewModel {
             guard let main = band.mainIface else { continue }
             let st = statusByBand[band.normalizedBand]
             let effectiveChannel = st?.channel ?? (band.channel == 0 ? nil : band.channel)
-            let channelText = effectiveChannel.map { "信道 \($0)" } ?? "自动信道"
+            let channelText = effectiveChannel.map { String(localized: "信道 \($0)") } ?? String(localized: "自动信道")
             let htmodeText = WifiValidation.htmodeTitle(band.htmode)
             let count: Int
             if band.normalizedBand == "2g" {
@@ -671,11 +671,11 @@ final class SystemOverviewDashboardViewModel {
                     id: "band-\(band.normalizedBand)",
                     title: band.displayBandTitle,
                     enabled: main.enabled,
-                    ssid: main.ssid.isEmpty ? "未命名" : main.ssid,
+                    ssid: main.ssid.isEmpty ? String(localized: "未命名") : main.ssid,
                     channelText: channelText,
                     htmodeText: htmodeText,
                     encryptionText: WifiValidation.encryptionTitle(main.encryption),
-                    stateText: main.enabled ? (st?.stateTitle ?? "已开启") : "已关闭",
+                    stateText: main.enabled ? (st?.stateTitle ?? String(localized: "已开启")) : String(localized: "已关闭"),
                     clientCount: count
                 )
             )
@@ -689,11 +689,11 @@ final class SystemOverviewDashboardViewModel {
                     id: "mlo-\(mlo.name)",
                     title: "MLO",
                     enabled: mlo.mloEnable,
-                    ssid: mlo.ssid.isEmpty ? "MLO 网络" : mlo.ssid,
+                    ssid: mlo.ssid.isEmpty ? String(localized: "MLO 网络") : mlo.ssid,
                     channelText: bandsText,
                     htmodeText: nil,
                     encryptionText: WifiValidation.encryptionTitle(mlo.encryption),
-                    stateText: mlo.mloEnable ? "已开启" : "已关闭",
+                    stateText: mlo.mloEnable ? String(localized: "已开启") : String(localized: "已关闭"),
                     clientCount: mloCount
                 )
             )
@@ -707,13 +707,13 @@ final class SystemOverviewDashboardViewModel {
             summaries.append(
                 OverviewWifiBandSummary(
                     id: "guest",
-                    title: "访客",
+                    title: String(localized: "访客"),
                     enabled: anyGuestEnabled,
-                    ssid: activeGuest.ssid.isEmpty ? "访客网络" : activeGuest.ssid,
-                    channelText: "隔离网络",
+                    ssid: activeGuest.ssid.isEmpty ? String(localized: "访客网络") : activeGuest.ssid,
+                    channelText: String(localized: "隔离网络"),
                     htmodeText: nil,
                     encryptionText: WifiValidation.encryptionTitle(activeGuest.encryption),
-                    stateText: anyGuestEnabled ? "已开启" : "已关闭",
+                    stateText: anyGuestEnabled ? String(localized: "已开启") : String(localized: "已关闭"),
                     clientCount: guestCount
                 )
             )
@@ -737,18 +737,18 @@ final class SystemOverviewDashboardViewModel {
             let statusText: String
             let isActive: Bool
             if let connectedVPN {
-                statusText = connectedVPN.name ?? "已连接"
+                statusText = connectedVPN.name ?? String(localized: "已连接")
                 isActive = true
             } else if !activeVPNs.isEmpty {
-                statusText = "连接中"
+                statusText = String(localized: "连接中")
                 isActive = false
             } else {
-                statusText = "未连接"
+                statusText = String(localized: "未连接")
                 isActive = false
             }
             tiles.append(OverviewServiceTile(
                 id: "vpn-client",
-                title: "VPN 客户端",
+                title: String(localized: "VPN 客户端"),
                 statusText: statusText,
                 isActive: isActive,
                 isWarning: !isActive && !activeVPNs.isEmpty,
@@ -761,8 +761,8 @@ final class SystemOverviewDashboardViewModel {
             let running = overview.serviceStatus(named: "wg_server") == 1 || overview.serviceStatus(named: "wireguard_server") == 1
             tiles.append(OverviewServiceTile(
                 id: "wg-server",
-                title: "WG 服务器",
-                statusText: running ? "运行中" : "已停用",
+                title: String(localized: "WG 服务器"),
+                statusText: running ? String(localized: "运行中") : String(localized: "已停用"),
                 isActive: running,
                 isWarning: false,
                 systemImage: "lock.laptopcomputer",
@@ -775,7 +775,7 @@ final class SystemOverviewDashboardViewModel {
             tiles.append(OverviewServiceTile(
                 id: "adguard",
                 title: "AdGuard Home",
-                statusText: running ? "运行中" : "已停用",
+                statusText: running ? String(localized: "运行中") : String(localized: "已停用"),
                 isActive: running,
                 isWarning: false,
                 systemImage: "checkmark.shield",
@@ -787,8 +787,8 @@ final class SystemOverviewDashboardViewModel {
             let running = overview.serviceStatus(named: "tor") == 1
             tiles.append(OverviewServiceTile(
                 id: "tor",
-                title: "Tor 匿名网络",
-                statusText: running ? "运行中" : "已停用",
+                title: String(localized: "Tor 匿名网络"),
+                statusText: running ? String(localized: "运行中") : String(localized: "已停用"),
                 isActive: running,
                 isWarning: false,
                 systemImage: "eye.slash",
@@ -799,8 +799,8 @@ final class SystemOverviewDashboardViewModel {
         if visibleDestinations.contains(.natAcceleration) && (systemInfo?.hardwareFeature?.hwnat ?? true) {
             tiles.append(OverviewServiceTile(
                 id: "netnat",
-                title: "网络加速",
-                statusText: overview.netnatEnabled ? "已开启" : "已关闭",
+                title: String(localized: "网络加速"),
+                statusText: overview.netnatEnabled ? String(localized: "已开启") : String(localized: "已关闭"),
                 isActive: overview.netnatEnabled,
                 isWarning: false,
                 systemImage: "bolt.horizontal",
@@ -812,7 +812,7 @@ final class SystemOverviewDashboardViewModel {
             tiles.append(OverviewServiceTile(
                 id: "ipv6",
                 title: "IPv6",
-                statusText: overview.ipv6Enabled ? "已启用" : "已关闭",
+                statusText: overview.ipv6Enabled ? String(localized: "已启用") : String(localized: "已关闭"),
                 isActive: overview.ipv6Enabled,
                 isWarning: false,
                 systemImage: "6.circle",
@@ -824,18 +824,18 @@ final class SystemOverviewDashboardViewModel {
             let text: String
             let active: Bool
             if overview.sqmEnabled {
-                text = "SQM 运行中"
+                text = String(localized: "SQM 运行中")
                 active = true
             } else if overview.qosEnabled {
-                text = "QoS 运行中"
+                text = String(localized: "QoS 运行中")
                 active = true
             } else {
-                text = "未启用"
+                text = String(localized: "未启用")
                 active = false
             }
             tiles.append(OverviewServiceTile(
                 id: "qos-sqm",
-                title: "流控 / SQM",
+                title: String(localized: "流控 / SQM"),
                 statusText: text,
                 isActive: active,
                 isWarning: false,
@@ -847,10 +847,10 @@ final class SystemOverviewDashboardViewModel {
         if visibleDestinations.contains(.contentProtection) || visibleDestinations.contains(.parentalControl) {
             let parentalRunning = overview.serviceStatus(named: "parental_control") == 1
             let active = overview.contentProtectionEnabled || parentalRunning
-            let text = active ? "防护中" : (overview.dpiActivated ? "待开启" : "未激活")
+            let text = active ? String(localized: "防护中") : (overview.dpiActivated ? String(localized: "待开启") : String(localized: "未激活"))
             tiles.append(OverviewServiceTile(
                 id: "protection",
-                title: "家长与内容防护",
+                title: String(localized: "家长与内容防护"),
                 statusText: text,
                 isActive: active,
                 isWarning: false,
@@ -876,7 +876,7 @@ final class SystemOverviewDashboardViewModel {
         switch raw.lowercased() {
         case "dhcp": return "DHCP"
         case "pppoe": return "PPPoE"
-        case "static": return "静态 IP"
+        case "static": return String(localized: "静态 IP")
         default: return raw.uppercased()
         }
     }

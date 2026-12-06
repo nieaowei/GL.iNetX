@@ -9,14 +9,29 @@ struct SaveActionButton: View {
     let action: @MainActor () async -> Void
 
     init(
-        title: String = "应用",
+        title: LocalizedStringResource = "应用",
+        savingTitle: LocalizedStringResource = "正在提交...",
+        isSaving: Bool,
+        isDisabled: Bool = false,
+        action: @escaping @MainActor () async -> Void
+    ) {
+        self.title = String(localized: title)
+        self.savingTitle = String(localized: savingTitle)
+        self.isSaving = isSaving
+        self.isDisabled = isDisabled
+        self.action = action
+    }
+
+    @_disfavoredOverload
+    init(
+        title: String,
         savingTitle: String = "正在提交...",
         isSaving: Bool,
         isDisabled: Bool = false,
         action: @escaping @MainActor () async -> Void
     ) {
-        self.title = title
-        self.savingTitle = savingTitle
+        self.title = localizedDisplayString(title)
+        self.savingTitle = localizedDisplayString(savingTitle)
         self.isSaving = isSaving
         self.isDisabled = isDisabled
         self.action = action

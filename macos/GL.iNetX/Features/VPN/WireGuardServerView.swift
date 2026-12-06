@@ -334,7 +334,7 @@ struct WireGuardServerView: View {
                         HStack(spacing: 8) {
                             RevealableSecureField("44 位 Base64 私钥", text: $privateKey, prompt: "44 位 Base64 私钥")
                                 .font(.system(.body, design: .monospaced))
-                            CopyIconButton(text: privateKey, help: "复制服务器私钥", toastManager: viewModel.toastManager)
+                            CopyIconButton(text: privateKey, help: "复制服务器私钥", toastManager: viewModel.toastManager, isSensitive: true)
                             Button {
                                 Task {
                                     isDerivingPublicKey = true
@@ -647,9 +647,8 @@ private struct WGServerGeneratedConfigSheet: View {
 
                 HStack {
                     Button {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(renderedText, forType: .string)
-                        toastManager.showSuccess("已复制配置内容到剪贴板")
+                        SensitivePasteboard.copy(renderedText)
+                        toastManager.showSuccess("已安全复制配置内容到剪贴板（30 秒后自动清除）")
                     } label: {
                         Label("复制配置", systemImage: "doc.on.doc")
                     }

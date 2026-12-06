@@ -62,6 +62,7 @@ struct WirelessIfaceEditSheet: View {
                     if encryption.lowercased() != "none" {
                         LabeledContent("Wi-Fi 密码") {
                             RevealableSecureField("Wi-Fi 密码", text: $key, roundedBorder: false)
+                                .labelsHidden()
                         }
                     }
 

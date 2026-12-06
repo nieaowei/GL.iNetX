@@ -16,37 +16,37 @@ enum RPCError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidURL(let raw):
-            return "无效的路由器地址：\(raw)"
+            return String(localized: "无效的路由器地址：\(raw)")
         case .notConfigured:
-            return "尚未配置路由器连接信息。"
+            return String(localized: "尚未配置路由器连接信息。")
         case .httpError(let statusCode):
             switch statusCode {
             case 413:
-                return "上传文件过大，超出路由器限制 (HTTP 413)。"
+                return String(localized: "上传文件过大，超出路由器限制 (HTTP 413)。")
             case 507:
-                return "路由器剩余内存不足，无法接收文件 (HTTP 507)。"
+                return String(localized: "路由器剩余内存不足，无法接收文件 (HTTP 507)。")
             default:
-                return "路由器返回 HTTP 错误 (\(statusCode))。"
+                return String(localized: "路由器返回 HTTP 错误 (\(String(statusCode)))。")
             }
         case .invalidResponse:
-            return "路由器返回了无效的 JSON-RPC 2.0 响应。"
+            return String(localized: "路由器返回了无效的 JSON-RPC 2.0 响应。")
         case .decodingError(let detail):
-            return "响应数据解析失败：\(detail)"
+            return String(localized: "响应数据解析失败：\(detail)")
         case .accessDenied:
-            return "认证失败或会话已过期（Access denied），请检查用户名和密码。"
+            return String(localized: "认证失败或会话已过期（Access denied），请检查用户名和密码。")
         case .loginRateLimited(let wait):
             if let wait {
-                return "登录失败次数过多，请在 \(wait) 秒后重试。"
+                return String(localized: "登录失败次数过多，请在 \(wait) 秒后重试。")
             }
-            return "登录失败次数过多，请稍后重试。"
+            return String(localized: "登录失败次数过多，请稍后重试。")
         case .rpcError(let code, let message):
-            return "RPC 错误 [\(code)]: \(message)"
+            return String(localized: "RPC 错误 [\(String(code))]: \(message)")
         case .apiError(let code, let message):
-            return "接口错误 [\(code)]: \(message)"
+            return String(localized: "接口错误 [\(String(code))]: \(message)")
         case .unsupportedCryptAlgorithm(let alg):
-            return "不支持的密码加密算法：$\(alg)$。"
+            return String(localized: "不支持的密码加密算法：$\(String(alg))$。")
         case .networkError(let detail):
-            return "网络请求失败：\(detail)"
+            return String(localized: "网络请求失败：\(detail)")
         }
     }
 }
@@ -175,7 +175,9 @@ final class LANTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelega
 
         var preserved = request
         preserved.httpMethod = "POST"
-        preserved.httpBody = originalRequest.httpBody
+        if let httpBody = originalRequest.httpBody {
+            preserved.httpBody = httpBody
+        }
         if let contentType = originalRequest.value(forHTTPHeaderField: "Content-Type") {
             preserved.setValue(contentType, forHTTPHeaderField: "Content-Type")
         }

@@ -418,22 +418,6 @@ final class ClientsViewModel {
         isRefreshingClients = false
     }
 
-    func runClientsPollingLoop(systemInfo: SystemInfoResponse?, generation: Int) async {
-        if !hasLoadedClients || isAutoRefreshEnabled {
-            await loadClients(systemInfo: systemInfo, isBackgroundRefresh: hasLoadedClients)
-        }
-        while !Task.isCancelled && generation == clientsPollingGeneration && isAutoRefreshEnabled {
-            try? await Task.sleep(for: pollInterval)
-            guard !Task.isCancelled,
-                  generation == clientsPollingGeneration,
-                  isAutoRefreshEnabled
-            else {
-                break
-            }
-            await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
-        }
-    }
-
     func loadClients(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
         clientsLoadGeneration &+= 1
         let loadGeneration = clientsLoadGeneration
@@ -1081,23 +1065,6 @@ final class ClientsViewModel {
         flowPollingBox.cancel()
         isLoadingFlowStats = false
         isRefreshingFlowStats = false
-    }
-
-    func runFlowPollingLoop(
-        systemInfo: SystemInfoResponse?,
-        generation: Int,
-        performInitialLoad: Bool = true
-    ) async {
-        if performInitialLoad {
-            await loadFlowStatistics(systemInfo: systemInfo, isBackgroundRefresh: hasLoadedFlowStats)
-        }
-        while !Task.isCancelled && generation == flowPollingGeneration {
-            try? await Task.sleep(for: flowPollInterval)
-            guard !Task.isCancelled, generation == flowPollingGeneration else { break }
-            if isDPIActivated && flowRule.enable {
-                await loadFlowStatistics(systemInfo: systemInfo, isBackgroundRefresh: true)
-            }
-        }
     }
 
     func loadFlowStatistics(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {

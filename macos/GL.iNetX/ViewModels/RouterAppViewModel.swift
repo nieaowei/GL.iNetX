@@ -10,11 +10,11 @@ enum ConnectionState: Equatable, Sendable {
     var label: String {
         switch self {
         case .disconnected:
-            return "未连接"
+            return String(localized: "未连接")
         case .connecting:
-            return "正在连接..."
+            return String(localized: "正在连接...")
         case .connected:
-            return "已连接"
+            return String(localized: "已连接")
         case .error(let message):
             return message
         }
@@ -36,7 +36,7 @@ final class RouterAppViewModel {
 
     // Form fields
     var host: String = "192.168.8.1"
-    var useHTTPS: Bool = false
+    var useHTTPS: Bool = true
     var username: String = "root"
     var password: String = ""
 
@@ -279,7 +279,7 @@ final class RouterAppViewModel {
     func loadSavedCredentialsIntoForm() {
         do {
             if let saved = try keychain.load() {
-                host = saved.host
+                host = RouterCredentials.extractExplicitScheme(from: saved.host).host
                 useHTTPS = saved.useHTTPS
                 username = saved.username
                 password = saved.password
@@ -296,7 +296,7 @@ final class RouterAppViewModel {
     func saveCredentialsOnly() {
         let credentials = makeCredentials()
         guard credentials.rpcURL != nil else {
-            let message = "请输入有效的路由器 IP 或域名。"
+            let message = String(localized: "请输入有效的路由器 IP 或域名。")
             connectionState = .error(message)
             toastManager.showError(message)
             return
@@ -304,7 +304,7 @@ final class RouterAppViewModel {
         do {
             try keychain.save(credentials)
             hasSavedCredentials = true
-            let message = "凭据已安全保存至 macOS Keychain。"
+            let message = String(localized: "凭据已安全保存至 macOS Keychain。")
             statusBannerMessage = message
             toastManager.showSuccess(message)
         } catch {
@@ -316,13 +316,13 @@ final class RouterAppViewModel {
     func connectAndSave(persistToKeychain: Bool = true) async {
         let credentials = makeCredentials()
         guard credentials.rpcURL != nil else {
-            let message = "请输入有效的路由器 IP 或域名。"
+            let message = String(localized: "请输入有效的路由器 IP 或域名。")
             connectionState = .error(message)
             toastManager.showError(message)
             return
         }
         guard !credentials.username.isEmpty, !credentials.password.isEmpty else {
-            let message = "请输入用户名和密码。"
+            let message = String(localized: "请输入用户名和密码。")
             connectionState = .error(message)
             toastManager.showError(message)
             return
@@ -386,7 +386,7 @@ final class RouterAppViewModel {
         installedSDK4Plugins = []
         hasUSBPowerPlugin = false
         lastUpdated = nil
-        let message = "已断开与路由器的连接。"
+        let message = String(localized: "已断开与路由器的连接。")
         statusBannerMessage = message
         if showToast {
             toastManager.showInfo(message)
@@ -413,7 +413,7 @@ final class RouterAppViewModel {
             try keychain.delete()
             hasSavedCredentials = false
             password = ""
-            let message = "已清除 Keychain 中保存的路由器凭据。"
+            let message = String(localized: "已清除 Keychain 中保存的路由器凭据。")
             statusBannerMessage = message
             toastManager.showInfo(message)
         } catch {
@@ -762,9 +762,21 @@ final class RouterAppViewModel {
         pendingCertificateMismatch = nil
     }
 
+    func normalizeHostSchemeIfNeeded() {
+        let extracted = RouterCredentials.extractExplicitScheme(from: host)
+        guard let explicitHTTPS = extracted.explicitHTTPS else { return }
+        if host != extracted.host {
+            host = extracted.host
+        }
+        if useHTTPS != explicitHTTPS {
+            useHTTPS = explicitHTTPS
+        }
+    }
+
     private func makeCredentials() -> RouterCredentials {
-        RouterCredentials(
-            host: host.trimmingCharacters(in: .whitespacesAndNewlines),
+        let strippedHost = RouterCredentials.extractExplicitScheme(from: host).host
+        return RouterCredentials(
+            host: strippedHost,
             useHTTPS: useHTTPS,
             username: username.trimmingCharacters(in: .whitespacesAndNewlines),
             password: password

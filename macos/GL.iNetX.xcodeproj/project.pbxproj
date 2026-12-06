@@ -14,6 +14,7 @@
 		041E436C2700E9EDE96B4A90 /* NetworkModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CA1B7FBBF971256B128B995 /* NetworkModels.swift */; };
 		0681C99D0D171F5E9FBB9E58 /* T2_WirelessAndClientsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B8CAEAB943D1032450A7DC8 /* T2_WirelessAndClientsTests.swift */; };
 		06B7F9F0D66DB84A27A46C89 /* NetworkF210Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AED350E6249E74E6EFCCC63 /* NetworkF210Tests.swift */; };
+		0737EE1FCD2A27A8F2967201 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 6982A6679AE5B05277E2CC65 /* InfoPlist.xcstrings */; };
 		07A06712B0177B114F9726E4 /* RouterMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B8C9B87DF771B4C9AE18C8 /* RouterMode.swift */; };
 		08B05D107D1839FB67A98FBE /* EdgeRouterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7243D2FD85FFFD6563425C /* EdgeRouterView.swift */; };
 		0A4D01CD0A4F0C6E0B1E3126 /* RouterCertificatePinStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AF3C4D06A814AE3A3B7562F /* RouterCertificatePinStore.swift */; };
@@ -263,6 +264,7 @@
 		66C85392CAEE185FC7372EF1 /* ToolbarSegmentedPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarSegmentedPicker.swift; sourceTree = "<group>"; };
 		6935400C903D5DCE744108A1 /* T1_ApplicationsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T1_ApplicationsTests.swift; sourceTree = "<group>"; };
 		696F5DC022329DF77C604429 /* ParentalControlView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentalControlView.swift; sourceTree = "<group>"; };
+		6982A6679AE5B05277E2CC65 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		6A479C35B6BAB7FD763F0179 /* EasyMeshOnboardingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyMeshOnboardingSheet.swift; sourceTree = "<group>"; };
 		6A8D3CF4AAD2D2574E31574D /* DDNSView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DDNSView.swift; sourceTree = "<group>"; };
 		6B3AD3466EABD0EDF681A5A2 /* FirmwareUpgradeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirmwareUpgradeView.swift; sourceTree = "<group>"; };
@@ -421,6 +423,7 @@
 		1535B2DBD7BC5B0A427E56EA /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				6982A6679AE5B05277E2CC65 /* InfoPlist.xcstrings */,
 				3BEC2AF17EFD61F87AB2C6A1 /* Localizable.xcstrings */,
 			);
 			path = Resources;
@@ -880,6 +883,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				14BA117EC8E03638CA923792 /* Assets.xcassets in Resources */,
+				0737EE1FCD2A27A8F2967201 /* InfoPlist.xcstrings in Resources */,
 				171BE4C86435BA1C5C17F719 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -199,6 +199,8 @@ extension SystemAdminViewModel {
 
     @discardableResult
     func uploadAndCheckLocalFirmware(fileURL: URL) async -> Bool {
+        guard !isUploadingLocalFirmware && !isCheckingLocalFirmware else { return false }
+
         let accessing = fileURL.startAccessingSecurityScopedResource()
         defer {
             if accessing {
@@ -206,25 +208,48 @@ extension SystemAdminViewModel {
             }
         }
 
-        let fileData: Data
+        let fileSize: Int64
         do {
-            fileData = try await Task.detached(priority: .userInitiated) {
-                try Data(contentsOf: fileURL)
-            }.value
+            let attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
+            fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
         } catch {
-            toastManager.showError("读取本地固件文件失败：\(error.localizedDescription)")
+            toastManager.showError(String(localized: "读取本地固件文件失败：\(error.localizedDescription)"))
+            return false
+        }
+
+        guard fileSize > 0 else {
+            toastManager.showError(String(localized: "固件文件为空，请重新选择。"))
             return false
         }
 
         let filename = fileURL.lastPathComponent.isEmpty ? "firmware.img" : fileURL.lastPathComponent
-        return await uploadAndCheckLocalFirmwareData(filename: filename, data: fileData)
+        localSelectedFilename = filename
+        localCheckResult = nil
+        isUploadingLocalFirmware = true
+
+        do {
+            try await rpcClient.upload(
+                toRemotePath: "/tmp/firmware.img",
+                fileURL: fileURL,
+                timeoutInterval: 180
+            )
+        } catch {
+            isUploadingLocalFirmware = false
+            if !Self.isCancellationError(error) {
+                toastManager.showError(Self.mapFirmwareUploadError(error))
+            }
+            return false
+        }
+
+        isUploadingLocalFirmware = false
+        return await checkUploadedLocalFirmware(filename: filename)
     }
 
     @discardableResult
     func uploadAndCheckLocalFirmwareData(filename: String, data: Data) async -> Bool {
         guard !isUploadingLocalFirmware && !isCheckingLocalFirmware else { return false }
         guard !data.isEmpty else {
-            toastManager.showError("固件文件为空，请重新选择。")
+            toastManager.showError(String(localized: "固件文件为空，请重新选择。"))
             return false
         }
 
@@ -248,6 +273,10 @@ extension SystemAdminViewModel {
         }
 
         isUploadingLocalFirmware = false
+        return await checkUploadedLocalFirmware(filename: filename)
+    }
+
+    private func checkUploadedLocalFirmware(filename: String) async -> Bool {
         isCheckingLocalFirmware = true
         defer { isCheckingLocalFirmware = false }
 
@@ -262,7 +291,7 @@ extension SystemAdminViewModel {
             localUpgradeKeepPackage = result.checkStatus.defaultKeepConfig
 
             if result.checkStatus == .pass {
-                toastManager.showSuccess("固件校验通过：\(result.version ?? filename)")
+                toastManager.showSuccess(String(localized: "固件校验通过：\(result.version ?? filename)"))
             } else if result.checkStatus.isWarning {
                 toastManager.showInfo(result.checkStatus.message)
             } else {
@@ -271,7 +300,7 @@ extension SystemAdminViewModel {
             return true
         } catch {
             if !Self.isCancellationError(error) {
-                toastManager.showError("固件校验失败：\(error.localizedDescription)")
+                toastManager.showError(String(localized: "固件校验失败：\(error.localizedDescription)"))
             }
             return false
         }

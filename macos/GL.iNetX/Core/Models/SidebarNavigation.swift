@@ -14,19 +14,19 @@ enum SidebarCategory: String, CaseIterable, Identifiable, Hashable, Sendable {
     var title: String {
         switch self {
         case .internet:
-            return "互联网"
+            return String(localized: "互联网")
         case .wireless:
-            return "无线"
+            return String(localized: "无线")
         case .clients:
-            return "客户端"
+            return String(localized: "客户端")
         case .vpn:
             return "VPN"
         case .applications:
-            return "应用程序"
+            return String(localized: "应用程序")
         case .network:
-            return "网络"
+            return String(localized: "网络")
         case .system:
-            return "系统"
+            return String(localized: "系统")
         }
     }
 
@@ -286,55 +286,55 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .internetAccess: return "互联网接入"
-        case .multiWAN: return "多线负载"
-        case .networkMode: return "网络模式"
-        case .wireless: return "无线设置"
+        case .internetAccess: return String(localized: "互联网接入")
+        case .multiWAN: return String(localized: "多线负载")
+        case .networkMode: return String(localized: "网络模式")
+        case .wireless: return String(localized: "无线设置")
         case .easyMesh: return "EasyMesh"
-        case .clients: return "客户端管理"
-        case .flowStatistics: return "数据统计"
-        case .parentalControl: return "家长控制"
-        case .contentProtection: return "内容过滤"
-        case .vpnDashboard: return "VPN 仪表盘"
-        case .vpnClient: return "VPN 客户端"
-        case .wireGuardServer: return "WireGuard 服务器"
-        case .openVPNServer: return "OpenVPN 服务器"
+        case .clients: return String(localized: "客户端管理")
+        case .flowStatistics: return String(localized: "数据统计")
+        case .parentalControl: return String(localized: "家长控制")
+        case .contentProtection: return String(localized: "内容过滤")
+        case .vpnDashboard: return String(localized: "VPN 仪表盘")
+        case .vpnClient: return String(localized: "VPN 客户端")
+        case .wireGuardServer: return String(localized: "WireGuard 服务器")
+        case .openVPNServer: return String(localized: "OpenVPN 服务器")
         case .tor: return "Tor"
         case .adGuardHome: return "AdGuard Home"
         case .tailscale: return "Tailscale"
         case .zeroTier: return "ZeroTier"
-        case .networkStorage: return "网络存储"
-        case .dynamicDNS: return "动态 DNS"
+        case .networkStorage: return String(localized: "网络存储")
+        case .dynamicDNS: return String(localized: "动态 DNS")
         case .goodCloud: return "GoodCloud"
-        case .plugins: return "软件包"
+        case .plugins: return String(localized: "软件包")
         case .sdk4Plugin(let entry): return entry.displayTitle
-        case .vlan: return "局域网 / VLAN"
+        case .vlan: return String(localized: "局域网 / VLAN")
         case .dns: return "DNS"
-        case .ethernetPorts: return "网络端口"
-        case .firewall: return "防火墙与端口转发"
-        case .openPorts: return "路由器开放端口"
-        case .acl: return "访问控制 (ACL)"
+        case .ethernetPorts: return String(localized: "网络端口")
+        case .firewall: return String(localized: "防火墙与端口转发")
+        case .openPorts: return String(localized: "路由器开放端口")
+        case .acl: return String(localized: "访问控制 (ACL)")
         case .upnp: return "UPnP"
         case .ipv6: return "IPv6"
         case .igmp: return "IGMP Snooping"
-        case .edgeRouter: return "旁路由"
-        case .natAcceleration: return "网络加速"
-        case .natAdvanced: return "NAT 穿透"
+        case .edgeRouter: return String(localized: "旁路由")
+        case .natAcceleration: return String(localized: "网络加速")
+        case .natAdvanced: return String(localized: "NAT 穿透")
         case .qos: return "QoS"
         case .sqm: return "SQM"
-        case .networkQuality: return "网络质量"
-        case .managementControl: return "管理员访问"
-        case .overview: return "系统概览"
-        case .upgrade: return "固件升级"
-        case .adminPassword: return "管理员密码"
-        case .timezone: return "时区"
-        case .timedTask: return "定时任务"
-        case .switchButton: return "硬件与外设"
-        case .logView: return "系统日志"
-        case .securityScan: return "安全扫描"
-        case .reset: return "重启与重置"
-        case .advancedLuCI: return "高级设置 (LuCI)"
-        case .connectionSettings: return "连接设置"
+        case .networkQuality: return String(localized: "网络质量")
+        case .managementControl: return String(localized: "管理员访问")
+        case .overview: return String(localized: "系统概览")
+        case .upgrade: return String(localized: "固件升级")
+        case .adminPassword: return String(localized: "管理员密码")
+        case .timezone: return String(localized: "时区")
+        case .timedTask: return String(localized: "定时任务")
+        case .switchButton: return String(localized: "硬件与外设")
+        case .logView: return String(localized: "系统日志")
+        case .securityScan: return String(localized: "安全扫描")
+        case .reset: return String(localized: "重启与重置")
+        case .advancedLuCI: return String(localized: "高级设置 (LuCI)")
+        case .connectionSettings: return String(localized: "连接设置")
         }
     }
 
@@ -398,13 +398,13 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
 
     var shortTabTitle: String {
         switch self {
-        case .firewall: return "端口转发与 DMZ"
-        case .openPorts: return "开放端口"
+        case .firewall: return String(localized: "端口转发与 DMZ")
+        case .openPorts: return String(localized: "开放端口")
         case .wireGuardServer: return "WireGuard"
         case .openVPNServer: return "OpenVPN"
-        case .switchButton: return "硬件与外设"
-        case .igmp: return "IGMP 组播"
-        case .acl: return "ACL 访问控制"
+        case .switchButton: return String(localized: "硬件与外设")
+        case .igmp: return String(localized: "IGMP 组播")
+        case .acl: return String(localized: "ACL 访问控制")
         default: return title
         }
     }
@@ -476,12 +476,12 @@ enum SidebarHubGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .connectivity: return "联网与无线"
-        case .networkTraffic: return "局域网与流量"
-        case .securityControl: return "安全与管控"
-        case .vpnRemote: return "VPN 与远程访问"
-        case .extensions: return "扩展"
-        case .system: return "系统"
+        case .connectivity: return String(localized: "联网与无线")
+        case .networkTraffic: return String(localized: "局域网与流量")
+        case .securityControl: return String(localized: "安全与管控")
+        case .vpnRemote: return String(localized: "VPN 与远程访问")
+        case .extensions: return String(localized: "扩展")
+        case .system: return String(localized: "系统")
         }
     }
 
@@ -626,29 +626,29 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .overview: return "系统概览"
-        case .clientsHub: return "客户端与统计"
-        case .internetHub: return "互联网"
-        case .wirelessHub: return "无线网络"
-        case .ethernetPorts: return "网络端口"
-        case .vlan: return "局域网 / VLAN"
-        case .dnsAndIPv6Hub: return "DNS 与 IPv6"
-        case .trafficAccelerationHub: return "流量与加速"
-        case .firewallPortsHub: return "防火墙与端口"
-        case .accessProtectionHub: return "上网管控"
-        case .systemSecurityHub: return "系统安全"
-        case .vpnDashboard: return "VPN 仪表盘"
-        case .vpnClient: return "VPN 客户端"
-        case .vpnServerHub: return "VPN 服务器"
-        case .remoteAccessHub: return "远程与组网"
-        case .networkStorage: return "网络存储"
-        case .plugins: return "软件包"
+        case .overview: return String(localized: "系统概览")
+        case .clientsHub: return String(localized: "客户端与统计")
+        case .internetHub: return String(localized: "互联网")
+        case .wirelessHub: return String(localized: "无线网络")
+        case .ethernetPorts: return String(localized: "网络端口")
+        case .vlan: return String(localized: "局域网 / VLAN")
+        case .dnsAndIPv6Hub: return String(localized: "DNS 与 IPv6")
+        case .trafficAccelerationHub: return String(localized: "流量与加速")
+        case .firewallPortsHub: return String(localized: "防火墙与端口")
+        case .accessProtectionHub: return String(localized: "上网管控")
+        case .systemSecurityHub: return String(localized: "系统安全")
+        case .vpnDashboard: return String(localized: "VPN 仪表盘")
+        case .vpnClient: return String(localized: "VPN 客户端")
+        case .vpnServerHub: return String(localized: "VPN 服务器")
+        case .remoteAccessHub: return String(localized: "远程与组网")
+        case .networkStorage: return String(localized: "网络存储")
+        case .plugins: return String(localized: "软件包")
         case .sdk4Plugin(let entry): return entry.displayTitle
-        case .generalSettingsHub: return "常规设置"
-        case .firmwareMaintenanceHub: return "固件与维护"
-        case .logView: return "系统日志"
-        case .advancedLuCI: return "高级设置 (LuCI)"
-        case .connectionSettings: return "连接设置"
+        case .generalSettingsHub: return String(localized: "常规设置")
+        case .firmwareMaintenanceHub: return String(localized: "固件与维护")
+        case .logView: return String(localized: "系统日志")
+        case .advancedLuCI: return String(localized: "高级设置 (LuCI)")
+        case .connectionSettings: return String(localized: "连接设置")
         }
     }
 

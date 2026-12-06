@@ -11,6 +11,9 @@ struct ConnectionSettingsView: View {
             Form {
                 Section("路由器地址") {
                     TextField("路由器 IP 或域名", text: $viewModel.host, prompt: Text("192.168.8.1"))
+                        .onChange(of: viewModel.host) { _, _ in
+                            viewModel.normalizeHostSchemeIfNeeded()
+                        }
 
                     Toggle("使用 HTTPS（自动信任局域网自签名证书）", isOn: $viewModel.useHTTPS)
                 }
@@ -29,12 +32,21 @@ struct ConnectionSettingsView: View {
                                 await viewModel.connectAndSave()
                             }
                         }
+                        .labelsHidden()
                     }
                 }
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
             .fixedSize(horizontal: false, vertical: true)
+
+            if !viewModel.useHTTPS {
+                InlineBannerView(
+                    tone: .warning,
+                    title: "当前使用明文 HTTP 连接",
+                    message: "HTTP 模式下会话令牌、LuCI 登录密码及配置数据将在局域网内明文传输，建议保持开启 HTTPS。"
+                )
+            }
 
             statusFeedbackView
 

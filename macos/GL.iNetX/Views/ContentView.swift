@@ -344,7 +344,7 @@ private struct SidebarStatusFooterView: View {
             Divider()
             HStack(spacing: 8) {
                 Button {
-                    viewModel.selectedDestination = .connectionSettings
+                    viewModel.requestNavigation(to: .connectionSettings)
                 } label: {
                     HStack(spacing: 8) {
                         Circle()
@@ -425,11 +425,11 @@ private struct SidebarStatusFooterView: View {
         case .connected:
             return viewModel.host
         case .connecting:
-            return "正在连接 \(viewModel.host)..."
+            return String(localized: "正在连接 \(viewModel.host)...")
         case .disconnected:
-            return "未连接 · 点击配置"
+            return String(localized: "未连接 · 点击配置")
         case .error:
-            return "连接异常 · 点击查看"
+            return String(localized: "连接异常 · 点击查看")
         }
     }
 }

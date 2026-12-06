@@ -39,7 +39,7 @@ struct GLiNetXApp: App {
             CommandGroup(replacing: .appSettings) {
                 Button("连接设置...") {
                     openWindow(id: "main")
-                    viewModel.selectedDestination = .connectionSettings
+                    viewModel.requestNavigation(to: .connectionSettings)
                 }
                 .keyboardShortcut(",", modifiers: .command)
             }
@@ -47,7 +47,7 @@ struct GLiNetXApp: App {
             CommandMenu("导航") {
                 Button("系统概览") {
                     openWindow(id: "main")
-                    viewModel.selectedDestination = .overview
+                    viewModel.requestNavigation(to: .overview)
                 }
                 .keyboardShortcut("1", modifiers: .command)
 

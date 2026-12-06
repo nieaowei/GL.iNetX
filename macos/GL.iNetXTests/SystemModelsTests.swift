@@ -238,7 +238,7 @@ final class SystemModelsTests: XCTestCase {
     }
 
     func testRouterCredentialsURLHelpersAcrossIPv4CustomPortSuffixAndIPv6() {
-        let ipv4 = RouterCredentials(host: "https://192.168.8.1:8443/rpc/", useHTTPS: false)
+        let ipv4 = RouterCredentials(host: "https://192.168.8.1:8443/rpc/", useHTTPS: true)
         XCTAssertEqual(ipv4.baseURL?.absoluteString, "https://192.168.8.1:8443")
         XCTAssertEqual(ipv4.rpcURL?.absoluteString, "https://192.168.8.1:8443/rpc")
         XCTAssertEqual(ipv4.endpointURL(path: "/upload")?.absoluteString, "https://192.168.8.1:8443/upload")
@@ -248,6 +248,12 @@ final class SystemModelsTests: XCTestCase {
         )
         XCTAssertEqual(ipv4.luciBaseURL(useHTTPS: true, port: 8443)?.absoluteString, "https://192.168.8.1:8443/cgi-bin/luci/")
         XCTAssertEqual(ipv4.luciBaseURL(scheme: "http", port: 8080)?.absoluteString, "http://192.168.8.1:8080/cgi-bin/luci/")
+
+        let overriddenToHTTP = RouterCredentials(host: "https://192.168.8.1:8443/rpc/", useHTTPS: false)
+        XCTAssertEqual(overriddenToHTTP.rpcURL?.absoluteString, "http://192.168.8.1:8443/rpc")
+
+        let overriddenToHTTPS = RouterCredentials(host: "http://192.168.8.1:8443/rpc/", useHTTPS: true)
+        XCTAssertEqual(overriddenToHTTPS.rpcURL?.absoluteString, "https://192.168.8.1:8443/rpc")
 
         let bareIPv6 = RouterCredentials(host: "fd00::1", useHTTPS: true)
         XCTAssertEqual(bareIPv6.baseURL?.absoluteString, "https://[fd00::1]")

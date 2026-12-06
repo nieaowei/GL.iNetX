@@ -911,7 +911,7 @@ final class VPNViewModel {
                 if unzipErr == 20001219 {
                     toastManager.showError("上传的配置文件超出大小限制（错误码 20001219）。")
                 } else {
-                    toastManager.showError("解压配置文件失败（错误码 \(unzipErr)）。")
+                    toastManager.showError("解压配置文件失败（错误码 \(String(unzipErr))）。")
                 }
                 return checkRes
             }
@@ -1286,7 +1286,7 @@ final class VPNViewModel {
             )
             if let unzipErr = checkRes.unzipErrCode, unzipErr != 0 {
                 clearPendingOVPNUpload()
-                toastManager.showError("解压 OpenVPN 配置失败（错误码 \(unzipErr)）。")
+                toastManager.showError("解压 OpenVPN 配置失败（错误码 \(String(unzipErr))）。")
                 return checkRes
             }
             self.ovpnPendingUploadCheck = checkRes

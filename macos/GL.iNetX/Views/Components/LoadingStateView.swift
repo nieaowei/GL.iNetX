@@ -16,6 +16,29 @@ struct LoadingStateView<Content: View>: View {
         isLoading: Bool,
         errorMessage: String?,
         isEmpty: Bool = false,
+        loadingMessage: LocalizedStringResource = "正在加载...",
+        emptyTitle: LocalizedStringResource = "暂无数据",
+        emptySystemImage: String = "tray",
+        emptyDescription: LocalizedStringResource? = nil,
+        retryAction: (@MainActor () async -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.isLoading = isLoading
+        self.errorMessage = errorMessage
+        self.isEmpty = isEmpty
+        self.loadingMessage = String(localized: loadingMessage)
+        self.emptyTitle = String(localized: emptyTitle)
+        self.emptySystemImage = emptySystemImage
+        self.emptyDescription = emptyDescription.map { String(localized: $0) }
+        self.retryAction = retryAction
+        self.content = content
+    }
+
+    @_disfavoredOverload
+    init(
+        isLoading: Bool,
+        errorMessage: String?,
+        isEmpty: Bool = false,
         loadingMessage: String = "正在加载...",
         emptyTitle: String = "暂无数据",
         emptySystemImage: String = "tray",
@@ -26,10 +49,10 @@ struct LoadingStateView<Content: View>: View {
         self.isLoading = isLoading
         self.errorMessage = errorMessage
         self.isEmpty = isEmpty
-        self.loadingMessage = loadingMessage
-        self.emptyTitle = emptyTitle
+        self.loadingMessage = localizedDisplayString(loadingMessage)
+        self.emptyTitle = localizedDisplayString(emptyTitle)
         self.emptySystemImage = emptySystemImage
-        self.emptyDescription = emptyDescription
+        self.emptyDescription = emptyDescription.map(localizedDisplayString)
         self.retryAction = retryAction
         self.content = content
     }

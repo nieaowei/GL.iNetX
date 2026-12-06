@@ -1,6 +1,40 @@
 import AppKit
 import SwiftUI
 
+/// Resolves a dynamic string through the main localization catalog when an exact key exists,
+/// falling back to the original string verbatim.
+@inline(__always)
+func localizedDisplayString(_ raw: String) -> String {
+    guard !raw.isEmpty else { return raw }
+    return Bundle.main.localizedString(forKey: raw, value: raw, table: nil)
+}
+
+/// Copies sensitive secrets (passwords, private keys, VPN configs) to the pasteboard
+/// with `ConcealedType` + `TransientType` markers and clears them automatically after `clearAfter`.
+@MainActor
+enum SensitivePasteboard {
+    private static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+    private static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+
+    static func copy(_ text: String, clearAfter: Duration = .seconds(30)) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        let item = NSPasteboardItem()
+        item.setString(text, forType: .string)
+        item.setData(Data(), forType: concealedType)
+        item.setData(Data(), forType: transientType)
+        pasteboard.writeObjects([item])
+
+        let expectedChangeCount = pasteboard.changeCount
+        Task { @MainActor in
+            try? await Task.sleep(for: clearAfter)
+            if NSPasteboard.general.changeCount == expectedChangeCount {
+                NSPasteboard.general.clearContents()
+            }
+        }
+    }
+}
+
 typealias SectionCard<Content: View> = SectionCardView<EmptyView, Content>
 
 enum PageMaxWidth: CGFloat, Sendable {
@@ -187,6 +221,27 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     init(
+        title: LocalizedStringResource,
+        systemImage: String? = nil,
+        subtitle: LocalizedStringResource? = nil,
+        minHeight: CGFloat? = nil,
+        compact: Bool = false,
+        showsContent: Bool = true,
+        @ViewBuilder headerAccessory: @escaping () -> HeaderAccessory,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.title = String(localized: title)
+        self.systemImage = systemImage
+        self.subtitle = subtitle.map { String(localized: $0) }
+        self.minHeight = minHeight
+        self.compact = compact
+        self.showsContent = showsContent
+        self.headerAccessory = headerAccessory
+        self.content = content
+    }
+
+    @_disfavoredOverload
+    init(
         title: String,
         systemImage: String? = nil,
         subtitle: String? = nil,
@@ -196,9 +251,9 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
         @ViewBuilder headerAccessory: @escaping () -> HeaderAccessory,
         @ViewBuilder content: @escaping () -> Content
     ) {
-        self.title = title
+        self.title = localizedDisplayString(title)
         self.systemImage = systemImage
-        self.subtitle = subtitle
+        self.subtitle = subtitle.map(localizedDisplayString)
         self.minHeight = minHeight
         self.compact = compact
         self.showsContent = showsContent
@@ -269,6 +324,28 @@ struct SectionCardView<HeaderAccessory: View, Content: View>: View {
 
 extension SectionCardView where HeaderAccessory == EmptyView {
     init(
+        title: LocalizedStringResource,
+        systemImage: String? = nil,
+        subtitle: LocalizedStringResource? = nil,
+        minHeight: CGFloat? = nil,
+        compact: Bool = false,
+        showsContent: Bool = true,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.init(
+            title: title,
+            systemImage: systemImage,
+            subtitle: subtitle,
+            minHeight: minHeight,
+            compact: compact,
+            showsContent: showsContent,
+            headerAccessory: { EmptyView() },
+            content: content
+        )
+    }
+
+    @_disfavoredOverload
+    init(
         title: String,
         systemImage: String? = nil,
         subtitle: String? = nil,
@@ -302,13 +379,28 @@ struct KeyValueRow: View {
     @State private var copyResetTask: Task<Void, Never>?
 
     init(
+        label: LocalizedStringResource,
+        value: String,
+        monospaced: Bool = false,
+        copyable: Bool? = nil,
+        compact: Bool = false
+    ) {
+        self.label = String(localized: label)
+        self.value = value
+        self.monospaced = monospaced
+        self.copyable = copyable
+        self.compact = compact
+    }
+
+    @_disfavoredOverload
+    init(
         label: String,
         value: String,
         monospaced: Bool = false,
         copyable: Bool? = nil,
         compact: Bool = false
     ) {
-        self.label = label
+        self.label = localizedDisplayString(label)
         self.value = value
         self.monospaced = monospaced
         self.copyable = copyable
@@ -438,8 +530,15 @@ struct StatusBadgeView: View {
     let tone: StatusTone
     let systemImage: String?
 
+    init(text: LocalizedStringResource, tone: StatusTone = .neutral, systemImage: String? = nil) {
+        self.text = String(localized: text)
+        self.tone = tone
+        self.systemImage = systemImage
+    }
+
+    @_disfavoredOverload
     init(text: String, tone: StatusTone = .neutral, systemImage: String? = nil) {
-        self.text = text
+        self.text = localizedDisplayString(text)
         self.tone = tone
         self.systemImage = systemImage
     }
@@ -495,6 +594,23 @@ struct InlineBannerView: View {
 
     init(
         tone: Tone = .warning,
+        title: LocalizedStringResource,
+        message: LocalizedStringResource,
+        systemImage: String? = nil,
+        actionTitle: LocalizedStringResource? = nil,
+        action: (@MainActor () -> Void)? = nil
+    ) {
+        self.tone = tone
+        self.title = String(localized: title)
+        self.message = String(localized: message)
+        self.systemImage = systemImage
+        self.actionTitle = actionTitle.map { String(localized: $0) }
+        self.action = action
+    }
+
+    @_disfavoredOverload
+    init(
+        tone: Tone = .warning,
         title: String,
         message: String,
         systemImage: String? = nil,
@@ -502,10 +618,10 @@ struct InlineBannerView: View {
         action: (@MainActor () -> Void)? = nil
     ) {
         self.tone = tone
-        self.title = title
-        self.message = message
+        self.title = localizedDisplayString(title)
+        self.message = localizedDisplayString(message)
         self.systemImage = systemImage
-        self.actionTitle = actionTitle
+        self.actionTitle = actionTitle.map(localizedDisplayString)
         self.action = action
     }
 
@@ -559,12 +675,25 @@ struct ToolbarRefreshControls: View {
     init(
         isRefreshing: Bool,
         isDisabled: Bool = false,
-        helpText: String = "刷新",
+        helpText: LocalizedStringResource = "刷新",
         action: @escaping @MainActor () async -> Void
     ) {
         self.isRefreshing = isRefreshing
         self.isDisabled = isDisabled
-        self.helpText = helpText
+        self.helpText = String(localized: helpText)
+        self.action = action
+    }
+
+    @_disfavoredOverload
+    init(
+        isRefreshing: Bool,
+        isDisabled: Bool = false,
+        helpText: String,
+        action: @escaping @MainActor () async -> Void
+    ) {
+        self.isRefreshing = isRefreshing
+        self.isDisabled = isDisabled
+        self.helpText = localizedDisplayString(helpText)
         self.action = action
     }
 
@@ -600,15 +729,30 @@ struct RevealableSecureField: View {
     @State private var isRevealed = false
 
     init(
-        _ title: String = "密码",
+        _ title: LocalizedStringResource = "密码",
+        text: Binding<String>,
+        prompt: LocalizedStringResource? = nil,
+        roundedBorder: Bool = true,
+        onSubmit: (() -> Void)? = nil
+    ) {
+        self.title = String(localized: title)
+        self._text = text
+        self.prompt = prompt.map { String(localized: $0) }
+        self.roundedBorder = roundedBorder
+        self.onSubmit = onSubmit
+    }
+
+    @_disfavoredOverload
+    init(
+        _ title: String,
         text: Binding<String>,
         prompt: String? = nil,
         roundedBorder: Bool = true,
         onSubmit: (() -> Void)? = nil
     ) {
-        self.title = title
+        self.title = localizedDisplayString(title)
         self._text = text
-        self.prompt = prompt
+        self.prompt = prompt.map(localizedDisplayString)
         self.roundedBorder = roundedBorder
         self.onSubmit = onSubmit
     }
@@ -674,45 +818,52 @@ struct CopyIconButton: View {
     @State private var didCopy = false
     @State private var copyResetTask: Task<Void, Never>?
 
-    private static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
-    private static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
-
     init(
         text: String,
-        help: String = "复制",
+        help: LocalizedStringResource = "复制",
+        toastMessage: LocalizedStringResource? = nil,
+        toastManager: ToastManager? = nil,
+        isSensitive: Bool = false
+    ) {
+        self.text = text
+        self.help = String(localized: help)
+        self.toastMessage = toastMessage.map { String(localized: $0) }
+        self.toastManager = toastManager
+        self.isSensitive = isSensitive
+    }
+
+    @_disfavoredOverload
+    init(
+        text: String,
+        help: String,
         toastMessage: String? = nil,
         toastManager: ToastManager? = nil,
         isSensitive: Bool = false
     ) {
         self.text = text
-        self.help = help
-        self.toastMessage = toastMessage
+        self.help = localizedDisplayString(help)
+        self.toastMessage = toastMessage.map(localizedDisplayString)
         self.toastManager = toastManager
         self.isSensitive = isSensitive
     }
 
     var body: some View {
         Button {
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            let item = NSPasteboardItem()
-            item.setString(text, forType: .string)
             if isSensitive {
-                item.setData(Data(), forType: Self.concealedType)
-                item.setData(Data(), forType: Self.transientType)
-            }
-            pasteboard.writeObjects([item])
-            if isSensitive {
-                let expectedChangeCount = pasteboard.changeCount
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(30))
-                    if NSPasteboard.general.changeCount == expectedChangeCount {
-                        NSPasteboard.general.clearContents()
-                    }
-                }
+                SensitivePasteboard.copy(text)
+            } else {
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                let item = NSPasteboardItem()
+                item.setString(text, forType: .string)
+                pasteboard.writeObjects([item])
             }
             if let toastManager {
-                toastManager.showInfo(toastMessage ?? (isSensitive ? "已安全复制到剪贴板（30 秒后自动清除）" : "已复制到剪贴板"))
+                toastManager.showInfo(
+                    toastMessage ?? (isSensitive
+                        ? String(localized: "已安全复制到剪贴板（30 秒后自动清除）")
+                        : String(localized: "已复制到剪贴板"))
+                )
             }
             didCopy = true
             copyResetTask?.cancel()
@@ -744,10 +895,21 @@ struct EmptyInlineStateView: View {
     let systemImage: String
     let description: String?
 
-    init(title: String, systemImage: String = "tray", description: String? = nil) {
-        self.title = title
+    init(
+        title: LocalizedStringResource,
+        systemImage: String = "tray",
+        description: LocalizedStringResource? = nil
+    ) {
+        self.title = String(localized: title)
         self.systemImage = systemImage
-        self.description = description
+        self.description = description.map { String(localized: $0) }
+    }
+
+    @_disfavoredOverload
+    init(title: String, systemImage: String = "tray", description: String? = nil) {
+        self.title = localizedDisplayString(title)
+        self.systemImage = systemImage
+        self.description = description.map(localizedDisplayString)
     }
 
     var body: some View {

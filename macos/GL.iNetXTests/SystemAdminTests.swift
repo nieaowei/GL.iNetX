@@ -19,7 +19,7 @@ final class SystemAdminTests: XCTestCase {
             "ws://192.168.8.1/ws?sid=abc"
         )
 
-        let httpsCreds = RouterCredentials(host: "https://192.168.8.1:8443/rpc", useHTTPS: false, username: "root", password: "pw")
+        let httpsCreds = RouterCredentials(host: "https://192.168.8.1:8443/rpc", useHTTPS: true, username: "root", password: "pw")
         XCTAssertEqual(
             httpsCreds.webSocketURL(queryItems: [URLQueryItem(name: "sid", value: "xyz")])?.absoluteString,
             "wss://192.168.8.1:8443/ws?sid=xyz"

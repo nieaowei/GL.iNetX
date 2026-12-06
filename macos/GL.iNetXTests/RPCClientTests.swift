@@ -68,12 +68,17 @@ final class RPCClientTests: XCTestCase {
     }
 
     func testRouterCredentialsURLNormalizationAndLANHostCheck() {
+        XCTAssertTrue(RouterCredentials().useHTTPS)
         XCTAssertEqual(
             RouterCredentials(host: "192.168.8.1", useHTTPS: false).rpcURL?.absoluteString,
             "http://192.168.8.1/rpc"
         )
         XCTAssertEqual(
             RouterCredentials(host: "https://192.168.8.1:8443/", useHTTPS: false).rpcURL?.absoluteString,
+            "http://192.168.8.1:8443/rpc"
+        )
+        XCTAssertEqual(
+            RouterCredentials(host: "http://192.168.8.1:8443/", useHTTPS: true).rpcURL?.absoluteString,
             "https://192.168.8.1:8443/rpc"
         )
         XCTAssertTrue(LANTrustDelegate.isLocalOrLANHost("192.168.8.1"))
@@ -603,7 +608,7 @@ final class RPCClientTests: XCTestCase {
         }
 
         let client = RPCClient(session: session)
-        let credentials = RouterCredentials(host: "https://192.168.8.1:8443/rpc/", useHTTPS: false, username: "root", password: "goodpassword")
+        let credentials = RouterCredentials(host: "https://192.168.8.1:8443/rpc/", useHTTPS: true, username: "root", password: "goodpassword")
         await client.configure(credentials: credentials)
 
         let result = try await client.fetchLuCISessionCookies(httpPort: 80, httpsPort: 8443, redirectHTTPS: false)

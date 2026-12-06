@@ -17,7 +17,7 @@ struct RouterCredentials: Codable, Equatable, Sendable, CustomStringConvertible,
 
     init(
         host: String = "192.168.8.1",
-        useHTTPS: Bool = false,
+        useHTTPS: Bool = true,
         username: String = "root",
         password: String = ""
     ) {
@@ -84,47 +84,55 @@ struct RouterCredentials: Codable, Equatable, Sendable, CustomStringConvertible,
         return components.url
     }
 
-    private var normalizedBaseComponents: URLComponents? {
-        let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-
-        let lowerTrimmed = trimmed.lowercased()
-        let candidate: String
-        if lowerTrimmed.hasPrefix("http://") || lowerTrimmed.hasPrefix("https://") {
-            candidate = trimmed
-        } else {
-            let scheme = useHTTPS ? "https" : "http"
-            let hostSegment: String
-            let pathSegment: String
-            if let slashIndex = trimmed.firstIndex(of: "/") {
-                hostSegment = String(trimmed[..<slashIndex])
-                pathSegment = String(trimmed[slashIndex...])
-            } else {
-                hostSegment = trimmed
-                pathSegment = ""
-            }
-
-            let normalizedHost: String
-            // Wrap bare IPv6 literals (e.g. "fd00::1", "::1", or "fe80::1%en0") in brackets
-            // and percent-encode any unescaped zone separator per RFC 6874.
-            if hostSegment.filter({ $0 == ":" }).count >= 2 && !hostSegment.hasPrefix("[") {
-                let encodedIPv6: String
-                if let percentIndex = hostSegment.firstIndex(of: "%") {
-                    let afterPercent = hostSegment[hostSegment.index(after: percentIndex)...]
-                    if afterPercent.hasPrefix("25") {
-                        encodedIPv6 = hostSegment
-                    } else {
-                        encodedIPv6 = "\(hostSegment[..<percentIndex])%25\(afterPercent)"
-                    }
-                } else {
-                    encodedIPv6 = hostSegment
-                }
-                normalizedHost = "[\(encodedIPv6)]"
-            } else {
-                normalizedHost = hostSegment
-            }
-            candidate = "\(scheme)://\(normalizedHost)\(pathSegment)"
+    /// Extracts an explicit `http://` or `https://` prefix from user-entered host text.
+    /// Returns the host without the scheme prefix and the parsed HTTPS preference (if an explicit scheme was present).
+    static func extractExplicitScheme(from rawHost: String) -> (host: String, explicitHTTPS: Bool?) {
+        let trimmed = rawHost.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        if lower.hasPrefix("https://") {
+            return (String(trimmed.dropFirst("https://".count)), true)
         }
+        if lower.hasPrefix("http://") {
+            return (String(trimmed.dropFirst("http://".count)), false)
+        }
+        return (trimmed, nil)
+    }
+
+    private var normalizedBaseComponents: URLComponents? {
+        let stripped = Self.extractExplicitScheme(from: host).host
+        guard !stripped.isEmpty else { return nil }
+
+        let scheme = useHTTPS ? "https" : "http"
+        let hostSegment: String
+        let pathSegment: String
+        if let slashIndex = stripped.firstIndex(of: "/") {
+            hostSegment = String(stripped[..<slashIndex])
+            pathSegment = String(stripped[slashIndex...])
+        } else {
+            hostSegment = stripped
+            pathSegment = ""
+        }
+
+        let normalizedHost: String
+        // Wrap bare IPv6 literals (e.g. "fd00::1", "::1", or "fe80::1%en0") in brackets
+        // and percent-encode any unescaped zone separator per RFC 6874.
+        if hostSegment.filter({ $0 == ":" }).count >= 2 && !hostSegment.hasPrefix("[") {
+            let encodedIPv6: String
+            if let percentIndex = hostSegment.firstIndex(of: "%") {
+                let afterPercent = hostSegment[hostSegment.index(after: percentIndex)...]
+                if afterPercent.hasPrefix("25") {
+                    encodedIPv6 = hostSegment
+                } else {
+                    encodedIPv6 = "\(hostSegment[..<percentIndex])%25\(afterPercent)"
+                }
+            } else {
+                encodedIPv6 = hostSegment
+            }
+            normalizedHost = "[\(encodedIPv6)]"
+        } else {
+            normalizedHost = hostSegment
+        }
+        let candidate = "\(scheme)://\(normalizedHost)\(pathSegment)"
 
         guard var components = URLComponents(string: candidate),
               let parsedHost = components.host,
