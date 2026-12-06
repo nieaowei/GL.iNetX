@@ -45,7 +45,7 @@ final class T4_ArchitectureComplianceTests: XCTestCase {
             SidebarCategory.allCases,
             [.internet, .wireless, .clients, .vpn, .applications, .network, .system]
         )
-        XCTAssertEqual(SidebarDestination.staticDestinations.count, 48)
+        XCTAssertEqual(SidebarDestination.staticDestinations.count, 47)
         for category in SidebarCategory.allCases {
             XCTAssertFalse(
                 SidebarDestination.staticDestinations(for: category).isEmpty,

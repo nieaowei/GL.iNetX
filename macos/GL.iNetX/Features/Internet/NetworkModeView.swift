@@ -3,6 +3,7 @@ import SwiftUI
 struct NetworkModeView: View {
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: InternetViewModel
+    @Bindable var edgeRouterViewModel: NetworkF211ViewModel
 
     @State private var showApplyConfirmation = false
     @State private var showBridgeWiFiSheet = false
@@ -17,6 +18,12 @@ struct NetworkModeView: View {
         appViewModel.systemInfo?.supportsSecondWAN ?? false
     }
 
+    private var isRefreshingAny: Bool {
+        viewModel.netmodeIsLoading
+            || edgeRouterViewModel.isLoadingEdgeRouter
+            || edgeRouterViewModel.isRefreshingEdgeRouter
+    }
+
     private var reloadTrigger: InternetReloadTrigger {
         InternetReloadTrigger(
             connectionState: appViewModel.connectionState,
@@ -29,129 +36,130 @@ struct NetworkModeView: View {
             isLoading: viewModel.netmodeIsLoading && !hasLoadedOnce,
             errorMessage: hasLoadedOnce ? nil : viewModel.netmodeErrorMessage,
             retryAction: {
-                await viewModel.loadNetworkMode()
-                hasLoadedOnce = true
+                await reloadAll(isBackgroundEdgeRefresh: false)
             }
         ) {
-            PageScrollContainer(maxWidth: .compact) {
+            PageScrollContainer(maxWidth: .standard) {
                 if let lanip = viewModel.lastRouterLANIP, !lanip.isEmpty {
-                        SectionCardView(
-                            title: "路由模式管理地址已更新",
-                            systemImage: "network"
-                        ) {
-                            HStack {
-                                Text("当前路由器管理地址：\(lanip)")
-                                    .font(.callout)
-                                    .textSelection(.enabled)
-                                Spacer()
-                                Button("更新连接地址") {
-                                    appViewModel.host = lanip
-                                    appViewModel.toastManager.showInfo("已更新连接地址为 \(lanip)")
+                    SectionCardView(
+                        title: "路由模式管理地址已更新",
+                        systemImage: "network"
+                    ) {
+                        HStack {
+                            Text("当前路由器管理地址：\(lanip)")
+                                .font(.callout)
+                                .textSelection(.enabled)
+                            Spacer()
+                            Button("更新连接地址") {
+                                appViewModel.host = lanip
+                                appViewModel.toastManager.showInfo("已更新连接地址为 \(lanip)")
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+
+                InlineBannerView(
+                    tone: .warning,
+                    title: "",
+                    message: "更改网络模式会重置部分网络设置，并需要重新连接设备。切换到非路由模式后将无法通过当前地址直接访问管理界面。"
+                )
+
+                SectionCardView(
+                    title: "网络模式",
+                    systemImage: "point.3.connected.trianglepath.dotted",
+                    subtitle: "选择路由器在当前网络拓扑中的工作角色",
+                    headerAccessory: {
+                        StatusBadgeView(text: viewModel.currentNetworkMode.title, tone: .accent)
+                    }
+                ) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(availableModes) { mode in
+                                NetworkModeOptionRow(
+                                    mode: mode,
+                                    isSelected: viewModel.selectedNetworkMode == mode
+                                ) {
+                                    viewModel.selectedNetworkMode = mode
+                                }
+                            }
+                        }
+
+                        HStack {
+                            Spacer()
+                            if viewModel.selectedNetworkMode.requiresWiFiSelection {
+                                Button {
+                                    Task {
+                                        isValidatingPreconditions = true
+                                        defer { isValidatingPreconditions = false }
+                                        if let error = await viewModel.validatePreconditionsForMode(
+                                            viewModel.selectedNetworkMode,
+                                            supportsSecondWAN: supportsSecondWAN
+                                        ) {
+                                            appViewModel.toastManager.showError(error)
+                                        } else {
+                                            showBridgeWiFiSheet = true
+                                            await viewModel.scanWiFiForBridgeMode(refresh: true)
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        if isValidatingPreconditions {
+                                            ProgressView().controlSize(.small)
+                                        }
+                                        Text(isValidatingPreconditions ? "校验前置条件..." : "下一步：选择上级 Wi-Fi")
+                                    }
                                 }
                                 .buttonStyle(.borderedProminent)
-                            }
-                        }
-                    }
-
-                    SectionCardView(
-                        title: "网络模式",
-                        systemImage: "switch.2",
-                        subtitle: "选择路由器在当前网络拓扑中的工作角色"
-                    ) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack {
-                                Text("当前运行模式：")
-                                    .font(.callout)
-                                    .foregroundStyle(.secondary)
-                                StatusBadgeView(text: viewModel.currentNetworkMode.title, tone: .accent)
-                                Spacer()
-                            }
-
-                            HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(.orange)
-                                Text("更改网络模式会重置部分网络设置，并需要重新连接设备。切换到非路由模式后将无法通过当前地址直接访问管理界面。")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(10)
-                            .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-
-                            VStack(alignment: .leading, spacing: 8) {
-                                ForEach(availableModes) { mode in
-                                    NetworkModeOptionRow(
-                                        mode: mode,
-                                        isSelected: viewModel.selectedNetworkMode == mode
-                                    ) {
-                                        viewModel.selectedNetworkMode = mode
-                                    }
-                                }
-                            }
-
-                            HStack {
-                                Spacer()
-                                if viewModel.selectedNetworkMode.requiresWiFiSelection {
-                                    Button {
-                                        Task {
-                                            isValidatingPreconditions = true
-                                            defer { isValidatingPreconditions = false }
-                                            if let error = await viewModel.validatePreconditionsForMode(
-                                                viewModel.selectedNetworkMode,
-                                                supportsSecondWAN: supportsSecondWAN
-                                            ) {
-                                                appViewModel.toastManager.showError(error)
-                                            } else {
-                                                showBridgeWiFiSheet = true
-                                                await viewModel.scanWiFiForBridgeMode(refresh: true)
-                                            }
-                                        }
-                                    } label: {
-                                        HStack(spacing: 6) {
-                                            if isValidatingPreconditions {
-                                                ProgressView().controlSize(.small)
-                                            }
-                                            Text(isValidatingPreconditions ? "校验前置条件..." : "下一步：选择上级 Wi-Fi")
-                                        }
-                                    }
-                                    .buttonStyle(.borderedProminent)
-                                    .disabled(viewModel.netmodeIsSaving || isValidatingPreconditions)
-                                } else {
-                                    SaveActionButton(
-                                        title: "应用",
-                                        savingTitle: "正在切换...",
-                                        isSaving: viewModel.netmodeIsSaving,
-                                        isDisabled: viewModel.selectedNetworkMode == viewModel.currentNetworkMode
-                                    ) {
-                                        showApplyConfirmation = true
-                                    }
+                                .disabled(viewModel.netmodeIsSaving || isValidatingPreconditions)
+                            } else {
+                                SaveActionButton(
+                                    title: "应用",
+                                    savingTitle: "正在切换...",
+                                    isSaving: viewModel.netmodeIsSaving,
+                                    isDisabled: viewModel.selectedNetworkMode == viewModel.currentNetworkMode
+                                ) {
+                                    showApplyConfirmation = true
                                 }
                             }
                         }
                     }
+                }
+
+                EdgeRouterSectionView(
+                    appViewModel: appViewModel,
+                    viewModel: edgeRouterViewModel,
+                    currentNetworkMode: viewModel.currentNetworkMode
+                )
             }
         }
         .navigationTitle("网络模式")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                ToolbarRefreshControls(isRefreshing: viewModel.netmodeIsLoading) {
-                    await viewModel.loadNetworkMode()
-                    hasLoadedOnce = true
+                ToolbarRefreshControls(isRefreshing: isRefreshingAny) {
+                    await reloadAll(isBackgroundEdgeRefresh: false)
                 }
             }
         }
         .task(id: reloadTrigger) {
             if case .connecting = appViewModel.connectionState { return }
-            await viewModel.loadNetworkMode()
-            hasLoadedOnce = true
+            await reloadAll(isBackgroundEdgeRefresh: edgeRouterViewModel.hasLoadedEdgeRouter)
+        }
+        .onDisappear {
+            edgeRouterViewModel.stopEdgeRouterStatusPolling()
         }
         .alert("确认切换网络模式", isPresented: $showApplyConfirmation) {
             Button("取消", role: .cancel) {}
             Button("确认切换") {
+                let targetMode = viewModel.selectedNetworkMode
                 Task {
-                    _ = await viewModel.applyNetworkMode(
-                        viewModel.selectedNetworkMode,
+                    let success = await viewModel.applyNetworkMode(
+                        targetMode,
                         supportsSecondWAN: supportsSecondWAN
                     )
+                    if success {
+                        await handleModeSwitched(to: targetMode)
+                    }
                 }
             }
         } message: {
@@ -176,8 +184,33 @@ struct NetworkModeView: View {
                 viewModel: viewModel,
                 targetMode: viewModel.selectedNetworkMode,
                 supportsSecondWAN: supportsSecondWAN,
-                isPresented: $showBridgeWiFiSheet
+                isPresented: $showBridgeWiFiSheet,
+                onModeSwitched: { switchedMode in
+                    await handleModeSwitched(to: switchedMode)
+                }
             )
+        }
+    }
+
+    private func reloadAll(isBackgroundEdgeRefresh: Bool) async {
+        async let modeTask: Void = viewModel.loadNetworkMode()
+        async let edgeTask: Void = edgeRouterViewModel.loadEdgeRouterData(
+            systemInfo: appViewModel.systemInfo,
+            isBackgroundRefresh: isBackgroundEdgeRefresh
+        )
+        _ = await (modeTask, edgeTask)
+        hasLoadedOnce = true
+    }
+
+    private func handleModeSwitched(to targetMode: NetworkModeOption) async {
+        await appViewModel.refreshSystemStatus()
+        if targetMode == .router {
+            await edgeRouterViewModel.loadEdgeRouterData(
+                systemInfo: appViewModel.systemInfo,
+                isBackgroundRefresh: false
+            )
+        } else {
+            edgeRouterViewModel.stopEdgeRouterStatusPolling()
         }
     }
 }
@@ -188,6 +221,7 @@ private struct BridgeWiFiPickerSheet: View {
     let targetMode: NetworkModeOption
     let supportsSecondWAN: Bool
     @Binding var isPresented: Bool
+    let onModeSwitched: @MainActor (NetworkModeOption) async -> Void
 
     @State private var selectedAP: RepeaterScanAP?
     @State private var keyInput = ""
@@ -353,6 +387,7 @@ private struct BridgeWiFiPickerSheet: View {
                     )
                     if success {
                         isPresented = false
+                        await onModeSwitched(targetMode)
                     }
                 }
                 .keyboardShortcut(.defaultAction)

@@ -16,7 +16,11 @@ struct InternetDetailContainer: View {
         case .multiWAN:
             MultiWANView(appViewModel: appViewModel, viewModel: appViewModel.internetViewModel)
         case .networkMode:
-            NetworkModeView(appViewModel: appViewModel, viewModel: appViewModel.internetViewModel)
+            NetworkModeView(
+                appViewModel: appViewModel,
+                viewModel: appViewModel.internetViewModel,
+                edgeRouterViewModel: appViewModel.networkF211ViewModel
+            )
         default:
             InternetAccessView(appViewModel: appViewModel, viewModel: appViewModel.internetViewModel)
         }

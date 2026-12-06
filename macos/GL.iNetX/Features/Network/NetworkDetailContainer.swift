@@ -26,8 +26,6 @@ struct NetworkDetailContainer: View {
             IPv6SettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
         case .igmp:
             IGMPSettingsView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
-        case .edgeRouter:
-            EdgeRouterView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
         case .natAcceleration:
             NATAccelerationView(appViewModel: appViewModel, viewModel: appViewModel.networkF211ViewModel)
         case .natAdvanced:

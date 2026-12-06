@@ -83,7 +83,7 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
     case plugins
     case sdk4Plugin(UIMenuEntry)
 
-    // 网络 (16)
+    // 网络 (15)
     case vlan
     case dns
     case ethernetPorts
@@ -93,7 +93,6 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
     case upnp
     case ipv6
     case igmp
-    case edgeRouter
     case natAcceleration
     case natAdvanced
     case qos
@@ -151,7 +150,6 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         .upnp,
         .ipv6,
         .igmp,
-        .edgeRouter,
         .natAcceleration,
         .natAdvanced,
         .qos,
@@ -176,6 +174,7 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         var views = Set(staticDestinations.map(\.webViewKey))
         views.formUnion([
             "account", "lan", "local-access", "nas", "easymesh", "tailscale", "zerotier",
+            "edgerouter",
             "home", "cloud", "vpn", "network", "flowcontrol", "security", "applications", "system"
         ])
         return views
@@ -221,7 +220,7 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
             return .vpn
         case .adGuardHome, .tailscale, .zeroTier, .networkStorage, .dynamicDNS, .goodCloud, .plugins, .sdk4Plugin:
             return .applications
-        case .vlan, .dns, .ethernetPorts, .firewall, .openPorts, .acl, .upnp, .ipv6, .igmp, .edgeRouter,
+        case .vlan, .dns, .ethernetPorts, .firewall, .openPorts, .acl, .upnp, .ipv6, .igmp,
              .natAcceleration, .natAdvanced, .qos, .sqm, .networkQuality, .managementControl:
             return .network
         case .overview, .upgrade, .adminPassword, .timezone, .timedTask, .switchButton,
@@ -263,7 +262,6 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         case .upnp: return "upnp"
         case .ipv6: return "ipv6"
         case .igmp: return "igmp"
-        case .edgeRouter: return "edgerouter"
         case .natAcceleration: return "netnat"
         case .natAdvanced: return "netadvanced"
         case .qos: return "qos"
@@ -317,7 +315,6 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         case .upnp: return "UPnP"
         case .ipv6: return "IPv6"
         case .igmp: return "IGMP Snooping"
-        case .edgeRouter: return String(localized: "旁路由")
         case .natAcceleration: return String(localized: "网络加速")
         case .natAdvanced: return String(localized: "NAT 穿透")
         case .qos: return "QoS"
@@ -371,7 +368,6 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         case .upnp: return "arrow.left.arrow.right.circle"
         case .ipv6: return "6.circle"
         case .igmp: return "dot.radiowaves.left.and.right"
-        case .edgeRouter: return "rectangle.connected.to.line.below"
         case .natAcceleration: return "bolt.horizontal"
         case .natAdvanced: return "slider.horizontal.3"
         case .qos: return "speedometer"
@@ -409,18 +405,36 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         }
     }
 
+    var searchKeywords: [String] {
+        switch self {
+        case .networkMode:
+            return [
+                String(localized: "旁路由"),
+                "Drop-in Gateway",
+                "edgerouter",
+                String(localized: "桥接"),
+                "AP",
+                "WDS",
+                String(localized: "无线扩展"),
+                String(localized: "工作模式")
+            ]
+        default:
+            return []
+        }
+    }
+
     var sidebarHub: SidebarHub {
         switch self {
         case .overview:
             return .overview
         case .clients, .flowStatistics:
             return .clientsHub
-        case .internetAccess, .multiWAN, .networkMode, .edgeRouter:
+        case .internetAccess, .multiWAN:
             return .internetHub
         case .wireless, .easyMesh:
             return .wirelessHub
-        case .ethernetPorts:
-            return .ethernetPorts
+        case .networkMode, .ethernetPorts:
+            return .modeAndPortsHub
         case .vlan, .igmp:
             return .vlan
         case .dns, .ipv6:
@@ -505,7 +519,7 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
     // 1. 联网与无线 (3)
     case internetHub
     case wirelessHub
-    case ethernetPorts
+    case modeAndPortsHub
 
     // 2. 局域网与流量 (3)
     case vlan
@@ -553,7 +567,7 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         .clientsHub,
         .internetHub,
         .wirelessHub,
-        .ethernetPorts,
+        .modeAndPortsHub,
         .vlan,
         .dnsAndIPv6Hub,
         .trafficAccelerationHub,
@@ -583,7 +597,7 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .clientsHub: return "hub.clients"
         case .internetHub: return "hub.internet"
         case .wirelessHub: return "hub.wireless"
-        case .ethernetPorts: return "hub.ethernetPorts"
+        case .modeAndPortsHub: return "hub.modeAndPorts"
         case .vlan: return "hub.vlan"
         case .dnsAndIPv6Hub: return "hub.dnsAndIPv6"
         case .trafficAccelerationHub: return "hub.trafficAcceleration"
@@ -609,7 +623,7 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         switch self {
         case .overview, .clientsHub:
             return nil
-        case .internetHub, .wirelessHub, .ethernetPorts:
+        case .internetHub, .wirelessHub, .modeAndPortsHub:
             return .connectivity
         case .vlan, .dnsAndIPv6Hub, .trafficAccelerationHub:
             return .networkTraffic
@@ -630,7 +644,7 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .clientsHub: return String(localized: "客户端与统计")
         case .internetHub: return String(localized: "互联网")
         case .wirelessHub: return String(localized: "无线网络")
-        case .ethernetPorts: return String(localized: "网络端口")
+        case .modeAndPortsHub: return String(localized: "模式与端口")
         case .vlan: return String(localized: "局域网 / VLAN")
         case .dnsAndIPv6Hub: return String(localized: "DNS 与 IPv6")
         case .trafficAccelerationHub: return String(localized: "流量与加速")
@@ -658,7 +672,7 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .clientsHub: return "laptopcomputer.and.iphone"
         case .internetHub: return "globe"
         case .wirelessHub: return "wifi"
-        case .ethernetPorts: return "cable.connector"
+        case .modeAndPortsHub: return "point.3.connected.trianglepath.dotted"
         case .vlan: return "square.split.2x2"
         case .dnsAndIPv6Hub: return "magnifyingglass.circle"
         case .trafficAccelerationHub: return "speedometer"
@@ -687,11 +701,11 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .clientsHub:
             return [.clients, .flowStatistics]
         case .internetHub:
-            return [.internetAccess, .multiWAN, .networkMode, .edgeRouter]
+            return [.internetAccess, .multiWAN]
         case .wirelessHub:
             return [.wireless, .easyMesh]
-        case .ethernetPorts:
-            return [.ethernetPorts]
+        case .modeAndPortsHub:
+            return [.networkMode, .ethernetPorts]
         case .vlan:
             return [.vlan, .igmp]
         case .dnsAndIPv6Hub:

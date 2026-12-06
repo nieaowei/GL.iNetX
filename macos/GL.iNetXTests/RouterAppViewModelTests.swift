@@ -16,8 +16,9 @@ final class RouterAppViewModelTests: XCTestCase {
             SidebarCategory.allCases.map(\.title),
             ["互联网", "无线", "客户端", "VPN", "应用程序", "网络", "系统"]
         )
-        XCTAssertEqual(SidebarDestination.staticDestinations.count, 48)
-        XCTAssertEqual(Set(SidebarDestination.staticDestinations.map(\.id)).count, 48)
+        XCTAssertEqual(SidebarDestination.staticDestinations.count, 47)
+        XCTAssertEqual(Set(SidebarDestination.staticDestinations.map(\.id)).count, 47)
+        XCTAssertTrue(SidebarDestination.knownBuiltInViews.contains("edgerouter"))
     }
 
     func testChinaCountryCodeNeverCensorsVPNAdGuardDDNSOrTor() {
@@ -257,8 +258,8 @@ final class RouterAppViewModelTests: XCTestCase {
         XCTAssertEqual(SidebarHubGroup.defaultExpanded, Set(SidebarHubGroup.allCases))
 
         let allPartitioned = SidebarHub.staticHubs.flatMap(\.orderedDestinations)
-        XCTAssertEqual(allPartitioned.count, 48)
-        XCTAssertEqual(Set(allPartitioned.map(\.id)).count, 48)
+        XCTAssertEqual(allPartitioned.count, 47)
+        XCTAssertEqual(Set(allPartitioned.map(\.id)).count, 47)
         XCTAssertEqual(Set(allPartitioned), Set(SidebarDestination.staticDestinations))
 
         for hub in SidebarHub.staticHubs {
@@ -266,7 +267,10 @@ final class RouterAppViewModelTests: XCTestCase {
                 XCTAssertEqual(destination.sidebarHub, hub)
             }
         }
-        XCTAssertEqual(SidebarHub.internetHub.orderedDestinations, [.internetAccess, .multiWAN, .networkMode, .edgeRouter])
+        XCTAssertEqual(SidebarHub.internetHub.orderedDestinations, [.internetAccess, .multiWAN])
+        XCTAssertEqual(SidebarHub.modeAndPortsHub.orderedDestinations, [.networkMode, .ethernetPorts])
+        XCTAssertTrue(SidebarDestination.networkMode.searchKeywords.contains("Drop-in Gateway"))
+        XCTAssertTrue(SidebarDestination.networkMode.searchKeywords.contains("edgerouter"))
         XCTAssertEqual(SidebarHub.vlan.orderedDestinations, [.vlan, .igmp])
         XCTAssertEqual(SidebarHub.firewallPortsHub.orderedDestinations, [.firewall, .openPorts, .natAdvanced, .upnp, .acl])
         XCTAssertEqual(SidebarHub.systemSecurityHub.orderedDestinations, [.managementControl, .adminPassword, .securityScan])

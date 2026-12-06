@@ -7375,6 +7375,17 @@
         }
       }
     },
+    "仅路由模式可用" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Router Mode Only"
+          }
+        }
+      }
+    },
     "仅选中的设备流量会走此 VPN 策略。" : {
       "localizations" : {
         "en" : {
@@ -11917,6 +11928,17 @@
         }
       }
     },
+    "加载旁路由配置失败" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load Drop-in Gateway settings"
+          }
+        }
+      }
+    },
     "加载旁路由配置失败：%@" : {
       "localizations" : {
         "en" : {
@@ -14394,6 +14416,7 @@
       }
     },
     "在不替换现有主路由器的情况下，作为旁路网关接管内网流量、广告过滤或 VPN 转发。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20262,6 +20285,16 @@
         }
       }
     },
+    "当前处于%@，旁路由仅在路由模式下可用。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Currently in %@. Drop-in Gateway is only available in Router mode."
+          }
+        }
+      }
+    },
     "当前处于非路由模式（AP / 中继 / WDS），仅支持绑定 Wi-Fi 或 LED 开关" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -20752,6 +20785,7 @@
       }
     },
     "当前运行模式：" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23273,7 +23307,6 @@
       }
     },
     "旁路由 (Drop-in Gateway)" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23284,6 +23317,7 @@
       }
     },
     "旁路由 (Drop-in Gateway) 模式" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23579,6 +23613,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wireless Security"
+          }
+        }
+      }
+    },
+    "无线扩展" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extender"
           }
         }
       }
@@ -24405,6 +24449,7 @@
       }
     },
     "更改网络模式会重置部分网络设置，并需要重新连接设备。切换到非路由模式后将无法通过当前地址直接访问管理界面。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25963,6 +26008,16 @@
         }
       }
     },
+    "桥接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bridge"
+          }
+        }
+      }
+    },
     "检查 DPI 特征库更新失败：%@" : {
       "localizations" : {
         "en" : {
@@ -26339,6 +26394,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mode"
+          }
+        }
+      }
+    },
+    "模式与端口" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode & Ports"
           }
         }
       }
@@ -35914,6 +35979,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Router Mode"
+          }
+        }
+      }
+    },
+    "路由模式扩展功能：在不替换现有主路由器的情况下，作为旁路网关接管内网流量、广告过滤或 VPN 转发。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Router mode extension: act as a drop-in gateway to handle LAN traffic, ad blocking, or VPN forwarding without replacing your main router."
           }
         }
       }

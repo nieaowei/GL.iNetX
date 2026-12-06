@@ -229,6 +229,7 @@ struct ContentView: View {
             || destination.sidebarHub.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
             || (destination.sidebarHub.group?.title.localizedCaseInsensitiveContains(trimmedSearchQuery) ?? false)
             || destination.category.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
+            || destination.searchKeywords.contains { $0.localizedCaseInsensitiveContains(trimmedSearchQuery) }
     }
 
     private var insecureHTTPPersistentBanner: some View {

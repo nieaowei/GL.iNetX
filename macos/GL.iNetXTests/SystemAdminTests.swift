@@ -1238,7 +1238,7 @@ final class SystemAdminTests: XCTestCase {
 
     func testF45AllStaticDestinationsAndWebSocketURLBuilder() {
         XCTAssertEqual(SidebarCategory.allCases.count, 7)
-        XCTAssertEqual(SidebarDestination.staticDestinations.count, 48)
+        XCTAssertEqual(SidebarDestination.staticDestinations.count, 47)
 
         for category in SidebarCategory.allCases {
             let items = SidebarDestination.staticDestinations(for: category)
