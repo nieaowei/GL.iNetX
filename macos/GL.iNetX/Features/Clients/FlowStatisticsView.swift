@@ -100,8 +100,10 @@ struct FlowStatisticsView: View {
         .onDisappear {
             viewModel.stopFlowPolling()
         }
-        .onChange(of: viewModel.flowRule) { _, _ in
-            syncDraftFromRule()
+        .onChange(of: viewModel.flowRule) { oldValue, _ in
+            if draftEnable == oldValue.enable && draftTimeframe == oldValue.timeframe {
+                syncDraftFromRule()
+            }
         }
         .alert("网络加速 (NetNat) 冲突提示", isPresented: $isShowingNetNatAlert) {
             Button("仍然开启") {
@@ -318,6 +320,7 @@ struct FlowStatisticsView: View {
                                     .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("清除搜索")
                         }
                     }
                     .padding(.horizontal, 8)

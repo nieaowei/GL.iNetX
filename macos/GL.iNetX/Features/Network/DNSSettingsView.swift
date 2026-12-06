@@ -20,11 +20,26 @@ struct DNSSettingsView: View {
     @State private var draftControlDID: String = ""
     @State private var draftFreeControlDID: String = "p0"
     @State private var draftNextDNSID: String = ""
-    @State private var draftSelectedServer: String = ""
-    @State private var draftManualSecureServers: [String] = []
-    @State private var newSecureServerInput: String = ""
-    @State private var editingSecureServerIndex: Int?
+    private struct EditableSecureServerEntry: Identifiable, Equatable {
+        let id: UUID
+        var address: String
 
+        init(id: UUID = UUID(), address: String) {
+            self.id = id
+            self.address = address
+        }
+    }
+
+    @State private var draftSelectedServer: String = ""
+    @State private var draftManualSecureServers: [EditableSecureServerEntry] = []
+    @State private var newSecureServerInput: String = ""
+    @State private var editingSecureServerID: UUID?
+
+    private static let dnsCardsGridColumns = [
+        GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .topLeading)
+    ]
+
+    @State private var lastSyncedDNSConfig: NetworkDNSConfig?
     @State private var validationError: String?
     @State private var isShowingOptionsSheet = false
     @State private var isShowingHostsSheet = false
@@ -87,7 +102,7 @@ struct DNSSettingsView: View {
                 manualDNSConfigCard
 
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .topLeading)],
+                    columns: Self.dnsCardsGridColumns,
                     alignment: .leading,
                     spacing: 16
                 ) {
@@ -141,11 +156,18 @@ struct DNSSettingsView: View {
                 viewModel.stopDNSPolling()
             }
         }
+        .onChange(of: hasUnsavedDNSChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "DNS")
+        }
         .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "DNS")
             viewModel.stopDNSPolling()
         }
-        .onChange(of: viewModel.dnsConfig) { _, _ in
-            syncDraftFromConfig()
+        .onChange(of: viewModel.dnsConfig) { oldValue, newValue in
+            if lastSyncedDNSConfig == nil || draftMatchesConfig(oldValue) {
+                syncDraftFromConfig()
+                lastSyncedDNSConfig = newValue
+            }
         }
         .sheet(isPresented: $isShowingOptionsSheet) {
             NetworkDNSOptionsSheet(
@@ -481,15 +503,15 @@ struct DNSSettingsView: View {
                 TextField("输入服务器地址，如 tls://1.1.1.1 或 https://dns.google/dns-query", text: $newSecureServerInput)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
-                Button(editingSecureServerIndex == nil ? "添加" : "更新") {
+                Button(editingSecureServerID == nil ? "添加" : "更新") {
                     addOrUpdateManualSecureServer()
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(isManualFormDisabled || (editingSecureServerIndex == nil && draftManualSecureServers.count >= 5))
+                .disabled(isManualFormDisabled || (editingSecureServerID == nil && draftManualSecureServers.count >= 5))
 
-                if editingSecureServerIndex != nil {
+                if editingSecureServerID != nil {
                     Button("取消") {
-                        editingSecureServerIndex = nil
+                        editingSecureServerID = nil
                         newSecureServerInput = ""
                     }
                     .buttonStyle(.bordered)
@@ -502,29 +524,30 @@ struct DNSSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(draftManualSecureServers.indices, id: \.self) { idx in
+                ForEach(draftManualSecureServers) { entry in
                     HStack {
-                        Text(draftManualSecureServers[idx])
+                        Text(entry.address)
                             .font(.callout)
                             .monospaced()
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer()
                         Button("编辑") {
-                            editingSecureServerIndex = idx
-                            newSecureServerInput = draftManualSecureServers[idx]
+                            editingSecureServerID = entry.id
+                            newSecureServerInput = entry.address
                         }
                         .buttonStyle(.bordered)
                         Button(role: .destructive) {
-                            draftManualSecureServers.remove(at: idx)
-                            if editingSecureServerIndex == idx {
-                                editingSecureServerIndex = nil
+                            draftManualSecureServers.removeAll { $0.id == entry.id }
+                            if editingSecureServerID == entry.id {
+                                editingSecureServerID = nil
                                 newSecureServerInput = ""
                             }
                         } label: {
                             Image(systemName: "trash")
                         }
                         .buttonStyle(.bordered)
+                        .accessibilityLabel("删除服务器 \(entry.address)")
                     }
                     .padding(.vertical, 2)
                 }
@@ -589,8 +612,30 @@ struct DNSSettingsView: View {
 
     // MARK: - Draft Helpers & Submission
 
+    private var hasUnsavedDNSChanges: Bool {
+        viewModel.hasLoadedDNS && !draftMatchesConfig(viewModel.dnsConfig)
+    }
+
+    private func draftMatchesConfig(_ cfg: NetworkDNSConfig) -> Bool {
+        draftManualEnable == cfg.manualEnable
+            && draftOverrideVPN == cfg.overrideVPN
+            && draftLocalDNS == cfg.manualLocalDNS
+            && draftManualType == cfg.resolvedManualType
+            && draftDNS1 == (cfg.manualList.count > 0 ? cfg.manualList[0] : "")
+            && draftDNS2 == (cfg.manualList.count > 1 ? cfg.manualList[1] : "")
+            && draftDNS3 == (cfg.manualList.count > 2 ? cfg.manualList[2] : "")
+            && draftDNS4 == (cfg.manualList.count > 3 ? cfg.manualList[3] : "")
+            && draftProvider == cfg.resolvedProvider
+            && draftProto == cfg.resolvedProtocol
+            && draftControlDType == cfg.controldType
+            && draftControlDID == cfg.controldID
+            && draftNextDNSID == cfg.nextdnsID
+            && draftManualSecureServers.map(\.address) == cfg.secureManualList
+    }
+
     private func syncDraftFromConfig() {
         let cfg = viewModel.dnsConfig
+        lastSyncedDNSConfig = cfg
         validationError = nil
         draftManualEnable = cfg.manualEnable
         draftOverrideVPN = cfg.overrideVPN
@@ -617,7 +662,8 @@ struct DNSSettingsView: View {
             let firstAvailable = viewModel.dnsProviders.first(where: { $0.provider == provider })?.serverList.first?.name ?? ""
             draftSelectedServer = cfg.serversList.first ?? firstAvailable
         }
-        draftManualSecureServers = cfg.secureManualList
+        draftManualSecureServers = cfg.secureManualList.map { EditableSecureServerEntry(address: $0) }
+        editingSecureServerID = nil
     }
 
     private func handleProviderChanged(to newProvider: String) {
@@ -652,20 +698,21 @@ struct DNSSettingsView: View {
             validationError = err
             return
         }
-        let isDuplicate = draftManualSecureServers.enumerated().contains { idx, existing in
-            if idx == editingSecureServerIndex { return false }
-            return existing == trimmed
+        let isDuplicate = draftManualSecureServers.contains { existing in
+            if existing.id == editingSecureServerID { return false }
+            return existing.address == trimmed
         }
         if isDuplicate {
             validationError = "该服务器地址已存在于列表中。"
             return
         }
         validationError = nil
-        if let editIdx = editingSecureServerIndex, draftManualSecureServers.indices.contains(editIdx) {
-            draftManualSecureServers[editIdx] = trimmed
-            editingSecureServerIndex = nil
+        if let editID = editingSecureServerID,
+           let editIdx = draftManualSecureServers.firstIndex(where: { $0.id == editID }) {
+            draftManualSecureServers[editIdx].address = trimmed
+            editingSecureServerID = nil
         } else {
-            draftManualSecureServers.append(trimmed)
+            draftManualSecureServers.append(EditableSecureServerEntry(address: trimmed))
         }
         newSecureServerInput = ""
     }
@@ -684,7 +731,7 @@ struct DNSSettingsView: View {
             freeControlDID: draftFreeControlDID,
             nextdnsID: draftNextDNSID,
             dnsServer: draftSelectedServer,
-            secureManualList: draftManualSecureServers
+            secureManualList: draftManualSecureServers.map(\.address)
         )
         if let error = NetworkDNSValidation.validateManualDNSParams(params) {
             validationError = error

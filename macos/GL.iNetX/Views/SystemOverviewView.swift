@@ -35,7 +35,7 @@ struct SystemOverviewView: View {
     var body: some View {
         Group {
             if let overview = viewModel.overview {
-                let visibleDestinations = Set(viewModel.allVisibleDestinations())
+                let visibleDestinations = viewModel.visibleDestinationSet()
                 let uplink = dashboardViewModel.uplinkSummary(overview: overview)
 
                 PageScrollContainer(
@@ -227,12 +227,17 @@ struct SystemOverviewView: View {
         "\(viewModel.connectionState.isConnected)-\(viewModel.isAutoRefreshEnabled)"
     }
 
-    private var overviewControlsTrigger: SystemAdminReloadTrigger {
-        SystemAdminReloadTrigger(
-            connectionState: viewModel.connectionState,
-            systemInfo: viewModel.systemInfo,
-            hasUSBPowerPlugin: viewModel.hasUSBPowerPlugin
-        )
+    private var overviewControlsTrigger: String {
+        let info = viewModel.systemInfo
+        return [
+            "\(viewModel.connectionState.isConnected)",
+            "\(info?.supportsFan ?? false)",
+            "\(info?.supportsLED ?? false)",
+            "\(info?.supportsUSB ?? false)",
+            "\(info?.supportsNAS ?? false)",
+            viewModel.storageModuleName,
+            "\(viewModel.hasUSBPowerPlugin)"
+        ].joined(separator: "|")
     }
 
     @ViewBuilder
@@ -269,7 +274,7 @@ struct SystemOverviewView: View {
             ContentUnavailableView {
                 Label("尚未连接路由器", systemImage: "wifi.router")
             } description: {
-                Text("请在“连接设置”中输入 GL-MT3600BE 路由器 IP 与管理员密码。")
+                Text("请在“连接设置”中输入 GL.iNet 路由器 IP 与管理员密码。")
             } actions: {
                 Button("前往连接设置") {
                     viewModel.selectedDestination = .connectionSettings

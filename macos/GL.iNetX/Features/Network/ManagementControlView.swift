@@ -265,6 +265,7 @@ struct ManagementControlView: View {
                                             Image(systemName: "trash")
                                         }
                                         .buttonStyle(.bordered)
+                                        .accessibilityLabel("移除白名单条目")
                                     }
                                     .padding(8)
                                     .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))

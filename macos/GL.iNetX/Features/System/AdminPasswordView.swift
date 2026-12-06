@@ -98,6 +98,7 @@ struct AdminPasswordView: View {
                                 confirmPassword = ""
                             }
                         }
+                        .keyboardShortcut(.defaultAction)
                     }
                 }
             }

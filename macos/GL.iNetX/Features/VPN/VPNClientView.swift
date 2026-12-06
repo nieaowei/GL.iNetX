@@ -35,16 +35,23 @@ struct VPNClientView: View {
     @State private var renameGroupText = ""
 
     // File importer
-    @State private var showWGFileImporter = false
-    @State private var showOVPNFileImporter = false
+    private enum FileImportTarget {
+        case wireguard
+        case openvpn
+    }
+
+    private struct WGPeerEditorRoute: Identifiable {
+        let id = UUID()
+        let groupID: Int
+        let peer: WGClientPeerItem?
+    }
+
+    @State private var activeFileImportTarget: FileImportTarget?
+    @State private var wgPeerEditorRoute: WGPeerEditorRoute?
     @State private var ovpnAuthPromptMode: OVPNAuthPromptMode?
     @State private var ovpnAskpassInput = ""
     @State private var ovpnUsernameInput = ""
     @State private var ovpnPasswordInput = ""
-
-    // Manual WG peer editor
-    @State private var showWGPeerEditor = false
-    @State private var editingWGPeer: WGClientPeerItem?
 
     // Rename OVPN config
     @State private var renameOVPNTarget: OVPNClientConfigItem?
@@ -57,7 +64,6 @@ struct VPNClientView: View {
     // Search & confirmations
     @State private var wgPeerSearch = ""
     @State private var ovpnConfigSearch = ""
-    @State private var isGeneratingWGKeypair = false
     @State private var confirmDeleteWGGroup: WGClientGroupItem?
     @State private var confirmLogoutWGGroup: WGClientGroupItem?
     @State private var confirmClearAllWGGroup: WGClientGroupItem?
@@ -115,18 +121,16 @@ struct VPNClientView: View {
             _ = await (wg, ovpn)
         }
         .fileImporter(
-            isPresented: $showWGFileImporter,
-            allowedContentTypes: allowedConfigTypes(includeOVPN: false),
+            isPresented: Binding(
+                get: { activeFileImportTarget != nil },
+                set: { if !$0 { activeFileImportTarget = nil } }
+            ),
+            allowedContentTypes: allowedConfigTypes(includeOVPN: activeFileImportTarget == .openvpn),
             allowsMultipleSelection: false
         ) { result in
-            handleFileImport(result: result, isWireGuard: true)
-        }
-        .fileImporter(
-            isPresented: $showOVPNFileImporter,
-            allowedContentTypes: allowedConfigTypes(includeOVPN: true),
-            allowsMultipleSelection: false
-        ) { result in
-            handleFileImport(result: result, isWireGuard: false)
+            let isWG = activeFileImportTarget == .wireguard
+            activeFileImportTarget = nil
+            handleFileImport(result: result, isWireGuard: isWG)
         }
         .sheet(isPresented: $showAddGroupSheet) {
             groupNameSheet(
@@ -168,15 +172,13 @@ struct VPNClientView: View {
                 }
             }
         }
-        .sheet(isPresented: $showWGPeerEditor) {
-            if let group = viewModel.selectedWGGroup {
-                WGClientPeerEditorSheet(
-                    viewModel: viewModel,
-                    groupID: group.groupID,
-                    peer: editingWGPeer,
-                    supportsObfuscation: supportsObfuscation
-                )
-            }
+        .sheet(item: $wgPeerEditorRoute) { route in
+            WGClientPeerEditorSheet(
+                viewModel: viewModel,
+                groupID: route.groupID,
+                peer: route.peer,
+                supportsObfuscation: supportsObfuscation
+            )
         }
         .sheet(item: $renameOVPNTarget) { item in
             groupNameSheet(
@@ -440,8 +442,7 @@ struct VPNClientView: View {
                     }
                 } else {
                     FlowLayout(spacing: 10, lineSpacing: 8) {
-                        TextField("账号 / Token", text: $providerUsername)
-                            .textFieldStyle(.roundedBorder)
+                        RevealableSecureField("账号 / Token", text: $providerUsername, prompt: "账号 / Token")
                             .frame(minWidth: 160, maxWidth: 260)
                         RevealableSecureField("密码（如需要）", text: $providerPassword, prompt: "密码（如需要）")
                             .frame(minWidth: 160, maxWidth: 260)
@@ -477,7 +478,7 @@ struct VPNClientView: View {
                 HStack(spacing: 10) {
                     if group.isCustom {
                         Button {
-                            showWGFileImporter = true
+                            activeFileImportTarget = .wireguard
                         } label: {
                             Label(viewModel.isUploadingWGConfig ? "正在上传校验..." : "上传配置文件", systemImage: "square.and.arrow.up")
                         }
@@ -485,8 +486,7 @@ struct VPNClientView: View {
                         .disabled(viewModel.isUploadingWGConfig)
 
                         Button {
-                            editingWGPeer = nil
-                            showWGPeerEditor = true
+                            wgPeerEditorRoute = WGPeerEditorRoute(groupID: group.groupID, peer: nil)
                         } label: {
                             Label("手动添加节点", systemImage: "plus")
                         }
@@ -570,8 +570,7 @@ struct VPNClientView: View {
 
                                     if group.isCustom {
                                         Button("编辑") {
-                                            editingWGPeer = peer
-                                            showWGPeerEditor = true
+                                            wgPeerEditorRoute = WGPeerEditorRoute(groupID: group.groupID, peer: peer)
                                         }
                                         .buttonStyle(.bordered)
                                         .controlSize(.small)
@@ -694,7 +693,7 @@ struct VPNClientView: View {
                 HStack(spacing: 10) {
                     if !group.isProvider {
                         Button {
-                            showOVPNFileImporter = true
+                            activeFileImportTarget = .openvpn
                         } label: {
                             Label(viewModel.isUploadingOVPNConfig ? "正在上传校验..." : "上传 .ovpn / 压缩包", systemImage: "square.and.arrow.up")
                         }
@@ -1088,7 +1087,7 @@ private struct WGClientPeerEditorSheet: View {
                         .font(.system(.body, design: .monospaced))
                     TextField("Address (IPv6 CIDR，可选)", text: $addressV6)
                         .font(.system(.body, design: .monospaced))
-                    TextField("PrivateKey (44 位 Base64)", text: $privateKey)
+                    RevealableSecureField("PrivateKey (44 位 Base64)", text: $privateKey, prompt: "44 位 Base64 私钥")
                         .font(.system(.body, design: .monospaced))
                     if !derivedPublicKey.isEmpty {
                         KeyValueRow(label: "本机公钥", value: derivedPublicKey, monospaced: true)
@@ -1112,7 +1111,7 @@ private struct WGClientPeerEditorSheet: View {
                         .monospacedDigit()
                     Toggle("启用 PresharedKey", isOn: $presharedKeyEnable)
                     if presharedKeyEnable {
-                        TextField("PresharedKey", text: $presharedKey)
+                        RevealableSecureField("PresharedKey", text: $presharedKey, prompt: "44 位 Base64 预共享密钥")
                             .font(.system(.body, design: .monospaced))
                     }
                 }
@@ -1198,23 +1197,8 @@ private struct WGClientPeerEditorSheet: View {
                 presharedKeyEnable = peer.presharedKeyEnable
                 presharedKey = peer.presharedKey
                 amnezia = peer.amnezia
-                rawINIText = WireGuardConfigParser.serialize(
-                    WireGuardParsedConfig(
-                        addressV4: peer.addressV4,
-                        addressV6: peer.addressV6,
-                        listenPort: peer.listenPort,
-                        privateKey: peer.privateKey,
-                        dns: peer.dns,
-                        mtu: peer.mtu,
-                        allowedIPs: peer.allowedIPs,
-                        endPoint: peer.endPoint,
-                        persistentKeepalive: peer.persistentKeepalive,
-                        publicKey: peer.publicKey,
-                        presharedKey: peer.presharedKey,
-                        amnezia: peer.amnezia
-                    ),
-                    includeAmnezia: supportsObfuscation
-                )
+                // Keep rawINIText empty on edit so plaintext private/preshared keys are never dumped into a visible TextEditor.
+                rawINIText = ""
             }
         }
     }
@@ -1266,6 +1250,7 @@ private struct VPNGroupNameSheet: View {
                     ) {
                         await onSave()
                     }
+                    .keyboardShortcut(.defaultAction)
                 }
             }
         }

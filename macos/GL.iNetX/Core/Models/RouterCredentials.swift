@@ -1,11 +1,19 @@
 import Foundation
 
 /// Connection credentials persisted in macOS Keychain.
-struct RouterCredentials: Codable, Equatable, Sendable {
+struct RouterCredentials: Codable, Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     var host: String
     var useHTTPS: Bool
     var username: String
     var password: String
+
+    var description: String {
+        "RouterCredentials(host: \(host), useHTTPS: \(useHTTPS), username: \(username), password: [REDACTED])"
+    }
+
+    var debugDescription: String {
+        description
+    }
 
     init(
         host: String = "192.168.8.1",
@@ -97,9 +105,21 @@ struct RouterCredentials: Codable, Equatable, Sendable {
             }
 
             let normalizedHost: String
-            // Wrap bare IPv6 literals (e.g. "fd00::1" or "::1") in brackets.
+            // Wrap bare IPv6 literals (e.g. "fd00::1", "::1", or "fe80::1%en0") in brackets
+            // and percent-encode any unescaped zone separator per RFC 6874.
             if hostSegment.filter({ $0 == ":" }).count >= 2 && !hostSegment.hasPrefix("[") {
-                normalizedHost = "[\(hostSegment)]"
+                let encodedIPv6: String
+                if let percentIndex = hostSegment.firstIndex(of: "%") {
+                    let afterPercent = hostSegment[hostSegment.index(after: percentIndex)...]
+                    if afterPercent.hasPrefix("25") {
+                        encodedIPv6 = hostSegment
+                    } else {
+                        encodedIPv6 = "\(hostSegment[..<percentIndex])%25\(afterPercent)"
+                    }
+                } else {
+                    encodedIPv6 = hostSegment
+                }
+                normalizedHost = "[\(encodedIPv6)]"
             } else {
                 normalizedHost = hostSegment
             }
@@ -108,7 +128,9 @@ struct RouterCredentials: Codable, Equatable, Sendable {
 
         guard var components = URLComponents(string: candidate),
               let parsedHost = components.host,
-              !parsedHost.isEmpty
+              !parsedHost.isEmpty,
+              components.user == nil,
+              components.password == nil
         else {
             return nil
         }

@@ -45,10 +45,11 @@ struct LogTextView: NSViewRepresentable {
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
         textView.textContainerInset = NSSize(width: 6, height: 8)
-        textView.font = Self.cachedFont
+        let currentFont = Self.currentMonospacedFont()
+        textView.font = currentFont
         textView.textColor = .labelColor
         textView.typingAttributes = [
-            .font: Self.cachedFont,
+            .font: currentFont,
             .foregroundColor: NSColor.labelColor
         ]
         textView.layoutManager?.allowsNonContiguousLayout = true
@@ -74,10 +75,6 @@ struct LogTextView: NSViewRepresentable {
                         width: contentWidth,
                         height: CGFloat.greatestFiniteMagnitude
                     )
-                    textView.setFrameSize(NSSize(
-                        width: contentWidth,
-                        height: textView.frame.height
-                    ))
                 }
             } else {
                 coordinator.lastContainerWidth = 0
@@ -98,7 +95,7 @@ struct LogTextView: NSViewRepresentable {
         if coordinator.lastText != text {
             coordinator.lastText = text
             textView.string = text
-            textView.font = Self.cachedFont
+            textView.font = Self.currentMonospacedFont()
             textView.textColor = .labelColor
             if scrollToBottomOnChange {
                 let endLocation = (text as NSString).length
@@ -107,8 +104,17 @@ struct LogTextView: NSViewRepresentable {
         }
     }
 
-    private static let cachedFont: NSFont = NSFont.monospacedSystemFont(
-        ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize,
-        weight: .regular
-    )
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.lastText = ""
+        if let textView = scrollView.documentView as? NSTextView {
+            textView.string = ""
+        }
+    }
+
+    private static func currentMonospacedFont() -> NSFont {
+        NSFont.monospacedSystemFont(
+            ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize,
+            weight: .regular
+        )
+    }
 }

@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct PluginsView: View {
+    private static let repoStatsGridColumns = [
+        GridItem(.adaptive(minimum: 180), spacing: 14, alignment: .topLeading)
+    ]
+
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: ApplicationsM3cViewModel
 
@@ -228,7 +232,7 @@ struct PluginsView: View {
                 Divider()
 
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 180), spacing: 14, alignment: .topLeading)],
+                    columns: Self.repoStatsGridColumns,
                     alignment: .leading,
                     spacing: 10
                 ) {
@@ -696,6 +700,7 @@ private struct PluginsSourcesSheet: View {
                                     Image(systemName: "trash")
                                 }
                                 .buttonStyle(.borderless)
+                                .accessibilityLabel("删除软件源")
                             }
                         }
                     }

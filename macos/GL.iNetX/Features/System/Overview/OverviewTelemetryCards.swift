@@ -113,6 +113,15 @@ struct SegmentedRatioBar: View {
             }
         }
         .frame(height: height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilitySummary)
+    }
+
+    private var accessibilitySummary: String {
+        let parts = normalizedSegments
+            .filter { $0.ratio > 0 }
+            .map { "\($0.id) \(Int(($0.ratio * 100).rounded()))%" }
+        return parts.isEmpty ? "0%" : parts.joined(separator: "，")
     }
 
     private var normalizedSegments: [Segment] {

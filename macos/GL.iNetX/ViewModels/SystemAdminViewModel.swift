@@ -8,11 +8,25 @@ final class SystemAdminViewModel {
         var onlineUpgradePollInterval: Duration
         var pingRetryInterval: Duration
         var maxPingAttempts: Int
+        var rebootInitialDelay: Duration
+
+        init(
+            onlineUpgradePollInterval: Duration,
+            pingRetryInterval: Duration,
+            maxPingAttempts: Int,
+            rebootInitialDelay: Duration = .zero
+        ) {
+            self.onlineUpgradePollInterval = onlineUpgradePollInterval
+            self.pingRetryInterval = pingRetryInterval
+            self.maxPingAttempts = maxPingAttempts
+            self.rebootInitialDelay = rebootInitialDelay
+        }
 
         static let production = TimingConfiguration(
             onlineUpgradePollInterval: .milliseconds(1500),
             pingRetryInterval: .seconds(2),
-            maxPingAttempts: 90
+            maxPingAttempts: 90,
+            rebootInitialDelay: .seconds(8)
         )
     }
 
@@ -153,17 +167,17 @@ final class SystemAdminViewModel {
 
     // MARK: - Concurrency Guards & Polling Boxes
 
-    private var overviewControlsGeneration: Int = 0
-    private var upgradeGeneration: Int = 0
-    private var passwordGeneration: Int = 0
-    private var timezoneGeneration: Int = 0
-    private var timedTaskGeneration: Int = 0
-    private var switchButtonGeneration: Int = 0
-    private var logsGeneration: Int = 0
+    @ObservationIgnored private var overviewControlsGeneration: Int = 0
+    @ObservationIgnored private var upgradeGeneration: Int = 0
+    @ObservationIgnored private var passwordGeneration: Int = 0
+    @ObservationIgnored private var timezoneGeneration: Int = 0
+    @ObservationIgnored private var timedTaskGeneration: Int = 0
+    @ObservationIgnored private var switchButtonGeneration: Int = 0
+    @ObservationIgnored private var logsGeneration: Int = 0
 
-    private let onlineUpgradePollBox = SystemAdminPollingTaskBox()
-    private let pingPollBox = SystemAdminPollingTaskBox()
-    private let securityScanTaskBox = SystemAdminPollingTaskBox()
+    @ObservationIgnored private let onlineUpgradePollBox = PollingTaskBox()
+    @ObservationIgnored private let pingPollBox = PollingTaskBox()
+    @ObservationIgnored private let securityScanTaskBox = PollingTaskBox()
 
     init(
         rpcClient: RPCClient,
@@ -728,15 +742,19 @@ final class SystemAdminViewModel {
         }
     }
 
-    private func startRebootRecoveryPolling() {
+    private func startRebootRecoveryPolling(appViewModel: RouterAppViewModel? = nil) {
         let token = pingPollBox.nextGeneration()
         isWaitingForRebootRecovery = true
         rebootRecoverySucceeded = false
         rebootRecoveryTimeoutMessage = nil
+        let initialDelay = timing.rebootInitialDelay
         let interval = timing.pingRetryInterval
         let maxAttempts = max(1, timing.maxPingAttempts)
 
-        let task = Task { [weak self] in
+        let task = Task { [weak self, weak appViewModel] in
+            if initialDelay > .zero {
+                try? await Task.sleep(for: initialDelay)
+            }
             for _ in 0..<maxAttempts {
                 try? await Task.sleep(for: interval)
                 guard !Task.isCancelled,
@@ -758,6 +776,7 @@ final class SystemAdminViewModel {
                 self.rebootRecoveryTimeoutMessage = "等待路由器恢复响应超时（已持续探测 \(maxAttempts) 次），请检查设备电源或网络后手动重新连接。"
                 self.toastManager.showInfo("等待路由器恢复响应超时，请确认设备已上线后手动重新连接。")
             }
+            _ = appViewModel
         }
         pingPollBox.setTask(task)
     }
@@ -881,9 +900,9 @@ final class SystemAdminViewModel {
             }
 
             if let appViewModel {
-                await appViewModel.disconnect()
-                appViewModel.password = ""
-                appViewModel.selectedDestination = .connectionSettings
+                await appViewModel.disconnectAfterPasswordChange()
+            } else {
+                await rpcClient.disconnect()
             }
             toastManager.showSuccess("管理员密码修改成功，请使用新密码重新登录。")
             return true
@@ -1718,7 +1737,6 @@ final class SystemAdminViewModel {
     func fixSecurityItem(_ item: SecurityScanItem) async -> Bool {
         guard activeFixingSecurityItemID == nil else { return false }
         pendingFixingItemID = item.id
-        defer { pendingFixingItemID = nil }
 
         do {
             try await rpcClient.callVoid(
@@ -1728,8 +1746,22 @@ final class SystemAdminViewModel {
                 timeoutInterval: 30
             )
             toastManager.showSuccess("已提交修复：\(item.displayTitle)")
+            // If WebSocket is not actively subscribed to clear pendingFixingItemID on status push,
+            // release immediately; otherwise allow WS push (or a 10s fallback) to clear it.
+            if !isWebSocketSubscribed {
+                pendingFixingItemID = nil
+            } else {
+                let itemID = item.id
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(10))
+                    if self?.pendingFixingItemID == itemID {
+                        self?.pendingFixingItemID = nil
+                    }
+                }
+            }
             return true
         } catch {
+            pendingFixingItemID = nil
             if !Self.isCancellationError(error) {
                 toastManager.showError("修复安全项失败：\(error.localizedDescription)")
             }
@@ -1756,12 +1788,12 @@ final class SystemAdminViewModel {
                 timeoutInterval: 15
             )
             if let appViewModel {
-                await appViewModel.disconnect()
+                await appViewModel.disconnect(preservingSystemAdmin: true, showToast: false)
             } else {
                 await rpcClient.disconnect()
             }
             toastManager.showInfo("路由器正在重启，正在等待设备恢复响应...")
-            startRebootRecoveryPolling()
+            startRebootRecoveryPolling(appViewModel: appViewModel)
             return true
         } catch {
             resetRebootActionLabel = nil
@@ -1788,12 +1820,12 @@ final class SystemAdminViewModel {
                 timeoutInterval: 15
             )
             if let appViewModel {
-                await appViewModel.disconnect()
+                await appViewModel.disconnect(preservingSystemAdmin: true, showToast: false)
             } else {
                 await rpcClient.disconnect()
             }
             toastManager.showInfo("路由器正在恢复出厂设置并重启，正在等待设备恢复响应...")
-            startRebootRecoveryPolling()
+            startRebootRecoveryPolling(appViewModel: appViewModel)
             return true
         } catch {
             resetRebootActionLabel = nil
@@ -1836,55 +1868,6 @@ final class SystemAdminViewModel {
     }
 
     private static func isCancellationError(_ error: Error) -> Bool {
-        if error is CancellationError { return true }
-        if let urlError = error as? URLError, urlError.code == .cancelled { return true }
-        if case RPCError.networkError(let msg) = error,
-           msg.localizedCaseInsensitiveContains("cancel") {
-            return true
-        }
-        return false
-    }
-}
-
-private final class SystemAdminPollingTaskBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<Void, Never>?
-    private var generation: Int = 0
-
-    deinit {
-        lock.lock()
-        task?.cancel()
-        task = nil
-        lock.unlock()
-    }
-
-    func nextGeneration() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = nil
-        generation &+= 1
-        return generation
-    }
-
-    func isCurrent(_ expected: Int) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return generation == expected
-    }
-
-    func setTask(_ newTask: Task<Void, Never>) {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = newTask
-    }
-
-    func cancel() {
-        lock.lock()
-        defer { lock.unlock() }
-        generation &+= 1
-        task?.cancel()
-        task = nil
+        error.isCancellationError
     }
 }

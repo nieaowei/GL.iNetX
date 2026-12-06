@@ -250,6 +250,7 @@ struct ACLView: View {
                     Image(systemName: "arrow.up")
                 }
                 .buttonStyle(.bordered)
+                .accessibilityLabel("上移规则")
                 .disabled(index == 0 || viewModel.isSavingACL)
 
                 Button {
@@ -259,6 +260,7 @@ struct ACLView: View {
                     Image(systemName: "arrow.down")
                 }
                 .buttonStyle(.bordered)
+                .accessibilityLabel("下移规则")
                 .disabled(index + 1 >= total || viewModel.isSavingACL)
             } else {
                 Toggle("", isOn: Binding(
@@ -298,6 +300,7 @@ struct ACLView: View {
                     Image(systemName: "trash")
                 }
                 .buttonStyle(.bordered)
+                .accessibilityLabel("删除规则")
                 .disabled(isOperationLocked || viewModel.isSavingACL)
             }
         }
@@ -575,6 +578,7 @@ private struct NetworkACLRuleEditorSheet: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel("移除条目")
                         .disabled(isLocked)
                     }
                 }

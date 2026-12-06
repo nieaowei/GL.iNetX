@@ -346,6 +346,7 @@ struct ModemSectionView: View {
                                                         Image(systemName: "arrow.up")
                                                     }
                                                     .buttonStyle(.bordered)
+                                                    .accessibilityLabel("上移 SIM 卡槽优先级")
                                                     .disabled(index == 0)
 
                                                     Button {
@@ -354,6 +355,7 @@ struct ModemSectionView: View {
                                                         Image(systemName: "arrow.down")
                                                     }
                                                     .buttonStyle(.bordered)
+                                                    .accessibilityLabel("下移 SIM 卡槽优先级")
                                                     .disabled(index == viewModel.modemFailoverSlotPriority.count - 1)
                                                 }
                                                 .padding(.horizontal, 10)

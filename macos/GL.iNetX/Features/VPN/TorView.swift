@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct TorView: View {
+    private static let countryGridColumns = [
+        GridItem(.adaptive(minimum: 180), spacing: 10, alignment: .topLeading)
+    ]
+
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: VPNServerViewModel
 
@@ -180,7 +184,7 @@ struct TorView: View {
                         } else {
                             ScrollView {
                                 LazyVGrid(
-                                    columns: [GridItem(.adaptive(minimum: 180), spacing: 10, alignment: .topLeading)],
+                                    columns: Self.countryGridColumns,
                                     alignment: .leading,
                                     spacing: 6
                                 ) {

@@ -78,8 +78,10 @@ final class WirelessViewModel {
     var onboardingScannedNodes: [MeshScanNode] = []
     var onboardingErrorMessage: String?
     var isAddingNodes = false
-    private let onboardingScanBox = WirelessPollingTaskBox()
-    private var onboardingScanGeneration = 0
+    @ObservationIgnored private let onboardingScanBox = PollingTaskBox()
+    @ObservationIgnored private var onboardingScanGeneration = 0
+    @ObservationIgnored private var wirelessLoadGeneration = 0
+    @ObservationIgnored private var easyMeshLoadGeneration = 0
 
     init(
         rpcClient: RPCClient,
@@ -99,12 +101,22 @@ final class WirelessViewModel {
         onboardingScanBox.cancel()
     }
 
+    func stopAllPolling() {
+        cancelOnboardingScan()
+    }
+
     // MARK: - F2.5 Wireless Loading & Helpers
 
     func loadWireless(systemInfo: SystemInfoResponse? = nil) async {
+        wirelessLoadGeneration &+= 1
+        let generation = wirelessLoadGeneration
         isLoadingWireless = true
         wirelessErrorMessage = nil
-        defer { isLoadingWireless = false }
+        defer {
+            if wirelessLoadGeneration == generation {
+                isLoadingWireless = false
+            }
+        }
 
         do {
             let shouldLoadMLO = systemInfo?.supportsMLO ?? true
@@ -123,6 +135,7 @@ final class WirelessViewModel {
             let configResponse = try await configTask
             let statusResponse = await statusTask
             _ = await (envTask, lpmTask, mloTask)
+            guard !Task.isCancelled, wirelessLoadGeneration == generation else { return }
 
             applyWirelessConfig(configResponse)
             if let statusResponse {
@@ -136,6 +149,7 @@ final class WirelessViewModel {
                 mloResult = nil
             }
         } catch {
+            guard !error.isCancellationError, wirelessLoadGeneration == generation else { return }
             wirelessErrorMessage = error.localizedDescription
         }
     }
@@ -199,6 +213,7 @@ final class WirelessViewModel {
         }
 
         let currentDraft = draft(for: band)
+        guard !isSavingWireless else { return false }
         isSavingWireless = true
         defer { isSavingWireless = false }
 
@@ -235,6 +250,7 @@ final class WirelessViewModel {
     }
 
     func setTxPower(device: String, txpower: String) async -> Bool {
+        guard !isSavingWireless else { return false }
         isSavingWireless = true
         defer { isSavingWireless = false }
 
@@ -255,6 +271,7 @@ final class WirelessViewModel {
     }
 
     func toggleIfaceEnabled(iface: WifiIfaceConfig, enabled: Bool) async -> Bool {
+        guard !isSavingWireless else { return false }
         isSavingWireless = true
         defer { isSavingWireless = false }
 
@@ -298,6 +315,7 @@ final class WirelessViewModel {
             return false
         }
 
+        guard !isSavingWireless else { return false }
         isSavingWireless = true
         defer { isSavingWireless = false }
 
@@ -334,6 +352,7 @@ final class WirelessViewModel {
             return false
         }
 
+        guard !isSavingWireless else { return false }
         isSavingWireless = true
         defer { isSavingWireless = false }
 
@@ -384,6 +403,7 @@ final class WirelessViewModel {
             return false
         }
 
+        guard !isSavingWireless else { return false }
         isSavingWireless = true
         defer { isSavingWireless = false }
 
@@ -425,6 +445,7 @@ final class WirelessViewModel {
             return await saveMLOConfig()
         }
 
+        guard !isSavingWireless else { return false }
         isSavingWireless = true
         defer { isSavingWireless = false }
 
@@ -452,6 +473,7 @@ final class WirelessViewModel {
 
     func deleteMLOConfig() async -> Bool {
         let ifaceName = mloResult?.primaryIface?.name ?? "mld0"
+        guard !isSavingWireless else { return false }
         isSavingWireless = true
         defer { isSavingWireless = false }
 
@@ -478,6 +500,7 @@ final class WirelessViewModel {
     }
 
     func saveEnvironmentConfig(_ environment: Int) async -> Bool {
+        guard !isSavingWireless else { return false }
         let normalized = environment == 1 ? 1 : 0
         isSavingWireless = true
         defer { isSavingWireless = false }
@@ -495,7 +518,9 @@ final class WirelessViewModel {
             toastManager.showSuccess(normalized == 1 ? "已切换为室内模式 (Indoor)" : "已切换为室外模式 (Outdoor)")
             return true
         } catch {
-            toastManager.showError(error.localizedDescription)
+            if !error.isCancellationError {
+                toastManager.showError(error.localizedDescription)
+            }
             return false
         }
     }
@@ -686,31 +711,40 @@ final class WirelessViewModel {
     }
 
     func loadEasyMesh(systemStatusMode: Int? = nil) async {
+        easyMeshLoadGeneration &+= 1
+        let generation = easyMeshLoadGeneration
         isLoadingMesh = true
         meshErrorMessage = nil
         meshDisabledErrorObserved = false
-        defer { isLoadingMesh = false }
+        defer {
+            if easyMeshLoadGeneration == generation {
+                isLoadingMesh = false
+            }
+        }
 
         do {
             var config: MeshConfigResponse = try await rpcClient.call(
                 module: "mesh",
                 method: "get_config"
             )
+            guard !Task.isCancelled, easyMeshLoadGeneration == generation else { return }
             var resolvedMode = systemStatusMode
             if resolvedMode == nil && config.mode.isEmpty {
                 let sysStatus: SystemStatusResponse? = try? await rpcClient.call(
                     module: "system",
                     method: "get_status"
                 )
+                guard !Task.isCancelled, easyMeshLoadGeneration == generation else { return }
                 resolvedMode = sysStatus?.system?.mode
             }
-            if resolvedMode == 7 && config.mode.isEmpty {
+            if resolvedMode == RouterMode.agent.rawValue && config.mode.isEmpty {
                 config = MeshConfigResponse(enabled: true, mode: MeshMode.agent.rawValue)
             }
             meshConfig = config
             selectedMeshMode = config.normalizedMode
 
             await refreshMeshLANStatus()
+            guard !Task.isCancelled, easyMeshLoadGeneration == generation else { return }
 
             guard config.enabled else {
                 meshConnectionStatus = nil
@@ -721,6 +755,7 @@ final class WirelessViewModel {
 
             await refreshEnabledMeshDetails()
         } catch let error where Self.isMeshDisabledError(error) {
+            guard easyMeshLoadGeneration == generation else { return }
             meshDisabledErrorObserved = true
             meshConfig = nil
             meshConnectionStatus = nil
@@ -728,6 +763,7 @@ final class WirelessViewModel {
             meshFirmwareVersions = [:]
             meshErrorMessage = nil
         } catch {
+            guard !error.isCancellationError, easyMeshLoadGeneration == generation else { return }
             meshErrorMessage = error.localizedDescription
         }
     }
@@ -845,6 +881,7 @@ final class WirelessViewModel {
     }
 
     func startTopologyOptimization() async -> Bool {
+        guard !isRunningMeshAction else { return false }
         isRunningMeshAction = true
         defer { isRunningMeshAction = false }
 
@@ -861,9 +898,12 @@ final class WirelessViewModel {
             return false
         } catch let error where Self.isMeshDisabledError(error) {
             meshDisabledErrorObserved = true
+            toastManager.showInfo("EasyMesh 当前未启用，无法执行拓扑优化。")
             return false
         } catch {
-            toastManager.showError(error.localizedDescription)
+            if !error.isCancellationError {
+                toastManager.showError(error.localizedDescription)
+            }
             return false
         }
     }
@@ -876,10 +916,91 @@ final class WirelessViewModel {
         onboardingErrorMessage = nil
         onboardingScanStatus = "scanning"
         onboardingScannedNodes = []
+        let pollInterval = onboardingPollInterval
+        let pollTimeout = onboardingPollTimeout
         let task = Task<Void, Never> { [weak self] in
-            await self?.runOnboardingScanLoop(generation: generation)
+            defer {
+                if let self, generation == self.onboardingScanGeneration {
+                    self.isScanningOnboarding = false
+                }
+            }
+            do {
+                guard let self, generation == self.onboardingScanGeneration, !Task.isCancelled else { return }
+                let started = await self.triggerOnboardingScanStep(generation: generation)
+                guard started else { return }
+            }
+            let deadline = ContinuousClock.now + pollTimeout
+            while !Task.isCancelled {
+                guard let self, generation == self.onboardingScanGeneration else { return }
+                let shouldContinue = await self.pollOnboardingScanOnce(generation: generation, deadline: deadline)
+                guard shouldContinue, !Task.isCancelled else { return }
+                try? await Task.sleep(for: pollInterval)
+            }
         }
         onboardingScanBox.setTask(task)
+    }
+
+    private func triggerOnboardingScanStep(generation: Int) async -> Bool {
+        do {
+            try await rpcClient.callVoid(
+                module: "mesh",
+                method: "trigger_onbd_scan"
+            )
+            return generation == onboardingScanGeneration && !Task.isCancelled
+        } catch let error where Self.isMeshDisabledError(error) {
+            guard generation == onboardingScanGeneration, !Task.isCancelled else { return false }
+            meshDisabledErrorObserved = true
+            onboardingScanStatus = "disabled"
+            return false
+        } catch {
+            guard generation == onboardingScanGeneration, !Task.isCancelled, !error.isCancellationError else { return false }
+            onboardingScanStatus = "failed"
+            onboardingErrorMessage = error.localizedDescription
+            toastManager.showError(error.localizedDescription)
+            return false
+        }
+    }
+
+    private func pollOnboardingScanOnce(generation: Int, deadline: ContinuousClock.Instant) async -> Bool {
+        do {
+            let status: MeshOnboardingScanStatusResponse = try await rpcClient.call(
+                module: "mesh",
+                method: "get_onbd_scan_status"
+            )
+            guard generation == onboardingScanGeneration, !Task.isCancelled else { return false }
+            if onboardingScanStatus != status.status {
+                onboardingScanStatus = status.status
+            }
+            if onboardingScannedNodes != status.nodes {
+                onboardingScannedNodes = status.nodes
+            }
+
+            let normalized = status.status.lowercased()
+            if normalized == "succ" || normalized == "failed" {
+                if normalized == "failed" && status.nodes.isEmpty {
+                    onboardingErrorMessage = "未发现可用的 Mesh 子节点。"
+                }
+                return false
+            }
+        } catch let error where Self.isMeshDisabledError(error) {
+            guard generation == onboardingScanGeneration, !Task.isCancelled else { return false }
+            meshDisabledErrorObserved = true
+            onboardingScanStatus = "disabled"
+            return false
+        } catch {
+            guard generation == onboardingScanGeneration, !Task.isCancelled, !error.isCancellationError else { return false }
+            onboardingScanStatus = "failed"
+            onboardingErrorMessage = error.localizedDescription
+            return false
+        }
+
+        if ContinuousClock.now >= deadline {
+            guard generation == onboardingScanGeneration, !Task.isCancelled else { return false }
+            onboardingScanStatus = "timeout"
+            onboardingErrorMessage = "扫描附近节点超时，请重试。"
+            return false
+        }
+        return true
     }
 
     func cancelOnboardingScan() {
@@ -1000,6 +1121,7 @@ final class WirelessViewModel {
         let cleaned = macs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard !cleaned.isEmpty else { return false }
 
+        guard !isRunningMeshAction else { return false }
         isRunningMeshAction = true
         defer { isRunningMeshAction = false }
 
@@ -1023,6 +1145,7 @@ final class WirelessViewModel {
         let cleaned = macs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard !cleaned.isEmpty else { return false }
 
+        guard !isRunningMeshAction else { return false }
         isRunningMeshAction = true
         defer { isRunningMeshAction = false }
 
@@ -1042,6 +1165,7 @@ final class WirelessViewModel {
     }
 
     func setNodeLED(mac: String, enabled: Bool) async -> Bool {
+        guard !isRunningMeshAction else { return false }
         isRunningMeshAction = true
         defer { isRunningMeshAction = false }
 
@@ -1078,6 +1202,7 @@ final class WirelessViewModel {
             return false
         }
 
+        guard !isRunningMeshAction else { return false }
         isRunningMeshAction = true
         defer { isRunningMeshAction = false }
 
@@ -1116,6 +1241,7 @@ final class WirelessViewModel {
     }
 
     func upgradeNodeFirmware(mac: String) async -> Bool {
+        guard !isRunningMeshAction else { return false }
         isRunningMeshAction = true
         defer { isRunningMeshAction = false }
 
@@ -1129,33 +1255,10 @@ final class WirelessViewModel {
             await refreshEnabledMeshDetails()
             return true
         } catch {
-            toastManager.showError(error.localizedDescription)
+            if !error.isCancellationError {
+                toastManager.showError(error.localizedDescription)
+            }
             return false
         }
-    }
-}
-
-private final class WirelessPollingTaskBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<Void, Never>?
-
-    func setTask(_ newTask: Task<Void, Never>) {
-        lock.lock()
-        let previous = task
-        task = newTask
-        lock.unlock()
-        previous?.cancel()
-    }
-
-    func cancel() {
-        lock.lock()
-        let existing = task
-        task = nil
-        lock.unlock()
-        existing?.cancel()
-    }
-
-    deinit {
-        cancel()
     }
 }

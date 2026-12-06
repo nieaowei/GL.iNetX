@@ -209,6 +209,10 @@ struct VLANSettingsView: View {
 
     // MARK: - Subnets Cards
 
+    private static let subnetGridColumns = [
+        GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 16, alignment: .topLeading)
+    ]
+
     private var subnetsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("子网列表")
@@ -222,7 +226,7 @@ struct VLANSettingsView: View {
                 }
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 16, alignment: .topLeading)],
+                    columns: Self.subnetGridColumns,
                     spacing: 16
                 ) {
                     ForEach(viewModel.subnets) { subnet in
@@ -365,6 +369,7 @@ struct VLANSettingsView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("清除搜索")
                             }
                         }
                         .padding(.horizontal, 10)
@@ -438,6 +443,7 @@ struct VLANSettingsView: View {
                                     Image(systemName: "trash")
                                 }
                                 .buttonStyle(.bordered)
+                                .accessibilityLabel("删除静态绑定")
                                 .disabled(isOperationLocked || viewModel.isSavingStaticBind)
                             }
                             .padding(.vertical, 6)
@@ -491,7 +497,12 @@ private struct NetworkVLANEditorSheet: View {
     @State private var gateway: String = ""
     @State private var dns1: String = ""
     @State private var dns2: String = ""
-    @State private var lprList: [String] = []
+    private struct EditableLPREntry: Identifiable, Equatable {
+        let id = UUID()
+        var address: String
+    }
+
+    @State private var lprEntries: [EditableLPREntry] = []
     @State private var validationError: String?
 
     private var editingSubnet: NetworkVLANSubnet? {
@@ -795,9 +806,9 @@ private struct NetworkVLANEditorSheet: View {
                                     Text("LPR 打印服务器（最多 5 个，可选）")
                                         .font(.callout.weight(.medium))
                                     Spacer()
-                                    if lprList.count < 5 {
+                                    if lprEntries.count < 5 {
                                         Button {
-                                            lprList.append("")
+                                            lprEntries.append(EditableLPREntry(address: ""))
                                         } label: {
                                             Label("添加", systemImage: "plus")
                                                 .font(.caption)
@@ -805,19 +816,17 @@ private struct NetworkVLANEditorSheet: View {
                                         .buttonStyle(.bordered)
                                     }
                                 }
-                                ForEach(lprList.indices, id: \.self) { idx in
+                                ForEach($lprEntries) { $entry in
                                     HStack {
-                                        TextField("LPR IPv4 地址", text: Binding(
-                                            get: { lprList[idx] },
-                                            set: { lprList[idx] = $0 }
-                                        ))
-                                        .textFieldStyle(.roundedBorder)
+                                        TextField("LPR IPv4 地址", text: $entry.address)
+                                            .textFieldStyle(.roundedBorder)
                                         Button(role: .destructive) {
-                                            lprList.remove(at: idx)
+                                            lprEntries.removeAll { $0.id == entry.id }
                                         } label: {
                                             Image(systemName: "trash")
                                         }
                                         .buttonStyle(.bordered)
+                                        .accessibilityLabel("删除 LPR 服务器")
                                     }
                                 }
                             }
@@ -847,7 +856,7 @@ private struct NetworkVLANEditorSheet: View {
             gateway = subnet.gateway
             dns1 = subnet.dns.count > 0 ? subnet.dns[0] : ""
             dns2 = subnet.dns.count > 1 ? subnet.dns[1] : ""
-            lprList = subnet.lpr
+            lprEntries = subnet.lpr.map { EditableLPREntry(address: $0) }
             showAdvancedDHCP = !subnet.gateway.isEmpty || !subnet.dns.isEmpty || !subnet.lpr.isEmpty
         } else {
             let usedIDs = Set(viewModel.subnets.map(\.vlanID))
@@ -867,7 +876,7 @@ private struct NetworkVLANEditorSheet: View {
             gateway = ""
             dns1 = ""
             dns2 = ""
-            lprList = []
+            lprEntries = []
             showAdvancedDHCP = false
         }
     }
@@ -917,7 +926,7 @@ private struct NetworkVLANEditorSheet: View {
             gateway: gateway,
             dns1: dns1,
             dns2: dns2,
-            lprList: lprList,
+            lprList: lprEntries.map(\.address),
             existingSubnets: viewModel.subnets,
             editingOriginalVLANID: editingSubnet?.vlanID
         ) {
@@ -930,7 +939,7 @@ private struct NetworkVLANEditorSheet: View {
         let trimmedMask = netmask.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedGateway = gateway.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedDNS = [dns1, dns2].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        let trimmedLPR = lprList.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let trimmedLPR = lprEntries.map { $0.address.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         let wireLease = NetworkVLANHelpers.wireLeaseTime(fromMinutes: parsedLeaseMinutes)
         let orderedBindPorts = viewModel.bindablePorts.map(\.name).filter { bindPorts.contains($0) }
 

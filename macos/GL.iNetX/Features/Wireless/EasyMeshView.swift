@@ -77,6 +77,7 @@ struct EasyMeshView: View {
                         }
                     }
                 }
+                .disabled(renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             } message: {
                 Text("请输入新的 Mesh 节点名称（1–32 字符）。")
             }

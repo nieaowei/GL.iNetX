@@ -135,6 +135,7 @@ struct UPnPSettingsView: View {
                                                     .foregroundStyle(.secondary)
                                             }
                                             .buttonStyle(.plain)
+                                            .accessibilityLabel("清除搜索")
                                         }
                                     }
                                     .padding(.horizontal, 10)
@@ -273,6 +274,7 @@ struct UPnPSettingsView: View {
             .buttonStyle(.bordered)
             .disabled(isOperationLocked || viewModel.isDeletingUPnPMapping)
             .help("删除此 UPnP 映射")
+            .accessibilityLabel("删除此 UPnP 映射")
         }
         .padding(10)
         .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))

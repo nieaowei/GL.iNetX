@@ -113,30 +113,30 @@ final class ApplicationsViewModel {
 
     // MARK: - Generations & Polling
 
-    private var adGuardLoadGeneration: Int = 0
-    private var adGuardActiveLoadToken: Int = 0
-    private var adGuardStopCount: Int = 0
-    private var isAdGuardViewActive: Bool? = nil
+    @ObservationIgnored private var adGuardLoadGeneration: Int = 0
+    @ObservationIgnored private var adGuardActiveLoadToken: Int = 0
+    @ObservationIgnored private var adGuardStopCount: Int = 0
+    @ObservationIgnored private var isAdGuardViewActive: Bool? = nil
 
-    private var tailscaleLoadGeneration: Int = 0
-    private var tailscaleActiveLoadToken: Int = 0
-    private var tailscaleStopCount: Int = 0
-    private var isTailscaleViewActive: Bool? = nil
+    @ObservationIgnored private var tailscaleLoadGeneration: Int = 0
+    @ObservationIgnored private var tailscaleActiveLoadToken: Int = 0
+    @ObservationIgnored private var tailscaleStopCount: Int = 0
+    @ObservationIgnored private var isTailscaleViewActive: Bool? = nil
 
-    private var zeroTierLoadGeneration: Int = 0
-    private var zeroTierActiveLoadToken: Int = 0
-    private var zeroTierStopCount: Int = 0
-    private var isZeroTierViewActive: Bool? = nil
+    @ObservationIgnored private var zeroTierLoadGeneration: Int = 0
+    @ObservationIgnored private var zeroTierActiveLoadToken: Int = 0
+    @ObservationIgnored private var zeroTierStopCount: Int = 0
+    @ObservationIgnored private var isZeroTierViewActive: Bool? = nil
 
-    private var nasLoadGeneration: Int = 0
-    private var nasActiveLoadToken: Int = 0
-    private var nasStopCount: Int = 0
-    private var isNASViewActive: Bool? = nil
+    @ObservationIgnored private var nasLoadGeneration: Int = 0
+    @ObservationIgnored private var nasActiveLoadToken: Int = 0
+    @ObservationIgnored private var nasStopCount: Int = 0
+    @ObservationIgnored private var isNASViewActive: Bool? = nil
 
-    private let adGuardPollBox = AppsPollingTaskBox()
-    private let tailscalePollBox = AppsPollingTaskBox()
-    private let zeroTierPollBox = AppsPollingTaskBox()
-    private let nasDiskPollBox = AppsPollingTaskBox()
+    @ObservationIgnored private let adGuardPollBox = PollingTaskBox()
+    @ObservationIgnored private let tailscalePollBox = PollingTaskBox()
+    @ObservationIgnored private let zeroTierPollBox = PollingTaskBox()
+    @ObservationIgnored private let nasDiskPollBox = PollingTaskBox()
 
     init(
         rpcClient: RPCClient,
@@ -504,12 +504,17 @@ final class ApplicationsViewModel {
 
     @discardableResult
     func saveTailscaleConfig(_ params: TailscaleSetConfigParams) async -> Bool {
+        guard !isSavingTailscale else { return false }
         if params.enabled,
            let exitNodeIP = params.exitNodeIP,
-           exitNodeIP.isEmpty == false,
-           exitNodeIP.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            toastManager.showError("请选择有效的 Tailscale 出口节点。")
-            return false
+           !exitNodeIP.isEmpty {
+            let trimmedExitNode = exitNodeIP.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedExitNode.isEmpty,
+                  VPNValidation.isValidIPv4(trimmedExitNode) || VPNValidation.isValidIPv6(trimmedExitNode)
+            else {
+                toastManager.showError("请选择有效的 Tailscale 出口节点 IP。")
+                return false
+            }
         }
 
         isSavingTailscale = true
@@ -985,6 +990,7 @@ final class ApplicationsViewModel {
             }
         }
 
+        guard !isSavingNASProtos else { return false }
         isSavingNASProtos = true
         defer { isSavingNASProtos = false }
 
@@ -995,11 +1001,14 @@ final class ApplicationsViewModel {
                 params: NASSetProtoConfigParams(protos: updatedProtos),
                 timeoutInterval: 30
             )
-            let refreshed: NASProtoConfigListResponse = try await rpcClient.call(
+            if let refreshed: NASProtoConfigListResponse = try? await rpcClient.call(
                 module: module,
                 method: "get_proto_config"
-            )
-            self.nasProtos = refreshed.res
+            ) {
+                self.nasProtos = refreshed.res
+            } else {
+                self.nasProtos = updatedProtos
+            }
             toastManager.showSuccess("已保存文件服务协议配置")
             return true
         } catch {
@@ -1279,41 +1288,5 @@ final class ApplicationsViewModel {
         nasLoadGeneration &+= 1
         nasStopCount &+= 1
         nasDiskPollBox.cancel()
-    }
-}
-
-private final class AppsPollingTaskBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<Void, Never>?
-    private var generation: Int = 0
-
-    func nextGeneration() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = nil
-        generation &+= 1
-        return generation
-    }
-
-    func isCurrent(_ expected: Int) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return generation == expected
-    }
-
-    func setTask(_ newTask: Task<Void, Never>) {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = newTask
-    }
-
-    func cancel() {
-        lock.lock()
-        defer { lock.unlock() }
-        generation &+= 1
-        task?.cancel()
-        task = nil
     }
 }

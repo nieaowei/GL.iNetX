@@ -224,6 +224,7 @@ final class LuCIWebViewController {
 @MainActor
 enum LuCISharedWebDataStore {
     private static var currentStore: WKWebsiteDataStore = .nonPersistent()
+    private(set) static var storeGeneration: Int = 0
 
     static var shared: WKWebsiteDataStore {
         currentStore
@@ -231,6 +232,24 @@ enum LuCISharedWebDataStore {
 
     static func reset() {
         currentStore = .nonPersistent()
+        storeGeneration &+= 1
+    }
+}
+
+enum LuCINavigationPolicy: Sendable {
+    static func isAllowedWebScheme(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return scheme == "http" || scheme == "https"
+    }
+
+    static func matchesRouterHost(_ url: URL, routerHost: String?) -> Bool {
+        guard let targetHost = LANTrustDelegate.normalizeHost(url.host) else {
+            return false
+        }
+        if let expectedHost = LANTrustDelegate.normalizeHost(routerHost) {
+            return targetHost == expectedHost
+        }
+        return LANTrustDelegate.isLocalOrLANHost(targetHost)
     }
 }
 
@@ -245,10 +264,12 @@ struct LuCIWebView: NSViewRepresentable {
     let onTitleChanged: (@MainActor (String?) -> Void)?
     let onNavigationError: (@MainActor (String?) -> Void)?
 
+    private static let defaultReloadToken = UUID(uuidString: "00000000-0000-0000-0000-000000000000") ?? UUID()
+
     init(
         url: URL,
         cookies: [HTTPCookie],
-        reloadToken: UUID = UUID(),
+        reloadToken: UUID = LuCIWebView.defaultReloadToken,
         controller: LuCIWebViewController? = nil,
         onLoadingChanged: (@MainActor (Bool) -> Void)? = nil,
         onTitleChanged: (@MainActor (String?) -> Void)? = nil,
@@ -265,6 +286,7 @@ struct LuCIWebView: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
+            routerHost: url.host,
             controller: controller,
             onLoadingChanged: onLoadingChanged,
             onTitleChanged: onTitleChanged,
@@ -275,7 +297,7 @@ struct LuCIWebView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = LuCISharedWebDataStore.shared
-        config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
@@ -293,6 +315,7 @@ struct LuCIWebView: NSViewRepresentable {
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
+        context.coordinator.routerHost = url.host
         context.coordinator.controller = controller
         controller?.webView = webView
         context.coordinator.onLoadingChanged = onLoadingChanged
@@ -309,6 +332,10 @@ struct LuCIWebView: NSViewRepresentable {
 
     static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
         coordinator.cancelPendingLoad()
+        coordinator.controller = nil
+        coordinator.onLoadingChanged = nil
+        coordinator.onTitleChanged = nil
+        coordinator.onNavigationError = nil
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
@@ -316,6 +343,7 @@ struct LuCIWebView: NSViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        var routerHost: String?
         var controller: LuCIWebViewController?
         var onLoadingChanged: (@MainActor (Bool) -> Void)?
         var onTitleChanged: (@MainActor (String?) -> Void)?
@@ -328,11 +356,13 @@ struct LuCIWebView: NSViewRepresentable {
         private var pendingLoadTask: Task<Void, Never>?
 
         init(
+            routerHost: String?,
             controller: LuCIWebViewController?,
             onLoadingChanged: (@MainActor (Bool) -> Void)?,
             onTitleChanged: (@MainActor (String?) -> Void)?,
             onNavigationError: (@MainActor (String?) -> Void)?
         ) {
+            self.routerHost = routerHost
             self.controller = controller
             self.onLoadingChanged = onLoadingChanged
             self.onTitleChanged = onTitleChanged
@@ -413,10 +443,45 @@ struct LuCIWebView: NSViewRepresentable {
 
         func webView(
             _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+        ) {
+            guard let targetURL = navigationAction.request.url else {
+                decisionHandler(.cancel)
+                return
+            }
+            if targetURL.absoluteString == "about:blank" {
+                decisionHandler(.allow)
+                return
+            }
+            guard LuCINavigationPolicy.isAllowedWebScheme(targetURL) else {
+                decisionHandler(.cancel)
+                return
+            }
+            let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+            if isMainFrame {
+                if LuCINavigationPolicy.matchesRouterHost(targetURL, routerHost: routerHost) {
+                    decisionHandler(.allow)
+                } else {
+                    if navigationAction.navigationType == .linkActivated {
+                        NSWorkspace.shared.open(targetURL)
+                    }
+                    decisionHandler(.cancel)
+                }
+                return
+            }
+            decisionHandler(LuCINavigationPolicy.matchesRouterHost(targetURL, routerHost: routerHost) ? .allow : .cancel)
+        }
+
+        func webView(
+            _ webView: WKWebView,
             didReceive challenge: URLAuthenticationChallenge,
             completionHandler: @escaping @MainActor (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
         ) {
-            LANTrustDelegate.handleAuthenticationChallenge(challenge) { disposition, credential in
+            LANTrustDelegate.handleAuthenticationChallenge(
+                challenge,
+                allowedHost: routerHost
+            ) { disposition, credential in
                 Task { @MainActor in
                     completionHandler(disposition, credential)
                 }
@@ -431,19 +496,97 @@ struct LuCIWebView: NSViewRepresentable {
             for navigationAction: WKNavigationAction,
             windowFeatures: WKWindowFeatures
         ) -> WKWebView? {
-            if let targetURL = navigationAction.request.url {
-                if let host = targetURL.host, LANTrustDelegate.isLocalOrLANHost(host) {
-                    webView.load(URLRequest(url: targetURL))
-                } else {
-                    NSWorkspace.shared.open(targetURL)
-                }
+            guard navigationAction.navigationType == .linkActivated,
+                  let targetURL = navigationAction.request.url,
+                  LuCINavigationPolicy.isAllowedWebScheme(targetURL)
+            else {
+                return nil
+            }
+            if LuCINavigationPolicy.matchesRouterHost(targetURL, routerHost: routerHost) {
+                webView.load(URLRequest(url: targetURL))
+            } else {
+                NSWorkspace.shared.open(targetURL)
             }
             return nil
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptAlertPanelWithMessage message: String,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping @MainActor () -> Void
+        ) {
+            let alert = NSAlert()
+            alert.alertStyle = .informational
+            alert.messageText = "LuCI 提示"
+            alert.informativeText = message
+            alert.addButton(withTitle: "确定")
+            if let window = webView.window {
+                alert.beginSheetModal(for: window) { _ in
+                    Task { @MainActor in completionHandler() }
+                }
+            } else {
+                alert.runModal()
+                completionHandler()
+            }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptConfirmPanelWithMessage message: String,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping @MainActor (Bool) -> Void
+        ) {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "LuCI 确认"
+            alert.informativeText = message
+            alert.addButton(withTitle: "确定")
+            alert.addButton(withTitle: "取消")
+            if let window = webView.window {
+                alert.beginSheetModal(for: window) { response in
+                    Task { @MainActor in completionHandler(response == .alertFirstButtonReturn) }
+                }
+            } else {
+                let response = alert.runModal()
+                completionHandler(response == .alertFirstButtonReturn)
+            }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptTextInputPanelWithPrompt prompt: String,
+            defaultText: String?,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping @MainActor (String?) -> Void
+        ) {
+            let alert = NSAlert()
+            alert.alertStyle = .informational
+            alert.messageText = "LuCI 输入"
+            alert.informativeText = prompt
+            let inputField = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+            inputField.stringValue = defaultText ?? ""
+            alert.accessoryView = inputField
+            alert.addButton(withTitle: "确定")
+            alert.addButton(withTitle: "取消")
+            if let window = webView.window {
+                alert.beginSheetModal(for: window) { response in
+                    Task { @MainActor in
+                        completionHandler(response == .alertFirstButtonReturn ? inputField.stringValue : nil)
+                    }
+                }
+            } else {
+                let response = alert.runModal()
+                completionHandler(response == .alertFirstButtonReturn ? inputField.stringValue : nil)
+            }
         }
 
         private func handleNavigationFailure(_ error: Error, webView: WKWebView) {
             let nsError = error as NSError
             if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+                if !webView.isLoading {
+                    onLoadingChanged?(false)
+                }
                 return
             }
             onLoadingChanged?(false)
@@ -493,10 +636,10 @@ final class LuCIPortalViewModel {
     var webViewNavigationError: String?
     var webViewTitle: String?
 
-    private var loadGeneration: Int = 0
-    private var isViewActive: Bool? = nil
-    private var authenticatedBaseURL: URL?
-    private let pollBox = LuCIPollingTaskBox()
+    @ObservationIgnored private var loadGeneration: Int = 0
+    @ObservationIgnored private var isViewActive: Bool? = nil
+    @ObservationIgnored private var authenticatedBaseURL: URL?
+    @ObservationIgnored private let pollBox = PollingTaskBox()
 
     init(
         rpcClient: RPCClient,
@@ -579,13 +722,19 @@ final class LuCIPortalViewModel {
                 }
                 pollBox.cancel()
                 if forceReauth || targetURL == nil || cookies.isEmpty {
+                    if forceReauth {
+                        LuCISharedWebDataStore.reset()
+                    }
                     await authenticateLuCISession(generation: generation)
                 }
             } else {
                 // CRITICAL: NEVER fetch cookies or local-access ports when LuCI is not installed (status != 2).
                 if authenticatedBaseURL != nil { authenticatedBaseURL = nil }
                 if targetURL != nil { targetURL = nil }
-                if !cookies.isEmpty { cookies = [] }
+                if !cookies.isEmpty {
+                    cookies = []
+                    LuCISharedWebDataStore.reset()
+                }
                 if authErrorMessage != nil { authErrorMessage = nil }
                 if resolvedStatus.isBusyTransition {
                     startPolling()
@@ -676,6 +825,7 @@ final class LuCIPortalViewModel {
             targetURL = nil
             cookies = []
             authErrorMessage = nil
+            LuCISharedWebDataStore.reset()
             status = .uninstalling
             toastManager.showInfo("正在卸载 LuCI 及其依赖...")
             startPolling()
@@ -755,49 +905,6 @@ final class LuCIPortalViewModel {
     }
 }
 
-private final class LuCIPollingTaskBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<Void, Never>?
-    private var generation: Int = 0
-
-    deinit {
-        lock.lock()
-        task?.cancel()
-        task = nil
-        lock.unlock()
-    }
-
-    func nextGeneration() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = nil
-        generation &+= 1
-        return generation
-    }
-
-    func isCurrent(_ expected: Int) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return generation == expected
-    }
-
-    func setTask(_ newTask: Task<Void, Never>) {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = newTask
-    }
-
-    func cancel() {
-        lock.lock()
-        defer { lock.unlock() }
-        generation &+= 1
-        task?.cancel()
-        task = nil
-    }
-}
-
 // MARK: - Reusable LuCI Container View (Applications & M4 System -> Advanced)
 
 struct LuCIContainerView: View {
@@ -808,9 +915,10 @@ struct LuCIContainerView: View {
 
     @State private var webController = LuCIWebViewController()
     @State private var showUninstallConfirm = false
+    @State private var ownedModalPortalViewModel: LuCIPortalViewModel?
 
     private var portalViewModel: LuCIPortalViewModel {
-        appViewModel.luciPortalViewModel
+        ownedModalPortalViewModel ?? appViewModel.luciPortalViewModel
     }
 
     init(
@@ -823,12 +931,21 @@ struct LuCIContainerView: View {
         self.title = title
         self.subpath = subpath
         self.onClose = onClose
+        if onClose != nil {
+            self._ownedModalPortalViewModel = State(
+                initialValue: LuCIPortalViewModel(
+                    rpcClient: appViewModel.rpcClient,
+                    toastManager: appViewModel.toastManager,
+                    initialSubpath: subpath
+                )
+            )
+        }
     }
 
     private var reloadTrigger: AppsM3cLuCIReloadTrigger {
         AppsM3cLuCIReloadTrigger(
             connectionState: appViewModel.connectionState,
-            subpath: nil
+            subpath: subpath
         )
     }
 
@@ -1006,6 +1123,7 @@ struct LuCIContainerView: View {
                         }
                     }
                 )
+                .id(LuCISharedWebDataStore.storeGeneration)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -1020,6 +1138,7 @@ struct LuCIContainerView: View {
             }
             .disabled(!webController.canGoBack)
             .help("后退")
+            .accessibilityLabel("后退")
 
             Button {
                 webController.goForward()
@@ -1028,6 +1147,7 @@ struct LuCIContainerView: View {
             }
             .disabled(!webController.canGoForward)
             .help("前进")
+            .accessibilityLabel("前进")
 
             Button {
                 webController.reloadPage()
@@ -1035,6 +1155,7 @@ struct LuCIContainerView: View {
                 Image(systemName: "arrow.clockwise")
             }
             .help("刷新页面")
+            .accessibilityLabel("刷新页面")
 
             if portalViewModel.isWebViewLoading || portalViewModel.isAuthenticating {
                 ProgressView()

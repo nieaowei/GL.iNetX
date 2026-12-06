@@ -20,6 +20,7 @@ targets:
       base:
         PRODUCT_NAME: GL.iNetX
         PRODUCT_BUNDLE_IDENTIFIER: com.glinetx.app
+        DEVELOPMENT_LANGUAGE: zh-Hans
         SWIFT_VERSION: "6.0"
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         INFOPLIST_FILE: GL.iNetX/Info.plist

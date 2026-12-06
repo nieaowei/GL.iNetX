@@ -49,13 +49,13 @@ final class NetworkF29ViewModel {
 
     // MARK: - Generation & Polling Guards
 
-    private var vlanLoadGeneration: Int = 0
-    private var staticBindLoadGeneration: Int = 0
-    private var dnsLoadGeneration: Int = 0
-    private var dnsPollingGeneration: Int = 0
-    private let dnsPollingBox = NetworkF29PollingTaskBox()
+    @ObservationIgnored private var vlanLoadGeneration: Int = 0
+    @ObservationIgnored private var staticBindLoadGeneration: Int = 0
+    @ObservationIgnored private var dnsLoadGeneration: Int = 0
+    @ObservationIgnored private var dnsPollingGeneration: Int = 0
+    @ObservationIgnored private let dnsPollingBox = PollingTaskBox()
 
-    private let dnsPollInterval: Duration = .seconds(10)
+    @ObservationIgnored private let dnsPollInterval: Duration = .seconds(10)
 
     init(rpcClient: RPCClient, toastManager: ToastManager) {
         self.rpcClient = rpcClient
@@ -94,8 +94,7 @@ final class NetworkF29ViewModel {
 
     // MARK: - F2.9.1 VLAN Loading & Mutations
 
-    func loadVLANData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadVLANData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         vlanLoadGeneration &+= 1
         let loadGeneration = vlanLoadGeneration
 
@@ -116,47 +115,48 @@ final class NetworkF29ViewModel {
         }
 
         do {
-            let statusResp: NetworkSystemStatusResponse? = try? await rpcClient.call(
+            async let statusTask: NetworkSystemStatusResponse? = try? rpcClient.call(
                 module: "system",
                 method: "get_status"
             )
-            guard !Task.isCancelled, vlanLoadGeneration == loadGeneration else { return }
-            if let statusResp {
-                self.systemStatus = statusResp
-            }
-
-            let subnetsResp: NetworkVLANSubnetsResponse = try await rpcClient.call(
+            async let subnetsTask: NetworkVLANSubnetsResponse = rpcClient.call(
                 module: "vlan_subnet",
                 method: "get_subnets"
             )
-            guard !Task.isCancelled, vlanLoadGeneration == loadGeneration else { return }
-            self.subnets = subnetsResp.subnets
-            self.bindablePorts = subnetsResp.bindablePorts
-
-            let wanResp: NetworkWANInfoResponse? = try? await rpcClient.call(
+            async let wanTask: NetworkWANInfoResponse? = try? rpcClient.call(
                 module: "vlan_subnet",
                 method: "get_wan_info"
             )
+            async let staticTask: NetworkVLANStaticBindListResponse? = try? rpcClient.call(
+                module: "vlan_subnet",
+                method: "get_static_bind_list"
+            )
+            async let clientsTask: ClientsListResponse? = try? rpcClient.call(
+                module: "clients",
+                method: "get_list"
+            )
+
+            let subnetsResp = try await subnetsTask
+            let (statusResp, wanResp, staticResp, clientsResp) = await (
+                statusTask,
+                wanTask,
+                staticTask,
+                clientsTask
+            )
             guard !Task.isCancelled, vlanLoadGeneration == loadGeneration else { return }
+
+            if let statusResp {
+                self.systemStatus = statusResp
+            }
+            self.subnets = subnetsResp.subnets
+            self.bindablePorts = subnetsResp.bindablePorts
             if let wanResp {
                 self.wanInfoItems = wanResp.wanInfo
                 self.wanInfoSummary = wanResp.summaryText
             }
-
-            let staticResp: NetworkVLANStaticBindListResponse? = try? await rpcClient.call(
-                module: "vlan_subnet",
-                method: "get_static_bind_list"
-            )
-            guard !Task.isCancelled, vlanLoadGeneration == loadGeneration else { return }
             if let staticResp {
                 self.staticBindList = staticResp.staticBindList
             }
-
-            let clientsResp: ClientsListResponse? = try? await rpcClient.call(
-                module: "clients",
-                method: "get_list"
-            )
-            guard !Task.isCancelled, vlanLoadGeneration == loadGeneration else { return }
             if let clientsResp {
                 self.availableClients = clientsResp.clients
             }
@@ -169,7 +169,7 @@ final class NetworkF29ViewModel {
             else {
                 return
             }
-            let message = NetworkErrorMapper.mapVLANMutationError(error, operation: .setFixedSubnet)
+            let message = error.localizedDescription
             self.vlanErrorMessage = message
             if isBackgroundRefresh || hasLoadedVLAN {
                 toastManager.showError("刷新 VLAN 配置失败：\(message)")
@@ -196,6 +196,7 @@ final class NetworkF29ViewModel {
 
     @discardableResult
     func saveFixedSubnet(_ params: NetworkSetFixedSubnetParams, previousMainIP: String? = nil) async -> Bool {
+        guard !isSavingVLAN else { return false }
         isSavingVLAN = true
         defer { isSavingVLAN = false }
 
@@ -223,6 +224,7 @@ final class NetworkF29ViewModel {
 
     @discardableResult
     func addCustomSubnet(_ params: NetworkAddCustomSubnetParams) async -> Bool {
+        guard !isSavingVLAN else { return false }
         isSavingVLAN = true
         defer { isSavingVLAN = false }
 
@@ -246,6 +248,7 @@ final class NetworkF29ViewModel {
 
     @discardableResult
     func updateCustomSubnet(_ params: NetworkUpdateCustomSubnetParams) async -> Bool {
+        guard !isSavingVLAN else { return false }
         isSavingVLAN = true
         defer { isSavingVLAN = false }
 
@@ -269,6 +272,7 @@ final class NetworkF29ViewModel {
 
     @discardableResult
     func removeCustomSubnet(name: String) async -> Bool {
+        guard !isSavingVLAN else { return false }
         isSavingVLAN = true
         defer { isSavingVLAN = false }
 
@@ -447,15 +451,27 @@ final class NetworkF29ViewModel {
     }
 
     @discardableResult
-    func removeStaticBind(mac: String?, mode: Int = 0) async -> Bool {
+    func removeStaticBind(mac: String?, mode: Int = 0, displayName: String = "main") async -> Bool {
+        guard !isSavingStaticBind else { return false }
+        let normalizedMAC: String?
+        if mode == 0 {
+            guard let rawMAC = mac, let validMAC = NetworkValidation.normalizeMAC(rawMAC) else {
+                toastManager.showError("MAC 地址格式无效。")
+                return false
+            }
+            normalizedMAC = validMAC
+        } else {
+            normalizedMAC = mac
+        }
+
         isSavingStaticBind = true
         defer { isSavingStaticBind = false }
 
         do {
             let params = NetworkVLANRemoveStaticBindParams(
                 mode: mode,
-                displayName: "main",
-                mac: mac
+                displayName: displayName,
+                mac: normalizedMAC
             )
             try await rpcClient.callVoid(
                 module: "vlan_subnet",
@@ -475,8 +491,7 @@ final class NetworkF29ViewModel {
 
     // MARK: - F2.9.2 DNS Loading, Polling & Mutations
 
-    func loadDNSData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadDNSData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         dnsLoadGeneration &+= 1
         let loadGeneration = dnsLoadGeneration
 
@@ -497,55 +512,55 @@ final class NetworkF29ViewModel {
         }
 
         do {
-            let statusResp: NetworkSystemStatusResponse? = try? await rpcClient.call(
+            async let statusTask: NetworkSystemStatusResponse? = try? rpcClient.call(
                 module: "system",
                 method: "get_status"
             )
-            guard !Task.isCancelled, dnsLoadGeneration == loadGeneration else { return }
-            if let statusResp {
-                self.systemStatus = statusResp
-            }
-
-            let configResp: NetworkDNSConfig = try await rpcClient.call(
+            async let configTask: NetworkDNSConfig = rpcClient.call(
                 module: "dns",
                 method: "get_config"
             )
-            guard !Task.isCancelled, dnsLoadGeneration == loadGeneration else { return }
-            self.dnsConfig = configResp
-
-            let providersResp: [NetworkDNSProviderInfo]? = try? await rpcClient.call(
+            async let providersTask: [NetworkDNSProviderInfo]? = try? rpcClient.call(
                 module: "dns",
                 method: "get_info",
                 timeoutInterval: 20
             )
-            guard !Task.isCancelled, dnsLoadGeneration == loadGeneration else { return }
-            if let providersResp {
-                self.dnsProviders = providersResp
-            }
-
-            let wanResp: NetworkWANDNSResponse? = try? await rpcClient.call(
+            async let wanTask: NetworkWANDNSResponse? = try? rpcClient.call(
                 module: "dns",
                 method: "get_wan_config"
             )
-            guard !Task.isCancelled, dnsLoadGeneration == loadGeneration else { return }
-            if let wanResp {
-                self.wanDNSList = wanResp.wanDNS
-            }
-
-            let vpnResp: NetworkVPNDNSResponse? = try? await rpcClient.call(
+            async let vpnTask: NetworkVPNDNSResponse? = try? rpcClient.call(
                 module: "dns",
                 method: "get_vpn_dns"
             )
-            guard !Task.isCancelled, dnsLoadGeneration == loadGeneration else { return }
-            if let vpnResp {
-                self.vpnDNSList = vpnResp.vpnDNS
-            }
-
-            let hostResp: NetworkDNSHostResponse? = try? await rpcClient.call(
+            async let hostTask: NetworkDNSHostResponse? = try? rpcClient.call(
                 module: "dns",
                 method: "get_host"
             )
+
+            let configResp = try await configTask
+            let (statusResp, providersResp, wanResp, vpnResp, hostResp) = await (
+                statusTask,
+                providersTask,
+                wanTask,
+                vpnTask,
+                hostTask
+            )
             guard !Task.isCancelled, dnsLoadGeneration == loadGeneration else { return }
+
+            if let statusResp {
+                self.systemStatus = statusResp
+            }
+            self.dnsConfig = configResp
+            if let providersResp {
+                self.dnsProviders = providersResp
+            }
+            if let wanResp {
+                self.wanDNSList = wanResp.wanDNS
+            }
+            if let vpnResp {
+                self.vpnDNSList = vpnResp.vpnDNS
+            }
             if let hostResp {
                 self.hostsContent = hostResp.content
             }
@@ -581,11 +596,13 @@ final class NetworkF29ViewModel {
         stopDNSPolling()
         dnsPollingGeneration &+= 1
         let generation = dnsPollingGeneration
+        let interval = dnsPollInterval
         let task = Task { [weak self] in
-            guard let self else { return }
-            while !Task.isCancelled && self.dnsPollingGeneration == generation {
-                try? await Task.sleep(for: self.dnsPollInterval)
-                guard !Task.isCancelled, self.dnsPollingGeneration == generation else { break }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled,
+                      let self,
+                      self.dnsPollingGeneration == generation else { break }
                 await self.pollLiveDNSStatus(generation: generation)
             }
         }
@@ -613,6 +630,7 @@ final class NetworkF29ViewModel {
 
     @discardableResult
     func saveDNSOptions(rebindProtection: Bool, forceDNS: Bool) async -> Bool {
+        guard !isSavingDNS else { return false }
         isSavingDNS = true
         defer { isSavingDNS = false }
 
@@ -640,6 +658,7 @@ final class NetworkF29ViewModel {
 
     @discardableResult
     func saveDNSOverrideVPN(_ overrideVPN: Bool) async -> Bool {
+        guard !isSavingDNS else { return false }
         isSavingDNS = true
         defer { isSavingDNS = false }
 
@@ -668,6 +687,7 @@ final class NetworkF29ViewModel {
             return false
         }
 
+        guard !isSavingDNS else { return false }
         isSavingDNS = true
         defer { isSavingDNS = false }
 
@@ -726,6 +746,7 @@ final class NetworkF29ViewModel {
             return false
         }
 
+        guard !isSavingHosts else { return false }
         isSavingHosts = true
         defer { isSavingHosts = false }
 
@@ -744,30 +765,5 @@ final class NetworkF29ViewModel {
             }
             return false
         }
-    }
-}
-
-private final class NetworkF29PollingTaskBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<Void, Never>?
-
-    func setTask(_ newTask: Task<Void, Never>) {
-        lock.lock()
-        let previous = task
-        task = newTask
-        lock.unlock()
-        previous?.cancel()
-    }
-
-    func cancel() {
-        lock.lock()
-        let existing = task
-        task = nil
-        lock.unlock()
-        existing?.cancel()
-    }
-
-    deinit {
-        cancel()
     }
 }

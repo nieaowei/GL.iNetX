@@ -150,6 +150,7 @@ struct OpenPortsView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("清除搜索")
                             }
                         }
                         .padding(.horizontal, 10)
@@ -262,6 +263,7 @@ struct OpenPortsView: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(.bordered)
+            .accessibilityLabel("删除开放端口规则")
             .disabled(isTapS2sLocked || viewModel.isSavingOpenPort)
         }
         .padding(10)

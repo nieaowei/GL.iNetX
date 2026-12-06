@@ -73,11 +73,11 @@ final class NetworkF210ViewModel {
 
     // MARK: - Per-Domain Generation Guards
 
-    private var ethernetLoadGeneration: Int = 0
-    private var firewallLoadGeneration: Int = 0
-    private var aclLoadGeneration: Int = 0
-    private var managementLoadGeneration: Int = 0
-    private var openPortsLoadGeneration: Int = 0
+    @ObservationIgnored private var ethernetLoadGeneration: Int = 0
+    @ObservationIgnored private var firewallLoadGeneration: Int = 0
+    @ObservationIgnored private var aclLoadGeneration: Int = 0
+    @ObservationIgnored private var managementLoadGeneration: Int = 0
+    @ObservationIgnored private var openPortsLoadGeneration: Int = 0
 
     init(rpcClient: RPCClient, toastManager: ToastManager) {
         self.rpcClient = rpcClient
@@ -91,7 +91,7 @@ final class NetworkF210ViewModel {
     }
 
     var isAgentMode: Bool {
-        systemStatus?.systemMode == 4
+        systemStatus?.systemMode == RouterMode.agent.rawValue
     }
 
     var isTapS2sActive: Bool {
@@ -104,8 +104,7 @@ final class NetworkF210ViewModel {
 
     // MARK: - F2.10.1 Ethernet Ports (`cable.*`)
 
-    func loadEthernetPortsData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadEthernetPortsData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         ethernetLoadGeneration &+= 1
         let loadGeneration = ethernetLoadGeneration
 
@@ -126,46 +125,41 @@ final class NetworkF210ViewModel {
         }
 
         do {
-            let statusResp: NetworkSystemStatusResponse? = try? await rpcClient.call(
+            async let statusTask: NetworkSystemStatusResponse? = try? rpcClient.call(
                 module: "system",
                 method: "get_status"
             )
-            guard !Task.isCancelled, ethernetLoadGeneration == loadGeneration else { return }
-            if let statusResp {
-                self.systemStatus = statusResp
-            }
-
-            let configResp: NetworkEthernetPortsConfigResponse = try await rpcClient.call(
+            async let configTask: NetworkEthernetPortsConfigResponse = rpcClient.call(
                 module: "cable",
                 method: "get_ports_config"
             )
-            guard !Task.isCancelled, ethernetLoadGeneration == loadGeneration else { return }
-
-            let portStatusResp: NetworkEthernetPortsStatusResponse = try await rpcClient.call(
+            async let portStatusTask: NetworkEthernetPortsStatusResponse = rpcClient.call(
                 module: "cable",
                 method: "get_ports_status"
             )
+            async let subnetsTask: NetworkVLANSubnetsResponse? = try? rpcClient.call(
+                module: "vlan_subnet",
+                method: "get_subnets"
+            )
+            async let clientsTask: ClientsListResponse? = try? rpcClient.call(
+                module: "clients",
+                method: "get_list"
+            )
+
+            let (configResp, portStatusResp) = try await (configTask, portStatusTask)
+            let (statusResp, subnetsResp, clientsResp) = await (statusTask, subnetsTask, clientsTask)
             guard !Task.isCancelled, ethernetLoadGeneration == loadGeneration else { return }
 
+            if let statusResp {
+                self.systemStatus = statusResp
+            }
             self.ethernetPorts = NetworkEthernetPortMerged.merge(
                 configs: configResp.ports,
                 statuses: portStatusResp.ports
             )
-
-            let subnetsResp: NetworkVLANSubnetsResponse? = try? await rpcClient.call(
-                module: "vlan_subnet",
-                method: "get_subnets"
-            )
-            guard !Task.isCancelled, ethernetLoadGeneration == loadGeneration else { return }
             if let subnetsResp {
                 self.ethernetSubnets = subnetsResp.subnets
             }
-
-            let clientsResp: ClientsListResponse? = try? await rpcClient.call(
-                module: "clients",
-                method: "get_list"
-            )
-            guard !Task.isCancelled, ethernetLoadGeneration == loadGeneration else { return }
             if let clientsResp {
                 self.availableClients = clientsResp.clients
             }
@@ -188,6 +182,7 @@ final class NetworkF210ViewModel {
 
     @discardableResult
     func saveEthernetPortConfig(_ params: NetworkEthernetSetPortConfigParams) async -> Bool {
+        guard !isSavingEthernet else { return false }
         isSavingEthernet = true
         defer { isSavingEthernet = false }
 
@@ -211,8 +206,7 @@ final class NetworkF210ViewModel {
 
     // MARK: - F2.10.2 Firewall & Port Forwarding (`firewall.*`)
 
-    func loadFirewallData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadFirewallData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         firewallLoadGeneration &+= 1
         let loadGeneration = firewallLoadGeneration
 
@@ -233,52 +227,51 @@ final class NetworkF210ViewModel {
         }
 
         do {
-            let statusResp: NetworkSystemStatusResponse? = try? await rpcClient.call(
+            async let statusTask: NetworkSystemStatusResponse? = try? rpcClient.call(
                 module: "system",
                 method: "get_status"
             )
-            guard !Task.isCancelled, firewallLoadGeneration == loadGeneration else { return }
-            if let statusResp {
-                self.systemStatus = statusResp
-            }
-
-            let dmzResp: NetworkFirewallDMZConfig = try await rpcClient.call(
+            async let dmzTask: NetworkFirewallDMZConfig = rpcClient.call(
                 module: "firewall",
                 method: "get_dmz"
             )
-            guard !Task.isCancelled, firewallLoadGeneration == loadGeneration else { return }
-            self.dmzConfig = dmzResp
-
-            let zonesResp: NetworkFirewallZoneListResponse? = try? await rpcClient.call(
+            async let zonesTask: NetworkFirewallZoneListResponse? = try? rpcClient.call(
                 module: "firewall",
                 method: "get_zone_list"
             )
-            guard !Task.isCancelled, firewallLoadGeneration == loadGeneration else { return }
-            if let zonesResp {
-                self.firewallZones = zonesResp
-            }
-
-            let listResp: NetworkFirewallPortForwardListResponse = try await rpcClient.call(
+            async let listTask: NetworkFirewallPortForwardListResponse = rpcClient.call(
                 module: "firewall",
                 method: "get_port_forward_list"
             )
-            guard !Task.isCancelled, firewallLoadGeneration == loadGeneration else { return }
-            self.portForwardList = listResp.res
-
-            let arpResp: NetworkARPListResponse? = try? await rpcClient.call(
+            async let arpTask: NetworkARPListResponse? = try? rpcClient.call(
                 module: "network",
                 method: "get_arp_list"
             )
-            guard !Task.isCancelled, firewallLoadGeneration == loadGeneration else { return }
-            if let arpResp {
-                self.arpEntries = arpResp.entries
-            }
-
-            let clientsResp: ClientsListResponse? = try? await rpcClient.call(
+            async let clientsTask: ClientsListResponse? = try? rpcClient.call(
                 module: "clients",
                 method: "get_list"
             )
+
+            let (dmzResp, listResp) = try await (dmzTask, listTask)
+            let (statusResp, zonesResp, arpResp, clientsResp) = await (
+                statusTask,
+                zonesTask,
+                arpTask,
+                clientsTask
+            )
             guard !Task.isCancelled, firewallLoadGeneration == loadGeneration else { return }
+
+            if let statusResp {
+                self.systemStatus = statusResp
+            }
+            self.dmzConfig = dmzResp
+            if let zonesResp {
+                self.firewallZones = zonesResp
+            }
+            self.portForwardList = listResp.res
+            if let arpResp {
+                self.arpEntries = arpResp.entries
+            }
             if let clientsResp {
                 self.availableClients = clientsResp.clients
             }
@@ -306,6 +299,7 @@ final class NetworkF210ViewModel {
             return false
         }
 
+        guard !isSavingDMZ else { return false }
         isSavingDMZ = true
         defer { isSavingDMZ = false }
 
@@ -352,6 +346,7 @@ final class NetworkF210ViewModel {
             return false
         }
 
+        guard !isSavingPortForward else { return false }
         isSavingPortForward = true
         defer { isSavingPortForward = false }
 
@@ -387,6 +382,7 @@ final class NetworkF210ViewModel {
             return false
         }
 
+        guard !isSavingPortForward else { return false }
         isSavingPortForward = true
         defer { isSavingPortForward = false }
 
@@ -410,6 +406,7 @@ final class NetworkF210ViewModel {
 
     @discardableResult
     func removePortForward(id: NetworkFlexibleID?, removeAll: Bool = false) async -> Bool {
+        guard !isSavingPortForward else { return false }
         isSavingPortForward = true
         defer { isSavingPortForward = false }
 
@@ -441,6 +438,7 @@ final class NetworkF210ViewModel {
 
     @discardableResult
     func orderPortForwards(idList: [NetworkFlexibleID]) async -> Bool {
+        guard !isSavingPortForward else { return false }
         isSavingPortForward = true
         defer { isSavingPortForward = false }
 
@@ -473,8 +471,7 @@ final class NetworkF210ViewModel {
 
     // MARK: - F2.10.3 Access Control List (`firewall.*acl*`)
 
-    func loadACLData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadACLData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         aclLoadGeneration &+= 1
         let loadGeneration = aclLoadGeneration
 
@@ -495,45 +492,46 @@ final class NetworkF210ViewModel {
         }
 
         do {
-            let statusResp: NetworkSystemStatusResponse? = try? await rpcClient.call(
+            async let statusTask: NetworkSystemStatusResponse? = try? rpcClient.call(
                 module: "system",
                 method: "get_status"
             )
-            guard !Task.isCancelled, aclLoadGeneration == loadGeneration else { return }
-            if let statusResp {
-                self.systemStatus = statusResp
-            }
-
-            let zonesResp: NetworkACLZoneListResponse? = try? await rpcClient.call(
+            async let zonesTask: NetworkACLZoneListResponse? = try? rpcClient.call(
                 module: "firewall",
                 method: "get_acl_zone_list"
             )
-            guard !Task.isCancelled, aclLoadGeneration == loadGeneration else { return }
-            if let zonesResp {
-                self.aclZones = zonesResp
-            }
-
-            let rulesResp: [NetworkACLRuleItem] = try await rpcClient.call(
+            async let rulesTask: [NetworkACLRuleItem] = rpcClient.call(
                 module: "firewall",
                 method: "get_acl_rule_list"
             )
-            guard !Task.isCancelled, aclLoadGeneration == loadGeneration else { return }
-            self.aclRuleList = rulesResp
-
-            let arpResp: NetworkARPListResponse? = try? await rpcClient.call(
+            async let arpTask: NetworkARPListResponse? = try? rpcClient.call(
                 module: "network",
                 method: "get_arp_list"
             )
-            guard !Task.isCancelled, aclLoadGeneration == loadGeneration else { return }
-            if let arpResp {
-                self.arpEntries = arpResp.entries
-            }
-
-            let ipv6Resp: NetworkARPListResponse? = try? await rpcClient.call(
+            async let ipv6Task: NetworkARPListResponse? = try? rpcClient.call(
                 module: "network",
                 method: "get_ipv6_neigh_list"
             )
+
+            let rulesResp = try await rulesTask
+            let (statusResp, zonesResp, arpResp, ipv6Resp) = await (
+                statusTask,
+                zonesTask,
+                arpTask,
+                ipv6Task
+            )
             guard !Task.isCancelled, aclLoadGeneration == loadGeneration else { return }
+
+            if let statusResp {
+                self.systemStatus = statusResp
+            }
+            if let zonesResp {
+                self.aclZones = zonesResp
+            }
+            self.aclRuleList = rulesResp
+            if let arpResp {
+                self.arpEntries = arpResp.entries
+            }
             if let ipv6Resp {
                 self.ipv6NeighEntries = ipv6Resp.entries
             }
@@ -585,6 +583,7 @@ final class NetworkF210ViewModel {
             return false
         }
 
+        guard !isSavingACL else { return false }
         isSavingACL = true
         defer { isSavingACL = false }
 
@@ -637,6 +636,7 @@ final class NetworkF210ViewModel {
             return false
         }
 
+        guard !isSavingACL else { return false }
         isSavingACL = true
         defer { isSavingACL = false }
 
@@ -660,6 +660,7 @@ final class NetworkF210ViewModel {
 
     @discardableResult
     func deleteACLRule(id: NetworkFlexibleID?, deleteAll: Bool = false) async -> Bool {
+        guard !isSavingACL else { return false }
         isSavingACL = true
         defer { isSavingACL = false }
 
@@ -691,6 +692,7 @@ final class NetworkF210ViewModel {
 
     @discardableResult
     func orderACLRules(idList: [NetworkFlexibleID]) async -> Bool {
+        guard !isSavingACL else { return false }
         isSavingACL = true
         defer { isSavingACL = false }
 
@@ -723,8 +725,7 @@ final class NetworkF210ViewModel {
 
     // MARK: - F2.10.4 Management Control (`local-access.*`, `luci.get_status`, `firewall.*`)
 
-    func loadManagementControlData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadManagementControlData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         managementLoadGeneration &+= 1
         let loadGeneration = managementLoadGeneration
 
@@ -745,30 +746,36 @@ final class NetworkF210ViewModel {
         }
 
         do {
-            let statusResp: NetworkSystemStatusResponse? = try? await rpcClient.call(
+            async let statusTask: NetworkSystemStatusResponse? = try? rpcClient.call(
                 module: "system",
                 method: "get_status"
             )
-            guard !Task.isCancelled, managementLoadGeneration == loadGeneration else { return }
-            if let statusResp {
-                self.systemStatus = statusResp
-            }
-
-            let localResp: NetworkLocalAccessConfig = try await rpcClient.call(
+            async let localTask: NetworkLocalAccessConfig = rpcClient.call(
                 module: "local-access",
                 method: "get_config"
             )
-            guard !Task.isCancelled, managementLoadGeneration == loadGeneration else { return }
-            self.localAccessConfig = localResp
-
-            let luciResp: NetworkLuCIStatusResponse? = try? await rpcClient.call(
+            async let luciTask: NetworkLuCIStatusResponse? = try? rpcClient.call(
                 module: "luci",
                 method: "get_status"
             )
+            async let rulesTask: NetworkFirewallRuleListResponse = rpcClient.call(
+                module: "firewall",
+                method: "get_rule_list"
+            )
+
+            let (localResp, rulesResp) = try await (localTask, rulesTask)
+            let (statusResp, luciResp) = await (statusTask, luciTask)
             guard !Task.isCancelled, managementLoadGeneration == loadGeneration else { return }
+
+            if let statusResp {
+                self.systemStatus = statusResp
+            }
+            self.localAccessConfig = localResp
             if let luciResp {
                 self.luciStatus = luciResp
             }
+            self.openPortRules = rulesResp.res
+            self.hasLoadedOpenPorts = true
 
             if !isAgentMode {
                 let wanResp: NetworkWANAccessConfig? = try? await rpcClient.call(
@@ -780,14 +787,6 @@ final class NetworkF210ViewModel {
                     self.wanAccessConfig = wanResp
                 }
             }
-
-            let rulesResp: NetworkFirewallRuleListResponse = try await rpcClient.call(
-                module: "firewall",
-                method: "get_rule_list"
-            )
-            guard !Task.isCancelled, managementLoadGeneration == loadGeneration else { return }
-            self.openPortRules = rulesResp.res
-            self.hasLoadedOpenPorts = true
 
             self.hasLoadedManagement = true
             self.managementErrorMessage = nil
@@ -828,6 +827,7 @@ final class NetworkF210ViewModel {
             return false
         }
 
+        guard !isSavingLocalAccess else { return false }
         isSavingLocalAccess = true
         defer { isSavingLocalAccess = false }
 
@@ -853,6 +853,7 @@ final class NetworkF210ViewModel {
 
     @discardableResult
     func saveWANAccessConfig(_ params: NetworkSetWANAccessParams) async -> Bool {
+        guard !isSavingWANAccess else { return false }
         isSavingWANAccess = true
         defer { isSavingWANAccess = false }
 
@@ -879,8 +880,7 @@ final class NetworkF210ViewModel {
 
     // MARK: - Open Ports (`firewall.get_rule_list`, `add_rule`, `set_rule`, `remove_rule`)
 
-    func loadOpenPortsData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadOpenPortsData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         openPortsLoadGeneration &+= 1
         let loadGeneration = openPortsLoadGeneration
 
@@ -946,6 +946,7 @@ final class NetworkF210ViewModel {
             return false
         }
 
+        guard !isSavingOpenPort else { return false }
         isSavingOpenPort = true
         defer { isSavingOpenPort = false }
 
@@ -981,6 +982,7 @@ final class NetworkF210ViewModel {
             return false
         }
 
+        guard !isSavingOpenPort else { return false }
         isSavingOpenPort = true
         defer { isSavingOpenPort = false }
 
@@ -1004,6 +1006,7 @@ final class NetworkF210ViewModel {
 
     @discardableResult
     func removeOpenPortRule(id: NetworkFlexibleID?, removeAll: Bool = false) async -> Bool {
+        guard !isSavingOpenPort else { return false }
         isSavingOpenPort = true
         defer { isSavingOpenPort = false }
 

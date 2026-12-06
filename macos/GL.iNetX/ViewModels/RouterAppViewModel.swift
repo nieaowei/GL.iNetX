@@ -54,12 +54,47 @@ final class RouterAppViewModel {
     var isAutoRefreshEnabled: Bool = true
     var statusBannerMessage: String?
     var hasSavedCredentials: Bool = false
+    var isAwaitingRebootRecovery: Bool = false
+    var pendingCertificateMismatch: CertificateMismatchEvent?
+    var unsavedChangesPageTitle: String?
+    var pendingNavigationDestination: SidebarDestination?
+
+    func setUnsavedChanges(_ hasUnsaved: Bool, forPage pageTitle: String) {
+        if hasUnsaved {
+            unsavedChangesPageTitle = pageTitle
+        } else if unsavedChangesPageTitle == pageTitle {
+            unsavedChangesPageTitle = nil
+        }
+    }
+
+    func requestNavigation(to destination: SidebarDestination) {
+        guard destination != selectedDestination else { return }
+        if unsavedChangesPageTitle != nil {
+            pendingNavigationDestination = destination
+            return
+        }
+        selectedDestination = destination
+    }
+
+    func confirmDiscardUnsavedChangesAndNavigate() {
+        let next = pendingNavigationDestination
+        pendingNavigationDestination = nil
+        unsavedChangesPageTitle = nil
+        if let next {
+            selectedDestination = next
+        }
+    }
+
+    func cancelPendingNavigation() {
+        pendingNavigationDestination = nil
+    }
 
     let rpcClient: RPCClient
     let toastManager: ToastManager
     private let keychain: any CredentialsStoring
     @ObservationIgnored private var hasBootstrapped = false
     @ObservationIgnored private var refreshGeneration: Int = 0
+    @ObservationIgnored private var isRefreshInFlight: Bool = false
 
     // Cached navigation visibility snapshots (invalidated whenever systemInfo or installedSDK4Plugins changes)
     @ObservationIgnored private var cachedAllVisibleDestinations: [SidebarDestination]?
@@ -174,7 +209,23 @@ final class RouterAppViewModel {
         return vm
     }
 
-    private func resetFeatureViewModels() {
+    private func resetFeatureViewModels(preservingSystemAdmin: Bool = false) {
+        _internetViewModel?.stopAllPolling()
+        _wirelessViewModel?.stopAllPolling()
+        _clientsViewModel?.stopAllPolling()
+        _vpnViewModel?.stopDashboardPolling()
+        _vpnServerViewModel?.stopAllPolling()
+        _networkF29ViewModel?.stopDNSPolling()
+        _networkF211ViewModel?.stopAllPolling()
+        _applicationsViewModel?.stopAllPolling()
+        _applicationsM3cViewModel?.stopAllPolling()
+        _systemOverviewDashboardViewModel?.reset()
+        _luciPortalViewModel?.deactivate()
+        if !preservingSystemAdmin {
+            _systemAdminViewModel?.onDisappear()
+            _systemAdminViewModel = nil
+        }
+
         _internetViewModel = nil
         _wirelessViewModel = nil
         _clientsViewModel = nil
@@ -185,10 +236,11 @@ final class RouterAppViewModel {
         _networkF211ViewModel = nil
         _applicationsViewModel = nil
         _applicationsM3cViewModel = nil
-        _systemAdminViewModel = nil
         _systemOverviewDashboardViewModel = nil
         _luciPortalViewModel = nil
         LuCISharedWebDataStore.reset()
+        unsavedChangesPageTitle = nil
+        pendingNavigationDestination = nil
     }
 
     private func invalidateNavigationCache() {
@@ -277,7 +329,9 @@ final class RouterAppViewModel {
         }
 
         statusBannerMessage = nil
+        isAwaitingRebootRecovery = false
         connectionState = .connecting
+        isRefreshInFlight = true
         resetFeatureViewModels()
         overview = nil
         systemInfo = nil
@@ -286,6 +340,11 @@ final class RouterAppViewModel {
         lastUpdated = nil
         refreshGeneration &+= 1
         let generation = refreshGeneration
+        defer {
+            if generation == refreshGeneration {
+                isRefreshInFlight = false
+            }
+        }
 
         do {
             _ = try await rpcClient.login(credentials: credentials)
@@ -303,15 +362,23 @@ final class RouterAppViewModel {
             toastManager.showSuccess("已连接至 \(credentials.host)")
         } catch {
             guard generation == refreshGeneration else { return }
+            if error.isCancellationError {
+                return
+            }
             connectionState = .error(error.localizedDescription)
             toastManager.showError(error.localizedDescription)
         }
     }
 
-    func disconnect() async {
+    func disconnect(
+        preservingSystemAdmin: Bool = false,
+        showToast: Bool = true
+    ) async {
         refreshGeneration &+= 1
         isRefreshing = false
-        resetFeatureViewModels()
+        isRefreshInFlight = false
+        isAwaitingRebootRecovery = preservingSystemAdmin
+        resetFeatureViewModels(preservingSystemAdmin: preservingSystemAdmin)
         await rpcClient.disconnect()
         connectionState = .disconnected
         overview = nil
@@ -321,11 +388,27 @@ final class RouterAppViewModel {
         lastUpdated = nil
         let message = "已断开与路由器的连接。"
         statusBannerMessage = message
-        toastManager.showInfo(message)
+        if showToast {
+            toastManager.showInfo(message)
+        }
+    }
+
+    func disconnectAfterPasswordChange() async {
+        await disconnect(preservingSystemAdmin: false, showToast: false)
+        password = ""
+        if hasSavedCredentials {
+            do {
+                try keychain.delete()
+                hasSavedCredentials = false
+            } catch {
+                statusBannerMessage = error.localizedDescription
+            }
+        }
+        selectedDestination = .connectionSettings
     }
 
     func clearSavedCredentials() async {
-        await disconnect()
+        await disconnect(preservingSystemAdmin: false, showToast: false)
         do {
             try keychain.delete()
             hasSavedCredentials = false
@@ -344,9 +427,16 @@ final class RouterAppViewModel {
     }
 
     func refreshSystemStatus(includeStaticMetadata: Bool = true) async {
-        guard !isRefreshing else { return }
+        guard !isRefreshing, !isRefreshInFlight else { return }
+        if case .connecting = connectionState { return }
+        isRefreshInFlight = true
         refreshGeneration &+= 1
         let generation = refreshGeneration
+        defer {
+            if generation == refreshGeneration {
+                isRefreshInFlight = false
+            }
+        }
 
         do {
             try await performSystemStatusRefresh(
@@ -359,6 +449,9 @@ final class RouterAppViewModel {
             }
         } catch {
             guard generation == refreshGeneration else { return }
+            if error.isCancellationError {
+                return
+            }
             connectionState = .error(error.localizedDescription)
         }
     }
@@ -417,19 +510,24 @@ final class RouterAppViewModel {
             if hasUSBPowerPlugin != nextUSBPower {
                 hasUSBPowerPlugin = nextUSBPower
             }
+            if selectedDestination != .connectionSettings,
+               selectedDestination != .overview,
+               !visibleDestinationSet().contains(selectedDestination) {
+                selectedDestination = .overview
+            }
             lastUpdated = Date()
         } else if let info = systemInfo {
-            async let statusTask: SystemStatusResponse? = try? await rpcClient.getSystemStatus()
+            async let statusTask = rpcClient.getSystemStatus()
             async let loadTask: SystemLoadResponse? = try? await rpcClient.getSystemLoad()
 
-            let status = await statusTask
+            let status = try await statusTask
             let load = await loadTask
 
             guard generation == refreshGeneration else { return }
 
             let nextOverview = SystemOverviewSnapshot(
                 info: info,
-                status: status ?? SystemStatusResponse(system: nil),
+                status: status,
                 load: load
             )
             if overview != nextOverview {
@@ -503,7 +601,7 @@ final class RouterAppViewModel {
         return all
     }
 
-    private func visibleDestinationSet() -> Set<SidebarDestination> {
+    func visibleDestinationSet() -> Set<SidebarDestination> {
         _ = systemInfo
         _ = installedSDK4Plugins
         if let cached = cachedVisibleDestinationSet {
@@ -552,16 +650,7 @@ final class RouterAppViewModel {
     }
 
     static func routerModeName(for mode: Int?) -> String {
-        switch mode {
-        case 0, nil: return "router"
-        case 1: return "wds"
-        case 2: return "relay"
-        case 3: return "mesh"
-        case 4: return "ap"
-        case 6: return "passthrough"
-        case 7: return "agent"
-        default: return "unknown"
-        }
+        RouterMode.apiName(for: mode)
     }
 
     /// Extracts installed SDK4 plugins while enforcing `country`, `firmwareCategories`,
@@ -651,6 +740,17 @@ final class RouterAppViewModel {
                 }
                 return lhs.view < rhs.view
             }
+    }
+
+    func trustPendingCertificateAndReconnect() async {
+        guard let event = pendingCertificateMismatch else { return }
+        RouterCertificatePinStore.shared.trustFingerprint(event.actualFingerprint, forHost: event.host)
+        pendingCertificateMismatch = nil
+        await connectAndSave(persistToKeychain: false)
+    }
+
+    func dismissPendingCertificateMismatch() {
+        pendingCertificateMismatch = nil
     }
 
     private func makeCredentials() -> RouterCredentials {

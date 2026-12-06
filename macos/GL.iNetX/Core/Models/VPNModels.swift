@@ -299,7 +299,10 @@ enum VPNValidation {
     }
 
     static func normalizeMAC(_ mac: String) -> String? {
-        let cleaned = mac.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let cleaned = mac
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "-", with: ":")
+            .uppercased()
         let parts = cleaned.split(separator: ":")
         guard parts.count == 6,
               parts.allSatisfy({ $0.count == 2 && $0.allSatisfy(\.isHexDigit) })
@@ -332,7 +335,7 @@ enum VPNValidation {
 
     static func isValidIPv6(_ value: String) -> Bool {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.contains(":") else { return false }
+        guard !trimmed.isEmpty, trimmed.contains(":"), !trimmed.contains("%") else { return false }
         var addr = in6_addr()
         return trimmed.withCString { inet_pton(AF_INET6, $0, &addr) } == 1
     }

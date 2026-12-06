@@ -11,6 +11,7 @@ struct VPNDashboardView: View {
     @State private var showLogSheet = false
     @State private var logModule = "wgclient"
     @State private var deletingTunnel: VPNDashboardTunnel?
+    @State private var stoppingTunnel: VPNDashboardTunnel?
     @State private var showConfirmKillSwitch = false
 
     private var reloadTrigger: VPNReloadTrigger {
@@ -127,6 +128,23 @@ struct VPNDashboardView: View {
             Button("取消", role: .cancel) { deletingTunnel = nil }
         } message: { tunnel in
             Text("删除策略隧道「\(tunnel.name)」后，匹配的流量将回退到默认路由策略。")
+        }
+        .confirmationDialog(
+            "确认停止 VPN 隧道？",
+            isPresented: Binding(
+                get: { stoppingTunnel != nil },
+                set: { if !$0 { stoppingTunnel = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: stoppingTunnel
+        ) { tunnel in
+            Button("停止「\(tunnel.name)」", role: .destructive) {
+                stoppingTunnel = nil
+                Task { await viewModel.stopTunnel(tunnelID: tunnel.tunnelID) }
+            }
+            Button("取消", role: .cancel) { stoppingTunnel = nil }
+        } message: { tunnel in
+            Text("停止策略隧道「\(tunnel.name)」将立即中断经由该隧道转发的客户端流量。")
         }
         .confirmationDialog(
             "确认启用全局拦截（Kill Switch）？",
@@ -288,7 +306,7 @@ struct VPNDashboardView: View {
 
                 if tunnel.enabled {
                     Button("停止连接") {
-                        Task { await viewModel.stopTunnel(tunnelID: tunnel.tunnelID) }
+                        stoppingTunnel = tunnel
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isSavingTunnel)
@@ -395,19 +413,58 @@ private struct TunnelPolicyEditorSheet: View {
     @Bindable var viewModel: VPNViewModel
     let tunnel: VPNDashboardTunnel?
 
-    @State private var name: String = ""
-    @State private var viaType: VPNPolicyViaType = .wireguard
+    @State private var name: String
+    @State private var viaType: VPNPolicyViaType
     @State private var selectedGroupID: Int?
-    @State private var selectedConfigIDs: Set<Int> = []
-    @State private var fromType: VPNPolicyFromType = .default
-    @State private var selectedInterfaces: Set<String> = []
-    @State private var selectedMACs: Set<String> = []
+    @State private var selectedConfigIDs: Set<Int>
+    @State private var fromType: VPNPolicyFromType
+    @State private var selectedInterfaces: Set<String>
+    @State private var selectedMACs: Set<String>
     @State private var manualMACInput: String = ""
     @State private var clientSearchQuery: String = ""
-    @State private var toType: VPNPolicyToType = .default
-    @State private var domainManual: Bool = true
-    @State private var domainList: String = ""
-    @State private var domainURL: String = ""
+    @State private var toType: VPNPolicyToType
+    @State private var domainManual: Bool
+    @State private var domainList: String
+    @State private var domainURL: String
+
+    init(viewModel: VPNViewModel, tunnel: VPNDashboardTunnel?) {
+        self._viewModel = Bindable(viewModel)
+        self.tunnel = tunnel
+
+        if let tunnel {
+            let initialVia = tunnel.via.policyType
+            let groups: [VPNDashboardConfigGroupSummary]
+            switch initialVia {
+            case .wireguard: groups = viewModel.allConfigs.wireguard
+            case .openvpn: groups = viewModel.allConfigs.openvpn
+            case .novpn: groups = []
+            }
+            _name = State(initialValue: tunnel.name)
+            _viaType = State(initialValue: initialVia)
+            _selectedGroupID = State(initialValue: tunnel.via.configs.first?.groupID ?? groups.first?.groupID)
+            _selectedConfigIDs = State(initialValue: Set(tunnel.via.configs.first?.idList ?? []))
+            _fromType = State(initialValue: tunnel.from.policyType)
+            _selectedInterfaces = State(initialValue: Set(tunnel.from.interfaceList ?? []))
+            _selectedMACs = State(initialValue: Set(tunnel.from.macList ?? []))
+            _toType = State(initialValue: tunnel.to.policyType)
+            _domainManual = State(initialValue: tunnel.to.manual ?? true)
+            _domainList = State(initialValue: tunnel.to.domainList ?? "")
+            _domainURL = State(initialValue: tunnel.to.url ?? "")
+        } else {
+            let firstGroup = viewModel.allConfigs.wireguard.first
+            _name = State(initialValue: "")
+            _viaType = State(initialValue: .wireguard)
+            _selectedGroupID = State(initialValue: firstGroup?.groupID)
+            _selectedConfigIDs = State(initialValue: Set(firstGroup?.entries.prefix(1).map(\.entryID) ?? []))
+            _fromType = State(initialValue: .default)
+            _selectedInterfaces = State(initialValue: [])
+            _selectedMACs = State(initialValue: [])
+            _toType = State(initialValue: .default)
+            _domainManual = State(initialValue: true)
+            _domainList = State(initialValue: "")
+            _domainURL = State(initialValue: "")
+        }
+    }
 
     private var availableGroups: [VPNDashboardConfigGroupSummary] {
         switch viaType {
@@ -570,6 +627,7 @@ private struct TunnelPolicyEditorSheet: View {
                                             }
                                             .buttonStyle(.plain)
                                             .help("移除 \(mac)")
+                                            .accessibilityLabel("移除 \(mac)")
                                         }
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 3)
@@ -632,6 +690,7 @@ private struct TunnelPolicyEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SaveActionButton(
@@ -640,35 +699,11 @@ private struct TunnelPolicyEditorSheet: View {
                     ) {
                         await submit()
                     }
+                    .keyboardShortcut(.defaultAction)
                 }
             }
         }
         .frame(minWidth: 560, minHeight: 540)
-        .onAppear {
-            loadInitialValues()
-        }
-    }
-
-    private func loadInitialValues() {
-        if let tunnel {
-            name = tunnel.name
-            viaType = tunnel.via.policyType
-            selectedGroupID = tunnel.via.configs.first?.groupID ?? availableGroups.first?.groupID
-            selectedConfigIDs = Set(tunnel.via.configs.first?.idList ?? [])
-            fromType = tunnel.from.policyType
-            selectedInterfaces = Set(tunnel.from.interfaceList ?? [])
-            selectedMACs = Set(tunnel.from.macList ?? [])
-            toType = tunnel.to.policyType
-            domainManual = tunnel.to.manual ?? true
-            domainList = tunnel.to.domainList ?? ""
-            domainURL = tunnel.to.url ?? ""
-        } else {
-            viaType = .wireguard
-            selectedGroupID = availableGroups.first?.groupID
-            if let firstEntry = availableGroups.first?.entries.first {
-                selectedConfigIDs = [firstEntry.entryID]
-            }
-        }
     }
 
     private func submit() async {
@@ -789,6 +824,7 @@ private struct TunnelOptionsSheet: View {
                         )
                         if ok { dismiss() }
                     }
+                    .keyboardShortcut(.defaultAction)
                 }
             }
         }
@@ -849,6 +885,7 @@ private struct TunnelPrioritySheet: View {
                             .controlSize(.small)
                             .disabled(index == 0)
                             .help("上移")
+                            .accessibilityLabel("上移隧道优先级")
 
                             Button {
                                 ordered.swapAt(index, index + 1)
@@ -859,6 +896,7 @@ private struct TunnelPrioritySheet: View {
                             .controlSize(.small)
                             .disabled(index == ordered.count - 1)
                             .help("下移")
+                            .accessibilityLabel("下移隧道优先级")
                         }
                     }
                     .onMove { fromOffsets, toOffset in
@@ -877,6 +915,7 @@ private struct TunnelPrioritySheet: View {
                         let ok = await viewModel.reorderTunnels(ordered)
                         if ok { dismiss() }
                     }
+                    .keyboardShortcut(.defaultAction)
                 }
             }
         }

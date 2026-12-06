@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct ToastBannerView: View {
@@ -52,6 +53,17 @@ private struct ToastOverlayHostView: View {
             }
         }
         .animation(.spring(duration: 0.25), value: manager.currentToast)
+        .onChange(of: manager.currentToast) { _, newToast in
+            guard let message = newToast?.message, !message.isEmpty else { return }
+            NSAccessibility.post(
+                element: NSApp as Any,
+                notification: .announcementRequested,
+                userInfo: [
+                    .announcement: message,
+                    .priority: NSAccessibilityPriorityLevel.high.rawValue
+                ]
+            )
+        }
     }
 }
 

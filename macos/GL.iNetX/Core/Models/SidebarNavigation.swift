@@ -192,6 +192,14 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         "process"
     ]
 
+    static func == (lhs: SidebarDestination, rhs: SidebarDestination) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+
     var id: String {
         switch self {
         case .sdk4Plugin(let entry):
@@ -358,7 +366,7 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
         case .dns: return "magnifyingglass.circle"
         case .ethernetPorts: return "cable.connector"
         case .firewall: return "flame"
-        case .openPorts: return "network.badge.shield.half.filled"
+        case .openPorts: return "door.left.hand.open"
         case .acl: return "checklist.checked"
         case .upnp: return "arrow.left.arrow.right.circle"
         case .ipv6: return "6.circle"
@@ -526,6 +534,14 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
     case logView
     case advancedLuCI
     case connectionSettings
+
+    static func == (lhs: SidebarHub, rhs: SidebarHub) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
 
     static let pinnedHubs: [SidebarHub] = [
         .overview,

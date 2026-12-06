@@ -2,12 +2,36 @@ import Foundation
 import Observation
 
 struct OverviewTelemetrySample: Identifiable, Equatable, Sendable {
-    var id: Date { timestamp }
+    let id: UUID
     let timestamp: Date
     let rxBytesPerSec: Int64
     let txBytesPerSec: Int64
     let cpuLoad1m: Double
     let memoryUsedRatio: Double
+
+    init(
+        id: UUID = UUID(),
+        timestamp: Date,
+        rxBytesPerSec: Int64,
+        txBytesPerSec: Int64,
+        cpuLoad1m: Double,
+        memoryUsedRatio: Double
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.rxBytesPerSec = rxBytesPerSec
+        self.txBytesPerSec = txBytesPerSec
+        self.cpuLoad1m = cpuLoad1m
+        self.memoryUsedRatio = memoryUsedRatio
+    }
+
+    static func == (lhs: OverviewTelemetrySample, rhs: OverviewTelemetrySample) -> Bool {
+        lhs.timestamp == rhs.timestamp
+            && lhs.rxBytesPerSec == rhs.rxBytesPerSec
+            && lhs.txBytesPerSec == rhs.txBytesPerSec
+            && lhs.cpuLoad1m == rhs.cpuLoad1m
+            && lhs.memoryUsedRatio == rhs.memoryUsedRatio
+    }
 }
 
 struct OverviewClientBucket: Identifiable, Equatable, Sendable {
@@ -149,9 +173,6 @@ final class SystemOverviewDashboardViewModel {
                 totalRx += client.effectiveRxBytesPerSec
                 totalTx += client.effectiveTxBytesPerSec
 
-                if client.isMld || client.type == 9 {
-                    mloBadgeCount += 1
-                }
                 if client.type == 3 || client.type == 4 || client.type == 10 || client.type == 12 {
                     guestBadgeCount += 1
                 }
@@ -160,11 +181,22 @@ final class SystemOverviewDashboardViewModel {
                 case 2:
                     wired += 1
                 case 1:
-                    if client.isMld { mlo += 1 } else { wifi5G += 1 }
+                    if client.isMld {
+                        mlo += 1
+                        mloBadgeCount += 1
+                    } else {
+                        wifi5G += 1
+                    }
                 case 0:
-                    if client.isMld { mlo += 1 } else { wifi2G += 1 }
+                    if client.isMld {
+                        mlo += 1
+                        mloBadgeCount += 1
+                    } else {
+                        wifi2G += 1
+                    }
                 case 9, 11:
                     mlo += 1
+                    mloBadgeCount += 1
                 case 3, 4, 10, 12, 15, 16, 17, 18, 19:
                     guestOrIoT += 1
                 default:
@@ -388,12 +420,16 @@ final class SystemOverviewDashboardViewModel {
         }
     }
 
+    @ObservationIgnored private var isRefreshingLiveTelemetry: Bool = false
+
     func refreshLiveTelemetry(
         overview: SystemOverviewSnapshot?,
         systemInfo: SystemInfoResponse? = nil,
         storageModuleName: String? = nil
     ) async {
-        guard !isLoadingDashboard else { return }
+        guard !isLoadingDashboard, !isRefreshingLiveTelemetry else { return }
+        isRefreshingLiveTelemetry = true
+        defer { isRefreshingLiveTelemetry = false }
         let generation = loadGeneration
         let shouldFetchStorage = systemInfo.map { $0.supportsNAS || $0.supportsUSB } ?? lastShouldFetchStorage
         let resolvedStorageModule = storageModuleName ?? lastStorageModuleName

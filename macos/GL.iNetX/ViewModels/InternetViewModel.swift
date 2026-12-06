@@ -11,7 +11,18 @@ final class InternetViewModel {
 
     var isLoading = false
     var errorMessage: String?
-    var networkMode: Int = 0 // 0=Router, 1=AP, 2=Relay, 3=WDS, 4=Extender, 6=Passthrough
+    var networkMode: Int = 0 // 0=router, 1=wds, 2=relay, 3=mesh, 4=ap, 6=passthrough, 7=agent
+    @ObservationIgnored private var internetLoadGeneration: Int = 0
+    @ObservationIgnored private var modemDetailLoadGeneration: Int = 0
+    @ObservationIgnored private var multiWANLoadGeneration: Int = 0
+    @ObservationIgnored private var netmodeLoadGeneration: Int = 0
+
+    func stopAllPolling() {
+        internetLoadGeneration &+= 1
+        modemDetailLoadGeneration &+= 1
+        multiWANLoadGeneration &+= 1
+        netmodeLoadGeneration &+= 1
+    }
 
     // MARK: - F2.1 Cable WAN State
 
@@ -46,6 +57,7 @@ final class InternetViewModel {
 
     var isSavingRepeaterConfig = false
     var isScanningRepeater = false
+    var repeaterScanError: String?
     var isConnectingRepeater = false
     var isRunningRepeaterAction = false
     var repeaterConfig: RepeaterConfigResponse?
@@ -262,9 +274,15 @@ final class InternetViewModel {
     // MARK: - F2.1–F2.3 Aggregate Loader
 
     func loadInternetAccess(systemInfo: SystemInfoResponse?) async {
+        internetLoadGeneration &+= 1
+        let generation = internetLoadGeneration
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            if internetLoadGeneration == generation {
+                isLoading = false
+            }
+        }
 
         async let statusSnapshotTask: InternetSystemStatusSnapshot? = try? await rpcClient.call(
             module: "system",
@@ -305,16 +323,17 @@ final class InternetViewModel {
             module: "tethering",
             method: "get_config"
         )
+        let statusSnapshot = await statusSnapshotTask
+        guard !Task.isCancelled else { return }
+        if let mode = statusSnapshot?.system?.mode {
+            networkMode = mode
+        }
+
         let shouldCheckModem = isModemSectionSupported(systemInfo: systemInfo)
         async let modemsTask: ModemModemsInfoResult? = {
             guard shouldCheckModem else { return nil }
             return try? await self.rpcClient.call(module: "modem", method: "get_modems_info")
         }()
-
-        let statusSnapshot = await statusSnapshotTask
-        if let mode = statusSnapshot?.system?.mode {
-            networkMode = mode
-        }
 
         let cableStatusResult = await cableStatusResultTask
         let portsResp = await portsTask
@@ -325,11 +344,13 @@ final class InternetViewModel {
         let tethSt = await tetheringStTask
         let tethCfg = await tetheringCfgTask
         let modemsResp = await modemsTask
+        guard !Task.isCancelled else { return }
 
         switch cableStatusResult {
         case .success(let value):
             cableStatus = value
         case .failure(let error):
+            guard !error.isCancellationError else { return }
             cableStatus = nil
             if repSt == nil && tethSt == nil {
                 errorMessage = error.localizedDescription
@@ -535,9 +556,25 @@ final class InternetViewModel {
                 toastManager.showError("静态 IP 模式下请填写 IP 地址、子网掩码和默认网关。")
                 return
             }
+            guard NetworkValidation.isValidIPv4(ip) else {
+                toastManager.showError("静态 IPv4 地址格式无效。")
+                return
+            }
+            guard NetworkValidation.isValidIPv4(mask) else {
+                toastManager.showError("子网掩码格式无效。")
+                return
+            }
+            guard NetworkValidation.isValidIPv4(gw) else {
+                toastManager.showError("默认网关 IPv4 地址格式无效。")
+                return
+            }
             let dns = [staticDNS1, staticDNS2]
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
+            for entry in dns where !NetworkValidation.isValidIPv4(entry) {
+                toastManager.showError("DNS 服务器 IPv4 地址无效：\(entry)")
+                return
+            }
             ipv4 = CableIPv4Config(ip: ip, netmask: mask, gateway: gw, dns: dns)
 
             let ip6 = staticIPv6.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -545,11 +582,24 @@ final class InternetViewModel {
             let dns6 = [staticIPv6DNS1, staticIPv6DNS2]
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
+            if !ip6.isEmpty && !NetworkValidation.isValidIPv6(ip6) && !VPNValidation.isValidIPv6CIDR(ip6) {
+                toastManager.showError("静态 IPv6 地址格式无效。")
+                return
+            }
+            if !gw6.isEmpty && !NetworkValidation.isValidIPv6(gw6) {
+                toastManager.showError("IPv6 默认网关格式无效。")
+                return
+            }
+            for entry in dns6 where !NetworkValidation.isValidIPv6(entry) {
+                toastManager.showError("IPv6 DNS 地址无效：\(entry)")
+                return
+            }
             if !ip6.isEmpty || !gw6.isEmpty || !dns6.isEmpty {
                 ipv6 = CableIPv6Config(ip: ip6, gateway: gw6, dns: dns6)
             }
         }
 
+        guard !isSavingCable else { return }
         isSavingCable = true
         defer { isSavingCable = false }
 
@@ -579,13 +629,17 @@ final class InternetViewModel {
                 params: CableGetConfigParams(secondwan: targetWAN.isSecondWAN, usbwan: targetWAN.isUSBWAN)
             ) {
                 cableConfigs[targetWAN] = refreshedConfig
-                syncCableForm(for: targetWAN)
+                if selectedCableWAN == targetWAN {
+                    syncCableForm(for: targetWAN)
+                }
             }
             toastManager.showSuccess("\(targetWAN.title)配置已应用")
         } catch RPCError.apiError(let code, let message) {
             toastManager.showError(Self.localizedCableErrorMessage(code: code, message: message))
         } catch {
-            toastManager.showError(error.localizedDescription)
+            if !error.isCancellationError {
+                toastManager.showError(error.localizedDescription)
+            }
         }
     }
 
@@ -631,6 +685,7 @@ final class InternetViewModel {
 
     func scanRepeater(refresh: Bool, dfsSupport: Bool? = nil) async {
         isScanningRepeater = true
+        repeaterScanError = nil
         defer { isScanningRepeater = false }
 
         let isAllBand = repeaterLockBand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -647,7 +702,9 @@ final class InternetViewModel {
                 params: params,
                 timeoutInterval: 300
             )
+            guard !Task.isCancelled else { return }
             repeaterScanAPs = response.res.sorted { $0.signal > $1.signal }
+            repeaterScanError = nil
         } catch RPCError.apiError(let code, let message) {
             let msg: String
             switch code {
@@ -658,8 +715,11 @@ final class InternetViewModel {
             default:
                 msg = "扫描周围 Wi-Fi 失败 [\(code)]: \(message)"
             }
+            repeaterScanError = msg
             toastManager.showError(msg)
         } catch {
+            guard !error.isCancellationError else { return }
+            repeaterScanError = error.localizedDescription
             toastManager.showError(error.localizedDescription)
         }
     }
@@ -1004,6 +1064,8 @@ final class InternetViewModel {
 
     func loadModemDetails() async {
         guard let modem = activeUSBModem else { return }
+        modemDetailLoadGeneration &+= 1
+        let generation = modemDetailLoadGeneration
         let bus = modem.bus
         let slot = activeUSBModemSlot?.slot ?? selectedModemSlot
         let simType = activeUSBModemSlot?.type ?? 0
@@ -1037,10 +1099,13 @@ final class InternetViewModel {
 
         let profileResp = await profileTask
         let simCfg = await simCfgTask
+        let trafficResp = await trafficTask
+        let failoverResp = await failoverTask
+        guard !Task.isCancelled, modemDetailLoadGeneration == generation else { return }
         modemProfiles = profileResp?.customProfiles ?? []
         modemSimConfig = simCfg ?? profileResp?.activeSlots.first
-        modemTrafficConfig = await trafficTask
-        modemSlotFailoverConfig = await failoverTask
+        modemTrafficConfig = trafficResp
+        modemSlotFailoverConfig = failoverResp
         syncModemSimForm()
         syncModemTrafficForm()
         syncModemFailoverForm()
@@ -1112,6 +1177,7 @@ final class InternetViewModel {
     func connectModem() async {
         guard let modem = activeUSBModem else { return }
         let slot = activeUSBModemSlot?.slot ?? selectedModemSlot
+        guard !isRunningModemAction else { return }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1131,6 +1197,7 @@ final class InternetViewModel {
     func disconnectModem() async {
         guard let modem = activeUSBModem else { return }
         let slot = activeUSBModemSlot?.slot ?? selectedModemSlot
+        guard !isRunningModemAction else { return }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1156,6 +1223,7 @@ final class InternetViewModel {
         let mtu = parseOptionalInt(modemFormMTU, range: 576...9200, label: "MTU")
         if let err = mtu.error { toastManager.showError(err); return }
 
+        guard !isRunningModemAction else { return }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1196,6 +1264,7 @@ final class InternetViewModel {
             return false
         }
 
+        guard !isRunningModemAction else { return false }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1233,6 +1302,7 @@ final class InternetViewModel {
             return
         }
 
+        guard !isRunningModemAction else { return }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1304,6 +1374,7 @@ final class InternetViewModel {
     }
 
     func saveModemTrafficConfig(_ params: ModemSetTrafficConfigParams, isClearAction: Bool = false) async {
+        guard !isRunningModemAction else { return }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1331,6 +1402,7 @@ final class InternetViewModel {
     }
 
     func saveModemSlotFailoverConfig(_ config: ModemSlotFailoverConfig) async {
+        guard !isRunningModemAction else { return }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1345,6 +1417,7 @@ final class InternetViewModel {
     }
 
     func saveModemProfile(_ params: ModemSetProfileParams) async {
+        guard !isRunningModemAction else { return }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1358,6 +1431,7 @@ final class InternetViewModel {
     }
 
     func removeModemProfile(id: Int) async {
+        guard !isRunningModemAction else { return }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1376,6 +1450,7 @@ final class InternetViewModel {
 
     func rebootModem(hardwareReset: Bool = false) async {
         guard let modem = activeUSBModem else { return }
+        guard !isRunningModemAction else { return }
         isRunningModemAction = true
         defer { isRunningModemAction = false }
 
@@ -1449,11 +1524,13 @@ final class InternetViewModel {
             multiWANMode = MultiWANMode(rawValue: config.mode) ?? .failover
             multiWANPriorityOrder = visible.sorted { $0.metric < $1.metric }.map(\.interface)
             multiWANHiddenInterfaces = hidden.map(\.interface)
-            multiWANWeights = Dictionary(uniqueKeysWithValues: visible.map { ($0.interface, $0.weight) })
-            multiWANStatusByInterface = Dictionary(uniqueKeysWithValues: status.interfaces.map { ($0.interface, $0) })
+            multiWANWeights = Dictionary(visible.map { ($0.interface, $0.weight) }, uniquingKeysWith: { _, latest in latest })
+            multiWANStatusByInterface = Dictionary(status.interfaces.map { ($0.interface, $0) }, uniquingKeysWith: { _, latest in latest })
             multiWANSensitivity = sensitivity.sensitivity
         } catch {
-            multiWANErrorMessage = error.localizedDescription
+            if !error.isCancellationError {
+                multiWANErrorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -1662,7 +1739,7 @@ final class InternetViewModel {
                 }
                 return ("在线", .positive, partial)
             }
-            if v4 == 2 && v6 == 2 {
+            if v4 == 2 || v6 == 2 {
                 return ("异常", .warning, nil)
             }
             return ("离线", .neutral, nil)
@@ -1672,22 +1749,41 @@ final class InternetViewModel {
     // MARK: - F2.4 Network Mode (`netmode.*`)
 
     func loadNetworkMode() async {
+        netmodeLoadGeneration &+= 1
+        let generation = netmodeLoadGeneration
         netmodeIsLoading = true
         netmodeErrorMessage = nil
-        defer { netmodeIsLoading = false }
+        defer {
+            if netmodeLoadGeneration == generation {
+                netmodeIsLoading = false
+            }
+        }
 
         do {
             let response: NetmodeGetResponse = try await rpcClient.call(
                 module: "netmode",
                 method: "get_mode"
             )
+            guard !Task.isCancelled, netmodeLoadGeneration == generation else { return }
             let resolved = NetworkModeOption(rawValue: response.mode) ?? .router
             currentNetworkMode = resolved
             selectedNetworkMode = resolved
+            networkMode = Self.systemModeInt(for: resolved)
             netmodeMask = response.mask
             netmodeMAC = response.mac
         } catch {
+            guard !error.isCancellationError, netmodeLoadGeneration == generation else { return }
             netmodeErrorMessage = error.localizedDescription
+        }
+    }
+
+    private static func systemModeInt(for option: NetworkModeOption) -> Int {
+        switch option {
+        case .router: return RouterMode.router.rawValue
+        case .wds: return RouterMode.wds.rawValue
+        case .relay: return RouterMode.relay.rawValue
+        case .ap: return RouterMode.ap.rawValue
+        case .passthrough: return RouterMode.passthrough.rawValue
         }
     }
 
@@ -1701,7 +1797,7 @@ final class InternetViewModel {
                 module: "cable",
                 method: "get_ports_config"
             )
-            let portsByName = Dictionary(uniqueKeysWithValues: portsResp.ports.map { ($0.name, $0) })
+            let portsByName = Dictionary(portsResp.ports.map { ($0.name, $0) }, uniquingKeysWith: { _, latest in latest })
 
             let wanCheck: CheckWANCableResponse = try await rpcClient.call(
                 module: "network",
@@ -1857,6 +1953,7 @@ final class InternetViewModel {
             )
             currentNetworkMode = target
             selectedNetworkMode = target
+            networkMode = Self.systemModeInt(for: target)
             if target == .router {
                 lastRouterLANIP = response.lanip
                 if let lanip = response.lanip, !lanip.isEmpty {

@@ -29,6 +29,7 @@ struct ClientsListView: View {
     @State private var staticBindClient: ClientInfo?
     @State private var vpnTunnelsClient: ClientInfo?
     @State private var removingOfflineClient: ClientInfo?
+    @State private var blockingClientConfirmation: ClientInfo?
     @State private var quickFilter: ClientQuickFilter = .all
     @State private var isShowingAccessControlSheet = false
     @State private var isConfirmingClearOffline = false
@@ -169,6 +170,31 @@ struct ClientsListView: View {
         } message: { client in
             Text("将从历史记录中移除 \(client.displayName) (\(client.normalizedMAC))。")
         }
+        .confirmationDialog(
+            "确认拉黑客户端？",
+            isPresented: Binding(
+                get: { blockingClientConfirmation != nil },
+                set: { if !$0 { blockingClientConfirmation = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: blockingClientConfirmation
+        ) { client in
+            Button("拉黑「\(client.displayName)」", role: .destructive) {
+                blockingClientConfirmation = nil
+                Task {
+                    await viewModel.toggleClientAccess(
+                        client: client,
+                        enabled: true,
+                        systemInfo: appViewModel.systemInfo
+                    )
+                }
+            }
+            Button("取消", role: .cancel) {
+                blockingClientConfirmation = nil
+            }
+        } message: { client in
+            Text("拉黑后，设备 \(client.displayName) (\(client.normalizedMAC)) 将立即断开路由器网络访问。")
+        }
     }
 
     // MARK: - Cards
@@ -285,6 +311,7 @@ struct ClientsListView: View {
                         }
                         .buttonStyle(.plain)
                         .help("清除搜索")
+                        .accessibilityLabel("清除搜索")
                     }
                 }
                 .padding(.horizontal, 8)
@@ -424,12 +451,110 @@ struct ClientsListView: View {
     private func clientRow(_ client: ClientInfo, isOnline: Bool) -> some View {
         let bindEntry = viewModel.staticBindEntry(for: client)
         let bindWarning = viewModel.staticBindWarning(for: client, bindEntry: bindEntry)
+        let bindWarningText: String? = switch bindWarning {
+        case .differentSubnet, .differentActiveIP:
+            bindWarning?.message
+        case .noIPv4, nil:
+            nil
+        }
         let isBlocked = viewModel.isAccessBlocked(client: client)
         let vpnItem = viewModel.vpnUsingItem(for: client)
         let hasRandomMACWarning = client.isRandomMAC && (client.hasSpeedLimit || isBlocked || bindEntry != nil)
         let accessSwitchDisabled = viewModel.isAccessSwitchDisabled(client: client, isBlocked: isBlocked)
+        let snapshot = ClientRowSnapshot(
+            client: client,
+            isOnline: isOnline,
+            bindEntryIP: bindEntry?.ip,
+            bindWarningText: bindWarningText,
+            isBlocked: isBlocked,
+            accessControlMode: viewModel.accessControlConfig.resolvedMode,
+            vpnBadgeText: vpnItem?.usingState.badgeText,
+            vpnBadgeTone: vpnItem?.usingState.badgeTone,
+            hasRandomMACWarning: hasRandomMACWarning,
+            useBitSpeedUnit: viewModel.useBitSpeedUnit,
+            isSpeedLimitAvailable: viewModel.isSpeedLimitAvailable(),
+            supportsStaticBindMode: viewModel.systemStatus?.supportsStaticBindMode ?? true,
+            supportsAccessControlMode: viewModel.systemStatus?.supportsAccessControlMode ?? true,
+            showsVPNButton: viewModel.supportsVPNFeature(systemInfo: appViewModel.systemInfo)
+                && viewModel.hasActionableVPNTunnels(for: client),
+            accessSwitchDisabled: accessSwitchDisabled,
+            isSavingClientAction: viewModel.isSavingClientAction
+        )
 
-        return ClientRowContainer {
+        return ClientRowView(
+            snapshot: snapshot,
+            onEditInfo: { editingInfoClient = client },
+            onEditSpeedLimit: { speedLimitClient = client },
+            onEditStaticBind: { staticBindClient = client },
+            onEditVPNTunnels: { vpnTunnelsClient = client },
+            onToggleAccess: { newVal in
+                if snapshot.accessControlMode == .black && newVal {
+                    blockingClientConfirmation = client
+                } else {
+                    Task {
+                        await viewModel.toggleClientAccess(
+                            client: client,
+                            enabled: newVal,
+                            systemInfo: appViewModel.systemInfo
+                        )
+                    }
+                }
+            },
+            onDeleteOffline: { removingOfflineClient = client },
+            onCopyIP: { ip in
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(ip, forType: .string)
+                appViewModel.toastManager.showInfo("已复制 IP：\(ip)")
+            },
+            onCopyMAC: { mac in
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(mac, forType: .string)
+                appViewModel.toastManager.showInfo("已复制 MAC：\(mac)")
+            }
+        )
+        .equatable()
+    }
+}
+
+private struct ClientRowSnapshot: Equatable {
+    let client: ClientInfo
+    let isOnline: Bool
+    let bindEntryIP: String?
+    let bindWarningText: String?
+    let isBlocked: Bool
+    let accessControlMode: AccessControlMode
+    let vpnBadgeText: String?
+    let vpnBadgeTone: StatusBadgeView.StatusTone?
+    let hasRandomMACWarning: Bool
+    let useBitSpeedUnit: Bool
+    let isSpeedLimitAvailable: Bool
+    let supportsStaticBindMode: Bool
+    let supportsAccessControlMode: Bool
+    let showsVPNButton: Bool
+    let accessSwitchDisabled: Bool
+    let isSavingClientAction: Bool
+}
+
+private struct ClientRowView: View, @preconcurrency Equatable {
+    let snapshot: ClientRowSnapshot
+    let onEditInfo: () -> Void
+    let onEditSpeedLimit: () -> Void
+    let onEditStaticBind: () -> Void
+    let onEditVPNTunnels: () -> Void
+    let onToggleAccess: (Bool) -> Void
+    let onDeleteOffline: () -> Void
+    let onCopyIP: (String) -> Void
+    let onCopyMAC: (String) -> Void
+
+    nonisolated static func == (lhs: ClientRowView, rhs: ClientRowView) -> Bool {
+        lhs.snapshot == rhs.snapshot
+    }
+
+    var body: some View {
+        let client = snapshot.client
+        let isOnline = snapshot.isOnline
+
+        ClientRowContainer {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: client.resolvedDeviceClass.systemImage)
                     .font(.title2)
@@ -452,18 +577,18 @@ struct ClientsListView: View {
                             systemImage: client.linkDescriptor.systemImage
                         )
 
-                        if let vpnItem, let vpnText = vpnItem.usingState.badgeText {
-                            StatusBadgeView(text: vpnText, tone: vpnItem.usingState.badgeTone, systemImage: "lock.shield")
+                        if let vpnText = snapshot.vpnBadgeText, let vpnTone = snapshot.vpnBadgeTone {
+                            StatusBadgeView(text: vpnText, tone: vpnTone, systemImage: "lock.shield")
                         }
 
-                        if hasRandomMACWarning {
+                        if snapshot.hasRandomMACWarning {
                             StatusBadgeView(text: "随机 MAC", tone: .warning, systemImage: "exclamationmark.triangle")
                         }
 
-                        if isBlocked {
+                        if snapshot.isBlocked {
                             StatusBadgeView(
-                                text: viewModel.accessControlConfig.resolvedMode == .black ? "已拉黑" : "白名单放行",
-                                tone: viewModel.accessControlConfig.resolvedMode == .black ? .critical : .positive
+                                text: snapshot.accessControlMode == .black ? "已拉黑" : "白名单放行",
+                                tone: snapshot.accessControlMode == .black ? .critical : .positive
                             )
                         }
                     }
@@ -477,8 +602,8 @@ struct ClientsListView: View {
                                 .monospaced()
                                 .textSelection(.enabled)
                         }
-                        if let bindEntry {
-                            Text("静态 IP: \(bindEntry.ip)")
+                        if let bindEntryIP = snapshot.bindEntryIP {
+                            Text("静态 IP: \(bindEntryIP)")
                                 .monospaced()
                                 .textSelection(.enabled)
                                 .foregroundStyle(.secondary)
@@ -490,11 +615,11 @@ struct ClientsListView: View {
                     if isOnline {
                         FlowLayout(spacing: 14, lineSpacing: 4) {
                             Label(
-                                "下载 \(ClientsValidation.formatSpeed(client.effectiveRxBytesPerSec, useBits: viewModel.useBitSpeedUnit))",
+                                "下载 \(ClientsValidation.formatSpeed(client.effectiveRxBytesPerSec, useBits: snapshot.useBitSpeedUnit))",
                                 systemImage: "arrow.down"
                             )
                             Label(
-                                "上传 \(ClientsValidation.formatSpeed(client.effectiveTxBytesPerSec, useBits: viewModel.useBitSpeedUnit))",
+                                "上传 \(ClientsValidation.formatSpeed(client.effectiveTxBytesPerSec, useBits: snapshot.useBitSpeedUnit))",
                                 systemImage: "arrow.up"
                             )
                             Text(
@@ -522,15 +647,10 @@ struct ClientsListView: View {
                         .foregroundStyle(.orange)
                     }
 
-                    if let bindWarning {
-                        switch bindWarning {
-                        case .differentSubnet, .differentActiveIP:
-                            Text(bindWarning.message)
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                        case .noIPv4:
-                            EmptyView()
-                        }
+                    if let bindWarningText = snapshot.bindWarningText {
+                        Text(bindWarningText)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
                     }
                 }
 
@@ -538,66 +658,47 @@ struct ClientsListView: View {
 
                 VStack(alignment: .trailing, spacing: 6) {
                     HStack(spacing: 6) {
-                        Button("编辑") {
-                            editingInfoClient = client
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-
-                        Button("限速") {
-                            speedLimitClient = client
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(!viewModel.isSpeedLimitAvailable())
-
-                        if viewModel.systemStatus?.supportsStaticBindMode ?? true {
-                            Button(bindEntry == nil ? "绑定 IP" : "已绑定") {
-                                staticBindClient = client
-                            }
+                        Button("编辑", action: onEditInfo)
                             .buttonStyle(.bordered)
                             .controlSize(.small)
-                        }
 
-                        if viewModel.supportsVPNFeature(systemInfo: appViewModel.systemInfo)
-                            && viewModel.hasActionableVPNTunnels(for: client) {
-                            Button("VPN") {
-                                vpnTunnelsClient = client
-                            }
+                        Button("限速", action: onEditSpeedLimit)
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                            .disabled(!snapshot.isSpeedLimitAvailable)
+
+                        if snapshot.supportsStaticBindMode {
+                            Button(snapshot.bindEntryIP == nil ? "绑定 IP" : "已绑定", action: onEditStaticBind)
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                        }
+
+                        if snapshot.showsVPNButton {
+                            Button("VPN", action: onEditVPNTunnels)
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
                         }
                     }
 
                     HStack(spacing: 8) {
-                        if viewModel.systemStatus?.supportsAccessControlMode ?? true {
+                        if snapshot.supportsAccessControlMode {
                             Toggle(
-                                viewModel.accessControlConfig.resolvedMode == .black ? "拉黑" : "允许",
+                                snapshot.accessControlMode == .black ? "拉黑" : "允许",
                                 isOn: Binding(
-                                    get: { isBlocked },
-                                    set: { newVal in
-                                        Task {
-                                            await viewModel.toggleClientAccess(
-                                                client: client,
-                                                enabled: newVal,
-                                                systemInfo: appViewModel.systemInfo
-                                            )
-                                        }
-                                    }
+                                    get: { snapshot.isBlocked },
+                                    set: { onToggleAccess($0) }
                                 )
                             )
                             .toggleStyle(.switch)
                             .controlSize(.small)
-                            .disabled(accessSwitchDisabled || viewModel.isSavingClientAction)
+                            .disabled(snapshot.accessSwitchDisabled || snapshot.isSavingClientAction)
                         }
 
                         if !isOnline {
-                            Button("删除", role: .destructive) {
-                                removingOfflineClient = client
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(viewModel.isSavingClientAction)
+                            Button("删除", role: .destructive, action: onDeleteOffline)
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(snapshot.isSavingClientAction)
                         }
                     }
                 }
@@ -606,35 +707,23 @@ struct ClientsListView: View {
         .contextMenu {
             if !client.briefIP.isEmpty {
                 Button("复制 IP 地址") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(client.briefIP, forType: .string)
-                    appViewModel.toastManager.showInfo("已复制 IP：\(client.briefIP)")
+                    onCopyIP(client.briefIP)
                 }
             }
             Button("复制 MAC 地址") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(client.normalizedMAC, forType: .string)
-                appViewModel.toastManager.showInfo("已复制 MAC：\(client.normalizedMAC)")
+                onCopyMAC(client.normalizedMAC)
             }
             Divider()
-            Button("编辑设备信息") {
-                editingInfoClient = client
+            Button("编辑设备信息", action: onEditInfo)
+            if snapshot.isSpeedLimitAvailable {
+                Button("设备限速", action: onEditSpeedLimit)
             }
-            if viewModel.isSpeedLimitAvailable() {
-                Button("设备限速") {
-                    speedLimitClient = client
-                }
-            }
-            if viewModel.systemStatus?.supportsStaticBindMode ?? true {
-                Button(bindEntry == nil ? "静态 IP 绑定" : "编辑静态绑定") {
-                    staticBindClient = client
-                }
+            if snapshot.supportsStaticBindMode {
+                Button(snapshot.bindEntryIP == nil ? "静态 IP 绑定" : "编辑静态绑定", action: onEditStaticBind)
             }
             if !isOnline {
                 Divider()
-                Button("删除离线记录", role: .destructive) {
-                    removingOfflineClient = client
-                }
+                Button("删除离线记录", role: .destructive, action: onDeleteOffline)
             }
         }
     }

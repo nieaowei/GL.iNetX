@@ -1092,7 +1092,7 @@ struct SystemOverviewSnapshot: Equatable, Sendable {
         load: SystemLoadResponse?
     ) {
         let rawModel = info.boardInfo?.model ?? info.model ?? "GL.iNet"
-        self.modelName = rawModel.uppercased() == rawModel ? rawModel : rawModel
+        self.modelName = rawModel
         self.hostname = info.boardInfo?.hostname ?? "GL.iNet"
         self.firmwareVersion = info.firmwareVersion ?? "--"
         self.firmwareType = info.firmwareType
@@ -1105,7 +1105,7 @@ struct SystemOverviewSnapshot: Equatable, Sendable {
         self.ddnsDomain = info.ddns
         self.cpuCoreCount = info.cpuNum
         self.cpuTemperature = status.system?.cpu?.temperature
-        self.uptimeSeconds = max(0, Int((status.system?.uptime ?? 0).rounded(.down)))
+        self.uptimeSeconds = SafeNumericCast.clampedNonNegativeInt(from: status.system?.uptime ?? 0)
         self.systemMode = status.system?.mode
         self.loadAverage = load?.loadAverage ?? status.system?.loadAverage ?? []
         self.memoryTotalBytes = load?.memoryTotal ?? status.system?.memoryTotal
@@ -1132,16 +1132,7 @@ struct SystemOverviewSnapshot: Equatable, Sendable {
     }
 
     var systemModeTitle: String {
-        switch systemMode ?? 0 {
-        case 0: return "路由模式"
-        case 1: return "WDS 模式"
-        case 2: return "中继模式"
-        case 3: return "Mesh / AP"
-        case 4: return "AP / 节点"
-        case 6: return "旁路由模式"
-        case 7: return "Mesh 节点"
-        default: return "模式 \(systemMode ?? 0)"
-        }
+        RouterMode.displayTitle(for: systemMode)
     }
 
     var isNetworkOnline: Bool {

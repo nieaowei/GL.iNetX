@@ -23,7 +23,12 @@ struct NetworkStorageView: View {
     @State private var diskToEject: NASDiskPartition?
 
     // Media directory picker sheet
-    @State private var mediaDirProtoIndex: Int?
+    private struct MediaDirProtoRoute: Identifiable {
+        let id: String
+        let initialPath: String
+    }
+
+    @State private var mediaDirProtoRoute: MediaDirProtoRoute?
 
     // User CRUD sheet / delete confirmation
     @State private var userSheetMode: NASUserSheetMode?
@@ -138,8 +143,10 @@ struct NetworkStorageView: View {
             await viewModel.loadNAS(module: storageModule)
             syncProtoDrafts()
         }
-        .onChange(of: viewModel.nasProtos) { _, _ in
-            syncProtoDrafts()
+        .onChange(of: viewModel.nasProtos) { oldValue, newValue in
+            if draftProtos == oldValue || draftProtos.isEmpty {
+                syncProtoDrafts()
+            }
         }
         .onDisappear {
             viewModel.deactivateNASView()
@@ -235,16 +242,13 @@ struct NetworkStorageView: View {
                 webDAVProto: viewModel.nasProtos.first { $0.name.lowercased() == "webdav" }
             )
         }
-        .sheet(isPresented: Binding(
-            get: { mediaDirProtoIndex != nil },
-            set: { if !$0 { mediaDirProtoIndex = nil } }
-        )) {
-            if let idx = mediaDirProtoIndex, idx < draftProtos.count {
-                NASMediaDirectoryPickerSheet(
-                    initialPath: draftProtos[idx].mediaDir ?? "",
-                    storageModule: storageModule,
-                    viewModel: viewModel
-                ) { chosenPath in
+        .sheet(item: $mediaDirProtoRoute) { route in
+            NASMediaDirectoryPickerSheet(
+                initialPath: route.initialPath,
+                storageModule: storageModule,
+                viewModel: viewModel
+            ) { chosenPath in
+                if let idx = draftProtos.firstIndex(where: { $0.id == route.id }) {
                     draftProtos[idx].mediaDir = chosenPath
                 }
             }
@@ -388,8 +392,7 @@ struct NetworkStorageView: View {
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 16) {
-                    ForEach(draftProtos.indices, id: \.self) { index in
-                        let proto = draftProtos[index]
+                    ForEach($draftProtos) { $proto in
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
                                 Text(proto.displayName)
@@ -399,15 +402,15 @@ struct NetworkStorageView: View {
                                     tone: proto.enable ? .positive : .neutral
                                 )
                                 Spacer()
-                                Toggle("启用 \(proto.displayName)", isOn: $draftProtos[index].enable)
+                                Toggle("启用 \(proto.displayName)", isOn: $proto.enable)
                                     .labelsHidden()
                             }
 
                             if proto.enable {
                                 if proto.wanAccess != nil {
                                     Toggle("允许从广域网 (WAN) 访问 \(proto.displayName)", isOn: Binding(
-                                        get: { draftProtos[index].wanAccess ?? false },
-                                        set: { draftProtos[index].wanAccess = $0 }
+                                        get: { proto.wanAccess ?? false },
+                                        set: { proto.wanAccess = $0 }
                                     ))
                                 }
 
@@ -417,8 +420,8 @@ struct NetworkStorageView: View {
                                             .font(.callout)
                                         Spacer()
                                         Picker("传输协议", selection: Binding(
-                                            get: { (draftProtos[index].sslEnable ?? false) ? 1 : 0 },
-                                            set: { draftProtos[index].sslEnable = ($0 != 0) }
+                                            get: { (proto.sslEnable ?? false) ? 1 : 0 },
+                                            set: { proto.sslEnable = ($0 != 0) }
                                         )) {
                                             Text("HTTP").tag(0)
                                             Text("HTTPS").tag(1)
@@ -426,7 +429,7 @@ struct NetworkStorageView: View {
                                         .labelsHidden()
                                         .frame(width: 140)
                                     }
-                                    if draftProtos[index].sslEnable == false {
+                                    if proto.sslEnable == false {
                                         Text("提示：HTTP 明文传输存在窃听风险，建议在公网或不可信网络下使用 HTTPS。")
                                             .font(.caption)
                                             .foregroundStyle(.orange)
@@ -463,8 +466,8 @@ struct NetworkStorageView: View {
 
                                 if proto.anonymous != nil {
                                     Toggle("允许匿名访问", isOn: Binding(
-                                        get: { draftProtos[index].anonymous ?? false },
-                                        set: { draftProtos[index].anonymous = $0 }
+                                        get: { proto.anonymous ?? false },
+                                        set: { proto.anonymous = $0 }
                                     ))
                                 }
 
@@ -479,7 +482,10 @@ struct NetworkStorageView: View {
                                             .lineLimit(1)
                                             .truncationMode(.middle)
                                         Button("选择目录") {
-                                            mediaDirProtoIndex = index
+                                            mediaDirProtoRoute = MediaDirProtoRoute(
+                                                id: proto.id,
+                                                initialPath: proto.mediaDir ?? ""
+                                            )
                                         }
                                         .buttonStyle(.bordered)
                                         .disabled(viewModel.nasDiskCount == 0)
@@ -712,10 +718,16 @@ private struct NASUserRowView: View {
                     CopyIconButton(text: user.name, help: "复制用户名")
                 }
                 HStack(spacing: 6) {
-                    Text(revealPassword ? user.password : String(repeating: "•", count: max(8, min(16, user.password.count))))
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
+                    if revealPassword {
+                        Text(user.password)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    } else {
+                        Text("••••••••")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
                     Button {
                         revealPassword.toggle()
                     } label: {
@@ -724,7 +736,8 @@ private struct NASUserRowView: View {
                     }
                     .buttonStyle(.plain)
                     .help(revealPassword ? "隐藏密码" : "显示密码")
-                    CopyIconButton(text: user.password, help: "复制密码")
+                    .accessibilityLabel(revealPassword ? "隐藏密码" : "显示密码")
+                    CopyIconButton(text: user.password, help: "复制密码", isSensitive: true)
                 }
             }
 
@@ -854,7 +867,7 @@ private struct NASUserEditorSheet: View {
         .onAppear {
             if case .editPassword(let user) = mode {
                 username = user.name
-                password = user.password
+                password = ""
             }
         }
     }
@@ -1296,21 +1309,31 @@ private struct NASDirectoryNodeRow: View {
                     Spacer().frame(width: 16)
                 }
 
-                Image(systemName: "folder.fill")
-                    .foregroundStyle(Color.accentColor)
-                    .font(.callout)
+                Button {
+                    selectedPath = entry.n
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "folder.fill")
+                            .foregroundStyle(Color.accentColor)
+                            .font(.callout)
 
-                Text(entry.displayName)
-                    .font(.callout)
-                    .lineLimit(1)
+                        Text(entry.displayName)
+                            .font(.callout)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
 
-                Spacer()
+                        Spacer()
 
-                if selectedPath == entry.n {
-                    Image(systemName: "checkmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(Color.accentColor)
+                        if selectedPath == entry.n {
+                            Image(systemName: "checkmark")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("选择目录 \(entry.displayName)")
             }
             .padding(.leading, CGFloat(depth * 16))
             .padding(.horizontal, 8)
@@ -1319,10 +1342,6 @@ private struct NASDirectoryNodeRow: View {
                 selectedPath == entry.n ? Color.accentColor.opacity(0.14) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 6)
             )
-            .contentShape(Rectangle())
-            .onTapGesture {
-                selectedPath = entry.n
-            }
 
             if isExpanded {
                 LazyVStack(alignment: .leading, spacing: 2) {

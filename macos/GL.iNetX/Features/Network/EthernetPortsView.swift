@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct EthernetPortsView: View {
+    private static let portsGridColumns = [
+        GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 16, alignment: .topLeading)
+    ]
+
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: NetworkF210ViewModel
 
@@ -122,7 +126,7 @@ struct EthernetPortsView: View {
                 }
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 16, alignment: .topLeading)],
+                    columns: Self.portsGridColumns,
                     spacing: 16
                 ) {
                     ForEach(viewModel.ethernetPorts) { port in

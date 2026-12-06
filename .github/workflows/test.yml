@@ -1,0 +1,27 @@
+name: macOS Unit Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run GL.iNetX Unit & E2E Tests
+        run: |
+          xcodebuild \
+            -project macos/GL.iNetX.xcodeproj \
+            -scheme GL.iNetX \
+            -configuration Debug \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            DEVELOPMENT_TEAM="" \
+            test \
+            -skip-testing:GL.iNetXTests/LiveRouterReadOnlyContractTests

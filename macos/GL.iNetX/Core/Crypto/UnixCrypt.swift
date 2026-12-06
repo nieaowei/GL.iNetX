@@ -10,11 +10,23 @@ enum UnixCrypt: Sendable {
     static func crypt(password: String, alg: Int, salt: String, rounds: Int? = nil) throws -> String {
         switch alg {
         case 1:
-            return md5Crypt(password: password, salt: salt, rounds: rounds ?? 1000, includeRoundsPrefix: rounds != nil)
+            return md5Crypt(password: password, salt: salt)
         case 5:
-            return sha256Crypt(password: password, salt: salt, rounds: rounds ?? 5000, includeRoundsPrefix: rounds != nil)
+            let parsed = parseSHACryptSalt(salt, explicitRounds: rounds)
+            return sha256Crypt(
+                password: password,
+                salt: parsed.salt,
+                rounds: parsed.rounds,
+                includeRoundsPrefix: parsed.includeRoundsPrefix
+            )
         case 6:
-            return sha512Crypt(password: password, salt: salt, rounds: rounds ?? 5000, includeRoundsPrefix: rounds != nil)
+            let parsed = parseSHACryptSalt(salt, explicitRounds: rounds)
+            return sha512Crypt(
+                password: password,
+                salt: parsed.salt,
+                rounds: parsed.rounds,
+                includeRoundsPrefix: parsed.includeRoundsPrefix
+            )
         default:
             throw RPCError.unsupportedCryptAlgorithm(alg)
         }
@@ -40,6 +52,57 @@ enum UnixCrypt: Sendable {
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
+    // MARK: - Salt Normalization
+
+    private static func parseSHACryptSalt(
+        _ rawSalt: String,
+        explicitRounds: Int?
+    ) -> (salt: String, rounds: Int, includeRoundsPrefix: Bool) {
+        var remaining = rawSalt[...]
+        var parsedRounds: Int? = explicitRounds
+        var hasRoundsPrefix = explicitRounds != nil
+
+        if remaining.hasPrefix("rounds="),
+           let dollarIndex = remaining.firstIndex(of: "$") {
+            let roundsValueStr = remaining[remaining.index(remaining.startIndex, offsetBy: 7)..<dollarIndex]
+            if let value = Int(roundsValueStr) {
+                if parsedRounds == nil {
+                    parsedRounds = value
+                }
+                hasRoundsPrefix = true
+                remaining = remaining[remaining.index(after: dollarIndex)...]
+            }
+        }
+
+        let cleanSalt = truncateSalt(String(remaining), maxBytes: 16)
+        return (
+            salt: cleanSalt,
+            rounds: parsedRounds ?? 5000,
+            includeRoundsPrefix: hasRoundsPrefix
+        )
+    }
+
+    /// Stops salt at the first `$` delimiter and truncates without splitting UTF-8 code points.
+    private static func truncateSalt(_ salt: String, maxBytes: Int) -> String {
+        let beforeDollar: Substring
+        if let dollarIndex = salt.firstIndex(of: "$") {
+            beforeDollar = salt[..<dollarIndex]
+        } else {
+            beforeDollar = salt[...]
+        }
+        var result = ""
+        var byteCount = 0
+        for scalar in beforeDollar.unicodeScalars {
+            let scalarLen = scalar.utf8.count
+            if byteCount + scalarLen > maxBytes {
+                break
+            }
+            result.unicodeScalars.append(scalar)
+            byteCount += scalarLen
+        }
+        return result
+    }
+
     // MARK: - MD5-crypt ($1$)
 
     static func md5Crypt(
@@ -49,8 +112,8 @@ enum UnixCrypt: Sendable {
         includeRoundsPrefix: Bool = false
     ) -> String {
         let pwBytes = Array(password.utf8)
-        let saltBytes = Array(salt.utf8.prefix(8))
-        let effectiveSalt = String(decoding: saltBytes, as: UTF8.self)
+        let effectiveSalt = truncateSalt(salt, maxBytes: 8)
+        let saltBytes = Array(effectiveSalt.utf8)
         let clampedRounds = max(1000, min(999_999_999, rounds))
 
         var bHasher = Insecure.MD5()
@@ -113,8 +176,8 @@ enum UnixCrypt: Sendable {
             + encodeTriplet(p[4], p[10], p[5], count: 4)
             + encodeTriplet(0, 0, p[11], count: 2)
 
-        let roundsPart = includeRoundsPrefix ? "rounds=\(clampedRounds)$" : ""
-        return "$1$\(roundsPart)\(effectiveSalt)$\(encoded)"
+        _ = includeRoundsPrefix // Standard $1$ MD5-crypt does not use a rounds= prefix.
+        return "$1$\(effectiveSalt)$\(encoded)"
     }
 
     // MARK: - SHA-256-crypt ($5$) & SHA-512-crypt ($6$)
@@ -126,13 +189,13 @@ enum UnixCrypt: Sendable {
         includeRoundsPrefix: Bool = false
     ) -> String {
         shaCrypt(
+            hashFunction: SHA256.self,
             password: password,
             salt: salt,
             rounds: rounds,
             includeRoundsPrefix: includeRoundsPrefix,
             algID: "5",
-            digestSize: 32,
-            hash: { Array(SHA256.hash(data: $0)) }
+            digestSize: 32
         ) { p in
             encodeTriplet(p[0], p[10], p[20], count: 4)
                 + encodeTriplet(p[21], p[1], p[11], count: 4)
@@ -155,13 +218,13 @@ enum UnixCrypt: Sendable {
         includeRoundsPrefix: Bool = false
     ) -> String {
         shaCrypt(
+            hashFunction: SHA512.self,
             password: password,
             salt: salt,
             rounds: rounds,
             includeRoundsPrefix: includeRoundsPrefix,
             algID: "6",
-            digestSize: 64,
-            hash: { Array(SHA512.hash(data: $0)) }
+            digestSize: 64
         ) { p in
             encodeTriplet(p[0], p[21], p[42], count: 4)
                 + encodeTriplet(p[22], p[43], p[1], count: 4)
@@ -188,84 +251,88 @@ enum UnixCrypt: Sendable {
         }
     }
 
-    private static func shaCrypt(
+    private static func shaCrypt<H: HashFunction>(
+        hashFunction: H.Type,
         password: String,
         salt: String,
         rounds: Int,
         includeRoundsPrefix: Bool,
         algID: String,
         digestSize: Int,
-        hash: ([UInt8]) -> [UInt8],
         encodeDigest: ([UInt8]) -> String
     ) -> String {
         let pwBytes = Array(password.utf8)
-        let saltBytes = Array(salt.utf8.prefix(16))
-        let effectiveSalt = String(decoding: saltBytes, as: UTF8.self)
-        let clampedRounds = max(1000, min(999_999_999, rounds))
+        let effectiveSalt = truncateSalt(salt, maxBytes: 16)
+        let saltBytes = Array(effectiveSalt.utf8)
+        // Clamp rounds to Drepper spec lower bound (1000) and a safe DoS-resistant upper bound (5,000,000).
+        let clampedRounds = max(1000, min(5_000_000, rounds))
 
-        let bDigest = hash(pwBytes + saltBytes + pwBytes)
+        var bHasher = H()
+        bHasher.update(data: pwBytes)
+        bHasher.update(data: saltBytes)
+        bHasher.update(data: pwBytes)
+        let bDigest = Array(bHasher.finalize())
 
-        var aInput: [UInt8] = []
-        aInput.append(contentsOf: pwBytes)
-        aInput.append(contentsOf: saltBytes)
+        var aHasher = H()
+        aHasher.update(data: pwBytes)
+        aHasher.update(data: saltBytes)
 
         var remaining = pwBytes.count
         while remaining > digestSize {
-            aInput.append(contentsOf: bDigest)
+            aHasher.update(data: bDigest)
             remaining -= digestSize
         }
         if remaining > 0 {
-            aInput.append(contentsOf: bDigest[0..<remaining])
+            aHasher.update(data: bDigest[0..<remaining])
         }
 
         var lenBits = pwBytes.count
         while lenBits > 0 {
             if (lenBits & 1) != 0 {
-                aInput.append(contentsOf: bDigest)
+                aHasher.update(data: bDigest)
             } else {
-                aInput.append(contentsOf: pwBytes)
+                aHasher.update(data: pwBytes)
             }
             lenBits >>= 1
         }
 
-        var p = hash(aInput)
+        var p = Array(aHasher.finalize())
 
-        var dpInput: [UInt8] = []
-        dpInput.reserveCapacity(pwBytes.count * pwBytes.count)
+        // Incremental O(1)-memory hashing for DP (avoids O(N^2) password buffer allocation).
+        var dpHasher = H()
         for _ in 0..<pwBytes.count {
-            dpInput.append(contentsOf: pwBytes)
+            dpHasher.update(data: pwBytes)
         }
-        let dp = hash(dpInput)
+        let dp = Array(dpHasher.finalize())
         let pSeq = repeatBytes(dp, length: pwBytes.count)
 
-        var dsInput: [UInt8] = []
+        var dsHasher = H()
         let sCount = 16 + Int(p[0])
-        dsInput.reserveCapacity(sCount * saltBytes.count)
         for _ in 0..<sCount {
-            dsInput.append(contentsOf: saltBytes)
+            dsHasher.update(data: saltBytes)
         }
-        let ds = hash(dsInput)
+        let ds = Array(dsHasher.finalize())
         let sSeq = repeatBytes(ds, length: saltBytes.count)
 
         for i in 0..<clampedRounds {
-            var cInput: [UInt8] = []
+            var cHasher = H()
             if (i & 1) != 0 {
-                cInput.append(contentsOf: pSeq)
+                cHasher.update(data: pSeq)
             } else {
-                cInput.append(contentsOf: p)
+                cHasher.update(data: p)
             }
             if i % 3 != 0 {
-                cInput.append(contentsOf: sSeq)
+                cHasher.update(data: sSeq)
             }
             if i % 7 != 0 {
-                cInput.append(contentsOf: pSeq)
+                cHasher.update(data: pSeq)
             }
             if (i & 1) != 0 {
-                cInput.append(contentsOf: p)
+                cHasher.update(data: p)
             } else {
-                cInput.append(contentsOf: pSeq)
+                cHasher.update(data: pSeq)
             }
-            p = hash(cInput)
+            p = Array(cHasher.finalize())
         }
 
         let encoded = encodeDigest(p)

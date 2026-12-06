@@ -125,9 +125,6 @@ struct FlowLayout: Layout {
     }
 
     private func ensureCache(maxWidth: CGFloat, subviews: Subviews, cache: inout Cache) {
-        if cache.subviewCount == subviews.count, cache.maxWidth == maxWidth {
-            return
-        }
         let (rows, size) = computeRows(maxWidth: maxWidth, subviews: subviews)
         cache.subviewCount = subviews.count
         cache.maxWidth = maxWidth
@@ -297,17 +294,18 @@ struct KeyValueRow: View {
     let label: String
     let value: String
     let monospaced: Bool
-    let copyable: Bool
+    let copyable: Bool?
     let compact: Bool
 
     @State private var isHovered = false
     @State private var didCopy = false
+    @State private var copyResetTask: Task<Void, Never>?
 
     init(
         label: String,
         value: String,
         monospaced: Bool = false,
-        copyable: Bool = false,
+        copyable: Bool? = nil,
         compact: Bool = false
     ) {
         self.label = label
@@ -318,7 +316,9 @@ struct KeyValueRow: View {
     }
 
     private var allowsCopy: Bool {
-        (monospaced || copyable) && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != "--" else { return false }
+        return copyable ?? monospaced
     }
 
     var body: some View {
@@ -341,8 +341,10 @@ struct KeyValueRow: View {
                                     NSPasteboard.general.clearContents()
                                     NSPasteboard.general.setString(value, forType: .string)
                                     didCopy = true
-                                    Task {
+                                    copyResetTask?.cancel()
+                                    copyResetTask = Task { @MainActor in
                                         try? await Task.sleep(for: .seconds(1.5))
+                                        guard !Task.isCancelled else { return }
                                         didCopy = false
                                     }
                                 } label: {
@@ -357,6 +359,10 @@ struct KeyValueRow: View {
                                 .accessibilityLabel("复制 \(label)")
                                 .transition(.opacity)
                             }
+                        }
+                        .onDisappear {
+                            copyResetTask?.cancel()
+                            copyResetTask = nil
                         }
                 }
 
@@ -663,31 +669,56 @@ struct CopyIconButton: View {
     let help: String
     let toastMessage: String?
     let toastManager: ToastManager?
+    let isSensitive: Bool
 
     @State private var didCopy = false
+    @State private var copyResetTask: Task<Void, Never>?
+
+    private static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+    private static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
 
     init(
         text: String,
         help: String = "复制",
         toastMessage: String? = nil,
-        toastManager: ToastManager? = nil
+        toastManager: ToastManager? = nil,
+        isSensitive: Bool = false
     ) {
         self.text = text
         self.help = help
         self.toastMessage = toastMessage
         self.toastManager = toastManager
+        self.isSensitive = isSensitive
     }
 
     var body: some View {
         Button {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            let item = NSPasteboardItem()
+            item.setString(text, forType: .string)
+            if isSensitive {
+                item.setData(Data(), forType: Self.concealedType)
+                item.setData(Data(), forType: Self.transientType)
+            }
+            pasteboard.writeObjects([item])
+            if isSensitive {
+                let expectedChangeCount = pasteboard.changeCount
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(30))
+                    if NSPasteboard.general.changeCount == expectedChangeCount {
+                        NSPasteboard.general.clearContents()
+                    }
+                }
+            }
             if let toastManager {
-                toastManager.showInfo(toastMessage ?? "已复制到剪贴板")
+                toastManager.showInfo(toastMessage ?? (isSensitive ? "已安全复制到剪贴板（30 秒后自动清除）" : "已复制到剪贴板"))
             }
             didCopy = true
-            Task {
+            copyResetTask?.cancel()
+            copyResetTask = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled else { return }
                 didCopy = false
             }
         } label: {
@@ -701,6 +732,10 @@ struct CopyIconButton: View {
         .disabled(!text.contains(where: { !$0.isWhitespace && !$0.isNewline }))
         .help(help)
         .accessibilityLabel(help)
+        .onDisappear {
+            copyResetTask?.cancel()
+            copyResetTask = nil
+        }
     }
 }
 

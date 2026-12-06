@@ -327,6 +327,7 @@ struct FirewallView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("清除搜索")
                             }
                         }
                         .padding(.horizontal, 10)
@@ -400,6 +401,7 @@ struct FirewallView: View {
                     Image(systemName: "arrow.up")
                 }
                 .buttonStyle(.bordered)
+                .accessibilityLabel("上移转发规则")
                 .disabled(index == 0 || viewModel.isSavingPortForward)
 
                 Button {
@@ -409,6 +411,7 @@ struct FirewallView: View {
                     Image(systemName: "arrow.down")
                 }
                 .buttonStyle(.bordered)
+                .accessibilityLabel("下移转发规则")
                 .disabled(index + 1 >= total || viewModel.isSavingPortForward)
             } else {
                 Toggle("", isOn: Binding(
@@ -445,6 +448,7 @@ struct FirewallView: View {
                     Image(systemName: "trash")
                 }
                 .buttonStyle(.bordered)
+                .accessibilityLabel("删除转发规则")
                 .disabled(isOperationLocked || viewModel.isSavingPortForward)
             }
         }

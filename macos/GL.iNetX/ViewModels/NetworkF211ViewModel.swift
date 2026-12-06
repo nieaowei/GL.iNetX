@@ -132,19 +132,21 @@ final class NetworkF211ViewModel {
 
     // MARK: - Per-Domain Generation Guards & Polling Tasks
 
-    private var upnpLoadGeneration: Int = 0
-    private var ipv6LoadGeneration: Int = 0
-    private var igmpLoadGeneration: Int = 0
-    private var edgeRouterLoadGeneration: Int = 0
-    private var netNATLoadGeneration: Int = 0
-    private var netAdvancedLoadGeneration: Int = 0
-    private var qosLoadGeneration: Int = 0
-    private var sqmLoadGeneration: Int = 0
-    private var networkQualityLoadGeneration: Int = 0
+    @ObservationIgnored private var upnpLoadGeneration: Int = 0
+    @ObservationIgnored private var ipv6LoadGeneration: Int = 0
+    @ObservationIgnored private var igmpLoadGeneration: Int = 0
+    @ObservationIgnored private var edgeRouterLoadGeneration: Int = 0
+    @ObservationIgnored private var netNATLoadGeneration: Int = 0
+    @ObservationIgnored private var netAdvancedLoadGeneration: Int = 0
+    @ObservationIgnored private var qosLoadGeneration: Int = 0
+    @ObservationIgnored private var sqmLoadGeneration: Int = 0
+    @ObservationIgnored private var networkQualityLoadGeneration: Int = 0
+    @ObservationIgnored private var isUPnPPollingAllowed: Bool = true
+    @ObservationIgnored private var isEdgeRouterPollingAllowed: Bool = true
 
-    private let upnpPollBox = F211PollingTaskBox()
-    private let edgeRouterPollBox = F211PollingTaskBox()
-    private let speedtestPollBox = F211PollingTaskBox()
+    @ObservationIgnored private let upnpPollBox = PollingTaskBox()
+    @ObservationIgnored private let edgeRouterPollBox = PollingTaskBox()
+    @ObservationIgnored private let speedtestPollBox = PollingTaskBox()
 
     init(
         rpcClient: RPCClient,
@@ -215,8 +217,8 @@ final class NetworkF211ViewModel {
 
     // MARK: - F2.11.1 UPnP (`upnp.*`)
 
-    func loadUPnPData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadUPnPData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
+        isUPnPPollingAllowed = true
         upnpLoadGeneration &+= 1
         let loadGeneration = upnpLoadGeneration
 
@@ -262,7 +264,7 @@ final class NetworkF211ViewModel {
                 startUPnPMappingPolling()
             } else {
                 self.upnpMappings = []
-                stopUPnPMappingPolling()
+                upnpPollBox.cancel()
             }
 
             self.hasLoadedUPnP = true
@@ -283,8 +285,10 @@ final class NetworkF211ViewModel {
 
     @discardableResult
     func saveUPnPConfig(enabled: Bool) async -> Bool {
+        guard !isSavingUPnP else { return false }
         isSavingUPnP = true
         defer { isSavingUPnP = false }
+        let capturedGeneration = upnpLoadGeneration
 
         do {
             let params = NetworkUPnPSetConfigParams(enabled: enabled, policyMode: "all", rules: [])
@@ -297,10 +301,12 @@ final class NetworkF211ViewModel {
             self.upnpConfig = NetworkUPnPConfig(enabled: enabled, policyMode: "all", rules: [])
             if enabled {
                 await refreshUPnPMappingsOnce()
-                startUPnPMappingPolling()
+                if isUPnPPollingAllowed && upnpLoadGeneration == capturedGeneration && !Task.isCancelled {
+                    startUPnPMappingPolling()
+                }
             } else {
                 self.upnpMappings = []
-                stopUPnPMappingPolling()
+                upnpPollBox.cancel()
             }
             toastManager.showSuccess(enabled ? "已开启 UPnP" : "已关闭 UPnP")
             return true
@@ -381,13 +387,14 @@ final class NetworkF211ViewModel {
     }
 
     func stopUPnPMappingPolling() {
+        isUPnPPollingAllowed = false
+        upnpLoadGeneration &+= 1
         upnpPollBox.cancel()
     }
 
     // MARK: - F2.11.2 IPv6 (`ipv6.*`)
 
-    func loadIPv6Data(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadIPv6Data(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         ipv6LoadGeneration &+= 1
         let loadGeneration = ipv6LoadGeneration
 
@@ -497,8 +504,7 @@ final class NetworkF211ViewModel {
 
     // MARK: - F2.11.3 IGMP Snooping (`igmp.*`)
 
-    func loadIGMPData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadIGMPData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         igmpLoadGeneration &+= 1
         let loadGeneration = igmpLoadGeneration
 
@@ -547,6 +553,7 @@ final class NetworkF211ViewModel {
     @discardableResult
     func saveIGMPConfig(enable: Bool, version: Int) async -> Bool {
         let clampedVersion = (1...3).contains(version) ? version : 3
+        guard !isSavingIGMP else { return false }
         isSavingIGMP = true
         defer { isSavingIGMP = false }
 
@@ -584,8 +591,8 @@ final class NetworkF211ViewModel {
 
     // MARK: - F2.11.4 EdgeRouter (`edgerouter.*`)
 
-    func loadEdgeRouterData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadEdgeRouterData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
+        isEdgeRouterPollingAllowed = true
         edgeRouterLoadGeneration &+= 1
         let loadGeneration = edgeRouterLoadGeneration
 
@@ -627,7 +634,7 @@ final class NetworkF211ViewModel {
                 startEdgeRouterStatusPolling()
             } else {
                 self.edgeRouterStatus = NetworkEdgeRouterStatus(detected: -1)
-                stopEdgeRouterStatusPolling()
+                edgeRouterPollBox.cancel()
             }
 
             self.hasLoadedEdgeRouter = true
@@ -664,6 +671,7 @@ final class NetworkF211ViewModel {
             }
         }
 
+        guard !isSavingEdgeRouter else { return false }
         isSavingEdgeRouter = true
         defer { isSavingEdgeRouter = false }
 
@@ -716,13 +724,14 @@ final class NetworkF211ViewModel {
     }
 
     func stopEdgeRouterStatusPolling() {
+        isEdgeRouterPollingAllowed = false
+        edgeRouterLoadGeneration &+= 1
         edgeRouterPollBox.cancel()
     }
 
     // MARK: - F2.11.5 NAT Acceleration (`network.get_netnat_config` / `set_netnat_config`)
 
-    func loadNetNATData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadNetNATData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         netNATLoadGeneration &+= 1
         let loadGeneration = netNATLoadGeneration
 
@@ -776,6 +785,7 @@ final class NetworkF211ViewModel {
             return false
         }
 
+        guard !isSavingNetNAT else { return false }
         isSavingNetNAT = true
         defer { isSavingNetNAT = false }
 
@@ -803,8 +813,7 @@ final class NetworkF211ViewModel {
 
     // MARK: - F2.11.6 NAT & SIP ALG (`network.get_advance_config` / `set_advance_config`)
 
-    func loadNetAdvancedData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadNetAdvancedData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         netAdvancedLoadGeneration &+= 1
         let loadGeneration = netAdvancedLoadGeneration
 
@@ -852,6 +861,7 @@ final class NetworkF211ViewModel {
 
     @discardableResult
     func saveNetAdvancedConfig(natEnable: Bool, sipEnable: Bool) async -> Bool {
+        guard !isSavingNetAdvanced else { return false }
         isSavingNetAdvanced = true
         defer { isSavingNetAdvanced = false }
 
@@ -895,8 +905,7 @@ final class NetworkF211ViewModel {
 
     // MARK: - F2.11.7 QoS & Speedtest (`dpi.*`, `speedtest.*`)
 
-    func loadQoSData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadQoSData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         qosLoadGeneration &+= 1
         let loadGeneration = qosLoadGeneration
 
@@ -930,34 +939,35 @@ final class NetworkF211ViewModel {
                 return
             }
 
-            let qosResp: NetworkQoSConfig = try await rpcClient.call(
+            async let qosTask: NetworkQoSConfig = rpcClient.call(
                 module: "dpi",
                 method: "get_qos"
             )
-            guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
-            self.qosConfig = qosResp
-
-            if let statsResp: DPIStatsResponse = try? await rpcClient.call(
+            async let statsTask: DPIStatsResponse? = try? rpcClient.call(
                 module: "dpi",
                 method: "get_dpi_stats"
-            ) {
-                guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
-                self.dpiStats = statsResp
-            }
-
-            if let clientsResp: ClientsListResponse = try? await rpcClient.call(
+            )
+            async let clientsTask: ClientsListResponse? = try? rpcClient.call(
                 module: "clients",
                 method: "get_list"
-            ) {
-                guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
-                self.availableClients = clientsResp.clients
-            }
-
-            if let subnetsResp: NetworkVLANSubnetsResponse = try? await rpcClient.call(
+            )
+            async let subnetsTask: NetworkVLANSubnetsResponse? = try? rpcClient.call(
                 module: "vlan_subnet",
                 method: "get_subnets"
-            ) {
-                guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
+            )
+
+            let qosResp = try await qosTask
+            let (statsResp, clientsResp, subnetsResp) = await (statsTask, clientsTask, subnetsTask)
+            guard !Task.isCancelled, qosLoadGeneration == loadGeneration else { return }
+
+            self.qosConfig = qosResp
+            if let statsResp {
+                self.dpiStats = statsResp
+            }
+            if let clientsResp {
+                self.availableClients = clientsResp.clients
+            }
+            if let subnetsResp {
                 self.availableSubnets = subnetsResp.subnets
             }
 
@@ -1021,6 +1031,7 @@ final class NetworkF211ViewModel {
             return false
         }
 
+        guard !isSavingQoS else { return false }
         isSavingQoS = true
         defer { isSavingQoS = false }
 
@@ -1124,8 +1135,7 @@ final class NetworkF211ViewModel {
 
     // MARK: - F2.11.8 SQM (`sqm.*`)
 
-    func loadSQMData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadSQMData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         sqmLoadGeneration &+= 1
         let loadGeneration = sqmLoadGeneration
 
@@ -1200,6 +1210,7 @@ final class NetworkF211ViewModel {
             return false
         }
 
+        guard !isSavingSQM else { return false }
         isSavingSQM = true
         defer { isSavingSQM = false }
 
@@ -1245,8 +1256,7 @@ final class NetworkF211ViewModel {
 
     // MARK: - F2.11.9 Network Quality (`network-quality.*`)
 
-    func loadNetworkQualityData(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
-        _ = systemInfo
+    func loadNetworkQualityData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
         networkQualityLoadGeneration &+= 1
         let loadGeneration = networkQualityLoadGeneration
 
@@ -1303,6 +1313,7 @@ final class NetworkF211ViewModel {
             return false
         }
 
+        guard !isSavingNetworkQuality else { return false }
         isSavingNetworkQuality = true
         defer { isSavingNetworkQuality = false }
 
@@ -1354,41 +1365,5 @@ final class NetworkF211ViewModel {
         stopUPnPMappingPolling()
         stopEdgeRouterStatusPolling()
         stopSpeedtestPolling()
-    }
-}
-
-private final class F211PollingTaskBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<Void, Never>?
-    private var generation: Int = 0
-
-    func nextGeneration() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = nil
-        generation &+= 1
-        return generation
-    }
-
-    func isCurrent(_ expected: Int) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return generation == expected
-    }
-
-    func setTask(_ newTask: Task<Void, Never>) {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = newTask
-    }
-
-    func cancel() {
-        lock.lock()
-        defer { lock.unlock() }
-        generation &+= 1
-        task?.cancel()
-        task = nil
     }
 }

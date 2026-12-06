@@ -410,15 +410,7 @@ struct NetworkSystemStatusResponse: Decodable, Equatable, Sendable {
     }
 
     var systemModeTitle: String {
-        switch systemMode {
-        case 0: return "路由器模式 (Router)"
-        case 1: return "WDS 模式"
-        case 2: return "中继模式 (Relay)"
-        case 3: return "无线接入点 (AP)"
-        case 4: return "Mesh 节点 (Agent)"
-        case 6: return "旁路由 / 透传模式"
-        default: return "非路由模式 (\(systemMode))"
-        }
+        RouterMode.displayTitle(for: systemMode)
     }
 
     var isNetworkOnline: Bool {
@@ -692,26 +684,7 @@ enum NetworkVLANMutationOperation: Sendable {
 
 enum NetworkErrorMapper {
     static func isCancellationError(_ error: Error) -> Bool {
-        if Task.isCancelled || error is CancellationError {
-            return true
-        }
-        if let urlError = error as? URLError, urlError.code == .cancelled {
-            return true
-        }
-        let nsError = error as NSError
-        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
-            return true
-        }
-        if case let RPCError.networkError(message) = error {
-            let normalized = message.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            let localizedCancel = URLError(.cancelled).localizedDescription
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .lowercased()
-            if normalized == "cancelled" || normalized == "canceled" || normalized == "已取消" || normalized == localizedCancel {
-                return true
-            }
-        }
-        return false
+        error.isCancellationError
     }
 
     static func extractRPCError(_ error: Error) -> (code: Int, message: String)? {

@@ -10,8 +10,18 @@ struct QoSSettingsView: View {
     @State private var draftActiveMode: NetworkQoSActiveMode = .device
     @State private var draftDeviceMACs: [String] = []
     @State private var draftManualMAC: String = ""
+    private struct EditableQoSAdvancedRule: Identifiable, Equatable {
+        let id: UUID
+        var rule: NetworkQoSAdvancedRule
+
+        init(id: UUID = UUID(), rule: NetworkQoSAdvancedRule) {
+            self.id = id
+            self.rule = rule
+        }
+    }
+
     @State private var draftAppPriority: NetworkQoSAppPriority = NetworkQoSAppPriority()
-    @State private var draftAdvancedRules: [NetworkQoSAdvancedRule] = []
+    @State private var draftAdvancedRules: [EditableQoSAdvancedRule] = []
 
     @State private var validationError: String?
     @State private var showConflictAlert: Bool = false
@@ -20,7 +30,7 @@ struct QoSSettingsView: View {
 
     private struct QoSRuleEditorContext: Identifiable {
         let id = UUID()
-        let editingIndex: Int?
+        let editingRuleID: UUID?
         let rule: NetworkQoSAdvancedRule
     }
 
@@ -33,6 +43,16 @@ struct QoSSettingsView: View {
 
     private var isOperationLocked: Bool {
         !viewModel.isRouterMode || viewModel.isTapS2sActive || viewModel.isSQMActive || viewModel.isSavingQoS
+    }
+
+    private var hasUnsavedQoSChanges: Bool {
+        guard viewModel.hasLoadedQoS else { return false }
+        let cfg = viewModel.qosConfig
+        return draftEnable != cfg.enable
+            || draftUpload != cfg.upload
+            || draftDownload != cfg.download
+            || draftActiveMode != cfg.resolvedActiveMode
+            || draftAdvancedRules.map(\.rule) != cfg.advancedRules
     }
 
     private var canActivateDPI: Bool {
@@ -107,17 +127,21 @@ struct QoSSettingsView: View {
             QoSCustomPrioritySheet(appPriority: $draftAppPriority)
         }
         .sheet(item: $ruleEditorContext) { context in
+            let currentEditingIndex = context.editingRuleID.flatMap { targetID in
+                draftAdvancedRules.firstIndex(where: { $0.id == targetID })
+            }
             QoSAdvancedRuleEditorSheet(
-                editingIndex: context.editingIndex,
+                editingIndex: currentEditingIndex,
                 initialRule: context.rule,
-                existingRules: draftAdvancedRules,
+                existingRules: draftAdvancedRules.map(\.rule),
                 subnets: viewModel.availableSubnets,
                 clients: viewModel.availableClients
             ) { savedRule in
-                if let idx = context.editingIndex, draftAdvancedRules.indices.contains(idx) {
-                    draftAdvancedRules[idx] = savedRule
+                if let targetID = context.editingRuleID,
+                   let idx = draftAdvancedRules.firstIndex(where: { $0.id == targetID }) {
+                    draftAdvancedRules[idx].rule = savedRule
                 } else {
-                    draftAdvancedRules.append(savedRule)
+                    draftAdvancedRules.append(EditableQoSAdvancedRule(rule: savedRule))
                 }
             }
         }
@@ -129,10 +153,18 @@ struct QoSSettingsView: View {
             )
             syncDraftFromConfig()
         }
-        .onChange(of: viewModel.qosConfig) { _, _ in
-            syncDraftFromConfig()
+        .onChange(of: viewModel.qosConfig) { oldValue, _ in
+            if draftEnable == oldValue.enable
+                && draftActiveMode == oldValue.resolvedActiveMode
+                && draftAdvancedRules.map(\.rule) == oldValue.advancedRules {
+                syncDraftFromConfig()
+            }
+        }
+        .onChange(of: hasUnsavedQoSChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "QoS")
         }
         .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "QoS")
             viewModel.stopSpeedtestPolling()
         }
     }
@@ -375,6 +407,7 @@ struct QoSSettingsView: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("移除优先设备")
                         .disabled(isOperationLocked)
                     }
                     .padding(.vertical, 4)
@@ -437,7 +470,7 @@ struct QoSSettingsView: View {
                 Spacer()
                 Button {
                     ruleEditorContext = QoSRuleEditorContext(
-                        editingIndex: nil,
+                        editingRuleID: nil,
                         rule: NetworkQoSAdvancedRule(ruleName: "", proto: "tcp udp", srcIP: "0.0.0.0/0", destPort: "")
                     )
                 } label: {
@@ -455,7 +488,8 @@ struct QoSSettingsView: View {
                     description: "点击“添加规则”创建自定义流控条件。"
                 )
             } else {
-                ForEach(Array(draftAdvancedRules.enumerated()), id: \.offset) { index, rule in
+                ForEach(draftAdvancedRules) { entry in
+                    let rule = entry.rule
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 8) {
@@ -470,20 +504,22 @@ struct QoSSettingsView: View {
                         }
                         Spacer()
                         Button {
-                            ruleEditorContext = QoSRuleEditorContext(editingIndex: index, rule: rule)
+                            ruleEditorContext = QoSRuleEditorContext(editingRuleID: entry.id, rule: entry.rule)
                         } label: {
                             Image(systemName: "pencil")
                         }
                         .buttonStyle(.bordered)
                         .disabled(isOperationLocked)
+                        .accessibilityLabel("编辑规则 \(rule.ruleName)")
 
                         Button(role: .destructive) {
-                            draftAdvancedRules.remove(at: index)
+                            draftAdvancedRules.removeAll { $0.id == entry.id }
                         } label: {
                             Image(systemName: "trash")
                         }
                         .buttonStyle(.bordered)
                         .disabled(isOperationLocked)
+                        .accessibilityLabel("删除规则 \(rule.ruleName)")
                     }
                     .padding(8)
                     .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -514,7 +550,7 @@ struct QoSSettingsView: View {
         draftActiveMode = cfg.resolvedActiveMode
         draftDeviceMACs = cfg.macs.compactMap { NetworkValidation.normalizeMAC($0) ?? $0.uppercased() }
         draftAppPriority = cfg.appPriority
-        draftAdvancedRules = cfg.advancedRules
+        draftAdvancedRules = cfg.advancedRules.map { EditableQoSAdvancedRule(rule: $0) }
         validationError = nil
     }
 
@@ -525,7 +561,7 @@ struct QoSSettingsView: View {
             uploadRaw: draftUpload,
             downloadRaw: draftDownload,
             macs: draftDeviceMACs,
-            advancedRules: draftAdvancedRules
+            advancedRules: draftAdvancedRules.map(\.rule)
         ) {
             validationError = err
             return
@@ -546,7 +582,7 @@ struct QoSSettingsView: View {
             activeMode: draftActiveMode.rawValue,
             macs: draftDeviceMACs,
             appPriority: draftAppPriority,
-            advancedRules: draftAdvancedRules
+            advancedRules: draftAdvancedRules.map(\.rule)
         )
         return await viewModel.saveQoSConfig(params)
     }
@@ -1084,12 +1120,32 @@ struct SQMSettingsView: View {
             )
             syncDraftFromConfig()
         }
-        .onChange(of: viewModel.sqmConfig) { _, _ in
-            syncDraftFromConfig()
+        .onChange(of: viewModel.sqmConfig) { oldValue, _ in
+            if draftEnable == oldValue.enable
+                && draftQdisc == oldValue.resolvedQdisc
+                && draftAutorate == oldValue.autorate
+                && draftUpload == oldValue.upload
+                && draftDownload == oldValue.download {
+                syncDraftFromConfig()
+            }
+        }
+        .onChange(of: hasUnsavedSQMChanges) { _, dirty in
+            appViewModel.setUnsavedChanges(dirty, forPage: "SQM")
         }
         .onDisappear {
+            appViewModel.setUnsavedChanges(false, forPage: "SQM")
             viewModel.stopSpeedtestPolling()
         }
+    }
+
+    private var hasUnsavedSQMChanges: Bool {
+        guard viewModel.hasLoadedSQM else { return false }
+        let cfg = viewModel.sqmConfig
+        return draftEnable != cfg.enable
+            || draftQdisc != cfg.resolvedQdisc
+            || draftAutorate != cfg.autorate
+            || draftUpload != cfg.upload
+            || draftDownload != cfg.download
     }
 
     private func syncDraftFromConfig() {

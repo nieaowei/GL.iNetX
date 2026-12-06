@@ -161,19 +161,7 @@ private extension KeyedDecodingContainer {
 
 enum AppsErrorMapper {
     static func isCancellationError(_ error: Error) -> Bool {
-        if error is CancellationError {
-            return true
-        }
-        let nsError = error as NSError
-        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
-            return true
-        }
-        if let rpcError = error as? RPCError,
-           case .networkError(let msg) = rpcError {
-            let lower = msg.lowercased()
-            return lower == "cancelled" || lower == "canceled" || lower.contains("cancelled")
-        }
-        return false
+        error.isCancellationError
     }
 
     static func errorCode(from error: Error) -> Int? {

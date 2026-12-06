@@ -37,6 +37,9 @@ struct FirmwareUpgradeView: View {
         }
         .onDisappear {
             viewModel.stopUpgradePolling()
+            if !appViewModel.isAwaitingRebootRecovery {
+                viewModel.stopPingPolling()
+            }
         }
         .fileImporter(
             isPresented: $showFirmwareFileImporter,

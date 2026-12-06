@@ -751,7 +751,7 @@ final class NetworkF210Tests: XCTestCase {
         let agentClient = try await makeMockRPCClient(recorder: agentRecorder) { call in
             switch call.routeKey {
             case "system.get_status":
-                return M2MockURLProtocol.jsonResultString(id: call.id, rawJSON: #"{"system":{"mode":4},"service":[],"vpnclient_status":[],"network":[]}"#)
+                return M2MockURLProtocol.jsonResultString(id: call.id, rawJSON: #"{"system":{"mode":7},"service":[],"vpnclient_status":[],"network":[]}"#)
             case "local-access.get_config":
                 return M2MockURLProtocol.jsonResultString(id: call.id, rawJSON: #"{"session_timeout":300,"ssh_port":22,"https_port":443,"luci_redirect_https":false,"luci_http_port":8080,"luci_https_port":8443,"redirect_https":false,"ssh_enabled":true,"http_port":80}"#)
             case "luci.get_status":

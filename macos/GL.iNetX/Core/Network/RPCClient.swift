@@ -51,11 +51,37 @@ enum RPCError: LocalizedError, Equatable, Sendable {
     }
 }
 
-/// URLSessionDelegate that trusts self-signed certificates on local/LAN router hosts
-/// and preserves POST method + body across HTTP -> HTTPS 302 redirects on LAN hosts.
-final class LANTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, Sendable {
+/// URLSessionDelegate that trusts self-signed certificates on the configured local/LAN router host
+/// and preserves POST method + body across same-host HTTP -> HTTPS redirects while blocking
+/// cross-host redirects and HTTPS -> HTTP downgrades.
+final class LANTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _allowedHost: String?
+
+    init(allowedHost: String? = nil) {
+        self._allowedHost = Self.normalizeHost(allowedHost)
+        super.init()
+    }
+
+    var allowedHost: String? {
+        get { lock.withLock { _allowedHost } }
+        set { lock.withLock { _allowedHost = Self.normalizeHost(newValue) } }
+    }
+
+    static func normalizeHost(_ host: String?) -> String? {
+        guard let host else { return nil }
+        let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") && trimmed.count > 2 {
+            return String(trimmed.dropFirst().dropLast())
+        }
+        return trimmed
+    }
+
     static func handleAuthenticationChallenge(
         _ challenge: URLAuthenticationChallenge,
+        allowedHost: String? = nil,
+        pinStore: RouterCertificatePinStore = .shared,
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
         let space = challenge.protectionSpace
@@ -67,7 +93,33 @@ final class LANTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelega
             return
         }
 
-        completionHandler(.useCredential, URLCredential(trust: serverTrust))
+        if let expectedHost = normalizeHost(allowedHost),
+           normalizeHost(space.host) != expectedHost {
+            completionHandler(.performDefaultHandling, nil)
+            return
+        }
+
+        // Enforce Trust-On-First-Use (TOFU) leaf certificate fingerprint pinning.
+        if let fingerprint = RouterCertificatePinStore.sha256Fingerprint(of: serverTrust) {
+            switch pinStore.evaluate(host: space.host, fingerprint: fingerprint) {
+            case .trustedFirstUse, .matched:
+                completionHandler(.useCredential, URLCredential(trust: serverTrust))
+            case .mismatch(let host, let expected, let actual):
+                let event = CertificateMismatchEvent(
+                    host: host,
+                    expectedFingerprint: expected,
+                    actualFingerprint: actual
+                )
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .glRouterCertificateMismatch, object: event)
+                }
+                completionHandler(.cancelAuthenticationChallenge, nil)
+            }
+            return
+        }
+
+        // Fail closed if the leaf certificate fingerprint cannot be extracted for TOFU pinning.
+        completionHandler(.performDefaultHandling, nil)
     }
 
     func urlSession(
@@ -75,7 +127,11 @@ final class LANTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelega
         didReceive challenge: URLAuthenticationChallenge,
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
-        Self.handleAuthenticationChallenge(challenge, completionHandler: completionHandler)
+        Self.handleAuthenticationChallenge(
+            challenge,
+            allowedHost: allowedHost,
+            completionHandler: completionHandler
+        )
     }
 
     func urlSession(
@@ -86,10 +142,31 @@ final class LANTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelega
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
         guard let originalRequest = task.originalRequest,
-              originalRequest.httpMethod == "POST",
-              let targetHost = request.url?.host,
-              Self.isLocalOrLANHost(targetHost) || targetHost == originalRequest.url?.host
+              let originalURL = originalRequest.url,
+              let targetURL = request.url,
+              let originalHost = Self.normalizeHost(originalURL.host),
+              let targetHost = Self.normalizeHost(targetURL.host),
+              let targetScheme = targetURL.scheme?.lowercased(),
+              targetScheme == "http" || targetScheme == "https"
         else {
+            completionHandler(nil)
+            return
+        }
+
+        // Never follow cross-host redirects (prevents credential, Cookie, and POST body exfiltration).
+        guard targetHost == originalHost else {
+            completionHandler(nil)
+            return
+        }
+
+        // Never downgrade HTTPS -> HTTP on redirect.
+        let originalScheme = originalURL.scheme?.lowercased()
+        if originalScheme == "https" && targetScheme != "https" {
+            completionHandler(nil)
+            return
+        }
+
+        guard originalRequest.httpMethod == "POST" else {
             completionHandler(request)
             return
         }
@@ -209,15 +286,26 @@ final class LANTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelega
 }
 
 /// Stateless per-task delegate for LuCI login POST requests: stops 302 redirects so
-/// `Set-Cookie` (`sysauth_*`) headers are captured directly while preserving LAN TLS trust.
+/// `Set-Cookie` (`sysauth_*`) headers are captured directly while preserving host-scoped LAN TLS trust.
 private final class LuCIRedirectStoppingDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private let allowedHost: String?
+
+    init(allowedHost: String?) {
+        self.allowedHost = allowedHost
+        super.init()
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
         didReceive challenge: URLAuthenticationChallenge,
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
-        LANTrustDelegate.handleAuthenticationChallenge(challenge, completionHandler: completionHandler)
+        LANTrustDelegate.handleAuthenticationChallenge(
+            challenge,
+            allowedHost: allowedHost,
+            completionHandler: completionHandler
+        )
     }
 
     func urlSession(
@@ -239,23 +327,39 @@ struct EmptyRPCParams: Encodable, Sendable {
 /// Generic async/await JSON-RPC 2.0 client for GL.iNet 4.x `/rpc`.
 actor RPCClient {
     private let session: URLSession
+    private let ownsSession: Bool
+    private let trustDelegate: LANTrustDelegate?
+    private let jsonEncoder = JSONEncoder()
+    private let jsonDecoder = JSONDecoder()
     private var credentials: RouterCredentials?
     private var sid: String?
     private var nextRequestID: Int = 1
     private var activeLoginTask: Task<String, Error>?
     private var activeLoginCredentials: RouterCredentials?
     private var loginGeneration: UInt64 = 0
+    private var sessionEpoch: UInt64 = 0
 
     init(session: URLSession? = nil) {
         if let session {
             self.session = session
+            self.ownsSession = false
+            self.trustDelegate = session.delegate as? LANTrustDelegate
         } else {
             let config = URLSessionConfiguration.ephemeral
             config.timeoutIntervalForRequest = 10
             config.timeoutIntervalForResource = 300
             config.httpShouldSetCookies = false
             config.httpCookieAcceptPolicy = .never
-            self.session = URLSession(configuration: config, delegate: LANTrustDelegate(), delegateQueue: nil)
+            let delegate = LANTrustDelegate()
+            self.trustDelegate = delegate
+            self.session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+            self.ownsSession = true
+        }
+    }
+
+    deinit {
+        if ownsSession {
+            session.invalidateAndCancel()
         }
     }
 
@@ -271,6 +375,8 @@ actor RPCClient {
         if self.credentials != credentials {
             self.credentials = credentials
             self.sid = nil
+            self.sessionEpoch &+= 1
+            trustDelegate?.allowedHost = credentials.baseURL?.host
             if activeLoginCredentials != credentials {
                 loginGeneration &+= 1
                 activeLoginTask?.cancel()
@@ -281,11 +387,13 @@ actor RPCClient {
     }
 
     func disconnect() {
+        sessionEpoch &+= 1
         loginGeneration &+= 1
         activeLoginTask?.cancel()
         activeLoginTask = nil
         activeLoginCredentials = nil
         sid = nil
+        trustDelegate?.allowedHost = nil
     }
 
     /// Executes the GL.iNet 4.x `challenge` -> `login` flow and caches the resulting `sid`.
@@ -297,8 +405,12 @@ actor RPCClient {
             activeLoginTask = nil
             activeLoginCredentials = nil
         }
+        if self.credentials != credentials {
+            sessionEpoch &+= 1
+        }
         self.credentials = credentials
         self.sid = nil
+        trustDelegate?.allowedHost = credentials.baseURL?.host
         return try await performCoalescedLogin(credentials: credentials)
     }
 
@@ -388,24 +500,19 @@ actor RPCClient {
 
     // MARK: - File Upload / Download, Raw HTTP & LuCI Cookie Auth
 
-    /// Uploads a local file to `remotePath` (e.g. `"/tmp/firmware.img"`) via `POST /upload`.
+    /// Uploads a local file to `remotePath` (e.g. `"/tmp/firmware.img"`) via `POST /upload`
+    /// using off-actor chunked streaming into a temporary multipart file to avoid blocking the actor
+    /// or spiking RAM on large firmware images.
     func upload(
         toRemotePath remotePath: String,
         fileURL: URL,
         timeoutInterval: TimeInterval = 180
     ) async throws {
-        let data: Data
-        do {
-            data = try Data(contentsOf: fileURL)
-        } catch {
-            throw RPCError.networkError("读取本地文件失败：\(error.localizedDescription)")
-        }
-        let filename = fileURL.lastPathComponent.isEmpty ? "file.bin" : fileURL.lastPathComponent
-        try await uploadData(
+        try await uploadFileInternal(
             toRemotePath: remotePath,
-            filename: filename,
-            data: data,
-            timeoutInterval: timeoutInterval
+            fileURL: fileURL,
+            timeoutInterval: timeoutInterval,
+            allowRetry: true
         )
     }
 
@@ -486,11 +593,20 @@ actor RPCClient {
 
     /// Subscribes to a router WebSocket push topic (`/ws?sid=<sid>`) using the sole `URLSession`.
     /// Sends `{"cmd":"subscribe","name":"<topic>"}`, yields incoming JSON payload `Data` for `topic`,
-    /// and sends `{"cmd":"unsubscribe","name":"<topic>"}` + normal closure on stream termination.
+    /// retries once on initial HTTP 401/403 auth failure, and sends `{"cmd":"unsubscribe","name":"<topic>"}`
+    /// + normal closure on stream termination.
     func subscribeWebSocketTopic(_ topic: String) async throws -> AsyncThrowingStream<Data, Error> {
+        try await subscribeWebSocketTopicInternal(topic, allowRetry: true)
+    }
+
+    private func subscribeWebSocketTopicInternal(
+        _ topic: String,
+        allowRetry: Bool
+    ) async throws -> AsyncThrowingStream<Data, Error> {
         guard let credentials else {
             throw RPCError.notConfigured
         }
+        let capturedEpoch = sessionEpoch
 
         let token = try await ensureSession(credentials: credentials)
         guard let wsURL = credentials.webSocketURL(
@@ -509,8 +625,20 @@ actor RPCClient {
         do {
             try await task.send(.string(subscribePayload))
         } catch {
+            let statusCode = (task.response as? HTTPURLResponse)?.statusCode
             task.cancel(with: .abnormalClosure, reason: nil)
-            throw RPCError.networkError(error.localizedDescription)
+            if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
+                throw CancellationError()
+            }
+            if allowRetry && (statusCode == 401 || statusCode == 403) {
+                _ = try await refreshSessionIfNeeded(
+                    failedToken: token,
+                    credentials: credentials,
+                    epoch: capturedEpoch
+                )
+                return try await subscribeWebSocketTopicInternal(topic, allowRetry: false)
+            }
+            throw RPCError.networkError(Self.sanitizeSensitiveTokens(in: error.localizedDescription))
         }
 
         let box = WebSocketSubscriptionBox(task: task, unsubscribePayload: unsubscribePayload)
@@ -538,10 +666,12 @@ actor RPCClient {
                             continuation.yield(payload)
                         }
                     } catch {
-                        if Task.isCancelled || box.isTerminated {
+                        if Task.isCancelled || box.isTerminated || error is CancellationError || (error as? URLError)?.code == .cancelled {
                             continuation.finish()
                         } else {
-                            continuation.finish(throwing: RPCError.networkError(error.localizedDescription))
+                            continuation.finish(
+                                throwing: RPCError.networkError(Self.sanitizeSensitiveTokens(in: error.localizedDescription))
+                            )
                         }
                         return
                     }
@@ -582,6 +712,7 @@ actor RPCClient {
             ("luci_password", credentials.password)
         ])
 
+        let allowedHost = targetURL.host
         func sendLuCILogin(to url: URL) async throws -> (HTTPURLResponse, URL) {
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
@@ -591,8 +722,14 @@ actor RPCClient {
 
             let (_, urlResponse): (Data, URLResponse)
             do {
-                (_, urlResponse) = try await session.data(for: request, delegate: LuCIRedirectStoppingDelegate())
+                (_, urlResponse) = try await session.data(
+                    for: request,
+                    delegate: LuCIRedirectStoppingDelegate(allowedHost: allowedHost)
+                )
             } catch {
+                if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
+                    throw CancellationError()
+                }
                 throw RPCError.networkError(error.localizedDescription)
             }
             guard let httpResponse = urlResponse as? HTTPURLResponse else {
@@ -608,10 +745,14 @@ actor RPCClient {
            !Self.containsSysauthCookie(cookies),
            let location = Self.headerValue("Location", in: httpResponse),
            let redirectedURL = URL(string: location, relativeTo: resolvedURL)?.absoluteURL {
-            guard let scheme = redirectedURL.scheme?.lowercased(),
-                  scheme == "http" || scheme == "https",
-                  let redirectHost = redirectedURL.host,
-                  LANTrustDelegate.isLocalOrLANHost(redirectHost)
+            let resolvedScheme = resolvedURL.scheme?.lowercased()
+            let redirectScheme = redirectedURL.scheme?.lowercased()
+            guard let redirectScheme,
+                  redirectScheme == "http" || redirectScheme == "https",
+                  !(resolvedScheme == "https" && redirectScheme != "https"),
+                  let resolvedHost = LANTrustDelegate.normalizeHost(resolvedURL.host),
+                  let redirectHost = LANTrustDelegate.normalizeHost(redirectedURL.host),
+                  redirectHost == resolvedHost
             else {
                 throw RPCError.invalidURL(redirectedURL.absoluteString)
             }
@@ -652,6 +793,7 @@ actor RPCClient {
         guard let credentials else {
             throw RPCError.notConfigured
         }
+        let capturedEpoch = sessionEpoch
 
         let isPreAuth = Self.preAuthMethods.contains("\(module).\(method)")
         let token: String
@@ -672,8 +814,11 @@ actor RPCClient {
             )
             return result
         } catch RPCError.accessDenied where allowRetry && !isPreAuth {
-            self.sid = nil
-            _ = try await performCoalescedLogin(credentials: credentials)
+            _ = try await refreshSessionIfNeeded(
+                failedToken: token,
+                credentials: credentials,
+                epoch: capturedEpoch
+            )
             return try await callInternal(
                 module: module,
                 method: method,
@@ -682,6 +827,87 @@ actor RPCClient {
                 allowNullResult: allowNullResult,
                 allowRetry: false
             )
+        }
+    }
+
+    private func uploadFileInternal(
+        toRemotePath remotePath: String,
+        fileURL: URL,
+        timeoutInterval: TimeInterval,
+        allowRetry: Bool
+    ) async throws {
+        guard let credentials else {
+            throw RPCError.notConfigured
+        }
+        let capturedEpoch = sessionEpoch
+
+        let token = try await ensureSession(credentials: credentials)
+        guard let url = credentials.endpointURL(path: "/upload") else {
+            throw RPCError.invalidURL(credentials.host)
+        }
+
+        let boundary = "Boundary-\(UUID().uuidString)"
+        let filename = fileURL.lastPathComponent.isEmpty ? "file.bin" : fileURL.lastPathComponent
+        let tempMultipartURL = try await Self.createMultipartTempFile(
+            from: fileURL,
+            boundary: boundary,
+            sid: token,
+            remotePath: remotePath,
+            filename: filename
+        )
+        defer {
+            try? FileManager.default.removeItem(at: tempMultipartURL)
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = timeoutInterval
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+
+        let (responseData, urlResponse) = try await performUploadTask(for: request, fromFile: tempMultipartURL)
+        guard let httpResponse = urlResponse as? HTTPURLResponse else {
+            throw RPCError.invalidResponse
+        }
+
+        if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
+            if allowRetry {
+                _ = try await refreshSessionIfNeeded(
+                    failedToken: token,
+                    credentials: credentials,
+                    epoch: capturedEpoch
+                )
+                try await uploadFileInternal(
+                    toRemotePath: remotePath,
+                    fileURL: fileURL,
+                    timeoutInterval: timeoutInterval,
+                    allowRetry: false
+                )
+                return
+            }
+            throw RPCError.accessDenied
+        }
+
+        guard (200...299).contains(httpResponse.statusCode) else {
+            throw RPCError.httpError(statusCode: httpResponse.statusCode)
+        }
+
+        if !responseData.isEmpty {
+            do {
+                try validateNonRPCPayloadForErrors(responseData)
+            } catch RPCError.accessDenied where allowRetry {
+                _ = try await refreshSessionIfNeeded(
+                    failedToken: token,
+                    credentials: credentials,
+                    epoch: capturedEpoch
+                )
+                try await uploadFileInternal(
+                    toRemotePath: remotePath,
+                    fileURL: fileURL,
+                    timeoutInterval: timeoutInterval,
+                    allowRetry: false
+                )
+            }
         }
     }
 
@@ -695,6 +921,7 @@ actor RPCClient {
         guard let credentials else {
             throw RPCError.notConfigured
         }
+        let capturedEpoch = sessionEpoch
 
         let token = try await ensureSession(credentials: credentials)
         guard let url = credentials.endpointURL(path: "/upload") else {
@@ -702,10 +929,7 @@ actor RPCClient {
         }
 
         let boundary = "Boundary-\(UUID().uuidString)"
-        let safeFilename = filename
-            .replacingOccurrences(of: "\r", with: "")
-            .replacingOccurrences(of: "\n", with: "")
-            .replacingOccurrences(of: "\"", with: "_")
+        let safeFilename = Self.sanitizeMultipartFilename(filename)
 
         var body = Data()
         func appendFormField(name: String, value: String) {
@@ -738,8 +962,11 @@ actor RPCClient {
 
         if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
             if allowRetry {
-                self.sid = nil
-                _ = try await performCoalescedLogin(credentials: credentials)
+                _ = try await refreshSessionIfNeeded(
+                    failedToken: token,
+                    credentials: credentials,
+                    epoch: capturedEpoch
+                )
                 try await uploadDataInternal(
                     toRemotePath: remotePath,
                     filename: filename,
@@ -760,8 +987,11 @@ actor RPCClient {
             do {
                 try validateNonRPCPayloadForErrors(responseData)
             } catch RPCError.accessDenied where allowRetry {
-                self.sid = nil
-                _ = try await performCoalescedLogin(credentials: credentials)
+                _ = try await refreshSessionIfNeeded(
+                    failedToken: token,
+                    credentials: credentials,
+                    epoch: capturedEpoch
+                )
                 try await uploadDataInternal(
                     toRemotePath: remotePath,
                     filename: filename,
@@ -783,6 +1013,7 @@ actor RPCClient {
         guard let credentials else {
             throw RPCError.notConfigured
         }
+        let capturedEpoch = sessionEpoch
 
         let token = try await ensureSession(credentials: credentials)
         guard let url = credentials.endpointURL(path: "/download") else {
@@ -811,8 +1042,11 @@ actor RPCClient {
 
         if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
             if allowRetry {
-                self.sid = nil
-                _ = try await performCoalescedLogin(credentials: credentials)
+                _ = try await refreshSessionIfNeeded(
+                    failedToken: token,
+                    credentials: credentials,
+                    epoch: capturedEpoch
+                )
                 return try await downloadInternal(
                     remotePath: remotePath,
                     filename: filename,
@@ -829,16 +1063,21 @@ actor RPCClient {
         }
 
         let contentType = Self.headerValue("Content-Type", in: httpResponse)?.lowercased() ?? ""
+        let contentDisposition = Self.headerValue("Content-Disposition", in: httpResponse)?.lowercased() ?? ""
+        let isAttachment = contentDisposition.contains("attachment")
         let firstNonWhitespaceByte = responseData.first {
             $0 != 0x20 && $0 != 0x09 && $0 != 0x0A && $0 != 0x0D
         }
-        let looksLikeJSONEnvelope = responseData.count <= 16_384 && firstNonWhitespaceByte == UInt8(ascii: "{")
-        if !responseData.isEmpty, contentType.contains("application/json") || looksLikeJSONEnvelope {
+        let looksLikeJSONEnvelope = !isAttachment && responseData.count <= 16_384 && firstNonWhitespaceByte == UInt8(ascii: "{")
+        if !responseData.isEmpty, (!isAttachment && contentType.contains("application/json")) || looksLikeJSONEnvelope {
             do {
                 try validateNonRPCPayloadForErrors(responseData)
             } catch RPCError.accessDenied where allowRetry {
-                self.sid = nil
-                _ = try await performCoalescedLogin(credentials: credentials)
+                _ = try await refreshSessionIfNeeded(
+                    failedToken: token,
+                    credentials: credentials,
+                    epoch: capturedEpoch
+                )
                 return try await downloadInternal(
                     remotePath: remotePath,
                     filename: filename,
@@ -861,6 +1100,7 @@ actor RPCClient {
         guard let credentials else {
             throw RPCError.notConfigured
         }
+        let capturedEpoch = sessionEpoch
 
         let token = try await ensureSession(credentials: credentials)
         guard let url = credentials.endpointURL(path: path, queryItems: queryItems) else {
@@ -879,8 +1119,11 @@ actor RPCClient {
 
         if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
             if allowRetry {
-                self.sid = nil
-                _ = try await performCoalescedLogin(credentials: credentials)
+                _ = try await refreshSessionIfNeeded(
+                    failedToken: token,
+                    credentials: credentials,
+                    epoch: capturedEpoch
+                )
                 return try await getRawHTTPInternal(
                     path: path,
                     queryItems: queryItems,
@@ -901,20 +1144,51 @@ actor RPCClient {
         do {
             return try await session.data(for: request)
         } catch {
-            throw RPCError.networkError(error.localizedDescription)
+            if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
+                throw CancellationError()
+            }
+            throw RPCError.networkError(Self.sanitizeSensitiveTokens(in: error.localizedDescription))
         }
     }
 
+    private func performUploadTask(for request: URLRequest, fromFile fileURL: URL) async throws -> (Data, URLResponse) {
+        do {
+            return try await session.upload(for: request, fromFile: fileURL)
+        } catch {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
+                throw CancellationError()
+            }
+            throw RPCError.networkError(Self.sanitizeSensitiveTokens(in: error.localizedDescription))
+        }
+    }
+
+    private func refreshSessionIfNeeded(
+        failedToken: String,
+        credentials: RouterCredentials,
+        epoch: UInt64
+    ) async throws -> String {
+        guard self.sessionEpoch == epoch, self.credentials == credentials else {
+            throw CancellationError()
+        }
+        if self.sid == failedToken {
+            self.sid = nil
+        }
+        if let current = self.sid, !current.isEmpty {
+            return current
+        }
+        return try await performCoalescedLogin(credentials: credentials)
+    }
+
     private func validateNonRPCPayloadForErrors(_ data: Data) throws {
-        if let rpcErrEnv = try? JSONDecoder().decode(JSONRPCErrorOnlyEnvelope.self, from: data),
+        if let rpcErrEnv = try? jsonDecoder.decode(JSONRPCErrorOnlyEnvelope.self, from: data),
            let rpcErr = rpcErrEnv.error {
             throw mapRPCError(rpcErr)
         }
-        if let wrapped = try? JSONDecoder().decode(APIErrorEnvelope.self, from: data),
+        if let wrapped = try? jsonDecoder.decode(APIErrorEnvelope.self, from: data),
            let errResult = wrapped.result {
             try throwIfAPIError(errResult)
         }
-        if let direct = try? JSONDecoder().decode(APIErrorResult.self, from: data) {
+        if let direct = try? jsonDecoder.decode(APIErrorResult.self, from: data) {
             try throwIfAPIError(direct)
         }
     }
@@ -922,6 +1196,9 @@ actor RPCClient {
     private func throwIfAPIError(_ errResult: APIErrorResult) throws {
         let code = errResult.errCode ?? 0
         let msg = errResult.errMsg?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if code == 0 && (msg.isEmpty || msg.lowercased() == "ok" || msg.lowercased() == "success") {
+            return
+        }
         if code != 0 || !msg.isEmpty {
             if code == -32000 || msg.lowercased().contains("access denied") {
                 throw RPCError.accessDenied
@@ -964,12 +1241,15 @@ actor RPCClient {
 
         do {
             let newSID = try await task.value
-            guard self.loginGeneration == myGeneration, !Task.isCancelled else {
+            guard self.loginGeneration == myGeneration else {
                 throw CancellationError()
             }
+            // Commit the newly acquired SID before checking caller cancellation so coalesced
+            // waiters and subsequent requests do not lose a valid session token.
             self.sid = newSID
             self.activeLoginTask = nil
             self.activeLoginCredentials = nil
+            try Task.checkCancellation()
             return newSID
         } catch {
             if self.loginGeneration == myGeneration {
@@ -990,6 +1270,14 @@ actor RPCClient {
         )
 
         try Task.checkCancellation()
+        if let method = challenge.hashMethod?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+           !method.isEmpty,
+           method != "sha256" {
+            throw RPCError.rpcError(
+                code: -32602,
+                message: "路由器返回了不受支持或不安全的登录摘要算法（\(method)），已拒绝降级登录。"
+            )
+        }
         let hash = try UnixCrypt.loginHash(
             username: credentials.username,
             password: credentials.password,
@@ -1007,11 +1295,11 @@ actor RPCClient {
         )
 
         try Task.checkCancellation()
-        if let token = loginResult.sid, !token.isEmpty {
+        if let token = loginResult.sid.flatMap(Self.validatedSessionToken) {
             return token
         }
 
-        if let cookieSID = Self.extractAdminToken(from: response) {
+        if let cookieSID = Self.extractAdminToken(from: response).flatMap(Self.validatedSessionToken) {
             return cookieSID
         }
 
@@ -1038,12 +1326,16 @@ actor RPCClient {
         request.timeoutInterval = timeoutInterval ?? 10
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.httpBody = try JSONEncoder().encode(payload)
+        request.httpBody = try jsonEncoder.encode(payload)
 
         let (data, urlResponse) = try await performDataTask(for: request)
 
         guard let httpResponse = urlResponse as? HTTPURLResponse else {
             throw RPCError.invalidResponse
+        }
+
+        if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
+            throw RPCError.accessDenied
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
@@ -1052,13 +1344,13 @@ actor RPCClient {
 
         let envelope: JSONRPCResponseEnvelope<Result>
         do {
-            envelope = try JSONDecoder().decode(JSONRPCResponseEnvelope<Result>.self, from: data)
+            envelope = try jsonDecoder.decode(JSONRPCResponseEnvelope<Result>.self, from: data)
         } catch {
-            if let errorEnvelope = try? JSONDecoder().decode(JSONRPCErrorOnlyEnvelope.self, from: data),
+            if let errorEnvelope = try? jsonDecoder.decode(JSONRPCErrorOnlyEnvelope.self, from: data),
                let rpcErr = errorEnvelope.error {
                 throw mapRPCError(rpcErr)
             }
-            if let apiError = try? JSONDecoder().decode(APIErrorEnvelope.self, from: data),
+            if let apiError = try? jsonDecoder.decode(APIErrorEnvelope.self, from: data),
                let errResult = apiError.result {
                 try throwIfAPIError(errResult)
             }
@@ -1073,8 +1365,7 @@ actor RPCClient {
             throw mapRPCError(rpcErr)
         }
 
-        if let apiError = try? JSONDecoder().decode(APIErrorEnvelope.self, from: data),
-           let errResult = apiError.result {
+        if let errResult = envelope.apiErrorResult {
             try throwIfAPIError(errResult)
         }
 
@@ -1160,26 +1451,116 @@ actor RPCClient {
         cookies.contains { $0.name.lowercased().hasPrefix("sysauth") }
     }
 
+    private static func sanitizeMultipartFilename(_ filename: String) -> String {
+        filename
+            .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\n", with: "")
+            .replacingOccurrences(of: "\"", with: "_")
+    }
+
+    private static func validatedSessionToken(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              !trimmed.contains(where: { $0 == "\r" || $0 == "\n" || $0 == ";" || $0.isWhitespace })
+        else {
+            return nil
+        }
+        return trimmed
+    }
+
+    private static func sanitizeSensitiveTokens(in message: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: "([?&]sid=)[^&\\s]+", options: [.caseInsensitive]) else {
+            return message
+        }
+        let range = NSRange(message.startIndex..., in: message)
+        return regex.stringByReplacingMatches(in: message, options: [], range: range, withTemplate: "$1[REDACTED]")
+    }
+
+    private nonisolated static func createMultipartTempFile(
+        from fileURL: URL,
+        boundary: String,
+        sid: String,
+        remotePath: String,
+        filename: String
+    ) async throws -> URL {
+        try await Task.detached(priority: .userInitiated) {
+            let fileAttributes: [FileAttributeKey: Any]
+            do {
+                fileAttributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
+            } catch {
+                throw RPCError.networkError("读取本地文件失败：\(error.localizedDescription)")
+            }
+            let fileSize = (fileAttributes[.size] as? NSNumber)?.int64Value ?? 0
+            let safeFilename = Self.sanitizeMultipartFilename(filename)
+
+            let tempURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("glinetx-upload-\(UUID().uuidString).tmp")
+            FileManager.default.createFile(atPath: tempURL.path, contents: nil)
+
+            do {
+                let output = try FileHandle(forWritingTo: tempURL)
+                defer { try? output.close() }
+
+                func writeField(name: String, value: String) throws {
+                    try output.write(contentsOf: Data("--\(boundary)\r\n".utf8))
+                    try output.write(contentsOf: Data("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".utf8))
+                    try output.write(contentsOf: Data("\(value)\r\n".utf8))
+                }
+
+                try writeField(name: "sid", value: sid)
+                try writeField(name: "size", value: "\(fileSize)")
+                try writeField(name: "path", value: remotePath)
+
+                try output.write(contentsOf: Data("--\(boundary)\r\n".utf8))
+                try output.write(contentsOf: Data("Content-Disposition: form-data; name=\"file\"; filename=\"\(safeFilename)\"\r\n".utf8))
+                try output.write(contentsOf: Data("Content-Type: application/octet-stream\r\n\r\n".utf8))
+
+                let input = try FileHandle(forReadingFrom: fileURL)
+                defer { try? input.close() }
+                let chunkSize = 256 * 1024
+                while let chunk = try input.read(upToCount: chunkSize), !chunk.isEmpty {
+                    try Task.checkCancellation()
+                    try output.write(contentsOf: chunk)
+                }
+
+                try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
+                return tempURL
+            } catch let cancellation as CancellationError {
+                try? FileManager.default.removeItem(at: tempURL)
+                throw cancellation
+            } catch {
+                try? FileManager.default.removeItem(at: tempURL)
+                throw RPCError.networkError("读取本地文件失败：\(error.localizedDescription)")
+            }
+        }.value
+    }
+
+    private static let fallbackCookieURL: URL = {
+        var components = URLComponents()
+        components.scheme = "http"
+        components.host = "localhost"
+        return components.url ?? URL(fileURLWithPath: "/")
+    }()
+
     private static func extractAdminToken(from response: HTTPURLResponse) -> String? {
-        let cookieURL = response.url ?? URL(string: "http://localhost")!
+        let cookieURL = response.url ?? fallbackCookieURL
         let parsedCookies = extractHTTPCookies(from: response, for: cookieURL)
         if let match = parsedCookies.first(where: { $0.name == "Admin-Token" && !$0.value.isEmpty }) {
             return match.value
         }
 
+        guard let regex = try? NSRegularExpression(pattern: "(?:^|[;,\\s])Admin-Token=([^;,\\r\\n]+)") else {
+            return nil
+        }
         for (key, value) in response.allHeaderFields {
             guard String(describing: key).lowercased() == "set-cookie" else { continue }
             let raw = String(describing: value)
-            for semiSegment in raw.split(separator: ";") {
-                for commaSegment in semiSegment.split(separator: ",") {
-                    let trimmed = commaSegment.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if trimmed.hasPrefix("Admin-Token=") {
-                        let token = String(trimmed.dropFirst("Admin-Token=".count))
-                            .trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !token.isEmpty {
-                            return token
-                        }
-                    }
+            let range = NSRange(raw.startIndex..., in: raw)
+            if let match = regex.firstMatch(in: raw, options: [], range: range),
+               let valueRange = Range(match.range(at: 1), in: raw) {
+                let token = String(raw[valueRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !token.isEmpty {
+                    return token
                 }
             }
         }
@@ -1238,6 +1619,7 @@ private struct JSONRPCErrorOnlyEnvelope: Decodable {
 private struct JSONRPCResponseEnvelope<Result: Decodable>: Decodable {
     let jsonrpc: String
     let result: Result?
+    let apiErrorResult: APIErrorResult?
     let isResultNull: Bool
     let error: JSONRPCErrorObject?
 
@@ -1256,12 +1638,15 @@ private struct JSONRPCResponseEnvelope<Result: Decodable>: Decodable {
             isResultNull = isNull
             if isNull {
                 result = nil
+                apiErrorResult = nil
             } else {
+                apiErrorResult = try? container.decode(APIErrorResult.self, forKey: .result)
                 result = try container.decode(Result.self, forKey: .result)
             }
         } else {
             isResultNull = false
             result = nil
+            apiErrorResult = nil
         }
     }
 }
@@ -1326,7 +1711,12 @@ private final class WebSocketSubscriptionBox: @unchecked Sendable {
         lock.unlock()
 
         pendingReceive?.cancel()
+        let fallbackCancel = DispatchWorkItem { [task] in
+            task.cancel(with: .normalClosure, reason: nil)
+        }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1.5, execute: fallbackCancel)
         task.send(.string(unsubscribePayload)) { [task] _ in
+            fallbackCancel.cancel()
             task.cancel(with: .normalClosure, reason: nil)
         }
     }

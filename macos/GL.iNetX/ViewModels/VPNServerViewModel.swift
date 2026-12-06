@@ -74,13 +74,13 @@ final class VPNServerViewModel {
 
     // MARK: - Generations & Polling
 
-    private var wgServerLoadGeneration: Int = 0
-    private var ovpnServerLoadGeneration: Int = 0
-    private var torLoadGeneration: Int = 0
+    @ObservationIgnored private var wgServerLoadGeneration: Int = 0
+    @ObservationIgnored private var ovpnServerLoadGeneration: Int = 0
+    @ObservationIgnored private var torLoadGeneration: Int = 0
 
-    private let wgServerPollBox = VPNPollingTaskBox()
-    private let ovpnServerPollBox = VPNPollingTaskBox()
-    private let torPollBox = VPNPollingTaskBox()
+    @ObservationIgnored private let wgServerPollBox = PollingTaskBox()
+    @ObservationIgnored private let ovpnServerPollBox = PollingTaskBox()
+    @ObservationIgnored private let torPollBox = PollingTaskBox()
 
     init(
         rpcClient: RPCClient,
@@ -96,6 +96,12 @@ final class VPNServerViewModel {
         wgServerPollBox.cancel()
         ovpnServerPollBox.cancel()
         torPollBox.cancel()
+    }
+
+    func stopAllPolling() {
+        stopWGServerPolling()
+        stopOVPNServerPolling()
+        stopTorPolling()
     }
 
     // MARK: - F3.3A WireGuard Server Actions
@@ -128,18 +134,26 @@ final class VPNServerViewModel {
             async let routeTask: VPNServerRouteListResponse = rpcClient.call(module: "wg-server", method: "get_route_list")
 
             let cfg = try await cfgTask
-            let status = (try? await statusTask) ?? WGServerStatusResponse()
-            let peers = (try? await peersTask)?.peers ?? []
-            let setting = (try? await settingTask) ?? WGServerSetting()
-            let routes = (try? await routeTask) ?? VPNServerRouteListResponse()
+            let status = try? await statusTask
+            let peers = try? await peersTask
+            let setting = try? await settingTask
+            let routes = try? await routeTask
 
             guard !Task.isCancelled, wgServerLoadGeneration == loadGen else { return }
 
             self.wgConfig = cfg
-            self.wgStatus = status
-            self.wgPeers = peers.sorted { (!$0.deprecated && $1.deprecated) || ($0.deprecated == $1.deprecated && $0.peerID < $1.peerID) }
-            self.wgSetting = setting
-            self.wgRoutes = routes
+            if let status {
+                self.wgStatus = status
+            }
+            if let peers {
+                self.wgPeers = peers.peers.sorted { (!$0.deprecated && $1.deprecated) || ($0.deprecated == $1.deprecated && $0.peerID < $1.peerID) }
+            }
+            if let setting {
+                self.wgSetting = setting
+            }
+            if let routes {
+                self.wgRoutes = routes
+            }
 
             if let addrs: VPNAvailableAddressListResponse = try? await rpcClient.call(
                 module: "network",
@@ -557,18 +571,26 @@ final class VPNServerViewModel {
             async let routeTask: VPNServerRouteListResponse = rpcClient.call(module: "ovpn-server", method: "get_route_list")
 
             let cfg = try await cfgTask
-            let status = (try? await statusTask) ?? OVPNServerStatusResponse()
-            let users = (try? await usersTask)?.userList ?? []
-            let setting = (try? await settingTask) ?? OVPNServerSetting()
-            let routes = (try? await routeTask) ?? VPNServerRouteListResponse()
+            let status = try? await statusTask
+            let users = try? await usersTask
+            let setting = try? await settingTask
+            let routes = try? await routeTask
 
             guard !Task.isCancelled, ovpnServerLoadGeneration == loadGen else { return }
 
             self.ovpnConfig = cfg
-            self.ovpnStatus = status
-            self.ovpnUsers = users
-            self.ovpnSetting = setting
-            self.ovpnRoutes = routes
+            if let status {
+                self.ovpnStatus = status
+            }
+            if let users {
+                self.ovpnUsers = users.userList
+            }
+            if let setting {
+                self.ovpnSetting = setting
+            }
+            if let routes {
+                self.ovpnRoutes = routes
+            }
 
             if let addrs: VPNAvailableAddressListResponse = try? await rpcClient.call(
                 module: "network",

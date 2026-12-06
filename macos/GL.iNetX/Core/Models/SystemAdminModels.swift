@@ -24,8 +24,8 @@ private extension KeyedDecodingContainer {
             return intVal
         }
         if let doubleVal = try? decodeIfPresent(Double.self, forKey: key),
-           doubleVal.isFinite {
-            return Int(doubleVal)
+           let safeInt = SafeNumericCast.int(from: doubleVal) {
+            return safeInt
         }
         if let strVal = try? decodeIfPresent(String.self, forKey: key),
            let parsed = Int(strVal.trimmingCharacters(in: .whitespacesAndNewlines)) {
@@ -39,8 +39,8 @@ private extension KeyedDecodingContainer {
             return int64Val
         }
         if let doubleVal = try? decodeIfPresent(Double.self, forKey: key),
-           doubleVal.isFinite {
-            return Int64(doubleVal)
+           let safeInt64 = SafeNumericCast.int64(from: doubleVal) {
+            return safeInt64
         }
         if let strVal = try? decodeIfPresent(String.self, forKey: key),
            let parsed = Int64(strVal.trimmingCharacters(in: .whitespacesAndNewlines)) {
@@ -65,8 +65,9 @@ private extension KeyedDecodingContainer {
         if let intVal = try? decodeIfPresent(Int.self, forKey: key) {
             return SystemAdminValidation.formatTwoDigits(intVal)
         }
-        if let doubleVal = try? decodeIfPresent(Double.self, forKey: key), doubleVal.isFinite {
-            return SystemAdminValidation.formatTwoDigits(Int(doubleVal))
+        if let doubleVal = try? decodeIfPresent(Double.self, forKey: key),
+           let safeInt = SafeNumericCast.int(from: doubleVal) {
+            return SystemAdminValidation.formatTwoDigits(safeInt)
         }
         return nil
     }
@@ -2354,7 +2355,7 @@ struct SecurityScanStatusPayload: Decodable, Equatable, Sendable {
         guard let candidate, !candidate.isEmpty else { return nil }
         if let epoch = TimeInterval(candidate), epoch > 1_000_000_000, epoch < 100_000_000_000 {
             let date = Date(timeIntervalSince1970: epoch)
-            return Self.scanTimeFormatter.string(from: date)
+            return date.formatted(date: .abbreviated, time: .standard)
         }
         return candidate
     }
@@ -2387,13 +2388,6 @@ struct SecurityScanStatusPayload: Decodable, Equatable, Sendable {
         return try JSONDecoder().decode(SecurityScanStatusPayload.self, from: data)
     }
 
-    private static let scanTimeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .medium
-        return formatter
-    }()
-
     private static func decodeFlexibleTimeString(
         in container: KeyedDecodingContainer<CodingKeys>,
         forKey key: CodingKeys
@@ -2404,8 +2398,9 @@ struct SecurityScanStatusPayload: Decodable, Equatable, Sendable {
         if let int64Val = try? container.decodeIfPresent(Int64.self, forKey: key) {
             return String(int64Val)
         }
-        if let doubleVal = try? container.decodeIfPresent(Double.self, forKey: key), doubleVal.isFinite {
-            return String(Int64(doubleVal))
+        if let doubleVal = try? container.decodeIfPresent(Double.self, forKey: key),
+           let safeInt64 = SafeNumericCast.int64(from: doubleVal) {
+            return String(safeInt64)
         }
         return nil
     }

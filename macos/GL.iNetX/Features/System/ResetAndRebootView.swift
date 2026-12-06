@@ -26,6 +26,7 @@ struct ResetAndRebootView: View {
             }
         }
         .onDisappear {
+            appViewModel.isAwaitingRebootRecovery = false
             viewModel.stopPingPolling()
         }
         .confirmationDialog(

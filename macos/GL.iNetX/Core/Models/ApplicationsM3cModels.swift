@@ -2183,15 +2183,7 @@ enum AppsM3cValidation {
 
 enum AppsM3cErrorMapper {
     static func isCancellationError(_ error: Error) -> Bool {
-        if error is CancellationError { return true }
-        let nsError = error as NSError
-        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
-            return true
-        }
-        if case let RPCError.networkError(msg) = error, msg.lowercased().contains("cancelled") {
-            return true
-        }
-        return false
+        error.isCancellationError
     }
 
     static func errorCode(from error: Error) -> Int? {

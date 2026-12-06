@@ -65,6 +65,44 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .glFocusSidebarSearch)) { _ in
             isSidebarSearchFocused = true
         }
+        .onReceive(NotificationCenter.default.publisher(for: .glRouterCertificateMismatch)) { notification in
+            if let event = notification.object as? CertificateMismatchEvent {
+                viewModel.pendingCertificateMismatch = event
+            }
+        }
+        .alert(
+            "路由器 HTTPS 证书已变更",
+            isPresented: Binding(
+                get: { viewModel.pendingCertificateMismatch != nil },
+                set: { if !$0 { viewModel.dismissPendingCertificateMismatch() } }
+            ),
+            presenting: viewModel.pendingCertificateMismatch
+        ) { _ in
+            Button("信任新证书并重连", role: .destructive) {
+                Task { await viewModel.trustPendingCertificateAndReconnect() }
+            }
+            Button("取消", role: .cancel) {
+                viewModel.dismissPendingCertificateMismatch()
+            }
+        } message: { event in
+            Text("检测到主机 \(event.host) 的 TLS 证书指纹与先前信任记录不一致（可能是固件重置或中间人攻击）。\n\n原指纹：\(event.formattedExpected)\n新指纹：\(event.formattedActual)")
+        }
+        .alert(
+            "放弃未保存的更改？",
+            isPresented: Binding(
+                get: { viewModel.pendingNavigationDestination != nil },
+                set: { if !$0 { viewModel.cancelPendingNavigation() } }
+            )
+        ) {
+            Button("放弃并切换", role: .destructive) {
+                viewModel.confirmDiscardUnsavedChangesAndNavigate()
+            }
+            Button("继续编辑", role: .cancel) {
+                viewModel.cancelPendingNavigation()
+            }
+        } message: {
+            Text("当前“\(viewModel.unsavedChangesPageTitle ?? "此页面")”存在尚未保存的修改，切换页面将丢失这些草稿。")
+        }
         .onChange(of: viewModel.selectedDestination) { _, newDestination in
             if let group = newDestination.sidebarHub.group {
                 expandedGroups.insert(group)
@@ -135,7 +173,12 @@ struct ContentView: View {
 
     @ViewBuilder
     private func detailView(for destination: SidebarDestination) -> some View {
-        if destination != .connectionSettings && destination != .overview && !viewModel.connectionState.isConnected {
+        let keepVisibleForRecovery = viewModel.isAwaitingRebootRecovery
+            && (destination == .reset || destination == .upgrade)
+        if destination != .connectionSettings
+            && destination != .overview
+            && !viewModel.connectionState.isConnected
+            && !keepVisibleForRecovery {
             DisconnectedGateView(appViewModel: viewModel, destinationTitle: destination.title)
         } else {
             switch destination.category {
@@ -216,6 +259,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                     .help(areAllGroupsExpanded ? "折叠次要分组" : "展开全部导航分组")
+                    .accessibilityLabel(areAllGroupsExpanded ? "折叠次要分组" : "展开全部导航分组")
                 }
             }
             .padding(.horizontal, 10)
@@ -236,7 +280,7 @@ struct ContentView: View {
                     return
                 }
                 if let firstTab = tabs.first {
-                    viewModel.selectedDestination = firstTab
+                    viewModel.requestNavigation(to: firstTab)
                 }
             }
         )
@@ -250,7 +294,7 @@ struct ContentView: View {
                     : (tabs.first ?? viewModel.selectedDestination)
             },
             set: { newValue in
-                viewModel.selectedDestination = newValue
+                viewModel.requestNavigation(to: newValue)
             }
         )
     }
@@ -260,7 +304,7 @@ struct ContentView: View {
             get: { viewModel.selectedDestination },
             set: { newValue in
                 if let newValue {
-                    viewModel.selectedDestination = newValue
+                    viewModel.requestNavigation(to: newValue)
                 }
             }
         )
@@ -354,6 +398,7 @@ private struct SidebarStatusFooterView: View {
                     }
                     .buttonStyle(.plain)
                     .help("重新连接路由器")
+                    .accessibilityLabel("重新连接路由器")
                 }
             }
             .padding(.horizontal, 8)

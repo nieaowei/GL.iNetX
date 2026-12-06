@@ -6,6 +6,7 @@ struct RepeaterSectionView: View {
 
     @State private var showScanSheet = false
     @State private var showConnectSheet = false
+    @State private var pendingOpenConnectSheet = false
     @State private var isOptionsExpanded = false
     @State private var showDisconnectConfirmation = false
     @State private var forgettingSavedAP: RepeaterSavedAP?
@@ -250,9 +251,10 @@ struct RepeaterSectionView: View {
             presenting: forgettingSavedAP
         ) { ap in
             Button("忘记网络", role: .destructive) {
+                let targetSSID = ap.ssid
+                forgettingSavedAP = nil
                 Task {
-                    await viewModel.removeSavedAP(ssid: ap.ssid)
-                    forgettingSavedAP = nil
+                    await viewModel.removeSavedAP(ssid: targetSSID)
                 }
             }
             Button("取消", role: .cancel) {
@@ -261,14 +263,19 @@ struct RepeaterSectionView: View {
         } message: { ap in
             Text("确定要删除已保存的 Wi-Fi “\(ap.ssid)” 及其密码吗？")
         }
-        .sheet(isPresented: $showScanSheet) {
+        .sheet(isPresented: $showScanSheet, onDismiss: {
+            if pendingOpenConnectSheet {
+                pendingOpenConnectSheet = false
+                showConnectSheet = true
+            }
+        }) {
             RepeaterScanSheet(
                 appViewModel: appViewModel,
                 viewModel: viewModel,
                 onSelectAP: { ap in
                     viewModel.prepareConnectSheet(for: ap)
+                    pendingOpenConnectSheet = true
                     showScanSheet = false
-                    showConnectSheet = true
                 }
             )
         }
@@ -342,6 +349,7 @@ private struct RepeaterScanSheet: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("清除搜索")
                 }
             }
 
@@ -351,7 +359,7 @@ private struct RepeaterScanSheet: View {
 
             LoadingStateView(
                 isLoading: viewModel.isScanningRepeater && viewModel.repeaterScanAPs.isEmpty,
-                errorMessage: nil,
+                errorMessage: viewModel.repeaterScanAPs.isEmpty ? viewModel.repeaterScanError : nil,
                 isEmpty: viewModel.repeaterScanAPs.isEmpty,
                 loadingMessage: "正在扫描周围 Wi-Fi 信号...",
                 emptyTitle: "未发现可用 Wi-Fi",

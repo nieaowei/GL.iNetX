@@ -145,9 +145,9 @@ final class ClientsViewModel {
     var isAutoRefreshEnabled: Bool = true
     var offlinePageLimit: Int = 50
 
-    private let clientsPollingBox = ClientsPollingTaskBox()
-    private var clientsPollingGeneration = 0
-    private var clientsLoadGeneration = 0
+    @ObservationIgnored private let clientsPollingBox = PollingTaskBox()
+    @ObservationIgnored private var clientsPollingGeneration = 0
+    @ObservationIgnored private var clientsLoadGeneration = 0
 
     // MARK: - F2.8 DPI & Flow Statistics State
 
@@ -168,10 +168,10 @@ final class ClientsViewModel {
     var isLoadingAppDetail = false
     var selectedAppDetail: AppFlowDetailResponse?
 
-    private let flowPollingBox = ClientsPollingTaskBox()
-    private var flowPollingGeneration = 0
-    private var flowLoadGeneration = 0
-    private var appFlowDetailLoadGeneration = 0
+    @ObservationIgnored private let flowPollingBox = PollingTaskBox()
+    @ObservationIgnored private var flowPollingGeneration = 0
+    @ObservationIgnored private var flowLoadGeneration = 0
+    @ObservationIgnored private var appFlowDetailLoadGeneration = 0
 
     // MARK: - F2.8 Content Protection State
 
@@ -182,7 +182,7 @@ final class ClientsViewModel {
 
     var contentProtectionConfig: ContentProtectionConfigResponse = ContentProtectionConfigResponse()
     var contentProtectionCategories: [DPIAppCategory] = []
-    private var contentProtectionLoadGeneration = 0
+    @ObservationIgnored private var contentProtectionLoadGeneration = 0
 
     // MARK: - F2.8 Parental Control State
 
@@ -193,7 +193,7 @@ final class ClientsViewModel {
 
     var parentalControlConfig: ParentalControlConfigResponse = ParentalControlConfigResponse()
     var parentalAppCategories: [DPIAppCategory] = []
-    private var parentalLoadGeneration = 0
+    @ObservationIgnored private var parentalLoadGeneration = 0
 
     init(
         rpcClient: RPCClient,
@@ -381,11 +381,33 @@ final class ClientsViewModel {
         clientsPollingGeneration &+= 1
         clientsPollingBox.cancel()
         let generation = clientsPollingGeneration
+        let interval = pollInterval
 
         let task = Task<Void, Never> { [weak self] in
-            await self?.runClientsPollingLoop(systemInfo: systemInfo, generation: generation)
+            do {
+                guard let self, !Task.isCancelled, generation == self.clientsPollingGeneration else { return }
+                if !self.hasLoadedClients || self.isAutoRefreshEnabled {
+                    await self.loadClients(systemInfo: systemInfo, isBackgroundRefresh: self.hasLoadedClients)
+                }
+            }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled,
+                      let self,
+                      generation == self.clientsPollingGeneration,
+                      self.isAutoRefreshEnabled
+                else {
+                    break
+                }
+                await self.loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
+            }
         }
         clientsPollingBox.setTask(task)
+    }
+
+    func stopAllPolling() {
+        stopClientsPolling()
+        stopFlowPolling()
     }
 
     func stopClientsPolling() {
@@ -892,12 +914,18 @@ final class ClientsViewModel {
             toastManager.showError("请输入有效的 IPv4 地址。")
             return false
         }
+        let trimmedHostname = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let hostError = ClientsValidation.validateHostname(trimmedHostname) {
+            toastManager.showError(hostError)
+            return false
+        }
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if let nameError = ClientsValidation.validateStaticBindName(trimmedName) {
             toastManager.showError(nameError)
             return false
         }
 
+        guard !isSavingClientAction else { return false }
         let module = staticBindModuleName(systemInfo: systemInfo)
         isSavingClientAction = true
         defer { isSavingClientAction = false }
@@ -909,7 +937,7 @@ final class ClientsViewModel {
                 params: SetStaticBindParams(
                     mac: normalizedMAC,
                     ip: trimmedIP,
-                    hostname: hostname.trimmingCharacters(in: .whitespacesAndNewlines),
+                    hostname: trimmedHostname,
                     name: trimmedName,
                     displayName: displayName
                 )
@@ -1029,13 +1057,20 @@ final class ClientsViewModel {
         flowPollingGeneration &+= 1
         flowPollingBox.cancel()
         let generation = flowPollingGeneration
+        let interval = flowPollInterval
 
         let task = Task<Void, Never> { [weak self] in
-            await self?.runFlowPollingLoop(
-                systemInfo: systemInfo,
-                generation: generation,
-                performInitialLoad: performInitialLoad
-            )
+            if performInitialLoad {
+                guard let self, !Task.isCancelled, generation == self.flowPollingGeneration else { return }
+                await self.loadFlowStatistics(systemInfo: systemInfo, isBackgroundRefresh: self.hasLoadedFlowStats)
+            }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled, let self, generation == self.flowPollingGeneration else { break }
+                if self.isDPIActivated && self.flowRule.enable {
+                    await self.loadFlowStatistics(systemInfo: systemInfo, isBackgroundRefresh: true)
+                }
+            }
         }
         flowPollingBox.setTask(task)
     }
@@ -1320,25 +1355,25 @@ final class ClientsViewModel {
                 return
             }
 
-            let configResp: ContentProtectionConfigResponse = try await rpcClient.call(
+            async let configTask: ContentProtectionConfigResponse = rpcClient.call(
                 module: "dpi",
                 method: "get_content_protection"
             )
-            guard !Task.isCancelled, contentProtectionLoadGeneration == loadGeneration else { return }
-            self.contentProtectionConfig = configResp
-
-            let appsResp: [DPIAppCategory] = try await rpcClient.call(
+            async let appsTask: [DPIAppCategory] = rpcClient.call(
                 module: "dpi",
                 method: "get_apps"
             )
-            guard !Task.isCancelled, contentProtectionLoadGeneration == loadGeneration else { return }
-            self.contentProtectionCategories = appsResp
-
-            let statsResp: DPIStatsResponse? = try? await rpcClient.call(
+            async let statsTask: DPIStatsResponse? = try? rpcClient.call(
                 module: "dpi",
                 method: "get_dpi_stats"
             )
+
+            let (configResp, appsResp) = try await (configTask, appsTask)
+            let statsResp = await statsTask
             guard !Task.isCancelled, contentProtectionLoadGeneration == loadGeneration else { return }
+
+            self.contentProtectionConfig = configResp
+            self.contentProtectionCategories = appsResp
             if let statsResp {
                 self.dpiStats = statsResp
             }
@@ -1367,6 +1402,7 @@ final class ClientsViewModel {
             return false
         }
 
+        guard !isSavingContentProtection else { return false }
         isSavingContentProtection = true
         defer { isSavingContentProtection = false }
 
@@ -1716,30 +1752,5 @@ final class ClientsViewModel {
             sorted.insert(selfClient, at: 0)
         }
         return sorted
-    }
-}
-
-private final class ClientsPollingTaskBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<Void, Never>?
-
-    func setTask(_ newTask: Task<Void, Never>) {
-        lock.lock()
-        let previous = task
-        task = newTask
-        lock.unlock()
-        previous?.cancel()
-    }
-
-    func cancel() {
-        lock.lock()
-        let existing = task
-        task = nil
-        lock.unlock()
-        existing?.cancel()
-    }
-
-    deinit {
-        cancel()
     }
 }

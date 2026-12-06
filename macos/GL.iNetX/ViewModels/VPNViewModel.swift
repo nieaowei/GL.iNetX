@@ -1,50 +1,9 @@
 import Foundation
 import Observation
 
-final class VPNPollingTaskBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<Void, Never>?
-    private var generation: Int = 0
-
-    func nextGeneration() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = nil
-        generation &+= 1
-        return generation
-    }
-
-    func setTask(_ newTask: Task<Void, Never>) {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = newTask
-    }
-
-    func isCurrent(_ value: Int) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return generation == value
-    }
-
-    func cancel() {
-        lock.lock()
-        defer { lock.unlock() }
-        generation &+= 1
-        task?.cancel()
-        task = nil
-    }
-}
-
 enum VPNErrorHelper {
     static func isCancellationError(_ error: Error) -> Bool {
-        if error is CancellationError { return true }
-        if let urlError = error as? URLError, urlError.code == .cancelled { return true }
-        if case let RPCError.networkError(msg) = error, msg.lowercased().contains("cancel") {
-            return true
-        }
-        return false
+        error.isCancellationError
     }
 
     static func mapMessage(_ error: Error) -> String {
@@ -138,10 +97,12 @@ final class VPNViewModel {
 
     // MARK: - Generations & Polling
 
-    private var dashboardLoadGeneration: Int = 0
-    private var wgLoadGeneration: Int = 0
-    private var ovpnLoadGeneration: Int = 0
-    private let dashboardPollBox = VPNPollingTaskBox()
+    @ObservationIgnored private var dashboardLoadGeneration: Int = 0
+    @ObservationIgnored private var wgLoadGeneration: Int = 0
+    @ObservationIgnored private var wgConfigLoadGeneration: Int = 0
+    @ObservationIgnored private var ovpnLoadGeneration: Int = 0
+    @ObservationIgnored private var ovpnConfigLoadGeneration: Int = 0
+    @ObservationIgnored private let dashboardPollBox = PollingTaskBox()
 
     init(
         rpcClient: RPCClient,
@@ -661,6 +622,8 @@ final class VPNViewModel {
     }
 
     func loadWGConfigs(forGroupID groupID: Int) async {
+        wgConfigLoadGeneration &+= 1
+        let generation = wgConfigLoadGeneration
         if selectedWGGroupID != groupID || wgPendingUploadGroupID != groupID {
             clearPendingWGUpload()
         }
@@ -671,10 +634,10 @@ final class VPNViewModel {
                 method: "get_config_list",
                 params: WGClientGroupIDParams(groupID: groupID)
             )
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, wgConfigLoadGeneration == generation else { return }
             self.wgConfigList = list
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !VPNErrorHelper.isCancellationError(error), wgConfigLoadGeneration == generation {
                 toastManager.showError("获取 WireGuard 配置列表失败：\(VPNErrorHelper.mapMessage(error))")
             }
         }
@@ -844,7 +807,34 @@ final class VPNViewModel {
             toastManager.showError("Endpoint 不能为空。")
             return false
         }
+        let trimmedAddressV4 = addressV4.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedAddressV4.isEmpty && !VPNValidation.isValidIPv4CIDR(trimmedAddressV4) && !VPNValidation.isValidIPv4(trimmedAddressV4) {
+            toastManager.showError("Address (IPv4) 格式无效（示例：10.0.0.2/32）。")
+            return false
+        }
+        let trimmedAddressV6 = addressV6.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedAddressV6.isEmpty && !VPNValidation.isValidIPv6CIDR(trimmedAddressV6) && !VPNValidation.isValidIPv6(trimmedAddressV6) {
+            toastManager.showError("Address (IPv6) 格式无效（示例：fd00::2/128）。")
+            return false
+        }
+        let trimmedDNS = dns.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedDNS.isEmpty {
+            let dnsParts = trimmedDNS.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            for entry in dnsParts where !VPNValidation.isValidIPv4(entry) && !VPNValidation.isValidIPv6(entry) {
+                toastManager.showError("DNS 地址格式无效：\(entry)")
+                return false
+            }
+        }
+        let trimmedAllowedIPs = allowedIPs.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedAllowedIPs.isEmpty {
+            let cidrParts = trimmedAllowedIPs.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            for entry in cidrParts where !VPNValidation.isValidIPv4CIDR(entry) && !VPNValidation.isValidIPv6CIDR(entry) && !VPNValidation.isValidIPv4(entry) && !VPNValidation.isValidIPv6(entry) {
+                toastManager.showError("AllowedIPs 格式无效：\(entry)")
+                return false
+            }
+        }
 
+        guard !isSavingWGClient else { return false }
         isSavingWGClient = true
         defer { isSavingWGClient = false }
 
@@ -1117,6 +1107,8 @@ final class VPNViewModel {
     }
 
     func loadOVPNConfigs(forGroupID groupID: Int) async {
+        ovpnConfigLoadGeneration &+= 1
+        let generation = ovpnConfigLoadGeneration
         if selectedOVPNGroupID != groupID || ovpnPendingUploadGroupID != groupID {
             clearPendingOVPNUpload()
         }
@@ -1128,10 +1120,10 @@ final class VPNViewModel {
                 params: OVPNClientGroupIDParams(groupID: groupID),
                 timeoutInterval: 30
             )
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, ovpnConfigLoadGeneration == generation else { return }
             self.ovpnConfigList = list
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !VPNErrorHelper.isCancellationError(error), ovpnConfigLoadGeneration == generation {
                 toastManager.showError("获取 OpenVPN 配置列表失败：\(VPNErrorHelper.mapMessage(error))")
             }
         }
@@ -1421,7 +1413,15 @@ final class VPNViewModel {
                 configs: [VPNDashboardPolicyViaConfigRef(groupID: groupID, idList: [configID])]
             )
 
-            if let existing = tunnelsResp.tunnels.first {
+            // Only reuse an existing tunnel if it is a default policy tunnel or already points to this profile,
+            // preventing accidental overwrite of a user-defined custom policy tunnel.
+            let reusableTunnel = tunnelsResp.tunnels.first(where: { tunnel in
+                (tunnel.from.policyType == .default && tunnel.to.policyType == .default)
+                    || (tunnel.via.policyType == viaType
+                        && tunnel.via.configs.first?.groupID == groupID
+                        && tunnel.via.configs.first?.idList == [configID])
+            })
+            if let existing = reusableTunnel {
                 try await rpcClient.callVoid(
                     module: "vpn-client",
                     method: "set_tunnel",
@@ -1440,7 +1440,7 @@ final class VPNViewModel {
                     module: "vpn-client",
                     method: "add_tunnel",
                     params: VPNDashboardAddTunnelParams(
-                        name: "Tunnel 1",
+                        name: "Tunnel \(tunnelsResp.tunnels.count + 1)",
                         from: VPNDashboardPolicyFrom(type: "default"),
                         to: VPNDashboardPolicyTo(type: "default"),
                         via: via,

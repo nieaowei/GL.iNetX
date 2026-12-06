@@ -46,6 +46,7 @@ protocol KeychainBackend: Sendable {
     func delete(query: KeychainItemQuery) -> OSStatus
 }
 
+#if DEBUG
 final class InMemoryKeychainBackend: KeychainBackend, @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [KeychainItemQuery: Data] = [:]
@@ -161,29 +162,37 @@ private final class SecItemCallCounter: @unchecked Sendable {
         }
     }
 }
+#endif
 
 private final class SecurityKeychainBackend: KeychainBackend, Sendable {
     func update(query: KeychainItemQuery, data: Data) -> OSStatus {
+#if DEBUG
         KeychainStore.recordSecItemCall()
         precondition(!KeychainStore.isRunningXCTest, "SecItem* APIs must never execute during XCTest")
+#endif
         let attributes: [String: Any] = [
-            kSecValueData as String: data
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
         return SecItemUpdate(baseQuery(for: query) as CFDictionary, attributes as CFDictionary)
     }
 
     func add(query: KeychainItemQuery, data: Data) -> OSStatus {
+#if DEBUG
         KeychainStore.recordSecItemCall()
         precondition(!KeychainStore.isRunningXCTest, "SecItem* APIs must never execute during XCTest")
+#endif
         var addQuery = baseQuery(for: query)
         addQuery[kSecValueData as String] = data
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         return SecItemAdd(addQuery as CFDictionary, nil)
     }
 
     func copyMatching(query: KeychainItemQuery) -> KeychainLookupOutcome {
+#if DEBUG
         KeychainStore.recordSecItemCall()
         precondition(!KeychainStore.isRunningXCTest, "SecItem* APIs must never execute during XCTest")
+#endif
         var lookupQuery = baseQuery(for: query)
         lookupQuery[kSecReturnData as String] = true
         lookupQuery[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -203,8 +212,10 @@ private final class SecurityKeychainBackend: KeychainBackend, Sendable {
     }
 
     func delete(query: KeychainItemQuery) -> OSStatus {
+#if DEBUG
         KeychainStore.recordSecItemCall()
         precondition(!KeychainStore.isRunningXCTest, "SecItem* APIs must never execute during XCTest")
+#endif
         return SecItemDelete(baseQuery(for: query) as CFDictionary)
     }
 
@@ -212,13 +223,15 @@ private final class SecurityKeychainBackend: KeychainBackend, Sendable {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: query.service,
-            kSecAttrAccount as String: query.account
+            kSecAttrAccount as String: query.account,
+            kSecAttrSynchronizable as String: kCFBooleanFalse as Any
         ]
     }
 }
 
 /// Persists router connection settings and password in macOS Keychain using Security.framework.
 final class KeychainStore: CredentialsStoring, Sendable {
+#if DEBUG
     static var isRunningXCTest: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
             || NSClassFromString("XCTestCase") != nil
@@ -233,6 +246,7 @@ final class KeychainStore: CredentialsStoring, Sendable {
     fileprivate static func recordSecItemCall() {
         secItemCallCounter.increment()
     }
+#endif
 
     private let service: String
     private let account: String
@@ -248,9 +262,13 @@ final class KeychainStore: CredentialsStoring, Sendable {
         if let backend {
             self.backend = backend
         } else {
+#if DEBUG
             self.backend = Self.isRunningXCTest
                 ? InMemoryKeychainBackend()
                 : SecurityKeychainBackend()
+#else
+            self.backend = SecurityKeychainBackend()
+#endif
         }
     }
 
@@ -269,9 +287,17 @@ final class KeychainStore: CredentialsStoring, Sendable {
         }
 
         let addStatus = backend.add(query: query, data: data)
-        guard addStatus == errSecSuccess else {
-            throw KeychainError.unexpectedStatus(addStatus)
+        if addStatus == errSecSuccess {
+            return
         }
+        // Recover from concurrent first-time insert race (TOCTOU) by retrying update once.
+        if addStatus == errSecDuplicateItem {
+            let retryStatus = backend.update(query: query, data: data)
+            if retryStatus == errSecSuccess {
+                return
+            }
+        }
+        throw KeychainError.unexpectedStatus(addStatus)
     }
 
     func load() throws -> RouterCredentials? {

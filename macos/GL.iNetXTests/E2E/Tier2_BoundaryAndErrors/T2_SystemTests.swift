@@ -384,9 +384,15 @@ final class T2_SystemTests: XCTestCase {
         let credsStore = MockCredentialsStore()
         let appVM = RouterAppViewModel(rpcClient: client, keychain: credsStore)
 
-        let noGPIOJSON = MT3600BEFixtures.systemGetInfo.replacingOccurrences(of: #""switch_button": "gpio-465""#, with: #""switch_button": """#)
-        let systemInfo = try JSONDecoder().decode(SystemInfoResponse.self, from: MT3600BEFixtures.data(noGPIOJSON))
+        let noPeripheralsJSON = MT3600BEFixtures.systemGetInfo
+            .replacingOccurrences(of: #""switch_button": "gpio-465""#, with: #""switch_button": """#)
+            .replacingOccurrences(of: #""fan": true"#, with: #""fan": false"#)
+            .replacingOccurrences(of: #""noled": false"#, with: #""noled": true"#)
+            .replacingOccurrences(of: #""usb3": "2-1""#, with: #""usb3": """#)
+        let systemInfo = try JSONDecoder().decode(SystemInfoResponse.self, from: MT3600BEFixtures.data(noPeripheralsJSON))
         XCTAssertFalse(systemInfo.supportsPhysicalSwitch)
+        XCTAssertFalse(systemInfo.supportsFan)
+        XCTAssertFalse(systemInfo.supportsLED)
 
         appVM.systemInfo = systemInfo
         let systemDestinations = appVM.visibleDestinations(for: .system)

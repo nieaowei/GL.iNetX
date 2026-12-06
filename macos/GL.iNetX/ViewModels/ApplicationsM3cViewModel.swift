@@ -134,33 +134,33 @@ final class ApplicationsM3cViewModel {
 
     // MARK: - Generations & Cancellation Boxes
 
-    private var ddnsLoadGeneration: Int = 0
-    private var isDDNSViewActive: Bool? = nil
-    private let ddnsPollBox = M3cPollingTaskBox()
+    @ObservationIgnored private var ddnsLoadGeneration: Int = 0
+    @ObservationIgnored private var isDDNSViewActive: Bool? = nil
+    @ObservationIgnored private let ddnsPollBox = PollingTaskBox()
 
-    private var goodCloudLoadGeneration: Int = 0
-    private var isGoodCloudViewActive: Bool? = nil
-    private let goodCloudPollBox = M3cPollingTaskBox()
+    @ObservationIgnored private var goodCloudLoadGeneration: Int = 0
+    @ObservationIgnored private var isGoodCloudViewActive: Bool? = nil
+    @ObservationIgnored private let goodCloudPollBox = PollingTaskBox()
 
-    private var pluginsLoadGeneration: Int = 0
-    private var pluginListGeneration: Int = 0
-    private var isPluginsViewActive: Bool? = nil
-    private let pluginsRepoPollBox = M3cPollingTaskBox()
+    @ObservationIgnored private var pluginsLoadGeneration: Int = 0
+    @ObservationIgnored private var pluginListGeneration: Int = 0
+    @ObservationIgnored private var isPluginsViewActive: Bool? = nil
+    @ObservationIgnored private let pluginsRepoPollBox = PollingTaskBox()
 
-    private var momoLoadGeneration: Int = 0
-    private var momoProxyTestGeneration: Int = 0
-    private var isMomoViewActive: Bool? = nil
-    private let momoPollBox = M3cPollingTaskBox()
+    @ObservationIgnored private var momoLoadGeneration: Int = 0
+    @ObservationIgnored private var momoProxyTestGeneration: Int = 0
+    @ObservationIgnored private var isMomoViewActive: Bool? = nil
+    @ObservationIgnored private let momoPollBox = PollingTaskBox()
 
-    private var avahiLoadGeneration: Int = 0
-    private var isAvahiViewActive: Bool? = nil
-    private let avahiPollBox = M3cPollingTaskBox()
+    @ObservationIgnored private var avahiLoadGeneration: Int = 0
+    @ObservationIgnored private var isAvahiViewActive: Bool? = nil
+    @ObservationIgnored private let avahiPollBox = PollingTaskBox()
 
-    private var udpRelayLoadGeneration: Int = 0
-    private var isUDPRelayViewActive: Bool? = nil
-    private let udpRelayPollBox = M3cPollingTaskBox()
+    @ObservationIgnored private var udpRelayLoadGeneration: Int = 0
+    @ObservationIgnored private var isUDPRelayViewActive: Bool? = nil
+    @ObservationIgnored private let udpRelayPollBox = PollingTaskBox()
 
-    private var genericLoadGeneration: Int = 0
+    @ObservationIgnored private var genericLoadGeneration: Int = 0
 
     init(
         rpcClient: RPCClient,
@@ -477,9 +477,7 @@ final class ApplicationsM3cViewModel {
                 goodCloudLogs = parsed
             }
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) && !goodCloudLogs.isEmpty {
-                goodCloudLogs = []
-            }
+            // Preserve prior log entries on transient polling errors instead of flashing empty.
         }
     }
 
@@ -1167,7 +1165,9 @@ final class ApplicationsM3cViewModel {
             )
             momoProxyDelays[name] = resp.delay
         } catch {
-            momoProxyDelays[name] = 0
+            if !AppsM3cErrorMapper.isCancellationError(error) {
+                momoProxyDelays[name] = 0
+            }
         }
     }
 
@@ -1197,7 +1197,11 @@ final class ApplicationsM3cViewModel {
         let trimmedName = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedURL = item.url.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty,
-              trimmedURL.hasPrefix("http://") || trimmedURL.hasPrefix("https://")
+              let parsedURL = URL(string: trimmedURL),
+              let scheme = parsedURL.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = parsedURL.host,
+              !host.isEmpty
         else {
             toastManager.showError("请填写有效的订阅名称与 HTTP/HTTPS 订阅地址。")
             return false
@@ -1315,7 +1319,7 @@ final class ApplicationsM3cViewModel {
     }
 
     func loadMomoProfile(source: String) async {
-        guard !source.isEmpty else { return }
+        guard !source.isEmpty, !isBusyMomo else { return }
         isBusyMomo = true
         defer { isBusyMomo = false }
 
@@ -1561,6 +1565,7 @@ final class ApplicationsM3cViewModel {
     }
 
     func loadAvahi(isBackgroundRefresh: Bool = false) async {
+        guard isAvahiViewActive != false else { return }
         avahiLoadGeneration &+= 1
         let generation = avahiLoadGeneration
 
@@ -1587,7 +1592,7 @@ final class ApplicationsM3cViewModel {
                 timeoutInterval: 65
             )
             let (config, status) = try await (configTask, statusTask)
-            guard generation == avahiLoadGeneration, !Task.isCancelled else { return }
+            guard generation == avahiLoadGeneration, !Task.isCancelled, isAvahiViewActive != false else { return }
 
             avahiConfig = config
             avahiStatus = status
@@ -2023,48 +2028,5 @@ final class ApplicationsM3cViewModel {
             }
             return false
         }
-    }
-}
-
-private final class M3cPollingTaskBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: Task<Void, Never>?
-    private var generation: Int = 0
-
-    deinit {
-        lock.lock()
-        task?.cancel()
-        task = nil
-        lock.unlock()
-    }
-
-    func nextGeneration() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = nil
-        generation &+= 1
-        return generation
-    }
-
-    func isCurrent(_ expected: Int) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return generation == expected
-    }
-
-    func setTask(_ newTask: Task<Void, Never>) {
-        lock.lock()
-        defer { lock.unlock() }
-        task?.cancel()
-        task = newTask
-    }
-
-    func cancel() {
-        lock.lock()
-        defer { lock.unlock() }
-        generation &+= 1
-        task?.cancel()
-        task = nil
     }
 }

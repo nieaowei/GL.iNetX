@@ -1,6 +1,13 @@
 import SwiftUI
 
 struct AdGuardHomeView: View {
+    private static let kpiGridColumns = [
+        GridItem(.adaptive(minimum: 180), spacing: 12, alignment: .topLeading)
+    ]
+    private static let rankingGridColumns = [
+        GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .topLeading)
+    ]
+
     @Bindable var appViewModel: RouterAppViewModel
     @Bindable var viewModel: ApplicationsViewModel
 
@@ -210,7 +217,7 @@ struct AdGuardHomeView: View {
                     subtitle: "\(intervalText) · 平均处理耗时 \(String(format: "%.2f", stats.avgProcessingTimeMs)) ms"
                 ) {
                     LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 180), spacing: 12, alignment: .topLeading)],
+                        columns: Self.kpiGridColumns,
                         spacing: 12
                     ) {
                         adGuardKPICell(
@@ -251,7 +258,7 @@ struct AdGuardHomeView: View {
                 }
 
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .topLeading)],
+                    columns: Self.rankingGridColumns,
                     alignment: .leading,
                     spacing: 16
                 ) {

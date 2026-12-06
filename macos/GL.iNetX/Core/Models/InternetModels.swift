@@ -21,10 +21,8 @@ struct FlexibleInt: Codable, Equatable, Hashable, Sendable, ExpressibleByInteger
             return
         }
         if let doubleVal = try? container.decode(Double.self),
-           doubleVal.isFinite,
-           doubleVal >= Double(Int.min),
-           doubleVal <= Double(Int.max) {
-            self.value = Int(doubleVal)
+           let safeInt = SafeNumericCast.int(from: doubleVal) {
+            self.value = safeInt
             return
         }
         if let strVal = try? container.decode(String.self) {
@@ -34,10 +32,8 @@ struct FlexibleInt: Codable, Equatable, Hashable, Sendable, ExpressibleByInteger
                 return
             }
             if let doubleVal = Double(trimmed),
-               doubleVal.isFinite,
-               doubleVal >= Double(Int.min),
-               doubleVal <= Double(Int.max) {
-                self.value = Int(doubleVal)
+               let safeInt = SafeNumericCast.int(from: doubleVal) {
+                self.value = safeInt
                 return
             }
         }
