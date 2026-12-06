@@ -106,7 +106,7 @@ struct IPv6SettingsView: View {
                                         .font(.callout.weight(.medium))
                                     Picker("LAN IPv6 模式", selection: $draftLANMode) {
                                         ForEach(NetworkIPv6LANMode.allCases) { mode in
-                                            Text(mode.title).tag(mode)
+                                            Text(localizedDisplayString(mode.title)).tag(mode)
                                         }
                                     }
                                     .labelsHidden()
@@ -121,7 +121,7 @@ struct IPv6SettingsView: View {
                                         }
                                     }
 
-                                    Text(draftLANMode.description)
+                                    Text(localizedDisplayString(draftLANMode.description))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }

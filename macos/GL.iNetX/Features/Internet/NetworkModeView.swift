@@ -376,10 +376,10 @@ private struct NetworkModeOptionRow: View {
                     .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(mode.title)
+                    Text(localizedDisplayString(mode.title))
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(.primary)
-                    Text(mode.description)
+                    Text(localizedDisplayString(mode.description))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)

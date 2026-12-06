@@ -700,7 +700,17 @@ final class T3_PairwiseCrossFeatureTests: XCTestCase {
 
         await appVM.bootstrapIfNeeded()
 
+        // Saved plaintext HTTP credentials must require explicit user confirmation before connecting.
+        XCTAssertTrue(appVM.pendingInsecureAutoConnect)
+        XCTAssertEqual(appVM.selectedDestination, .connectionSettings)
+        XCTAssertEqual(appVM.connectionState, .disconnected)
+        XCTAssertEqual(harness.loginCount, 0)
+
+        await appVM.confirmInsecureHTTPAutoConnect()
+
+        XCTAssertFalse(appVM.pendingInsecureAutoConnect)
         XCTAssertTrue(appVM.connectionState.isConnected)
+        XCTAssertTrue(appVM.isUsingInsecureHTTPConnection)
         XCTAssertNotNil(appVM.overview)
         XCTAssertGreaterThanOrEqual(harness.loginCount, 1)
         XCTAssertTrue(harness.recordedHTTPRequests.contains { $0.scheme == "http" && $0.path == "/rpc" })

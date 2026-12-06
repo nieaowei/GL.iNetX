@@ -221,7 +221,7 @@ struct SystemLogView: View {
     private var logLevelPicker: some View {
         Picker("级别", selection: $viewModel.logLevelFilter) {
             ForEach(SystemLogLevel.allCases) { level in
-                Text(level.title).tag(level)
+                Text(localizedDisplayString(level.title)).tag(level)
             }
         }
     }

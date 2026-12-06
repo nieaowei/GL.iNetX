@@ -575,7 +575,7 @@ struct ParentalGroupEditorSheet: View {
                 if draft.schedulesEnabled {
                     Picker("重复模式", selection: $draft.scheduleMode) {
                         ForEach(ParentalScheduleMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
+                            Text(localizedDisplayString(mode.title)).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)

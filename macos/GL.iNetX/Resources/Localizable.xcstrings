@@ -2366,6 +2366,16 @@
         }
       }
     },
+    "HTTP（未加密）· %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTP (Unencrypted) · %@"
+          }
+        }
+      }
+    },
     "HTTPS" : {
 
     },
@@ -7371,6 +7381,16 @@
         }
       }
     },
+    "仍使用 HTTP 连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect over HTTP Anyway"
+          }
+        }
+      }
+    },
     "仍然保存" : {
       "localizations" : {
         "en" : {
@@ -10062,6 +10082,16 @@
         }
       }
     },
+    "关闭窗口将丢失这些草稿。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closing the window will discard these drafts."
+          }
+        }
+      }
+    },
     "其他应用" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10329,6 +10359,16 @@
         }
       }
     },
+    "最近 %lld 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last %lld Days"
+          }
+        }
+      }
+    },
     "最近 1 小时" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10352,7 +10392,6 @@
       }
     },
     "最近 24 小时" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12093,6 +12132,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ascending"
+          }
+        }
+      }
+    },
+    "升级为 HTTPS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upgrade to HTTPS"
+          }
+        }
+      }
+    },
+    "升级为 HTTPS 并连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upgrade to HTTPS & Connect"
           }
         }
       }
@@ -16722,6 +16781,16 @@
         }
       }
     },
+    "已保存的连接使用明文 HTTP" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved Connection Uses Plaintext HTTP"
+          }
+        }
+      }
+    },
     "已保存自定义软件源" : {
       "localizations" : {
         "en" : {
@@ -19729,6 +19798,16 @@
         }
       }
     },
+    "当前“%@”存在尚未保存的修改，%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” has unsaved changes. %@"
+          }
+        }
+      }
+    },
     "当前“%@”存在尚未保存的修改，切换页面将丢失这些草稿。" : {
       "localizations" : {
         "en" : {
@@ -19788,6 +19867,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Currently using plaintext HTTP connection"
+          }
+        }
+      }
+    },
+    "当前使用明文 HTTP 连接，会话令牌与配置数据未加密传输。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected over plaintext HTTP. Session tokens and configuration data are sent unencrypted."
           }
         }
       }
@@ -22467,12 +22556,32 @@
         }
       }
     },
+    "放弃并关闭" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard & Close"
+          }
+        }
+      }
+    },
     "放弃并切换" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Discard & Switch"
+          }
+        }
+      }
+    },
+    "放弃并退出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard & Quit"
           }
         }
       }
@@ -23511,6 +23620,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Smart Speaker"
+          }
+        }
+      }
+    },
+    "暂不连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
           }
         }
       }
@@ -25769,6 +25888,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Permissive inbound ACL rules detected; reviewing your access control policies is recommended."
+          }
+        }
+      }
+    },
+    "检测到已保存的路由器凭据（%@）未启用 HTTPS。继续以 HTTP 连接会在局域网内明文传输会话令牌与配置数据，建议升级为 HTTPS 后再连接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved credentials for (%@) do not have HTTPS enabled. Continuing over HTTP sends session tokens and configuration data in plaintext on your local network. Upgrading to HTTPS is recommended."
           }
         }
       }
@@ -36065,6 +36194,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signing out..."
+          }
+        }
+      }
+    },
+    "退出应用将丢失这些草稿。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitting the app will discard these drafts."
           }
         }
       }

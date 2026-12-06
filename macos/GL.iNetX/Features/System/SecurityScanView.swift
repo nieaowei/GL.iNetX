@@ -215,7 +215,7 @@ struct SecurityScanView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("过滤", selection: $itemFilter) {
                     ForEach(SecurityScanItemFilter.allCases) { filter in
-                        Text(filter.title).tag(filter)
+                        Text(localizedDisplayString(filter.title)).tag(filter)
                     }
                 }
                 .labelsHidden()
@@ -286,7 +286,7 @@ struct SecurityScanView: View {
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 FlowLayout(spacing: 8) {
-                    Text(item.displayTitle)
+                    Text(localizedDisplayString(item.displayTitle))
                         .font(.body.weight(.medium))
                     if let category = item.metadata?.category {
                         StatusBadgeView(text: category.title, tone: .neutral)
@@ -310,7 +310,7 @@ struct SecurityScanView: View {
                         .controlSize(.small)
                 } else if item.isJumpAction, let destination = item.metadata?.jumpDestination {
                     Button(item.actionButtonTitle) {
-                        appViewModel.selectedDestination = destination
+                        appViewModel.requestNavigation(to: destination)
                     }
                     .buttonStyle(.bordered)
                 } else {

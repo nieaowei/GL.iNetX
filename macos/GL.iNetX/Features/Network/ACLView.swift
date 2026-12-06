@@ -443,7 +443,7 @@ private struct NetworkACLRuleEditorSheet: View {
 
                     Picker("执行动作", selection: $target) {
                         ForEach(NetworkACLTarget.allCases) { item in
-                            Text(item.title).tag(item)
+                            Text(localizedDisplayString(item.title)).tag(item)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -451,14 +451,14 @@ private struct NetworkACLRuleEditorSheet: View {
 
                     Picker("IP 协议族", selection: $family) {
                         ForEach(NetworkACLFamily.allCases) { item in
-                            Text(item.title).tag(item)
+                            Text(localizedDisplayString(item.title)).tag(item)
                         }
                     }
                     .disabled(isLocked)
 
                     Picker("传输协议", selection: $proto) {
                         ForEach(NetworkACLProtocol.allCases) { item in
-                            Text(item.title).tag(item)
+                            Text(localizedDisplayString(item.title)).tag(item)
                         }
                     }
                     .disabled(isLocked)

@@ -96,7 +96,7 @@ struct DDNSView: View {
                 wanAccess: viewModel.ddnsWANAccess,
                 onNavigateToManagementControl: {
                     showRemoteAccessSheet = false
-                    appViewModel.selectedDestination = .managementControl
+                    appViewModel.requestNavigation(to: .managementControl)
                 },
                 onClose: {
                     showRemoteAccessSheet = false
@@ -299,7 +299,7 @@ struct DDNSView: View {
                 HStack {
                     Spacer()
                     Button("前往安全与管理控制") {
-                        appViewModel.selectedDestination = .managementControl
+                        appViewModel.requestNavigation(to: .managementControl)
                     }
                     .buttonStyle(.bordered)
                 }

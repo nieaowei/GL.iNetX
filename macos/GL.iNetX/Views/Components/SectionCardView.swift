@@ -5,8 +5,13 @@ import SwiftUI
 /// falling back to the original string verbatim.
 @inline(__always)
 func localizedDisplayString(_ raw: String) -> String {
+    localizedDisplayString(raw, bundle: .main)
+}
+
+@inline(__always)
+func localizedDisplayString(_ raw: String, bundle: Bundle) -> String {
     guard !raw.isEmpty else { return raw }
-    return Bundle.main.localizedString(forKey: raw, value: raw, table: nil)
+    return bundle.localizedString(forKey: raw, value: raw, table: nil)
 }
 
 /// Copies sensitive secrets (passwords, private keys, VPN configs) to the pasteboard

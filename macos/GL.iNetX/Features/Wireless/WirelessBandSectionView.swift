@@ -155,7 +155,7 @@ struct WirelessBandSectionView: View {
                                     )
                                 ) {
                                     ForEach(htmodeOptions, id: \.self) { width in
-                                        Text(WifiValidation.htmodeTitle(width)).tag(width)
+                                        Text(localizedDisplayString(WifiValidation.htmodeTitle(width))).tag(width)
                                     }
                                 }
                                 .labelsHidden()
@@ -177,7 +177,7 @@ struct WirelessBandSectionView: View {
                                 )
                             ) {
                                 ForEach(channelOptions) { option in
-                                    Text(option.label).tag(option.channel)
+                                    Text(localizedDisplayString(option.label)).tag(option.channel)
                                 }
                             }
                             .labelsHidden()

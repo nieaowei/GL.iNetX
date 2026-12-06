@@ -131,7 +131,7 @@ struct DisconnectedGateView: View {
                     Text(message)
                 } actions: {
                     Button("前往连接设置") {
-                        appViewModel.selectedDestination = .connectionSettings
+                        appViewModel.requestNavigation(to: .connectionSettings)
                     }
                     .buttonStyle(.borderedProminent)
 
@@ -152,7 +152,7 @@ struct DisconnectedGateView: View {
                     Text("请先在“连接设置”中连接 GL.iNet 路由器，以管理“\(destinationTitle)”。")
                 } actions: {
                     Button("前往连接设置") {
-                        appViewModel.selectedDestination = .connectionSettings
+                        appViewModel.requestNavigation(to: .connectionSettings)
                     }
                     .buttonStyle(.borderedProminent)
 

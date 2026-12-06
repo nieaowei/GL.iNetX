@@ -42,7 +42,7 @@ struct MultiWANView: View {
                         VStack(alignment: .leading, spacing: 14) {
                             Picker("工作模式", selection: $viewModel.multiWANMode) {
                                 ForEach(MultiWANMode.allCases) { mode in
-                                    Text(mode.title).tag(mode)
+                                    Text(localizedDisplayString(mode.title)).tag(mode)
                                 }
                             }
                             .pickerStyle(.segmented)
@@ -297,19 +297,19 @@ private struct MultiWANTrackingSheet: View {
                 if enableCheck {
                     Picker("检测模式", selection: $trackMode) {
                         ForEach(MultiWANTrackMode.allCases) { mode in
-                            Text(mode.title).tag(mode.rawValue)
+                            Text(localizedDisplayString(mode.title)).tag(mode.rawValue)
                         }
                     }
 
                     Picker("检测协议", selection: $trackProto) {
                         ForEach(MultiWANTrackProto.allCases) { proto in
-                            Text(proto.title).tag(proto.rawValue)
+                            Text(localizedDisplayString(proto.title)).tag(proto.rawValue)
                         }
                     }
 
                     Picker("检测命令", selection: $trackMethod) {
                         ForEach(MultiWANTrackMethod.allCases) { method in
-                            Text(method.title).tag(method.rawValue)
+                            Text(localizedDisplayString(method.title)).tag(method.rawValue)
                         }
                     }
 
@@ -386,7 +386,7 @@ private struct MultiWANSensitivitySheet: View {
             Form {
                 Picker("灵敏度等级", selection: $level) {
                     ForEach(MultiWANSensitivityLevel.allCases) { item in
-                        Text(item.title).tag(item.rawValue)
+                        Text(localizedDisplayString(item.title)).tag(item.rawValue)
                     }
                 }
                 .pickerStyle(.segmented)

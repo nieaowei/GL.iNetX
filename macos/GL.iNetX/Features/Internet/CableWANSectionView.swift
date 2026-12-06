@@ -97,7 +97,7 @@ struct CableWANSectionView: View {
                                 )
                             ) {
                                 ForEach(visibleWANs) { wan in
-                                    Text(wan.title).tag(wan)
+                                    Text(localizedDisplayString(wan.title)).tag(wan)
                                 }
                             }
                             .pickerStyle(.segmented)
@@ -169,7 +169,7 @@ struct CableWANSectionView: View {
 
                 Picker("连接协议", selection: $viewModel.cableProtocol) {
                     ForEach(CableProtocol.allCases) { proto in
-                        Text(proto.title).tag(proto)
+                        Text(localizedDisplayString(proto.title)).tag(proto)
                     }
                 }
                 .pickerStyle(.segmented)

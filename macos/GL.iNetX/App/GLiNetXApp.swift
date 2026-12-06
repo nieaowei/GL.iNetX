@@ -1,8 +1,194 @@
+import AppKit
 import Foundation
 import SwiftUI
 
 extension Notification.Name {
     static let glFocusSidebarSearch = Notification.Name("glFocusSidebarSearch")
+}
+
+enum UnsavedChangesPromptAction: Equatable, Sendable {
+    case closeWindow
+    case quitApplication
+
+    var confirmButtonTitle: String {
+        switch self {
+        case .closeWindow:
+            return String(localized: "放弃并关闭")
+        case .quitApplication:
+            return String(localized: "放弃并退出")
+        }
+    }
+
+    var messageSuffix: String {
+        switch self {
+        case .closeWindow:
+            return String(localized: "关闭窗口将丢失这些草稿。")
+        case .quitApplication:
+            return String(localized: "退出应用将丢失这些草稿。")
+        }
+    }
+}
+
+@MainActor
+final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
+    weak var viewModel: RouterAppViewModel?
+    var confirmDiscardHandler: (@MainActor (_ pageTitle: String, _ action: UnsavedChangesPromptAction) -> Bool)?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let viewModel, let pageTitle = viewModel.unsavedChangesPageTitle else {
+            return .terminateNow
+        }
+        if promptDiscardUnsavedChanges(pageTitle: pageTitle, action: .quitApplication) {
+            viewModel.clearUnsavedChanges()
+            return .terminateNow
+        }
+        return .terminateCancel
+    }
+
+    func shouldAllowWindowClose() -> Bool {
+        guard let viewModel, let pageTitle = viewModel.unsavedChangesPageTitle else {
+            return true
+        }
+        if promptDiscardUnsavedChanges(pageTitle: pageTitle, action: .closeWindow) {
+            viewModel.clearUnsavedChanges()
+            return true
+        }
+        return false
+    }
+
+    func promptDiscardUnsavedChanges(
+        pageTitle: String,
+        action: UnsavedChangesPromptAction
+    ) -> Bool {
+        if let confirmDiscardHandler {
+            return confirmDiscardHandler(pageTitle, action)
+        }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "放弃未保存的更改？")
+        let resolvedTitle = localizedDisplayString(pageTitle)
+        alert.informativeText = String(localized: "当前“\(resolvedTitle)”存在尚未保存的修改，\(action.messageSuffix)")
+        alert.addButton(withTitle: action.confirmButtonTitle)
+        alert.addButton(withTitle: String(localized: "继续编辑"))
+        if let discardButton = alert.buttons.first {
+            discardButton.hasDestructiveAction = true
+        }
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+}
+
+/// Forwarding `NSWindowDelegate` wrapper that guards window close against unsaved changes
+/// without interfering with SwiftUI's own window delegate callbacks.
+@MainActor
+final class WindowCloseGuardDelegate: NSObject, NSWindowDelegate {
+    nonisolated(unsafe) weak var originalDelegate: (any NSWindowDelegate)?
+    private let shouldAllowClose: @MainActor () -> Bool
+
+    init(
+        originalDelegate: (any NSWindowDelegate)?,
+        shouldAllowClose: @escaping @MainActor () -> Bool
+    ) {
+        self.originalDelegate = originalDelegate
+        self.shouldAllowClose = shouldAllowClose
+        super.init()
+    }
+
+    nonisolated override func responds(to aSelector: Selector!) -> Bool {
+        if super.responds(to: aSelector) {
+            return true
+        }
+        return originalDelegate?.responds(to: aSelector) ?? false
+    }
+
+    nonisolated override func forwardingTarget(for aSelector: Selector!) -> Any? {
+        if let originalDelegate, originalDelegate.responds(to: aSelector) {
+            return originalDelegate
+        }
+        return super.forwardingTarget(for: aSelector)
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard shouldAllowClose() else {
+            return false
+        }
+        return originalDelegate?.windowShouldClose?(sender) ?? true
+    }
+}
+
+private struct WindowCloseGuardView: NSViewRepresentable {
+    let lifecycleDelegate: AppLifecycleDelegate
+    let viewModel: RouterAppViewModel
+
+    final class Coordinator {
+        weak var attachedWindow: NSWindow?
+        var guardDelegate: WindowCloseGuardDelegate?
+
+        @MainActor
+        func attach(to window: NSWindow?, lifecycleDelegate: AppLifecycleDelegate) {
+            guard let window else { return }
+            if attachedWindow === window, window.delegate === guardDelegate {
+                return
+            }
+            detach()
+            let existing = window.delegate
+            let wrapper = WindowCloseGuardDelegate(
+                originalDelegate: existing === guardDelegate ? nil : existing,
+                shouldAllowClose: { [weak lifecycleDelegate] in
+                    lifecycleDelegate?.shouldAllowWindowClose() ?? true
+                }
+            )
+            window.delegate = wrapper
+            attachedWindow = window
+            guardDelegate = wrapper
+        }
+
+        @MainActor
+        func detach() {
+            if let window = attachedWindow,
+               let guardDelegate,
+               window.delegate === guardDelegate {
+                window.delegate = guardDelegate.originalDelegate
+            }
+            attachedWindow = nil
+            guardDelegate = nil
+        }
+    }
+
+    final class TrackingView: NSView {
+        var onWindowChange: (@MainActor (NSWindow?) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let currentWindow = window
+            Task { @MainActor [weak self] in
+                self?.onWindowChange?(currentWindow)
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeNSView(context: Context) -> TrackingView {
+        lifecycleDelegate.viewModel = viewModel
+        let view = TrackingView()
+        let coordinator = context.coordinator
+        view.onWindowChange = { [weak lifecycleDelegate] window in
+            guard let lifecycleDelegate else { return }
+            coordinator.attach(to: window, lifecycleDelegate: lifecycleDelegate)
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: TrackingView, context: Context) {
+        lifecycleDelegate.viewModel = viewModel
+        context.coordinator.attach(to: nsView.window, lifecycleDelegate: lifecycleDelegate)
+    }
+
+    static func dismantleNSView(_ nsView: TrackingView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
 }
 
 #if DEBUG
@@ -15,6 +201,7 @@ private struct XCTestNoOpCredentialsStore: CredentialsStoring {
 
 @main
 struct GLiNetXApp: App {
+    @NSApplicationDelegateAdaptor(AppLifecycleDelegate.self) private var appDelegate
     @State private var viewModel: RouterAppViewModel
     @Environment(\.openWindow) private var openWindow
 
@@ -33,6 +220,7 @@ struct GLiNetXApp: App {
         Window("GL.iNetX", id: "main") {
             ContentView(viewModel: viewModel)
                 .frame(minWidth: 840, minHeight: 560)
+                .background(WindowCloseGuardView(lifecycleDelegate: appDelegate, viewModel: viewModel))
         }
         .defaultSize(width: 1120, height: 740)
         .commands {

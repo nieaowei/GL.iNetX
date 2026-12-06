@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import XCTest
 @testable import GL_iNetX
@@ -281,7 +282,7 @@ final class CodeReviewRemediationTests: XCTestCase {
             keychain: KeychainStore(backend: InMemoryKeychainBackend()),
             toastManager: ToastManager()
         )
-        vm.selectedDestination = .dns
+        vm.forceNavigate(to: .dns)
 
         // Clean state navigates immediately
         vm.requestNavigation(to: .clients)
@@ -367,7 +368,7 @@ final class CodeReviewRemediationTests: XCTestCase {
             keychain: KeychainStore(backend: InMemoryKeychainBackend()),
             toastManager: ToastManager()
         )
-        vm.selectedDestination = .dns
+        vm.forceNavigate(to: .dns)
         vm.setUnsavedChanges(true, forPage: "DNS")
 
         vm.requestNavigation(to: .overview)
@@ -409,5 +410,376 @@ final class CodeReviewRemediationTests: XCTestCase {
         )
         XCTAssertNotEqual(infoPlistDesc, "__MISSING__")
         XCTAssertTrue(infoPlistDesc.contains("local network"))
+    }
+
+    func testStreamingFileUploadPreservesFullBodyAcross301And302HTTPRedirects() async throws {
+        let payload = Data((0..<65_536).map { UInt8($0 & 0xFF) })
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fw-redirect-test-\(UUID().uuidString).img")
+        try payload.write(to: tempURL)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        for statusCode in [301, 302] {
+            let harness = MockRouterHarness()
+            defer { harness.cleanup() }
+            harness.simulateUploadRedirect = (statusCode: statusCode, location: nil)
+
+            let (client, _) = harness.makeClient(useLANTrustDelegate: true)
+            _ = try await client.login(
+                credentials: RouterCredentials(
+                    host: "192.168.8.1",
+                    useHTTPS: false,
+                    username: "root",
+                    password: "goodpassword"
+                )
+            )
+
+            try await client.upload(toRemotePath: "/tmp/firmware.img", fileURL: tempURL)
+
+            let received = try XCTUnwrap(
+                harness.uploadedFiles["/tmp/firmware.img"],
+                "Expected full file body after HTTP \(statusCode) redirect"
+            )
+            XCTAssertEqual(received.count, payload.count, "Redirected upload must not drop body to 0 bytes (HTTP \(statusCode))")
+            XCTAssertEqual(received, payload)
+            XCTAssertTrue(harness.recordedHTTPRequests.contains { $0.scheme == "http" && $0.path == "/upload" })
+            XCTAssertTrue(harness.recordedHTTPRequests.contains { $0.scheme == "https" && $0.path == "/upload" && $0.method == "POST" })
+        }
+    }
+
+    func testStreamingFileUploadUpgradesProactivelyAfterHTTPSRPCRedirect() async throws {
+        let harness = MockRouterHarness()
+        defer { harness.cleanup() }
+        harness.simulateHTTPToHTTPSRedirect = true
+        harness.simulateUploadRedirect = (statusCode: 302, location: nil)
+
+        let (client, _) = harness.makeClient(useLANTrustDelegate: true)
+        _ = try await client.login(
+            credentials: RouterCredentials(
+                host: "192.168.8.1",
+                useHTTPS: false,
+                username: "root",
+                password: "goodpassword"
+            )
+        )
+
+        let payload = Data("proactive-https-firmware-payload".utf8)
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fw-proactive-\(UUID().uuidString).img")
+        try payload.write(to: tempURL)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        try await client.upload(toRemotePath: "/tmp/firmware.img", fileURL: tempURL)
+
+        XCTAssertEqual(harness.uploadedFiles["/tmp/firmware.img"], payload)
+        XCTAssertFalse(
+            harness.recordedHTTPRequests.contains { $0.scheme == "http" && $0.path == "/upload" },
+            "After RPC already observed HTTP->HTTPS upgrade, /upload should go directly over HTTPS"
+        )
+        XCTAssertTrue(harness.recordedHTTPRequests.contains { $0.scheme == "https" && $0.path == "/upload" })
+    }
+
+    func testStreamingFileUploadBlocksCrossHostAndHTTPSDowngradeRedirects() async throws {
+        let payload = Data("secret-firmware-bytes".utf8)
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fw-unsafe-redirect-\(UUID().uuidString).img")
+        try payload.write(to: tempURL)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        // 1. Cross-host redirect must be rejected
+        do {
+            let harness = MockRouterHarness()
+            defer { harness.cleanup() }
+            harness.simulateUploadRedirect = (statusCode: 302, location: "https://192.168.8.99/upload")
+            let (client, _) = harness.makeClient(useLANTrustDelegate: true)
+            _ = try await client.login(
+                credentials: RouterCredentials(host: "192.168.8.1", useHTTPS: false, username: "root", password: "goodpassword")
+            )
+
+            do {
+                try await client.upload(toRemotePath: "/tmp/firmware.img", fileURL: tempURL)
+                XCTFail("Cross-host upload redirect must fail")
+            } catch let error as RPCError {
+                XCTAssertEqual(error, .httpError(statusCode: 302))
+            }
+            XCTAssertNil(harness.uploadedFiles["/tmp/firmware.img"])
+        }
+
+        // 2. HTTPS -> HTTP downgrade redirect must be rejected
+        do {
+            let harness = MockRouterHarness()
+            defer { harness.cleanup() }
+            harness.simulateUploadRedirect = (statusCode: 302, location: "http://192.168.8.1/upload")
+            let (client, _) = harness.makeClient(useLANTrustDelegate: true)
+            _ = try await client.login(
+                credentials: RouterCredentials(host: "192.168.8.1", useHTTPS: true, username: "root", password: "goodpassword")
+            )
+
+            do {
+                try await client.upload(toRemotePath: "/tmp/firmware.img", fileURL: tempURL)
+                XCTFail("HTTPS -> HTTP upload downgrade redirect must fail")
+            } catch let error as RPCError {
+                XCTAssertEqual(error, .httpError(statusCode: 302))
+            }
+            XCTAssertNil(harness.uploadedFiles["/tmp/firmware.img"])
+        }
+    }
+
+    func testAppLifecycleAndWindowCloseGuardsUnsavedChanges() {
+        let vm = RouterAppViewModel(
+            rpcClient: RPCClient(),
+            keychain: KeychainStore(backend: InMemoryKeychainBackend()),
+            toastManager: ToastManager()
+        )
+        let lifecycle = AppLifecycleDelegate()
+        lifecycle.viewModel = vm
+
+        let dummyWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 240),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        let closeGuard = WindowCloseGuardDelegate(
+            originalDelegate: nil,
+            shouldAllowClose: { lifecycle.shouldAllowWindowClose() }
+        )
+
+        // Clean state allows both window close and app quit without prompting.
+        var promptCalls: [(String, UnsavedChangesPromptAction)] = []
+        lifecycle.confirmDiscardHandler = { page, action in
+            promptCalls.append((page, action))
+            return false
+        }
+        XCTAssertTrue(closeGuard.windowShouldClose(dummyWindow))
+        XCTAssertEqual(lifecycle.applicationShouldTerminate(NSApplication.shared), .terminateNow)
+        XCTAssertTrue(promptCalls.isEmpty)
+
+        // Dirty state blocks close and quit when user cancels, preserving unsaved marker.
+        vm.setUnsavedChanges(true, forPage: "QoS")
+        XCTAssertFalse(closeGuard.windowShouldClose(dummyWindow))
+        XCTAssertEqual(vm.unsavedChangesPageTitle, "QoS")
+        XCTAssertEqual(lifecycle.applicationShouldTerminate(NSApplication.shared), .terminateCancel)
+        XCTAssertEqual(vm.unsavedChangesPageTitle, "QoS")
+        XCTAssertEqual(promptCalls.count, 2)
+        XCTAssertEqual(promptCalls[0].1, .closeWindow)
+        XCTAssertEqual(promptCalls[1].1, .quitApplication)
+
+        // Confirming discard clears unsaved marker and allows close/quit.
+        lifecycle.confirmDiscardHandler = { _, _ in true }
+        XCTAssertTrue(closeGuard.windowShouldClose(dummyWindow))
+        XCTAssertNil(vm.unsavedChangesPageTitle)
+
+        vm.setUnsavedChanges(true, forPage: "DNS")
+        XCTAssertEqual(lifecycle.applicationShouldTerminate(NSApplication.shared), .terminateNow)
+        XCTAssertNil(vm.unsavedChangesPageTitle)
+    }
+
+    func testSavedHTTPBootstrapRequiresConfirmationAndCanUpgradeToHTTPS() async throws {
+        let harness = MockRouterHarness()
+        defer { harness.cleanup() }
+        let (client, _) = harness.makeClient()
+        let savedCreds = RouterCredentials(host: "192.168.8.1", useHTTPS: false, username: "root", password: "goodpassword")
+        let credStore = MockCredentialsStore(initial: savedCreds)
+        let appVM = RouterAppViewModel(rpcClient: client, keychain: credStore, toastManager: ToastManager())
+
+        await appVM.bootstrapIfNeeded()
+
+        XCTAssertTrue(appVM.pendingInsecureAutoConnect)
+        XCTAssertEqual(appVM.selectedDestination, .connectionSettings)
+        XCTAssertFalse(appVM.connectionState.isConnected)
+        XCTAssertEqual(harness.loginCount, 0)
+
+        await appVM.upgradeSavedHTTPToHTTPSAndConnect()
+
+        XCTAssertFalse(appVM.pendingInsecureAutoConnect)
+        XCTAssertTrue(appVM.useHTTPS)
+        XCTAssertTrue(appVM.connectionState.isConnected)
+        XCTAssertFalse(appVM.isUsingInsecureHTTPConnection)
+        XCTAssertEqual(appVM.selectedDestination, .overview)
+        XCTAssertEqual(try credStore.load()?.useHTTPS, true)
+        XCTAssertTrue(harness.recordedHTTPRequests.contains { $0.scheme == "https" && $0.path == "/rpc" })
+    }
+
+    func testDynamicEnumAndAdGuardLocalizationKeysResolveInEnglishBundle() throws {
+        let enBundlePath = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj"))
+        let enBundle = try XCTUnwrap(Bundle(path: enBundlePath))
+
+        let dynamicChineseTitles: [String] = [
+            ClientSortField.onlineTime.title,
+            ClientSortOrder.ascending.title,
+            SystemLogLevel.all.title,
+            SystemLogLevel.info.title,
+            SystemLogLevel.error.title,
+            NetworkQoSActiveMode.device.title,
+            NetworkQoSAppCategory.meeting.title,
+            NetworkIPv6LANMode.native.title,
+            NetworkDNSManualType.manual.title,
+            NetworkEthernetMACMode.default.title,
+            NetworkEthernetLANVLANMode.standard.title,
+            NetworkWANAccessMode.unrestricted.title,
+            AccessControlMode.black.title,
+            ParentalScheduleMode.everyday.title,
+            VPNPolicyFromType.default.title,
+            VPNPolicyToType.default.title,
+            MeshMode.controller.title,
+            NetworkModeOption.router.title,
+            NetworkModeOption.router.description,
+            CableProtocol.staticIP.title,
+            MultiWANMode.failover.title,
+            MultiWANTrackMode.normal.title,
+            WiFiTimerFunc.turnOnOff.label,
+            WifiValidation.htmodeTitle("auto"),
+            "自动",
+            "全部",
+            "仅在线",
+            "最近 24 小时",
+            "最近 %lld 天",
+            "%@ · 平均处理耗时 %@ ms",
+            "放弃并关闭",
+            "放弃并退出",
+            "已保存的连接使用明文 HTTP",
+            "升级为 HTTPS"
+        ]
+
+        for raw in dynamicChineseTitles {
+            let translated = localizedDisplayString(raw, bundle: enBundle)
+            XCTAssertNotEqual(translated, raw, "Expected English localization for dynamic key: \(raw)")
+        }
+    }
+
+    func testLuCINavigationPolicyDetectsLoginRequiredResponses() throws {
+        let luciURL = URL(string: "https://192.168.8.1:8443/cgi-bin/luci/admin/network/network")!
+        let foreignURL = URL(string: "https://evil.example.com/cgi-bin/luci/")!
+
+        let header403 = try XCTUnwrap(HTTPURLResponse(
+            url: luciURL,
+            statusCode: 403,
+            httpVersion: nil,
+            headerFields: ["X-LuCI-Login-Required": "yes", "Content-Type": "text/html; charset=UTF-8"]
+        ))
+        XCTAssertTrue(LuCINavigationPolicy.isLoginRequiredResponse(header403, routerHost: "192.168.8.1"))
+
+        let fallback403 = try XCTUnwrap(HTTPURLResponse(
+            url: luciURL,
+            statusCode: 403,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "text/html; charset=UTF-8"]
+        ))
+        XCTAssertTrue(LuCINavigationPolicy.isLoginRequiredResponse(fallback403, routerHost: "192.168.8.1"))
+
+        let ok200 = try XCTUnwrap(HTTPURLResponse(
+            url: luciURL,
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "text/html; charset=UTF-8"]
+        ))
+        XCTAssertFalse(LuCINavigationPolicy.isLoginRequiredResponse(ok200, routerHost: "192.168.8.1"))
+
+        let foreign403 = try XCTUnwrap(HTTPURLResponse(
+            url: foreignURL,
+            statusCode: 403,
+            httpVersion: nil,
+            headerFields: ["X-LuCI-Login-Required": "yes", "Content-Type": "text/html"]
+        ))
+        XCTAssertFalse(LuCINavigationPolicy.isLoginRequiredResponse(foreign403, routerHost: "192.168.8.1"))
+    }
+
+    func testLuCIURLBuilderMakeAuthenticatedRequestAttachesMatchingCookiesOnly() throws {
+        let secureCookie = try XCTUnwrap(HTTPCookie(properties: [
+            .domain: "192.168.8.1",
+            .path: "/cgi-bin/luci/",
+            .name: "sysauth_https",
+            .value: "fresh-token-123",
+            .secure: "TRUE"
+        ]))
+        let foreignCookie = try XCTUnwrap(HTTPCookie(properties: [
+            .domain: "192.168.8.99",
+            .path: "/cgi-bin/luci/",
+            .name: "sysauth_https",
+            .value: "wrong-host-token",
+            .secure: "TRUE"
+        ]))
+        let wrongPathCookie = try XCTUnwrap(HTTPCookie(properties: [
+            .domain: "192.168.8.1",
+            .path: "/other/",
+            .name: "sysauth_https",
+            .value: "wrong-path-token",
+            .secure: "TRUE"
+        ]))
+
+        let httpsTarget = URL(string: "https://192.168.8.1:8443/cgi-bin/luci/admin/network")!
+        let httpsReq = LuCIURLBuilder.makeAuthenticatedRequest(
+            url: httpsTarget,
+            cookies: [secureCookie, foreignCookie, wrongPathCookie]
+        )
+        XCTAssertEqual(httpsReq.value(forHTTPHeaderField: "Cookie"), "sysauth_https=fresh-token-123")
+
+        // Secure cookie must not be attached to plaintext HTTP target
+        let httpTarget = URL(string: "http://192.168.8.1:8080/cgi-bin/luci/")!
+        let httpReq = LuCIURLBuilder.makeAuthenticatedRequest(
+            url: httpTarget,
+            cookies: [secureCookie]
+        )
+        XCTAssertNil(httpReq.value(forHTTPHeaderField: "Cookie"))
+    }
+
+    func testLuCIPortalViewModelReauthenticatesOnSessionExpiryStalenessAndStoreReset() async throws {
+        let harness = MockRouterHarness()
+        defer { harness.cleanup() }
+        harness.luciStatus = 2
+        let client = try await harness.makeAuthenticatedClient(useHTTPS: true)
+
+        let portalVM = LuCIPortalViewModel(
+            rpcClient: client,
+            toastManager: ToastManager(),
+            timing: LuCIPortalViewModel.TimingConfiguration(
+                pollInterval: .milliseconds(50),
+                initialInstallPollDelay: .milliseconds(10),
+                sessionRefreshInterval: 600
+            )
+        )
+
+        func luciLoginCount() -> Int {
+            harness.recordedHTTPRequests.filter { $0.method == "POST" && $0.path.hasPrefix("/cgi-bin/luci") }.count
+        }
+
+        // 1. Initial load authenticates once
+        await portalVM.loadStatusAndPortal()
+        XCTAssertEqual(portalVM.status, .installed)
+        XCTAssertEqual(luciLoginCount(), 1)
+        let firstToken = portalVM.reloadToken
+
+        // 2. Immediate reload while fresh reuses session (no redundant login)
+        await portalVM.loadStatusAndPortal()
+        XCTAssertEqual(luciLoginCount(), 1)
+
+        // 3. Session expiry on a deep subpath silently re-authenticates and preserves subpath
+        let expiredSubpathURL = URL(string: "https://192.168.8.1:8443/cgi-bin/luci/admin/network/network")!
+        await portalVM.handleSessionExpired(for: expiredSubpathURL)
+        XCTAssertEqual(luciLoginCount(), 2)
+        XCTAssertNotEqual(portalVM.reloadToken, firstToken)
+        XCTAssertEqual(portalVM.currentSubpath, "admin/network/network")
+        XCTAssertTrue(portalVM.targetURL?.absoluteString.hasSuffix("/cgi-bin/luci/admin/network/network") == true)
+
+        // 4. External WebDataStore reset triggers re-authentication on next load
+        LuCISharedWebDataStore.reset()
+        await portalVM.loadStatusAndPortal()
+        XCTAssertEqual(luciLoginCount(), 3)
+
+        // 5. Stale session (refresh interval elapsed) proactively refreshes cookies
+        let staleVM = LuCIPortalViewModel(
+            rpcClient: client,
+            toastManager: ToastManager(),
+            timing: LuCIPortalViewModel.TimingConfiguration(
+                pollInterval: .milliseconds(50),
+                initialInstallPollDelay: .milliseconds(10),
+                sessionRefreshInterval: 0
+            )
+        )
+        await staleVM.loadStatusAndPortal()
+        let countBeforeStaleReload = luciLoginCount()
+        await staleVM.loadStatusAndPortal()
+        XCTAssertEqual(luciLoginCount(), countBeforeStaleReload + 1)
     }
 }

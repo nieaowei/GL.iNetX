@@ -346,7 +346,7 @@ private struct NetworkEthernetPortEditorSheet: View {
                         }
                     } else {
                         LabeledContent("端口模式") {
-                            Text(targetMode.title)
+                            Text(localizedDisplayString(targetMode.title))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -356,7 +356,7 @@ private struct NetworkEthernetPortEditorSheet: View {
                     Section("WAN MAC 地址设置") {
                         Picker("MAC 模式", selection: $macMode) {
                             ForEach(NetworkEthernetMACMode.allCases) { mode in
-                                Text(mode.title).tag(mode)
+                                Text(localizedDisplayString(mode.title)).tag(mode)
                             }
                         }
                         .disabled(isLocked)
@@ -437,7 +437,7 @@ private struct NetworkEthernetPortEditorSheet: View {
                     Section("LAN 端口 VLAN 设置") {
                         Picker("VLAN 模式", selection: $lanVLANMode) {
                             ForEach(NetworkEthernetLANVLANMode.allCases) { mode in
-                                Text(mode.title).tag(mode)
+                                Text(localizedDisplayString(mode.title)).tag(mode)
                             }
                         }
                         .disabled(isLocked)

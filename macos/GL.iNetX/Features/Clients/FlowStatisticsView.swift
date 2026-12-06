@@ -191,7 +191,7 @@ struct FlowStatisticsView: View {
                 FlowLayout(spacing: 16, lineSpacing: 10) {
                     Picker("统计周期", selection: $draftTimeframe) {
                         ForEach(FlowTimeframe.allCases) { tf in
-                            Text(tf.title).tag(tf)
+                            Text(localizedDisplayString(tf.title)).tag(tf)
                         }
                     }
                     .frame(minWidth: 200, maxWidth: 260)

@@ -218,7 +218,7 @@ struct VPNDashboardView: View {
                         .buttonStyle(.borderedProminent)
 
                         Button("前往配置 VPN 客户端") {
-                            appViewModel.selectedDestination = .vpnClient
+                            appViewModel.requestNavigation(to: .vpnClient)
                         }
                         .buttonStyle(.bordered)
                     }
@@ -284,7 +284,7 @@ struct VPNDashboardView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("前往客户端") {
-                        appViewModel.selectedDestination = .vpnClient
+                        appViewModel.requestNavigation(to: .vpnClient)
                     }
                     .font(.caption)
                     .buttonStyle(.bordered)
@@ -491,7 +491,7 @@ private struct TunnelPolicyEditorSheet: View {
                 Section("1. 出口链路 (Via)") {
                     Picker("VPN 类型", selection: $viaType) {
                         ForEach(VPNPolicyViaType.allCases) { item in
-                            Text(item.title).tag(item)
+                            Text(localizedDisplayString(item.title)).tag(item)
                         }
                     }
                     .onChange(of: viaType) { _, _ in
@@ -543,7 +543,7 @@ private struct TunnelPolicyEditorSheet: View {
                 Section("2. 源设备匹配 (From)") {
                     Picker("匹配模式", selection: $fromType) {
                         ForEach(VPNPolicyFromType.allCases) { mode in
-                            Text(mode.title).tag(mode)
+                            Text(localizedDisplayString(mode.title)).tag(mode)
                         }
                     }
 
@@ -642,7 +642,7 @@ private struct TunnelPolicyEditorSheet: View {
                 Section("3. 目标域名 / IP (To)") {
                     Picker("目标过滤", selection: $toType) {
                         ForEach(VPNPolicyToType.allCases) { mode in
-                            Text(mode.title).tag(mode)
+                            Text(localizedDisplayString(mode.title)).tag(mode)
                         }
                     }
 

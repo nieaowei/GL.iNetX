@@ -63,6 +63,7 @@ final class MockRouterHarness: @unchecked Sendable {
     private var _challengeNonce: String = "8ogjdewp2DUnixpw24UR8pRvBfF11Ahr"
     private var _challengeHashMethod: String? = "sha256"
     private var _simulateHTTPToHTTPSRedirect: Bool = false
+    private var _simulateUploadRedirect: (statusCode: Int, location: String?)?
     private var _omitLoginSIDUseCookie: Bool = false
     private var _expireNextCall: Bool = false
     private var _invalidateCurrentSID: Bool = false
@@ -114,6 +115,11 @@ final class MockRouterHarness: @unchecked Sendable {
     var simulateHTTPToHTTPSRedirect: Bool {
         get { withLock { _simulateHTTPToHTTPSRedirect } }
         set { withLock { _simulateHTTPToHTTPSRedirect = newValue } }
+    }
+
+    var simulateUploadRedirect: (statusCode: Int, location: String?)? {
+        get { withLock { _simulateUploadRedirect } }
+        set { withLock { _simulateUploadRedirect = newValue } }
     }
 
     var omitLoginSIDUseCookie: Bool {
@@ -718,6 +724,19 @@ final class MockRouterHarness: @unchecked Sendable {
                     headers: [:],
                     downgradedMethod: "GET"
                 )
+            }
+
+            if let uploadRedirect = _simulateUploadRedirect, path == "/upload" {
+                let portSuffix = port.map { ":\($0)" } ?? ""
+                let targetLocation = uploadRedirect.location ?? "https://\(host)\(portSuffix)\(path)"
+                if scheme == "http" || uploadRedirect.location != nil {
+                    return .redirect(
+                        statusCode: uploadRedirect.statusCode,
+                        location: targetLocation,
+                        headers: [:],
+                        downgradedMethod: "GET"
+                    )
+                }
             }
 
             switch path {

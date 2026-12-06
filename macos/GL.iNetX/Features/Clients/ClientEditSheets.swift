@@ -528,7 +528,7 @@ struct AccessControlSheet: View {
 
             Picker("控制模式", selection: $selectedMode) {
                 ForEach(AccessControlMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
+                    Text(localizedDisplayString(mode.title)).tag(mode)
                 }
             }
             .pickerStyle(.segmented)

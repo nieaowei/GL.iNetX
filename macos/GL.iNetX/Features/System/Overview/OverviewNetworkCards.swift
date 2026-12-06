@@ -154,7 +154,7 @@ struct OverviewClientsCard: View {
                                 Circle()
                                     .fill(color(for: bucket.tone))
                                     .frame(width: 6, height: 6)
-                                Text(bucket.label)
+                                Text(localizedDisplayString(bucket.label))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -214,7 +214,7 @@ struct OverviewWifiCard: View {
 
                             VStack(alignment: .leading, spacing: 1) {
                                 HStack(spacing: 4) {
-                                    Text(band.title)
+                                    Text(localizedDisplayString(band.title))
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(band.enabled ? .primary : .secondary)
 
@@ -308,7 +308,7 @@ struct OverviewServicesMatrixCard: View {
                                     .frame(width: 12)
 
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(tile.title)
+                                    Text(localizedDisplayString(tile.title))
                                         .font(.caption2.weight(.semibold))
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)

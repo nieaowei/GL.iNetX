@@ -47,6 +47,11 @@ struct ContentView: View {
                 }
         } detail: {
             detailView(for: viewModel.selectedDestination)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if viewModel.isUsingInsecureHTTPConnection && viewModel.selectedDestination != .connectionSettings {
+                        insecureHTTPPersistentBanner
+                    }
+                }
                 .toolbar {
                     if shouldShowHubTabBar {
                         ToolbarItem(placement: .principal) {
@@ -101,7 +106,23 @@ struct ContentView: View {
                 viewModel.cancelPendingNavigation()
             }
         } message: {
-            Text("当前“\(viewModel.unsavedChangesPageTitle ?? "此页面")”存在尚未保存的修改，切换页面将丢失这些草稿。")
+            Text("当前“\(localizedDisplayString(viewModel.unsavedChangesPageTitle ?? "此页面"))”存在尚未保存的修改，切换页面将丢失这些草稿。")
+        }
+        .alert(
+            "已保存的连接使用明文 HTTP",
+            isPresented: $viewModel.pendingInsecureAutoConnect
+        ) {
+            Button("升级为 HTTPS 并连接") {
+                Task { await viewModel.upgradeSavedHTTPToHTTPSAndConnect() }
+            }
+            Button("仍使用 HTTP 连接", role: .destructive) {
+                Task { await viewModel.confirmInsecureHTTPAutoConnect() }
+            }
+            Button("暂不连接", role: .cancel) {
+                viewModel.dismissInsecureHTTPAutoConnect()
+            }
+        } message: {
+            Text("检测到已保存的路由器凭据（\(viewModel.host)）未启用 HTTPS。继续以 HTTP 连接会在局域网内明文传输会话令牌与配置数据，建议升级为 HTTPS 后再连接。")
         }
         .onChange(of: viewModel.selectedDestination) { _, newDestination in
             if let group = newDestination.sidebarHub.group {
@@ -208,6 +229,40 @@ struct ContentView: View {
             || destination.sidebarHub.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
             || (destination.sidebarHub.group?.title.localizedCaseInsensitiveContains(trimmedSearchQuery) ?? false)
             || destination.category.title.localizedCaseInsensitiveContains(trimmedSearchQuery)
+    }
+
+    private var insecureHTTPPersistentBanner: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .font(.callout)
+
+                Text("当前使用明文 HTTP 连接，会话令牌与配置数据未加密传输。")
+                    .font(.caption)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+
+                Spacer(minLength: 8)
+
+                Button("升级为 HTTPS") {
+                    Task { await viewModel.upgradeSavedHTTPToHTTPSAndConnect() }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+
+                Button("连接设置") {
+                    viewModel.requestNavigation(to: .connectionSettings)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.orange.opacity(0.12))
+
+            Divider()
+        }
     }
 
     private var sidebarSearchBar: some View {
@@ -410,7 +465,7 @@ private struct SidebarStatusFooterView: View {
     private var statusColor: Color {
         switch viewModel.connectionState {
         case .connected:
-            return .green
+            return viewModel.useHTTPS ? .green : .orange
         case .connecting:
             return .orange
         case .disconnected:
@@ -423,6 +478,9 @@ private struct SidebarStatusFooterView: View {
     private var statusSubtitle: String {
         switch viewModel.connectionState {
         case .connected:
+            if !viewModel.useHTTPS {
+                return String(localized: "HTTP（未加密）· \(viewModel.host)")
+            }
             return viewModel.host
         case .connecting:
             return String(localized: "正在连接 \(viewModel.host)...")

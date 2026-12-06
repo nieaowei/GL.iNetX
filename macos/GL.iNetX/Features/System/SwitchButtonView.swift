@@ -74,7 +74,7 @@ struct SwitchButtonView: View {
                     OverviewLEDControlCard(
                         adminViewModel: viewModel,
                         onOpenTimedTask: {
-                            appViewModel.selectedDestination = .timedTask
+                            appViewModel.requestNavigation(to: .timedTask)
                         }
                     )
                 }
@@ -419,7 +419,7 @@ struct OverviewUSBProtocolCard: View {
                 HStack(spacing: 6) {
                     Picker("工作协议", selection: $adminViewModel.usbProtocolDraft) {
                         ForEach(options) { option in
-                            Text(option.label).tag(option.value)
+                            Text(localizedDisplayString(option.label)).tag(option.value)
                         }
                     }
                     .labelsHidden()

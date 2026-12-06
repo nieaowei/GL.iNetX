@@ -488,7 +488,7 @@ struct MomoPluginView: View {
                         Text("不覆写 / 默认").tag("")
                     }
                     ForEach(choices) { choice in
-                        Text(choice.label).tag(choice.value)
+                        Text(localizedDisplayString(choice.label)).tag(choice.value)
                     }
                 }
                 .labelsHidden()
@@ -517,7 +517,7 @@ struct MomoPluginView: View {
                         Text(isMixin ? "不覆写" : "禁用").tag("")
                     }
                     ForEach(options) { opt in
-                        Text(opt.label).tag(opt.value)
+                        Text(localizedDisplayString(opt.label)).tag(opt.value)
                     }
                 }
                 .labelsHidden()
@@ -862,7 +862,7 @@ struct MomoPluginView: View {
                     Picker("选择配置", selection: $selectedProfileRef) {
                         Text("请选择配置").tag("")
                         ForEach(profileChoices) { option in
-                            Text(option.label).tag(option.value)
+                            Text(localizedDisplayString(option.label)).tag(option.value)
                         }
                     }
                     .frame(minWidth: 200, maxWidth: 280)

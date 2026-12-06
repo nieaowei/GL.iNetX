@@ -207,8 +207,8 @@ struct AdGuardHomeView: View {
         } else {
             let stats = viewModel.adGuardStats
             let intervalText = viewModel.adGuardStatsIntervalDays <= 1
-                ? "最近 24 小时"
-                : "最近 \(viewModel.adGuardStatsIntervalDays) 天"
+                ? String(localized: "最近 24 小时")
+                : String(localized: "最近 \(viewModel.adGuardStatsIntervalDays) 天")
 
             VStack(alignment: .leading, spacing: 16) {
                 SectionCardView(

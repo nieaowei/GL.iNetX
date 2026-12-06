@@ -145,7 +145,7 @@ struct GoodCloudView: View {
 
                 Picker("数据服务器", selection: $selectedServerURL) {
                     ForEach(GoodCloudConfigResponse.serverPresets, id: \.url) { preset in
-                        Text(preset.label).tag(preset.url)
+                        Text(localizedDisplayString(preset.label)).tag(preset.url)
                     }
                     if !GoodCloudConfigResponse.serverPresets.contains(where: { $0.url == selectedServerURL }) {
                         Text("自定义 (\(selectedServerURL))").tag(selectedServerURL)

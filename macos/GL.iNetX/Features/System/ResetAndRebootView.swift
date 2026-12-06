@@ -180,7 +180,7 @@ struct ResetAndRebootView: View {
                         .foregroundStyle(.green)
 
                     Button("前往连接设置") {
-                        appViewModel.selectedDestination = .connectionSettings
+                        appViewModel.requestNavigation(to: .connectionSettings)
                     }
                     .buttonStyle(.borderedProminent)
                 } else if let timeoutMsg = viewModel.rebootRecoveryTimeoutMessage {
@@ -189,7 +189,7 @@ struct ResetAndRebootView: View {
                         .foregroundStyle(.orange)
 
                     Button("前往连接设置") {
-                        appViewModel.selectedDestination = .connectionSettings
+                        appViewModel.requestNavigation(to: .connectionSettings)
                     }
                     .buttonStyle(.bordered)
                 } else {

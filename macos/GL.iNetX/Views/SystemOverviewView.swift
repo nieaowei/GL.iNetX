@@ -206,7 +206,7 @@ struct SystemOverviewView: View {
     }
 
     private func navigate(to destination: SidebarDestination) {
-        viewModel.selectedDestination = destination
+        viewModel.requestNavigation(to: destination)
     }
 
     private func refreshAllFull() async {
@@ -257,7 +257,7 @@ struct SystemOverviewView: View {
                 Text(message)
             } actions: {
                 Button("前往连接设置") {
-                    viewModel.selectedDestination = .connectionSettings
+                    viewModel.requestNavigation(to: .connectionSettings)
                 }
                 .buttonStyle(.borderedProminent)
 
@@ -277,7 +277,7 @@ struct SystemOverviewView: View {
                 Text("请在“连接设置”中输入 GL.iNet 路由器 IP 与管理员密码。")
             } actions: {
                 Button("前往连接设置") {
-                    viewModel.selectedDestination = .connectionSettings
+                    viewModel.requestNavigation(to: .connectionSettings)
                 }
                 .buttonStyle(.borderedProminent)
             }

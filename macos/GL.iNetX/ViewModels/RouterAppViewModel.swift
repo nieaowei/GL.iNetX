@@ -31,7 +31,7 @@ enum ConnectionState: Equatable, Sendable {
 @MainActor
 @Observable
 final class RouterAppViewModel {
-    var selectedDestination: SidebarDestination = .overview
+    private(set) var selectedDestination: SidebarDestination = .overview
     var connectionState: ConnectionState = .disconnected
 
     // Form fields
@@ -56,8 +56,17 @@ final class RouterAppViewModel {
     var hasSavedCredentials: Bool = false
     var isAwaitingRebootRecovery: Bool = false
     var pendingCertificateMismatch: CertificateMismatchEvent?
+    var pendingInsecureAutoConnect: Bool = false
     var unsavedChangesPageTitle: String?
     var pendingNavigationDestination: SidebarDestination?
+
+    var hasUnsavedChanges: Bool {
+        unsavedChangesPageTitle != nil
+    }
+
+    var isUsingInsecureHTTPConnection: Bool {
+        !useHTTPS && connectionState.isConnected
+    }
 
     func setUnsavedChanges(_ hasUnsaved: Bool, forPage pageTitle: String) {
         if hasUnsaved {
@@ -67,12 +76,24 @@ final class RouterAppViewModel {
         }
     }
 
+    func clearUnsavedChanges() {
+        unsavedChangesPageTitle = nil
+        pendingNavigationDestination = nil
+    }
+
     func requestNavigation(to destination: SidebarDestination) {
         guard destination != selectedDestination else { return }
         if unsavedChangesPageTitle != nil {
             pendingNavigationDestination = destination
             return
         }
+        selectedDestination = destination
+    }
+
+    /// Explicitly sets `selectedDestination` without triggering the unsaved-changes prompt.
+    /// Intended for tests and internal reset flows only; views should always call `requestNavigation(to:)`.
+    func forceNavigate(to destination: SidebarDestination) {
+        pendingNavigationDestination = nil
         selectedDestination = destination
     }
 
@@ -270,10 +291,30 @@ final class RouterAppViewModel {
         hasBootstrapped = true
 
         if hasSavedCredentials, !password.isEmpty {
+            if !useHTTPS {
+                pendingInsecureAutoConnect = true
+                selectedDestination = .connectionSettings
+                return
+            }
             await connectAndSave(persistToKeychain: false)
         } else {
             selectedDestination = .connectionSettings
         }
+    }
+
+    func upgradeSavedHTTPToHTTPSAndConnect() async {
+        pendingInsecureAutoConnect = false
+        useHTTPS = true
+        await connectAndSave(persistToKeychain: true)
+    }
+
+    func confirmInsecureHTTPAutoConnect() async {
+        pendingInsecureAutoConnect = false
+        await connectAndSave(persistToKeychain: false)
+    }
+
+    func dismissInsecureHTTPAutoConnect() {
+        pendingInsecureAutoConnect = false
     }
 
     func loadSavedCredentialsIntoForm() {

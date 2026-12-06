@@ -325,14 +325,14 @@ struct ClientsListView: View {
 
                 Picker("排序字段", selection: $viewModel.sortField) {
                     ForEach(ClientSortField.allCases) { field in
-                        Text(field.title).tag(field)
+                        Text(localizedDisplayString(field.title)).tag(field)
                     }
                 }
                 .frame(minWidth: 160, maxWidth: 210)
 
                 Picker("排序方向", selection: $viewModel.sortOrder) {
                     ForEach(ClientSortOrder.allCases) { order in
-                        Text(order.title).tag(order)
+                        Text(localizedDisplayString(order.title)).tag(order)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -345,7 +345,7 @@ struct ClientsListView: View {
                     Button {
                         quickFilter = filter
                     } label: {
-                        Text(filter.title)
+                        Text(localizedDisplayString(filter.title))
                             .font(.caption.weight(isSelected ? .semibold : .regular))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
@@ -535,7 +535,7 @@ private struct ClientRowSnapshot: Equatable {
     let isSavingClientAction: Bool
 }
 
-private struct ClientRowView: View, @preconcurrency Equatable {
+private struct ClientRowView: View, Equatable {
     let snapshot: ClientRowSnapshot
     let onEditInfo: () -> Void
     let onEditSpeedLimit: () -> Void

@@ -310,7 +310,7 @@ struct QoSSettingsView: View {
 
                 Picker("QoS 调度模式", selection: $draftActiveMode) {
                     ForEach(NetworkQoSActiveMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
+                        Text(localizedDisplayString(mode.title)).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -432,7 +432,7 @@ struct QoSSettingsView: View {
                             Image(systemName: draftAppPriority.mode == preset.rawValue ? "largecircle.fill.circle" : "circle")
                                 .foregroundStyle(draftAppPriority.mode == preset.rawValue ? Color.accentColor : .secondary)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(preset.title)
+                                Text(localizedDisplayString(preset.title))
                                     .font(.body.weight(.medium))
                                     .foregroundStyle(.primary)
                                 Text(preset.subtitle)
@@ -612,14 +612,14 @@ private struct QoSCustomPrioritySheet: View {
             List {
                 ForEach(NetworkQoSAppCategory.allCases) { category in
                     HStack {
-                        Text(category.title)
+                        Text(localizedDisplayString(category.title))
                         Spacer()
                         Picker("", selection: Binding(
                             get: { draftPriority.bucket(for: category) },
                             set: { draftPriority.setBucket($0, for: category) }
                         )) {
                             ForEach(NetworkQoSPriorityBucket.allCases) { bucket in
-                                Text(bucket.title).tag(bucket)
+                                Text(localizedDisplayString(bucket.title)).tag(bucket)
                             }
                         }
                         .labelsHidden()
@@ -943,13 +943,13 @@ struct SQMSettingsView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Picker("队列调度算法 (Qdisc)", selection: $draftQdisc) {
                                     ForEach(NetworkSQMQdisc.allCases) { qdisc in
-                                        Text(qdisc.title).tag(qdisc)
+                                        Text(localizedDisplayString(qdisc.title)).tag(qdisc)
                                     }
                                 }
                                 .pickerStyle(.segmented)
                                 .disabled(isOperationLocked)
 
-                                Text(draftQdisc.description)
+                                Text(localizedDisplayString(draftQdisc.description))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

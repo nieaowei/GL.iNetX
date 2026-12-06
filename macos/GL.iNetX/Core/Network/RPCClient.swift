@@ -323,6 +323,22 @@ private final class LuCIRedirectStoppingDelegate: NSObject, URLSessionTaskDelega
     }
 }
 
+/// Stateless per-task delegate for streaming file uploads (`session.upload(for:fromFile:)`):
+/// stops HTTP redirects so `RPCClient` can validate the target URL and re-issue the file upload
+/// from disk (preventing URLSession from dropping the file body to 0 bytes on 301/302/303),
+/// while letting the session-level delegate handle TLS authentication challenges.
+private final class UploadRedirectStoppingDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
 /// Empty JSON object `{}` for parameterless RPC methods.
 struct EmptyRPCParams: Encodable, Sendable {
     init() {}
@@ -342,6 +358,8 @@ actor RPCClient {
     private var activeLoginCredentials: RouterCredentials?
     private var loginGeneration: UInt64 = 0
     private var sessionEpoch: UInt64 = 0
+    private var upgradedToHTTPS: Bool = false
+    private var upgradedHTTPSPort: Int?
 
     init(session: URLSession? = nil) {
         if let session {
@@ -380,6 +398,8 @@ actor RPCClient {
             self.credentials = credentials
             self.sid = nil
             self.sessionEpoch &+= 1
+            self.upgradedToHTTPS = false
+            self.upgradedHTTPSPort = nil
             trustDelegate?.allowedHost = credentials.baseURL?.host
             if activeLoginCredentials != credentials {
                 loginGeneration &+= 1
@@ -397,6 +417,8 @@ actor RPCClient {
         activeLoginTask = nil
         activeLoginCredentials = nil
         sid = nil
+        upgradedToHTTPS = false
+        upgradedHTTPSPort = nil
         trustDelegate?.allowedHost = nil
     }
 
@@ -411,6 +433,8 @@ actor RPCClient {
         }
         if self.credentials != credentials {
             sessionEpoch &+= 1
+            upgradedToHTTPS = false
+            upgradedHTTPSPort = nil
         }
         self.credentials = credentials
         self.sid = nil
@@ -846,9 +870,7 @@ actor RPCClient {
         let capturedEpoch = sessionEpoch
 
         let token = try await ensureSession(credentials: credentials)
-        guard let url = credentials.endpointURL(path: "/upload") else {
-            throw RPCError.invalidURL(credentials.host)
-        }
+        let url = try resolvedEndpointURL(credentials: credentials, path: "/upload")
 
         let boundary = "Boundary-\(UUID().uuidString)"
         let filename = fileURL.lastPathComponent.isEmpty ? "file.bin" : fileURL.lastPathComponent
@@ -873,6 +895,7 @@ actor RPCClient {
         guard let httpResponse = urlResponse as? HTTPURLResponse else {
             throw RPCError.invalidResponse
         }
+        recordObservedHTTPSUpgradeIfNeeded(credentials: credentials, requestedURL: url, response: httpResponse)
 
         if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
             if allowRetry {
@@ -928,9 +951,7 @@ actor RPCClient {
         let capturedEpoch = sessionEpoch
 
         let token = try await ensureSession(credentials: credentials)
-        guard let url = credentials.endpointURL(path: "/upload") else {
-            throw RPCError.invalidURL(credentials.host)
-        }
+        let url = try resolvedEndpointURL(credentials: credentials, path: "/upload")
 
         let boundary = "Boundary-\(UUID().uuidString)"
         let safeFilename = Self.sanitizeMultipartFilename(filename)
@@ -963,6 +984,7 @@ actor RPCClient {
         guard let httpResponse = urlResponse as? HTTPURLResponse else {
             throw RPCError.invalidResponse
         }
+        recordObservedHTTPSUpgradeIfNeeded(credentials: credentials, requestedURL: url, response: httpResponse)
 
         if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
             if allowRetry {
@@ -1043,6 +1065,7 @@ actor RPCClient {
         guard let httpResponse = urlResponse as? HTTPURLResponse else {
             throw RPCError.invalidResponse
         }
+        recordObservedHTTPSUpgradeIfNeeded(credentials: credentials, requestedURL: url, response: httpResponse)
 
         if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
             if allowRetry {
@@ -1120,6 +1143,7 @@ actor RPCClient {
         guard let httpResponse = urlResponse as? HTTPURLResponse else {
             throw RPCError.invalidResponse
         }
+        recordObservedHTTPSUpgradeIfNeeded(credentials: credentials, requestedURL: url, response: httpResponse)
 
         if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
             if allowRetry {
@@ -1155,15 +1179,101 @@ actor RPCClient {
         }
     }
 
-    private func performUploadTask(for request: URLRequest, fromFile fileURL: URL) async throws -> (Data, URLResponse) {
-        do {
-            return try await session.upload(for: request, fromFile: fileURL)
-        } catch {
-            if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
-                throw CancellationError()
-            }
-            throw RPCError.networkError(Self.sanitizeSensitiveTokens(in: error.localizedDescription))
+    private func resolvedEndpointURL(
+        credentials: RouterCredentials,
+        path: String,
+        queryItems: [URLQueryItem] = []
+    ) throws -> URL {
+        guard var url = credentials.endpointURL(path: path, queryItems: queryItems) else {
+            throw RPCError.invalidURL(credentials.host)
         }
+        if upgradedToHTTPS,
+           url.scheme?.lowercased() == "http",
+           var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            components.scheme = "https"
+            components.port = upgradedHTTPSPort
+            if let upgradedURL = components.url {
+                url = upgradedURL
+            }
+        }
+        return url
+    }
+
+    private func recordObservedHTTPSUpgradeIfNeeded(
+        credentials: RouterCredentials,
+        requestedURL: URL,
+        response: HTTPURLResponse
+    ) {
+        guard !credentials.useHTTPS,
+              let finalURL = response.url,
+              finalURL.scheme?.lowercased() == "https",
+              let requestedHost = LANTrustDelegate.normalizeHost(requestedURL.host),
+              let finalHost = LANTrustDelegate.normalizeHost(finalURL.host),
+              requestedHost == finalHost
+        else {
+            return
+        }
+        upgradedToHTTPS = true
+        upgradedHTTPSPort = finalURL.port
+    }
+
+    private static let redirectStatusCodes: Set<Int> = [301, 302, 303, 307, 308]
+
+    static func isSafeSameHostRedirect(from originalURL: URL, to targetURL: URL) -> Bool {
+        guard let originalHost = LANTrustDelegate.normalizeHost(originalURL.host),
+              let targetHost = LANTrustDelegate.normalizeHost(targetURL.host),
+              let targetScheme = targetURL.scheme?.lowercased(),
+              targetScheme == "http" || targetScheme == "https",
+              targetHost == originalHost
+        else {
+            return false
+        }
+        let originalScheme = originalURL.scheme?.lowercased()
+        if originalScheme == "https" && targetScheme != "https" {
+            return false
+        }
+        return true
+    }
+
+    private func performUploadTask(for request: URLRequest, fromFile fileURL: URL) async throws -> (Data, URLResponse) {
+        let redirectStopper = UploadRedirectStoppingDelegate()
+        var currentRequest = request
+        let maxRedirects = 5
+
+        for redirectCount in 0...maxRedirects {
+            let (data, urlResponse): (Data, URLResponse)
+            do {
+                (data, urlResponse) = try await session.upload(
+                    for: currentRequest,
+                    fromFile: fileURL,
+                    delegate: redirectStopper
+                )
+            } catch {
+                if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
+                    throw CancellationError()
+                }
+                throw RPCError.networkError(Self.sanitizeSensitiveTokens(in: error.localizedDescription))
+            }
+
+            guard let httpResponse = urlResponse as? HTTPURLResponse,
+                  Self.redirectStatusCodes.contains(httpResponse.statusCode),
+                  let location = Self.headerValue("Location", in: httpResponse),
+                  let currentURL = currentRequest.url,
+                  let redirectedURL = URL(string: location, relativeTo: currentURL)?.absoluteURL
+            else {
+                return (data, urlResponse)
+            }
+
+            guard redirectCount < maxRedirects,
+                  Self.isSafeSameHostRedirect(from: currentURL, to: redirectedURL)
+            else {
+                return (data, urlResponse)
+            }
+
+            currentRequest.url = redirectedURL
+        }
+
+        throw RPCError.invalidResponse
     }
 
     private func refreshSessionIfNeeded(
@@ -1317,9 +1427,7 @@ actor RPCClient {
         timeoutInterval: TimeInterval? = nil,
         allowNullResult: Bool = false
     ) async throws -> (Result, HTTPURLResponse) {
-        guard let url = credentials.rpcURL else {
-            throw RPCError.invalidURL(credentials.host)
-        }
+        let url = try resolvedEndpointURL(credentials: credentials, path: "/rpc")
 
         let requestID = nextRequestID
         nextRequestID += 1
@@ -1337,6 +1445,7 @@ actor RPCClient {
         guard let httpResponse = urlResponse as? HTTPURLResponse else {
             throw RPCError.invalidResponse
         }
+        recordObservedHTTPSUpgradeIfNeeded(credentials: credentials, requestedURL: url, response: httpResponse)
 
         if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
             throw RPCError.accessDenied
@@ -1715,10 +1824,11 @@ private final class WebSocketSubscriptionBox: @unchecked Sendable {
         lock.unlock()
 
         pendingReceive?.cancel()
-        let fallbackCancel = DispatchWorkItem { [task] in
+        let fallbackCancel = Task.detached(priority: .utility) { [task] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
             task.cancel(with: .normalClosure, reason: nil)
         }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1.5, execute: fallbackCancel)
         task.send(.string(unsubscribePayload)) { [task] _ in
             fallbackCancel.cancel()
             task.cancel(with: .normalClosure, reason: nil)

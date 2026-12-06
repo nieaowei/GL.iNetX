@@ -680,7 +680,7 @@ private struct NetworkVLANEditorSheet: View {
                             .font(.callout.weight(.medium))
                         Picker("WAN 访问策略", selection: $wanAccessMode) {
                             ForEach(NetworkWANAccessMode.allCases) { mode in
-                                Text(mode.title).tag(mode)
+                                Text(localizedDisplayString(mode.title)).tag(mode)
                             }
                         }
                         .labelsHidden()

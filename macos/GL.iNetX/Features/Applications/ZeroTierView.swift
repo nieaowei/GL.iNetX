@@ -154,7 +154,7 @@ struct ZeroTierView: View {
                                     .foregroundStyle(.secondary)
                                 ForEach(Array(interfaceRouteRows.enumerated()), id: \.offset) { _, row in
                                     HStack(spacing: 8) {
-                                        Text(row.label)
+                                        Text(localizedDisplayString(row.label))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                             .frame(width: 110, alignment: .leading)

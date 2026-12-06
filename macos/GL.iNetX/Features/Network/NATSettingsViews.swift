@@ -119,7 +119,7 @@ struct NATAccelerationView: View {
                                     if types.count > 1 {
                                         Picker("加速方式", selection: $draftActype) {
                                             ForEach(types) { type in
-                                                Text(type.title).tag(type.rawValue)
+                                                Text(localizedDisplayString(type.title)).tag(type.rawValue)
                                             }
                                         }
                                         .pickerStyle(.segmented)

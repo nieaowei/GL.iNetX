@@ -1395,7 +1395,7 @@ private struct NASShareLinkSheet: View {
                     ForEach(linkRows, id: \.label) { row in
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(row.label)
+                                Text(localizedDisplayString(row.label))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Text(row.url)

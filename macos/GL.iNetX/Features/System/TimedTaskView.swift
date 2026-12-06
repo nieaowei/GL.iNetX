@@ -302,7 +302,7 @@ struct TimedTaskView: View {
             if value.supportsPowerSwitch {
                 Picker("模式", selection: band.activeFunc) {
                     ForEach(WiFiTimerFunc.allCases, id: \.rawValue) { mode in
-                        Text(mode.label).tag(mode.rawValue)
+                        Text(localizedDisplayString(mode.label)).tag(mode.rawValue)
                     }
                 }
                 .pickerStyle(.segmented)

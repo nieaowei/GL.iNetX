@@ -190,7 +190,7 @@ struct EasyMeshView: View {
                     Spacer()
                     Picker("设备角色", selection: $viewModel.selectedMeshMode) {
                         ForEach(MeshMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
+                            Text(localizedDisplayString(mode.title)).tag(mode)
                         }
                     }
                     .labelsHidden()

@@ -267,7 +267,7 @@ struct DNSSettingsView: View {
 
                     Picker("DNS 模式", selection: $draftManualType) {
                         ForEach(NetworkDNSManualType.allCases) { mode in
-                            Text(mode.title).tag(mode)
+                            Text(localizedDisplayString(mode.title)).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
