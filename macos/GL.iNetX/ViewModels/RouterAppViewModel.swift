@@ -744,9 +744,18 @@ final class RouterAppViewModel {
 
     func trustPendingCertificateAndReconnect() async {
         guard let event = pendingCertificateMismatch else { return }
-        RouterCertificatePinStore.shared.trustFingerprint(event.actualFingerprint, forHost: event.host)
+        RouterCertificatePinStore.shared.trustFingerprint(
+            event.actualFingerprint,
+            forHost: event.host,
+            port: event.port
+        )
         pendingCertificateMismatch = nil
-        await connectAndSave(persistToKeychain: false)
+        NotificationCenter.default.post(name: .glRouterCertificateTrusted, object: event)
+
+        let rpcPort = makeCredentials().rpcURL?.port ?? (useHTTPS ? 443 : 80)
+        if !connectionState.isConnected || event.port == rpcPort {
+            await connectAndSave(persistToKeychain: false)
+        }
     }
 
     func dismissPendingCertificateMismatch() {

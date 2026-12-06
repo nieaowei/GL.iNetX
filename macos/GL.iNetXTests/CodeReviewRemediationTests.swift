@@ -138,30 +138,46 @@ final class CodeReviewRemediationTests: XCTestCase {
 
     func testRouterCertificatePinStoreTOFULifecycle() {
         let store = RouterCertificatePinStore(persistToDefaults: false)
-        let fpA = String(repeating: "aa", count: 32)
-        let fpB = String(repeating: "bb", count: 32)
+        let fpRPC = String(repeating: "aa", count: 32)
+        let fpLuCI = String(repeating: "bb", count: 32)
+        let fpNew = String(repeating: "cc", count: 32)
 
+        // RPC on :443 and LuCI on :8443 on the same router IP have distinct certs and must not collide.
         XCTAssertEqual(
-            store.evaluate(host: "192.168.8.1", fingerprint: fpA),
-            .trustedFirstUse(host: "192.168.8.1", fingerprint: fpA)
+            store.evaluate(host: "192.168.8.1", port: 443, fingerprint: fpRPC),
+            .trustedFirstUse(host: "192.168.8.1", fingerprint: fpRPC)
         )
         XCTAssertEqual(
-            store.evaluate(host: "192.168.8.1", fingerprint: fpA.uppercased()),
-            .matched(host: "192.168.8.1", fingerprint: fpA)
+            store.evaluate(host: "192.168.8.1", port: 8443, fingerprint: fpLuCI),
+            .trustedFirstUse(host: "192.168.8.1", fingerprint: fpLuCI)
         )
         XCTAssertEqual(
-            store.evaluate(host: "192.168.8.1", fingerprint: fpB),
-            .mismatch(host: "192.168.8.1", expected: fpA, actual: fpB)
+            store.evaluate(host: "192.168.8.1", port: 443, fingerprint: fpRPC.uppercased()),
+            .matched(host: "192.168.8.1", fingerprint: fpRPC)
+        )
+        XCTAssertEqual(
+            store.evaluate(host: "192.168.8.1", port: 8443, fingerprint: fpLuCI),
+            .matched(host: "192.168.8.1", fingerprint: fpLuCI)
+        )
+        XCTAssertEqual(
+            store.evaluate(host: "192.168.8.1", port: 8443, fingerprint: fpNew),
+            .mismatch(host: "192.168.8.1", expected: fpLuCI, actual: fpNew)
         )
 
-        store.trustFingerprint(fpB, forHost: "192.168.8.1")
+        store.trustFingerprint(fpNew, forHost: "192.168.8.1", port: 8443)
         XCTAssertEqual(
-            store.evaluate(host: "192.168.8.1", fingerprint: fpB),
-            .matched(host: "192.168.8.1", fingerprint: fpB)
+            store.evaluate(host: "192.168.8.1", port: 8443, fingerprint: fpNew),
+            .matched(host: "192.168.8.1", fingerprint: fpNew)
+        )
+        // Updating :8443 must not disturb :443 pin.
+        XCTAssertEqual(
+            store.evaluate(host: "192.168.8.1", port: 443, fingerprint: fpRPC),
+            .matched(host: "192.168.8.1", fingerprint: fpRPC)
         )
 
-        store.clearFingerprint(forHost: "192.168.8.1")
-        XCTAssertNil(store.fingerprint(forHost: "192.168.8.1"))
+        store.clearFingerprint(forHost: "192.168.8.1", port: 8443)
+        XCTAssertNil(store.fingerprint(forHost: "192.168.8.1", port: 8443))
+        XCTAssertEqual(store.fingerprint(forHost: "192.168.8.1", port: 443), fpRPC)
     }
 
     func testSDK4PluginHelpersStripsDashboardSecretAndFiltersLogs() {

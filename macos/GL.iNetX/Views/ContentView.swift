@@ -85,7 +85,7 @@ struct ContentView: View {
                 viewModel.dismissPendingCertificateMismatch()
             }
         } message: { event in
-            Text("检测到主机 \(event.host) 的 TLS 证书指纹与先前信任记录不一致（可能是固件重置或中间人攻击）。\n\n原指纹：\(event.formattedExpected)\n新指纹：\(event.formattedActual)")
+            Text("检测到主机 \(event.endpointDisplay) 的 TLS 证书指纹与先前信任记录不一致（可能是固件重置或中间人攻击）。\n\n原指纹：\(event.formattedExpected)\n新指纹：\(event.formattedActual)")
         }
         .alert(
             "放弃未保存的更改？",

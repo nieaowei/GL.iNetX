@@ -1041,6 +1041,11 @@ struct LuCIContainerView: View {
         .onDisappear {
             portalViewModel.deactivate()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .glRouterCertificateTrusted)) { _ in
+            Task {
+                await portalViewModel.loadStatusAndPortal(forceReauth: true)
+            }
+        }
         .confirmationDialog(
             "确认卸载 LuCI？",
             isPresented: $showUninstallConfirm,

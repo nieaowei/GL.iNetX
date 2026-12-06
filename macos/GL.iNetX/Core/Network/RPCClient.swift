@@ -99,14 +99,16 @@ final class LANTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelega
             return
         }
 
-        // Enforce Trust-On-First-Use (TOFU) leaf certificate fingerprint pinning.
+        // Enforce Trust-On-First-Use (TOFU) leaf certificate fingerprint pinning per (host, port).
+        let effectivePort = space.port > 0 ? space.port : 443
         if let fingerprint = RouterCertificatePinStore.sha256Fingerprint(of: serverTrust) {
-            switch pinStore.evaluate(host: space.host, fingerprint: fingerprint) {
+            switch pinStore.evaluate(host: space.host, port: effectivePort, fingerprint: fingerprint) {
             case .trustedFirstUse, .matched:
                 completionHandler(.useCredential, URLCredential(trust: serverTrust))
             case .mismatch(let host, let expected, let actual):
                 let event = CertificateMismatchEvent(
                     host: host,
+                    port: effectivePort,
                     expectedFingerprint: expected,
                     actualFingerprint: actual
                 )
