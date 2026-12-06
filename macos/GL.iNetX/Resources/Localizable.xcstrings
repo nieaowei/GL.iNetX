@@ -10134,6 +10134,16 @@
         }
       }
     },
+    "典型延迟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typical Latency"
+          }
+        }
+      }
+    },
     "内存占用" : {
       "localizations" : {
         "en" : {
@@ -10345,6 +10355,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Max UDP Payload (bytes)"
+          }
+        }
+      }
+    },
+    "最差延迟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Worst Latency"
           }
         }
       }
@@ -12880,12 +12900,21 @@
       }
     },
     "可靠性状态" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reliability Status"
+          }
+        }
+      }
+    },
+    "可靠性评分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reliability Score"
           }
         }
       }
@@ -13935,6 +13964,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sun"
+          }
+        }
+      }
+    },
+    "响应性评分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responsiveness Score"
           }
         }
       }
@@ -15658,6 +15697,26 @@
         }
       }
     },
+    "实时上行速率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-Time Upload Rate"
+          }
+        }
+      }
+    },
+    "实时下行速率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-Time Download Rate"
+          }
+        }
+      }
+    },
     "实时初始化、回程链路、配对与拓扑优化状态" : {
       "localizations" : {
         "en" : {
@@ -15678,12 +15737,32 @@
         }
       }
     },
+    "实时总速率" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-Time Total Rate"
+          }
+        }
+      }
+    },
     "实时接收安全检测进度与项修复结果" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Receive real-time security scan progress and remediation results"
+          }
+        }
+      }
+    },
+    "实时监测通道未连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-Time Monitor Stream Disconnected"
           }
         }
       }
@@ -19492,6 +19571,7 @@
       }
     },
     "开启持续监测并触发测速后，系统将刷新响应延迟、丢包率与上下行速率。" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24065,6 +24145,7 @@
       }
     },
     "暂未收到实时质量指标" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26630,6 +26711,16 @@
         }
       }
     },
+    "正在接收实时质量指标..." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receiving real-time quality metrics..."
+          }
+        }
+      }
+    },
     "正在提交..." : {
       "localizations" : {
         "en" : {
@@ -27496,6 +27587,16 @@
         }
       }
     },
+    "测速延迟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speedtest Ping"
+          }
+        }
+      }
+    },
     "测速控制失败：%@" : {
       "localizations" : {
         "en" : {
@@ -27507,7 +27608,6 @@
       }
     },
     "测速状态" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28464,6 +28564,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Click the button above to add a LocalSend or custom UDP relay rule."
+          }
+        }
+      }
+    },
+    "点击下方按钮重新订阅路由器实时质量推送通道。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click below to resubscribe to the router's real-time quality stream."
           }
         }
       }
@@ -31869,7 +31979,18 @@
         }
       }
     },
+    "缓冲膨胀等级" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bufferbloat Grade"
+          }
+        }
+      }
+    },
     "缓冲膨胀评分" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -35366,6 +35487,16 @@
         }
       }
     },
+    "路由器每秒推送一次延迟、丢包率与实时速率数据，请稍候。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The router pushes latency, packet loss, and real-time throughput every second. Please wait."
+          }
+        }
+      }
+    },
     "路由器证书指纹已变更" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -37234,6 +37365,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refresh Session"
+          }
+        }
+      }
+    },
+    "重新连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnect"
           }
         }
       }

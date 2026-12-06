@@ -24,9 +24,12 @@ final class NetworkF211ViewModel {
         )
     }
 
+    typealias WebSocketTopicSubscriber = @Sendable (String) async throws -> AsyncThrowingStream<Data, Error>
+
     let rpcClient: RPCClient
     let toastManager: ToastManager
     private let timing: TimingConfiguration
+    private let webSocketSubscriber: WebSocketTopicSubscriber
 
     // MARK: - Shared Status
 
@@ -123,6 +126,8 @@ final class NetworkF211ViewModel {
 
     var networkQualityConfig: NetworkQualityConfig = NetworkQualityConfig()
     var networkQualityStatus: NetworkQualityStatusPayload?
+    var isNetworkQualitySubscribed: Bool = false
+    var networkQualityStreamErrorMessage: String?
     var isLoadingNetworkQuality: Bool = false
     var isRefreshingNetworkQuality: Bool = false
     var hasLoadedNetworkQuality: Bool = false
@@ -143,25 +148,32 @@ final class NetworkF211ViewModel {
     @ObservationIgnored private var networkQualityLoadGeneration: Int = 0
     @ObservationIgnored private var isUPnPPollingAllowed: Bool = true
     @ObservationIgnored private var isEdgeRouterPollingAllowed: Bool = true
+    @ObservationIgnored private var isNetworkQualityViewActive: Bool = false
 
     @ObservationIgnored private let upnpPollBox = PollingTaskBox()
     @ObservationIgnored private let edgeRouterPollBox = PollingTaskBox()
     @ObservationIgnored private let speedtestPollBox = PollingTaskBox()
+    @ObservationIgnored private let networkQualityStreamBox = PollingTaskBox()
 
     init(
         rpcClient: RPCClient,
         toastManager: ToastManager,
-        timing: TimingConfiguration = .production
+        timing: TimingConfiguration = .production,
+        webSocketSubscriber: WebSocketTopicSubscriber? = nil
     ) {
         self.rpcClient = rpcClient
         self.toastManager = toastManager
         self.timing = timing
+        self.webSocketSubscriber = webSocketSubscriber ?? { topic in
+            try await rpcClient.subscribeWebSocketTopic(topic)
+        }
     }
 
     deinit {
         upnpPollBox.cancel()
         edgeRouterPollBox.cancel()
         speedtestPollBox.cancel()
+        networkQualityStreamBox.cancel()
     }
 
     // MARK: - Shared Capability & Mutual-Exclusion Helpers
@@ -1254,9 +1266,83 @@ final class NetworkF211ViewModel {
         }
     }
 
-    // MARK: - F2.11.9 Network Quality (`network-quality.*`)
+    // MARK: - F2.11.9 Network Quality (`network-quality.*` & WebSocket `network_quality.status`)
 
-    func loadNetworkQualityData(systemInfo _: SystemInfoResponse? = nil, isBackgroundRefresh: Bool = false) async {
+    func activateNetworkQualityTelemetry() {
+        isNetworkQualityViewActive = true
+        if networkQualityConfig.enabled {
+            startNetworkQualitySubscription()
+        }
+    }
+
+    func deactivateNetworkQualityTelemetry() {
+        isNetworkQualityViewActive = false
+        stopNetworkQualitySubscription(clearStatus: false)
+    }
+
+    func startNetworkQualitySubscription(forceRestart: Bool = false) {
+        if !forceRestart && isNetworkQualitySubscribed {
+            return
+        }
+
+        let token = networkQualityStreamBox.nextGeneration()
+        isNetworkQualitySubscribed = true
+        networkQualityStreamErrorMessage = nil
+
+        let subscriber = self.webSocketSubscriber
+        let task = Task { [weak self] in
+            do {
+                let stream = try await subscriber("network_quality.status")
+                for try await payloadData in stream {
+                    guard !Task.isCancelled,
+                          let self,
+                          self.networkQualityStreamBox.isCurrent(token) else { break }
+
+                    do {
+                        let decoded = try await Task.detached(priority: .userInitiated) {
+                            try NetworkQualityStatusPayload.decodeFromWebSocketData(payloadData)
+                        }.value
+                        guard !Task.isCancelled, self.networkQualityStreamBox.isCurrent(token) else { break }
+                        if self.networkQualityStatus != decoded {
+                            self.networkQualityStatus = decoded
+                        }
+                        if self.networkQualityStreamErrorMessage != nil {
+                            self.networkQualityStreamErrorMessage = nil
+                        }
+                    } catch {
+                        // Keep stream alive if a single malformed frame arrives.
+                        continue
+                    }
+                }
+                if let self, self.networkQualityStreamBox.isCurrent(token) {
+                    self.isNetworkQualitySubscribed = false
+                }
+            } catch {
+                if let self, self.networkQualityStreamBox.isCurrent(token) {
+                    self.isNetworkQualitySubscribed = false
+                    if !NetworkErrorMapper.isCancellationError(error) {
+                        self.networkQualityStreamErrorMessage = error.localizedDescription
+                    }
+                }
+            }
+        }
+        networkQualityStreamBox.setTask(task)
+    }
+
+    func stopNetworkQualitySubscription(clearStatus: Bool = false) {
+        networkQualityStreamBox.cancel()
+        isNetworkQualitySubscribed = false
+        networkQualityStreamErrorMessage = nil
+        if clearStatus {
+            networkQualityStatus = nil
+        }
+    }
+
+    func loadNetworkQualityData(
+        systemInfo _: SystemInfoResponse? = nil,
+        isBackgroundRefresh: Bool = false,
+        forceRestartSubscription: Bool = false
+    ) async {
         networkQualityLoadGeneration &+= 1
         let loadGeneration = networkQualityLoadGeneration
 
@@ -1288,6 +1374,16 @@ final class NetworkF211ViewModel {
             self.networkQualityConfig = cfg
             self.hasLoadedNetworkQuality = true
             self.networkQualityErrorMessage = nil
+
+            if cfg.enabled {
+                if isNetworkQualityViewActive || isNetworkQualitySubscribed {
+                    startNetworkQualitySubscription(
+                        forceRestart: forceRestartSubscription || !isBackgroundRefresh || !isNetworkQualitySubscribed
+                    )
+                }
+            } else {
+                stopNetworkQualitySubscription(clearStatus: true)
+            }
         } catch {
             guard !NetworkErrorMapper.isCancellationError(error),
                   networkQualityLoadGeneration == loadGeneration
@@ -1329,7 +1425,14 @@ final class NetworkF211ViewModel {
                 if Task.isCancelled { return false }
             }
             toastManager.showSuccess("网络质量监测配置已应用")
-            await loadNetworkQualityData(systemInfo: nil, isBackgroundRefresh: true)
+            await loadNetworkQualityData(
+                systemInfo: nil,
+                isBackgroundRefresh: true,
+                forceRestartSubscription: true
+            )
+            if !params.enabled && !self.networkQualityConfig.enabled {
+                stopNetworkQualitySubscription(clearStatus: true)
+            }
             return true
         } catch {
             if !NetworkErrorMapper.isCancellationError(error) {
@@ -1351,10 +1454,16 @@ final class NetworkF211ViewModel {
                 params: NetworkQualitySetSpeedtestParams(enable: enable),
                 timeoutInterval: 60
             )
+            if networkQualityConfig.enabled && (isNetworkQualityViewActive || isNetworkQualitySubscribed) {
+                startNetworkQualitySubscription(forceRestart: true)
+            }
             toastManager.showSuccess(enable ? "已发起网络质量缓冲区膨胀测速" : "已停止缓冲区膨胀测速")
             return true
         } catch {
             if !NetworkErrorMapper.isCancellationError(error) {
+                if networkQualityConfig.enabled && (isNetworkQualityViewActive || isNetworkQualitySubscribed) {
+                    startNetworkQualitySubscription(forceRestart: true)
+                }
                 toastManager.showError("测速控制失败：\(error.localizedDescription)")
             }
             return false
@@ -1365,5 +1474,6 @@ final class NetworkF211ViewModel {
         stopUPnPMappingPolling()
         stopEdgeRouterStatusPolling()
         stopSpeedtestPolling()
+        deactivateNetworkQualityTelemetry()
     }
 }

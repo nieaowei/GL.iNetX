@@ -221,7 +221,66 @@ final class NetworkF211Tests: XCTestCase {
         XCTAssertEqual(wsPayload.scoreGradeLabel, "极佳 (Rock Solid)")
         XCTAssertEqual(wsPayload.responsiveness?.internetLatency, 12.4)
         XCTAssertEqual(wsPayload.reliability?.status, [0, 0, 1])
-        XCTAssertEqual(wsPayload.speedtest?.bufferbloat, 88)
+        XCTAssertEqual(wsPayload.speedtest?.bufferbloat, "88")
+        XCTAssertEqual(wsPayload.speedtest?.displayBufferbloat, "88")
+    }
+
+    func testNetworkQualityLiveRouterPayloadDecoding() throws {
+        // Real payload captured from MT3600BE WebSocket topic `network_quality.status`
+        let liveFrame = #"""
+        {
+          "name": "network_quality.status",
+          "data": {
+            "score": 80,
+            "responsiveness": {
+              "internet_latency": 49,
+              "score": 70,
+              "worst_latency": 56,
+              "wan_gateway_latency": 1,
+              "jitter_latency": 0,
+              "dns_lookup_latency": 1000,
+              "typical_latency": 49
+            },
+            "reliability": {
+              "packet_loss": [-1, 0, 1, 0, 0],
+              "status": [-1, 0, 0, 0, 0],
+              "score": 96,
+              "packet_loss_percent": 0.43,
+              "status_label": "Responsive"
+            },
+            "rate": {
+              "download_list": [5532, 1078262],
+              "download_current": 1078262,
+              "upload_current": 286085,
+              "total_current": 1364347,
+              "upload_list": [4171, 286085]
+            },
+            "speedtest": {
+              "bufferbloat": "",
+              "ping": 0.2,
+              "download_list": [0, 0],
+              "upload": 84.346,
+              "download": 0,
+              "state": "success",
+              "upload_list": [57.65, 89.2]
+            }
+          }
+        }
+        """#
+        let decoded = try NetworkQualityStatusPayload.decodeFromWebSocketData(Data(liveFrame.utf8))
+        XCTAssertEqual(decoded.score, 80)
+        XCTAssertEqual(decoded.responsiveness?.wanGatewayLatency, 1)
+        XCTAssertEqual(decoded.reliability?.packetLossPercent, 0.43)
+        XCTAssertEqual(decoded.rate?.effectiveDownloadCurrent, 1078262)
+        XCTAssertEqual(decoded.rate?.effectiveUploadCurrent, 286085)
+        XCTAssertEqual(decoded.rate?.effectiveTotalCurrent, 1364347)
+        XCTAssertEqual(decoded.speedtest?.bufferbloat, "")
+        XCTAssertNil(decoded.speedtest?.displayBufferbloat)
+        XCTAssertEqual(decoded.speedtest?.ping, 0.2)
+
+        let gradedPayload = Data(#"{"score":95,"speedtest":{"state":"success","download":320.5,"upload":45.0,"ping":11.2,"bufferbloat":"A+"}}"#.utf8)
+        let graded = try NetworkQualityStatusPayload.decodeFromWebSocketData(gradedPayload)
+        XCTAssertEqual(graded.speedtest?.displayBufferbloat, "A+")
     }
 
     func testSystemStatusPrioVsQoSAndDPIStringZeroFlags() throws {
@@ -706,6 +765,148 @@ final class NetworkF211Tests: XCTestCase {
 
         XCTAssertNil(vm.upnpErrorMessage)
         XCTAssertFalse(vm.isLoadingUPnP)
+    }
+
+    func testNetworkQualityWebSocketSubscriptionLifecycle() async throws {
+        final class SubscriptionRecorder: @unchecked Sendable {
+            private let lock = NSLock()
+            var enabled = false
+            var subscribedTopics: [String] = []
+            var continuations: [AsyncThrowingStream<Data, Error>.Continuation] = []
+
+            func recordSubscription(topic: String, continuation: AsyncThrowingStream<Data, Error>.Continuation) {
+                lock.lock()
+                subscribedTopics.append(topic)
+                continuations.append(continuation)
+                lock.unlock()
+            }
+
+            func latestContinuation() -> AsyncThrowingStream<Data, Error>.Continuation? {
+                lock.lock()
+                defer { lock.unlock() }
+                return continuations.last
+            }
+
+            func topicCount() -> Int {
+                lock.lock()
+                defer { lock.unlock() }
+                return subscribedTopics.count
+            }
+
+            func setEnabled(_ value: Bool) {
+                lock.lock()
+                enabled = value
+                lock.unlock()
+            }
+
+            func isEnabled() -> Bool {
+                lock.lock()
+                defer { lock.unlock() }
+                return enabled
+            }
+        }
+
+        let recorder = M2RPCCallRecorder()
+        let state = SubscriptionRecorder()
+        let client = try await makeMockRPCClient(recorder: recorder) { call in
+            switch call.routeKey {
+            case "system.get_status":
+                return try M2MockURLProtocol.jsonResult(id: call.id, result: [
+                    "system": ["mode": 0, "netnat_enabled": false],
+                    "network": [["interface": "wan", "online": true, "up": true]]
+                ])
+            case "network-quality.get_config":
+                return try M2MockURLProtocol.jsonResult(id: call.id, result: [
+                    "enabled": state.isEnabled(),
+                    "ethernet_ping_address": "baidu.com",
+                    "dns_probe_domain": "baidu.com",
+                    "preset_targets": [["name": "Baidu", "value": "baidu.com"]]
+                ])
+            case "network-quality.set_config":
+                let params = (try? call.paramsJSONObject()["enabled"] as? Bool) ?? false
+                state.setEnabled(params)
+                return try M2MockURLProtocol.jsonResult(id: call.id, result: [String: Any]())
+            case "network-quality.set_speedtest":
+                return try M2MockURLProtocol.jsonResult(id: call.id, result: [String: Any]())
+            default:
+                return try M2MockURLProtocol.jsonResult(id: call.id, result: [String: Any]())
+            }
+        }
+
+        let vm = NetworkF211ViewModel(
+            rpcClient: client,
+            toastManager: ToastManager(),
+            timing: Self.fastTiming,
+            webSocketSubscriber: { topic in
+                AsyncThrowingStream { continuation in
+                    state.recordSubscription(topic: topic, continuation: continuation)
+                }
+            }
+        )
+        defer { vm.stopAllPolling() }
+
+        vm.activateNetworkQualityTelemetry()
+        await vm.loadNetworkQualityData(systemInfo: nil)
+        XCTAssertFalse(vm.networkQualityConfig.enabled)
+        XCTAssertEqual(state.topicCount(), 0)
+        XCTAssertFalse(vm.isNetworkQualitySubscribed)
+
+        // Enable monitoring -> should subscribe to `network_quality.status`
+        let enabledOK = await vm.saveNetworkQualityConfig(NetworkQualitySetConfigParams(
+            enabled: true,
+            ethernetPingAddress: "baidu.com",
+            dnsProbeDomain: "baidu.com",
+            presetTargets: vm.networkQualityConfig.presetTargets
+        ))
+        XCTAssertTrue(enabledOK)
+        XCTAssertTrue(vm.networkQualityConfig.enabled)
+        XCTAssertTrue(vm.isNetworkQualitySubscribed)
+
+        // Wait briefly for subscription task to register continuation
+        for _ in 0..<20 where state.latestContinuation() == nil {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        let cont = try XCTUnwrap(state.latestContinuation())
+        XCTAssertEqual(state.subscribedTopics.last, "network_quality.status")
+
+        // Send a malformed frame first (stream must stay alive), then valid frames
+        cont.yield(Data(#"{"responsiveness":"bad"}"#.utf8))
+        cont.yield(Data(#"{"score":80,"responsiveness":{"score":70,"wan_gateway_latency":1,"internet_latency":49,"dns_lookup_latency":1000,"typical_latency":49,"worst_latency":56,"jitter_latency":0},"reliability":{"score":96,"status_label":"Responsive","packet_loss_percent":0.43},"rate":{"download_current":1078262,"upload_current":286085,"total_current":1364347},"speedtest":{"state":"success","download":0,"upload":84.346,"ping":0.2,"bufferbloat":""}}"#.utf8))
+
+        for _ in 0..<30 where vm.networkQualityStatus?.score != 80 {
+            try? await Task.sleep(for: .milliseconds(15))
+        }
+        XCTAssertEqual(vm.networkQualityStatus?.score, 80)
+        XCTAssertEqual(vm.networkQualityStatus?.rate?.effectiveDownloadCurrent, 1078262)
+        XCTAssertNil(vm.networkQualityStatus?.speedtest?.displayBufferbloat)
+
+        // Push an updated frame -> metrics refresh live
+        cont.yield(Data(#"{"score":91,"responsiveness":{"score":90,"wan_gateway_latency":1.2,"internet_latency":15.0,"dns_lookup_latency":8.0,"jitter_latency":1.0},"rate":{"download_current":2048000,"upload_current":512000,"total_current":2560000}}"#.utf8))
+        for _ in 0..<30 where vm.networkQualityStatus?.score != 91 {
+            try? await Task.sleep(for: .milliseconds(15))
+        }
+        XCTAssertEqual(vm.networkQualityStatus?.score, 91)
+        XCTAssertEqual(vm.networkQualityStatus?.rate?.effectiveTotalCurrent, 2560000)
+
+        // Triggering speedtest refreshes the subscription
+        let countBeforeSpeedtest = state.topicCount()
+        let speedtestOK = await vm.setNetworkQualitySpeedtest(enable: true)
+        XCTAssertTrue(speedtestOK)
+        for _ in 0..<20 where state.topicCount() <= countBeforeSpeedtest {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertGreaterThan(state.topicCount(), countBeforeSpeedtest)
+
+        // Disabling monitoring stops subscription and clears stale telemetry
+        let disabledOK = await vm.saveNetworkQualityConfig(NetworkQualitySetConfigParams(
+            enabled: false,
+            ethernetPingAddress: "baidu.com",
+            dnsProbeDomain: "baidu.com",
+            presetTargets: vm.networkQualityConfig.presetTargets
+        ))
+        XCTAssertTrue(disabledOK)
+        XCTAssertFalse(vm.isNetworkQualitySubscribed)
+        XCTAssertNil(vm.networkQualityStatus)
     }
 }
 

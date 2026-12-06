@@ -1239,6 +1239,26 @@ struct NetworkQualityReliability: Codable, Equatable, Sendable {
         case status
         case packetLoss = "packet_loss"
     }
+
+    var localizedStatusLabel: String {
+        guard let raw = statusLabel?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return "--"
+        }
+        switch raw.lowercased() {
+        case "responsive":
+            return "响应迅速 (Responsive)"
+        case "stable":
+            return "稳定 (Stable)"
+        case "variable":
+            return "波动 (Variable)"
+        case "unstable":
+            return "不稳定 (Unstable)"
+        case "failing":
+            return "异常 (Failing)"
+        default:
+            return raw
+        }
+    }
 }
 
 struct NetworkQualityRate: Codable, Equatable, Sendable {
@@ -1255,6 +1275,76 @@ struct NetworkQualityRate: Codable, Equatable, Sendable {
         case downloadCurrent = "download_current"
         case totalCurrent = "total_current"
     }
+
+    init(
+        uploadList: [Double]? = nil,
+        downloadList: [Double]? = nil,
+        uploadCurrent: Double? = nil,
+        downloadCurrent: Double? = nil,
+        totalCurrent: Double? = nil
+    ) {
+        self.uploadList = uploadList
+        self.downloadList = downloadList
+        self.uploadCurrent = uploadCurrent
+        self.downloadCurrent = downloadCurrent
+        self.totalCurrent = totalCurrent
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedUploadList = Self.decodeDoubleArrayIfPresent(in: c, forKey: .uploadList)
+        let decodedDownloadList = Self.decodeDoubleArrayIfPresent(in: c, forKey: .downloadList)
+
+        let uploadCurrentArray = Self.decodeDoubleArrayIfPresent(in: c, forKey: .uploadCurrent)
+        let downloadCurrentArray = Self.decodeDoubleArrayIfPresent(in: c, forKey: .downloadCurrent)
+
+        self.uploadList = decodedUploadList ?? uploadCurrentArray
+        self.downloadList = decodedDownloadList ?? downloadCurrentArray
+        self.uploadCurrent = Self.decodeFlexibleDoubleIfPresent(in: c, forKey: .uploadCurrent) ?? uploadCurrentArray?.last
+        self.downloadCurrent = Self.decodeFlexibleDoubleIfPresent(in: c, forKey: .downloadCurrent) ?? downloadCurrentArray?.last
+        self.totalCurrent = Self.decodeFlexibleDoubleIfPresent(in: c, forKey: .totalCurrent)
+    }
+
+    var effectiveDownloadCurrent: Double? {
+        downloadCurrent ?? downloadList?.last
+    }
+
+    var effectiveUploadCurrent: Double? {
+        uploadCurrent ?? uploadList?.last
+    }
+
+    var effectiveTotalCurrent: Double? {
+        if let totalCurrent {
+            return totalCurrent
+        }
+        if effectiveDownloadCurrent != nil || effectiveUploadCurrent != nil {
+            return (effectiveDownloadCurrent ?? 0) + (effectiveUploadCurrent ?? 0)
+        }
+        return nil
+    }
+
+    private static func decodeFlexibleDoubleIfPresent(
+        in container: KeyedDecodingContainer<CodingKeys>,
+        forKey key: CodingKeys
+    ) -> Double? {
+        if let val = try? container.decodeIfPresent(Double.self, forKey: key) {
+            return val
+        }
+        if let str = try? container.decodeIfPresent(String.self, forKey: key) {
+            return Double(str.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return nil
+    }
+
+    private static func decodeDoubleArrayIfPresent(
+        in container: KeyedDecodingContainer<CodingKeys>,
+        forKey key: CodingKeys
+    ) -> [Double]? {
+        if let arr = try? container.decodeIfPresent([Double].self, forKey: key) {
+            return arr
+        }
+        return nil
+    }
 }
 
 struct NetworkQualitySpeedtestMetrics: Codable, Equatable, Sendable {
@@ -1264,7 +1354,7 @@ struct NetworkQualitySpeedtestMetrics: Codable, Equatable, Sendable {
     let downloadList: [Double]?
     let uploadList: [Double]?
     let ping: Double?
-    let bufferbloat: Double?
+    let bufferbloat: String?
 
     enum CodingKeys: String, CodingKey {
         case state
@@ -1275,9 +1365,81 @@ struct NetworkQualitySpeedtestMetrics: Codable, Equatable, Sendable {
         case ping
         case bufferbloat
     }
+
+    init(
+        state: String? = nil,
+        download: Double? = nil,
+        upload: Double? = nil,
+        downloadList: [Double]? = nil,
+        uploadList: [Double]? = nil,
+        ping: Double? = nil,
+        bufferbloat: String? = nil
+    ) {
+        self.state = state
+        self.download = download
+        self.upload = upload
+        self.downloadList = downloadList
+        self.uploadList = uploadList
+        self.ping = ping
+        self.bufferbloat = bufferbloat
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        state = try c.decodeIfPresent(String.self, forKey: .state)
+        download = Self.decodeFlexibleDoubleIfPresent(in: c, forKey: .download)
+        upload = Self.decodeFlexibleDoubleIfPresent(in: c, forKey: .upload)
+        downloadList = try? c.decodeIfPresent([Double].self, forKey: .downloadList)
+        uploadList = try? c.decodeIfPresent([Double].self, forKey: .uploadList)
+        ping = Self.decodeFlexibleDoubleIfPresent(in: c, forKey: .ping)
+        if let str = try? c.decodeIfPresent(String.self, forKey: .bufferbloat) {
+            bufferbloat = str
+        } else if let intVal = try? c.decodeIfPresent(Int.self, forKey: .bufferbloat) {
+            bufferbloat = String(intVal)
+        } else if let dblVal = try? c.decodeIfPresent(Double.self, forKey: .bufferbloat) {
+            bufferbloat = dblVal.rounded() == dblVal ? String(Int(dblVal)) : String(dblVal)
+        } else {
+            bufferbloat = nil
+        }
+    }
+
+    var displayBufferbloat: String? {
+        guard let raw = bufferbloat?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return nil
+        }
+        return raw
+    }
+
+    var localizedStateLabel: String {
+        switch (state ?? "idle").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "running":
+            return "测速中"
+        case "success":
+            return "已完成"
+        case "failed":
+            return "测速失败"
+        case "idle", "":
+            return "空闲"
+        default:
+            return state ?? "空闲"
+        }
+    }
+
+    private static func decodeFlexibleDoubleIfPresent(
+        in container: KeyedDecodingContainer<CodingKeys>,
+        forKey key: CodingKeys
+    ) -> Double? {
+        if let val = try? container.decodeIfPresent(Double.self, forKey: key) {
+            return val
+        }
+        if let str = try? container.decodeIfPresent(String.self, forKey: key) {
+            return Double(str.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return nil
+    }
 }
 
-/// Models WebSocket topic `network_quality.status` payload for unit tests & future WS integration without creating a second `URLSession`.
+/// Models WebSocket topic `network_quality.status` payload.
 struct NetworkQualityStatusPayload: Codable, Equatable, Sendable {
     let score: Double?
     let responsiveness: NetworkQualityResponsiveness?
@@ -1292,6 +1454,33 @@ struct NetworkQualityStatusPayload: Codable, Equatable, Sendable {
         if score >= 65 { return "波动 (Fluctuating)" }
         if score >= 45 { return "降级 (Degraded)" }
         return "严重异常 (Critical)"
+    }
+
+    /// Decodes either a direct `NetworkQualityStatusPayload` JSON or a WebSocket envelope `{"name":"network_quality.status","data":{...}}`.
+    static func decodeFromWebSocketData(_ data: Data) throws -> NetworkQualityStatusPayload {
+        if let json = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any],
+           let name = json["name"] as? String {
+            guard name == "network_quality.status" else {
+                throw DecodingError.dataCorrupted(
+                    DecodingError.Context(
+                        codingPath: [],
+                        debugDescription: "Unexpected WebSocket topic name for network_quality.status"
+                    )
+                )
+            }
+            guard let inner = json["data"], !(inner is NSNull), JSONSerialization.isValidJSONObject(inner) else {
+                throw DecodingError.valueNotFound(
+                    NetworkQualityStatusPayload.self,
+                    DecodingError.Context(
+                        codingPath: [],
+                        debugDescription: "Missing data object in network_quality.status envelope"
+                    )
+                )
+            }
+            let innerData = try JSONSerialization.data(withJSONObject: inner, options: [])
+            return try JSONDecoder().decode(NetworkQualityStatusPayload.self, from: innerData)
+        }
+        return try JSONDecoder().decode(NetworkQualityStatusPayload.self, from: data)
     }
 }
 
