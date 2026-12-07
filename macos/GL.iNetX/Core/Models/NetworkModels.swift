@@ -515,10 +515,6 @@ enum NetworkVLANMutationOperation: Sendable {
 }
 
 enum NetworkErrorMapper {
-    static func isCancellationError(_ error: Error) -> Bool {
-        error.isCancellationError
-    }
-
     static func extractRPCError(_ error: Error) -> (code: Int, message: String)? {
         if case let RPCError.apiError(code, message) = error {
             return (code, message)

@@ -254,7 +254,7 @@ final class ApplicationsViewModel {
                 self.adGuardStatsUnavailable = false
             }
         } catch {
-            guard !AppsErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   adGuardLoadGeneration == loadGeneration
             else {
                 return
@@ -301,7 +301,7 @@ final class ApplicationsViewModel {
             await loadAdGuardHome(isBackgroundRefresh: true, allowPolling: canPoll)
             return true
         } catch {
-            if AppsErrorMapper.isCancellationError(error) {
+            if error.isCancellationError {
                 return false
             }
             // WebUI suppresses err_code == 1 cleanly without showing an error alert.
@@ -345,7 +345,7 @@ final class ApplicationsViewModel {
                 self.adGuardStatsUnavailable = false
             }
         } catch {
-            guard !AppsErrorMapper.isCancellationError(error) else { return }
+            guard !error.isCancellationError else { return }
             if !self.adGuardStatsUnavailable {
                 self.adGuardStatsUnavailable = true
             }
@@ -453,7 +453,7 @@ final class ApplicationsViewModel {
                 self.tailscaleAuthURL = nil
             }
         } catch {
-            guard !AppsErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   tailscaleLoadGeneration == loadGeneration
             else {
                 return
@@ -496,7 +496,7 @@ final class ApplicationsViewModel {
                 toastManager.showSuccess("已刷新出口节点列表")
             }
         } catch {
-            if showSuccessToast && !AppsErrorMapper.isCancellationError(error) {
+            if showSuccessToast && !error.isCancellationError {
                 toastManager.showError("刷新出口节点失败：\(error.localizedDescription)")
             }
         }
@@ -543,7 +543,7 @@ final class ApplicationsViewModel {
             await loadTailscale(isBackgroundRefresh: true, allowPolling: canPoll)
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 Tailscale 配置失败：\(error.localizedDescription)")
             }
             return false
@@ -569,7 +569,7 @@ final class ApplicationsViewModel {
             self.tailscaleAuthURL = trimmed
             return trimmed
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("获取 Tailscale 授权链接失败：\(error.localizedDescription)")
             }
             return nil
@@ -598,7 +598,7 @@ final class ApplicationsViewModel {
             await refreshTailscaleStatus()
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("退出 Tailscale 失败：\(error.localizedDescription)")
             }
             return false
@@ -683,7 +683,7 @@ final class ApplicationsViewModel {
                 self.zeroTierStatus = nil
             }
         } catch {
-            guard !AppsErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   zeroTierLoadGeneration == loadGeneration
             else {
                 return
@@ -757,7 +757,7 @@ final class ApplicationsViewModel {
             await loadZeroTier(isBackgroundRefresh: true, allowPolling: canPoll)
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 ZeroTier 配置失败：\(error.localizedDescription)")
             }
             return false
@@ -878,7 +878,7 @@ final class ApplicationsViewModel {
             }
             startNASDiskPolling(module: module)
         } catch {
-            guard !AppsErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   nasLoadGeneration == loadGeneration
             else {
                 return
@@ -911,7 +911,7 @@ final class ApplicationsViewModel {
             await loadNAS(module: module, isBackgroundRefresh: true, allowPolling: canPoll)
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("启动网络存储服务失败：\(error.localizedDescription)")
             }
             return false
@@ -955,7 +955,7 @@ final class ApplicationsViewModel {
             await loadNAS(module: module, isBackgroundRefresh: true, allowPolling: canPoll)
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("安全弹出失败：\(error.localizedDescription)")
             }
             return false
@@ -1012,7 +1012,7 @@ final class ApplicationsViewModel {
             toastManager.showSuccess("已保存文件服务协议配置")
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 if AppsErrorMapper.errorCode(from: error) == -1 {
                     toastManager.showError("端口被占用，请更换其他端口 [-1]。")
                 } else {
@@ -1052,7 +1052,7 @@ final class ApplicationsViewModel {
             toastManager.showSuccess("已添加用户 \(name)")
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("添加用户失败：\(error.localizedDescription)")
             }
             return false
@@ -1079,7 +1079,7 @@ final class ApplicationsViewModel {
             toastManager.showSuccess("已更新用户 \(name) 的密码")
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("修改用户密码失败：\(error.localizedDescription)")
             }
             return false
@@ -1111,7 +1111,7 @@ final class ApplicationsViewModel {
             toastManager.showSuccess(removeAll ? "已删除所有用户" : "已删除用户 \(name ?? "")")
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除用户失败：\(error.localizedDescription)")
             }
             return false
@@ -1132,7 +1132,7 @@ final class ApplicationsViewModel {
             nasDirectoryCache[path] = resp.files
             return resp.files
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("读取目录失败：\(error.localizedDescription)")
             }
             return nasDirectoryCache[path] ?? []
@@ -1173,7 +1173,7 @@ final class ApplicationsViewModel {
             toastManager.showSuccess("已添加共享文件夹")
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 if AppsErrorMapper.errorCode(from: error) == -2 {
                     toastManager.showError("共享文件夹数量已达上限（最多 10 个）[-2]。")
                 } else {
@@ -1210,7 +1210,7 @@ final class ApplicationsViewModel {
             toastManager.showSuccess("已更新共享设置")
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新共享失败：\(error.localizedDescription)")
             }
             return false
@@ -1246,7 +1246,7 @@ final class ApplicationsViewModel {
             toastManager.showSuccess(removeAll ? "已移除所有共享文件夹" : "已移除共享文件夹")
             return true
         } catch {
-            if !AppsErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("移除共享失败：\(error.localizedDescription)")
             }
             return false

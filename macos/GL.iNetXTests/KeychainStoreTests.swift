@@ -125,11 +125,18 @@ final class KeychainStoreTests: XCTestCase {
         }
         XCTAssertEqual(backend.addCount, 0)
 
-        // errSecItemNotFound on update followed by failure on add maps add's status.
+        // errSecItemNotFound on update followed by non-duplicate failure on add maps add's status.
+        backend.nextUpdateStatus = errSecItemNotFound
+        backend.nextAddStatus = errSecIO
+        XCTAssertThrowsError(try store.save(creds)) { error in
+            XCTAssertEqual(error as? KeychainError, .unexpectedStatus(errSecIO))
+        }
+
+        // errSecDuplicateItem on add retries update and surfaces the retry update's status on failure.
         backend.nextUpdateStatus = errSecItemNotFound
         backend.nextAddStatus = errSecDuplicateItem
         XCTAssertThrowsError(try store.save(creds)) { error in
-            XCTAssertEqual(error as? KeychainError, .unexpectedStatus(errSecDuplicateItem))
+            XCTAssertEqual(error as? KeychainError, .unexpectedStatus(errSecItemNotFound))
         }
 
         backend.nextCopyOutcome = .error(errSecInteractionNotAllowed)

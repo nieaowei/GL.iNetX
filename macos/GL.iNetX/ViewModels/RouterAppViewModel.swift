@@ -61,11 +61,15 @@ final class RouterAppViewModel {
     var isAwaitingRebootRecovery: Bool = false
     var pendingCertificateMismatch: CertificateMismatchEvent?
     var pendingInsecureAutoConnect: Bool = false
-    var unsavedChangesPageTitle: String?
+    private(set) var unsavedChangesPageTitles: [String] = []
     var pendingNavigationDestination: SidebarDestination?
 
+    var unsavedChangesPageTitle: String? {
+        unsavedChangesPageTitles.last
+    }
+
     var hasUnsavedChanges: Bool {
-        unsavedChangesPageTitle != nil
+        !unsavedChangesPageTitles.isEmpty
     }
 
     var isUsingInsecureHTTPConnection: Bool {
@@ -74,20 +78,21 @@ final class RouterAppViewModel {
 
     func setUnsavedChanges(_ hasUnsaved: Bool, forPage pageTitle: String) {
         if hasUnsaved {
-            unsavedChangesPageTitle = pageTitle
-        } else if unsavedChangesPageTitle == pageTitle {
-            unsavedChangesPageTitle = nil
+            unsavedChangesPageTitles.removeAll { $0 == pageTitle }
+            unsavedChangesPageTitles.append(pageTitle)
+        } else {
+            unsavedChangesPageTitles.removeAll { $0 == pageTitle }
         }
     }
 
     func clearUnsavedChanges() {
-        unsavedChangesPageTitle = nil
+        unsavedChangesPageTitles.removeAll()
         pendingNavigationDestination = nil
     }
 
     func requestNavigation(to destination: SidebarDestination) {
         guard destination != selectedDestination else { return }
-        if unsavedChangesPageTitle != nil {
+        if !unsavedChangesPageTitles.isEmpty {
             pendingNavigationDestination = destination
             return
         }
@@ -104,7 +109,7 @@ final class RouterAppViewModel {
     func confirmDiscardUnsavedChangesAndNavigate() {
         let next = pendingNavigationDestination
         pendingNavigationDestination = nil
-        unsavedChangesPageTitle = nil
+        unsavedChangesPageTitles.removeAll()
         if let next {
             selectedDestination = next
         }
@@ -114,12 +119,15 @@ final class RouterAppViewModel {
         pendingNavigationDestination = nil
     }
 
+    static let maxConsecutiveRefreshFailuresBeforeDisconnect = 3
+
     let rpcClient: RPCClient
     let toastManager: ToastManager
     private let keychain: any CredentialsStoring
     @ObservationIgnored private var hasBootstrapped = false
     @ObservationIgnored private var refreshGeneration: Int = 0
     @ObservationIgnored private var isRefreshInFlight: Bool = false
+    @ObservationIgnored private var consecutiveRefreshFailures: Int = 0
 
     // Cached navigation visibility snapshots (invalidated whenever systemInfo or installedSDK4Plugins changes)
     @ObservationIgnored private var cachedAllVisibleDestinations: [SidebarDestination]?
@@ -264,7 +272,7 @@ final class RouterAppViewModel {
         _systemOverviewDashboardViewModel = nil
         _luciPortalViewModel = nil
         LuCISharedWebDataStore.reset()
-        unsavedChangesPageTitle = nil
+        unsavedChangesPageTitles.removeAll()
         pendingNavigationDestination = nil
         lastSelectedDestinationByHub.removeAll()
     }
@@ -365,6 +373,9 @@ final class RouterAppViewModel {
     }
 
     func connectAndSave(persistToKeychain: Bool = true) async {
+        if case .connecting = connectionState {
+            return
+        }
         let credentials = makeCredentials()
         guard credentials.rpcURL != nil else {
             let message = String(localized: "请输入有效的路由器 IP 或域名。")
@@ -381,6 +392,7 @@ final class RouterAppViewModel {
 
         statusBannerMessage = nil
         isAwaitingRebootRecovery = false
+        consecutiveRefreshFailures = 0
         connectionState = .connecting
         isRefreshInFlight = true
         resetFeatureViewModels()
@@ -428,6 +440,7 @@ final class RouterAppViewModel {
         refreshGeneration &+= 1
         isRefreshing = false
         isRefreshInFlight = false
+        consecutiveRefreshFailures = 0
         isAwaitingRebootRecovery = preservingSystemAdmin
         resetFeatureViewModels(preservingSystemAdmin: preservingSystemAdmin)
         await rpcClient.disconnect()
@@ -495,6 +508,10 @@ final class RouterAppViewModel {
                 includeStaticMetadata: includeStaticMetadata
             )
             guard generation == refreshGeneration else { return }
+            if consecutiveRefreshFailures > 0 {
+                consecutiveRefreshFailures = 0
+                statusBannerMessage = nil
+            }
             if !connectionState.isConnected {
                 connectionState = .connected
             }
@@ -503,7 +520,30 @@ final class RouterAppViewModel {
             if error.isCancellationError {
                 return
             }
-            connectionState = .error(error.localizedDescription)
+            let isAuthOrConfigFailure: Bool = {
+                guard let rpcError = error as? RPCError else { return false }
+                switch rpcError {
+                case .accessDenied, .notConfigured:
+                    return true
+                default:
+                    return false
+                }
+            }()
+            if !connectionState.isConnected || isAuthOrConfigFailure {
+                consecutiveRefreshFailures = 0
+                connectionState = .error(error.localizedDescription)
+            } else {
+                consecutiveRefreshFailures += 1
+                if consecutiveRefreshFailures >= Self.maxConsecutiveRefreshFailuresBeforeDisconnect {
+                    consecutiveRefreshFailures = 0
+                    connectionState = .error(error.localizedDescription)
+                } else {
+                    statusBannerMessage = error.localizedDescription
+                    if includeStaticMetadata {
+                        toastManager.showError(error.localizedDescription)
+                    }
+                }
+            }
         }
     }
 

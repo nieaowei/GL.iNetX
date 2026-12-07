@@ -28,10 +28,6 @@ private extension KeyedDecodingContainer {
 }
 
 enum AppsErrorMapper {
-    static func isCancellationError(_ error: Error) -> Bool {
-        error.isCancellationError
-    }
-
     static func errorCode(from error: Error) -> Int? {
         guard let rpcError = error as? RPCError else { return nil }
         switch rpcError {

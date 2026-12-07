@@ -29,11 +29,25 @@ final class PollingTaskBox: @unchecked Sendable {
         return generation == expected
     }
 
+    var isActive: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let task else { return false }
+        return !task.isCancelled
+    }
+
     func setTask(_ newTask: Task<Void, Never>) {
         lock.lock()
         defer { lock.unlock() }
         task?.cancel()
         task = newTask
+    }
+
+    func clearIfCurrent(_ expected: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard generation == expected else { return }
+        task = nil
     }
 
     func cancel() {

@@ -233,7 +233,7 @@ final class ApplicationsM3cViewModel {
                 ddnsStatus = nil
             }
         } catch {
-            guard generation == ddnsLoadGeneration, !AppsM3cErrorMapper.isCancellationError(error) else { return }
+            guard generation == ddnsLoadGeneration, !error.isCancellationError else { return }
             if !hasLoadedDDNS {
                 ddnsErrorMessage = error.localizedDescription
             } else {
@@ -259,7 +259,7 @@ final class ApplicationsM3cViewModel {
             scheduleDDNSRefreshAfterApply()
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 DDNS 设置失败：\(error.localizedDescription)")
             }
             return false
@@ -275,7 +275,7 @@ final class ApplicationsM3cViewModel {
             let status: DDNSStatusResponse = try await rpcClient.call(module: "ddns", method: "get_status")
             ddnsStatus = status
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("DDNS 解析测试失败：\(error.localizedDescription)")
             }
         }

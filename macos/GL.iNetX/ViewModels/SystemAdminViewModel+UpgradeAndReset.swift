@@ -38,7 +38,7 @@ extension SystemAdminViewModel {
             hasLoadedUpgrade = true
         } catch {
             guard generation == upgradeGeneration else { return }
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 if !hasLoadedUpgrade {
                     upgradeErrorMessage = error.localizedDescription
                 }
@@ -66,7 +66,7 @@ extension SystemAdminViewModel {
             return true
         } catch {
             upgradeAutoCheckDraft = previous
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存自动更新设置失败：\(error.localizedDescription)")
             }
             return false
@@ -94,7 +94,7 @@ extension SystemAdminViewModel {
             }
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("检查在线固件失败：\(error.localizedDescription)")
             }
             return false
@@ -126,7 +126,7 @@ extension SystemAdminViewModel {
             return true
         } catch {
             isOnlineUpgrading = false
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("启动在线升级失败：\(error.localizedDescription)")
             }
             return false
@@ -167,7 +167,7 @@ extension SystemAdminViewModel {
                         break
                     }
                 } catch {
-                    if !Self.isCancellationError(error) {
+                    if !error.isCancellationError {
                         self.isOnlineUpgrading = false
                         self.onlineUpgradePollBox.cancel()
                         self.toastManager.showError("查询在线升级进度失败：\(error.localizedDescription)")
@@ -190,7 +190,7 @@ extension SystemAdminViewModel {
             return true
         } catch {
             isOnlineUpgrading = false
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("取消在线升级失败：\(error.localizedDescription)")
             }
             return false
@@ -235,7 +235,7 @@ extension SystemAdminViewModel {
             )
         } catch {
             isUploadingLocalFirmware = false
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(Self.mapFirmwareUploadError(error))
             }
             return false
@@ -266,7 +266,7 @@ extension SystemAdminViewModel {
             )
         } catch {
             isUploadingLocalFirmware = false
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(Self.mapFirmwareUploadError(error))
             }
             return false
@@ -287,6 +287,8 @@ extension SystemAdminViewModel {
                 timeoutInterval: 180
             )
             localCheckResult = result
+            // Matches native WebUI (`gl-sdk4-ui-upgradeview`): both `keep_config` and `keep_package`
+            // default to `status == 0` (`defaultKeepConfig`), while letting macOS users toggle them independently.
             localUpgradeKeepConfig = result.checkStatus.defaultKeepConfig
             localUpgradeKeepPackage = result.checkStatus.defaultKeepConfig
 
@@ -299,7 +301,7 @@ extension SystemAdminViewModel {
             }
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(String(localized: "固件校验失败：\(error.localizedDescription)"))
             }
             return false
@@ -330,14 +332,14 @@ extension SystemAdminViewModel {
             startRebootRecoveryPolling()
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("启动本地升级失败：\(error.localizedDescription)")
             }
             return false
         }
     }
 
-    func startRebootRecoveryPolling(appViewModel: RouterAppViewModel? = nil) {
+    func startRebootRecoveryPolling() {
         let token = pingPollBox.nextGeneration()
         isWaitingForRebootRecovery = true
         rebootRecoverySucceeded = false
@@ -346,7 +348,7 @@ extension SystemAdminViewModel {
         let interval = timing.pingRetryInterval
         let maxAttempts = max(1, timing.maxPingAttempts)
 
-        let task = Task { [weak self, weak appViewModel] in
+        let task = Task { [weak self] in
             if initialDelay > .zero {
                 try? await Task.sleep(for: initialDelay)
             }
@@ -371,7 +373,6 @@ extension SystemAdminViewModel {
                 self.rebootRecoveryTimeoutMessage = "等待路由器恢复响应超时（已持续探测 \(maxAttempts) 次），请检查设备电源或网络后手动重新连接。"
                 self.toastManager.showInfo("等待路由器恢复响应超时，请确认设备已上线后手动重新连接。")
             }
-            _ = appViewModel
         }
         pingPollBox.setTask(task)
     }
@@ -396,7 +397,7 @@ extension SystemAdminViewModel {
             }
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("检查 DPI 特征库更新失败：\(error.localizedDescription)")
             }
             return false
@@ -431,7 +432,7 @@ extension SystemAdminViewModel {
                 return false
             }
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新 DPI 特征库失败：\(error.localizedDescription)")
             }
             return false
@@ -462,11 +463,11 @@ extension SystemAdminViewModel {
                 await rpcClient.disconnect()
             }
             toastManager.showInfo("路由器正在重启，正在等待设备恢复响应...")
-            startRebootRecoveryPolling(appViewModel: appViewModel)
+            startRebootRecoveryPolling()
             return true
         } catch {
             resetRebootActionLabel = nil
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("重启路由器失败：\(error.localizedDescription)")
             }
             return false
@@ -494,11 +495,11 @@ extension SystemAdminViewModel {
                 await rpcClient.disconnect()
             }
             toastManager.showInfo("路由器正在恢复出厂设置并重启，正在等待设备恢复响应...")
-            startRebootRecoveryPolling(appViewModel: appViewModel)
+            startRebootRecoveryPolling()
             return true
         } catch {
             resetRebootActionLabel = nil
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("恢复出厂设置失败：\(error.localizedDescription)")
             }
             return false

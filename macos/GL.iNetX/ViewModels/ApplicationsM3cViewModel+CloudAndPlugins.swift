@@ -45,7 +45,7 @@ extension ApplicationsM3cViewModel {
             guard generation == goodCloudLoadGeneration, isGoodCloudViewActive != false, !Task.isCancelled else { return }
             startGoodCloudLogPolling()
         } catch {
-            guard generation == goodCloudLoadGeneration, !AppsM3cErrorMapper.isCancellationError(error) else { return }
+            guard generation == goodCloudLoadGeneration, !error.isCancellationError else { return }
             if !hasLoadedGoodCloud {
                 goodCloudErrorMessage = error.localizedDescription
             } else {
@@ -83,7 +83,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新 GoodCloud 配置失败：\(error.localizedDescription)")
             }
             return false
@@ -108,7 +108,7 @@ extension ApplicationsM3cViewModel {
             }
             return resp
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 let code = AppsM3cErrorMapper.errorCode(from: error)
                 let msg = code == -1
                     ? "获取绑定链接失败：请确认已启用 GoodCloud 且路由器联网正常 (-1)。"
@@ -140,7 +140,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 let code = AppsM3cErrorMapper.errorCode(from: error)
                 let msg = code == -1
                     ? "解除绑定失败：网络不可达 (-1)。"
@@ -259,7 +259,7 @@ extension ApplicationsM3cViewModel {
                 await refreshInstalledLuCIApps()
             }
         } catch {
-            guard generation == pluginsLoadGeneration, !AppsM3cErrorMapper.isCancellationError(error) else { return }
+            guard generation == pluginsLoadGeneration, !error.isCancellationError else { return }
             if !hasLoadedPlugins {
                 pluginsErrorMessage = error.localizedDescription
             } else {
@@ -294,7 +294,7 @@ extension ApplicationsM3cViewModel {
             guard isPluginsViewActive != false, generation == pluginsLoadGeneration, !Task.isCancelled else { return }
             await pollRepositoryAfterUpdate(expectedGeneration: generation)
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(AppsM3cErrorMapper.mapPluginError(error, defaultPrefix: "更新软件仓库失败"))
             }
             guard isPluginsViewActive != false, generation == pluginsLoadGeneration, !Task.isCancelled else { return }
@@ -338,7 +338,7 @@ extension ApplicationsM3cViewModel {
             pluginCountSearch = resp.countSearch
         } catch {
             guard listGen == pluginListGeneration else { return }
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("加载软件包列表失败：\(error.localizedDescription)")
             }
         }
@@ -386,7 +386,7 @@ extension ApplicationsM3cViewModel {
             selectedPackageInfoText = resp.info.isEmpty ? "暂无详细信息" : resp.info
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("获取软件包信息失败：\(error.localizedDescription)")
             }
             return false
@@ -417,7 +417,7 @@ extension ApplicationsM3cViewModel {
             }
             return resp
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(AppsM3cErrorMapper.mapPluginError(error, defaultPrefix: "安装软件包失败"))
             }
             return nil
@@ -448,7 +448,7 @@ extension ApplicationsM3cViewModel {
             }
             return resp
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(AppsM3cErrorMapper.mapPluginError(error, defaultPrefix: "卸载软件包失败"))
             }
             return nil
@@ -467,7 +467,7 @@ extension ApplicationsM3cViewModel {
             )
             pluginSources = resp.source
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("加载软件源失败：\(error.localizedDescription)")
             }
         }
@@ -490,7 +490,7 @@ extension ApplicationsM3cViewModel {
             toastManager.showSuccess("已保存自定义软件源")
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存软件源失败：\(error.localizedDescription)")
             }
             return false

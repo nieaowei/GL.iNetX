@@ -48,7 +48,7 @@ extension ApplicationsM3cViewModel {
             hasLoadedAvahi = true
             startAvahiPolling()
         } catch {
-            guard generation == avahiLoadGeneration, !AppsM3cErrorMapper.isCancellationError(error) else { return }
+            guard generation == avahiLoadGeneration, !error.isCancellationError else { return }
             if !hasLoadedAvahi {
                 avahiErrorMessage = error.localizedDescription
             } else {
@@ -106,7 +106,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 Avahi 配置失败：\(error.localizedDescription)")
             }
             return false
@@ -133,7 +133,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("Avahi 服务操作失败：\(error.localizedDescription)")
             }
             return false
@@ -166,7 +166,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("切换 umdns 失败：\(error.localizedDescription)")
             }
             return false
@@ -186,7 +186,7 @@ extension ApplicationsM3cViewModel {
             )
             avahiLogText = resp.text
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("读取 Avahi 日志失败：\(error.localizedDescription)")
             }
         }
@@ -261,7 +261,7 @@ extension ApplicationsM3cViewModel {
             hasLoadedUDPRelay = true
             startUDPRelayPolling()
         } catch {
-            guard generation == udpRelayLoadGeneration, !AppsM3cErrorMapper.isCancellationError(error) else { return }
+            guard generation == udpRelayLoadGeneration, !error.isCancellationError else { return }
             if !hasLoadedUDPRelay {
                 udpRelayErrorMessage = error.localizedDescription
             } else {
@@ -316,7 +316,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 UDP 中继配置失败：\(error.localizedDescription)")
             }
             return false
@@ -343,7 +343,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("恢复默认配置失败：\(error.localizedDescription)")
             }
             return false
@@ -370,7 +370,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("UDP 中继操作失败：\(error.localizedDescription)")
             }
             return false
@@ -390,7 +390,7 @@ extension ApplicationsM3cViewModel {
             )
             udpRelayLogText = resp.text
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("读取 UDP 中继日志失败：\(error.localizedDescription)")
             }
         }
@@ -472,7 +472,7 @@ extension ApplicationsM3cViewModel {
             toastManager.showSuccess("已向 \(module) 发送 \(action) 指令")
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("执行插件服务操作失败：\(error.localizedDescription)")
             }
             return false

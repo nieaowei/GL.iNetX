@@ -167,7 +167,7 @@ final class NetworkF210ViewModel {
             self.hasLoadedEthernet = true
             self.ethernetErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   ethernetLoadGeneration == loadGeneration
             else {
                 return
@@ -197,7 +197,7 @@ final class NetworkF210ViewModel {
             await loadEthernetPortsData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkF210ErrorMapper.mapEthernetPortError(error))
             }
             return false
@@ -279,7 +279,7 @@ final class NetworkF210ViewModel {
             self.hasLoadedFirewall = true
             self.firewallErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   firewallLoadGeneration == loadGeneration
             else {
                 return
@@ -325,7 +325,7 @@ final class NetworkF210ViewModel {
             }
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 DMZ 失败：\(error.localizedDescription)")
             }
             return false
@@ -361,7 +361,7 @@ final class NetworkF210ViewModel {
             await refreshPortForwardListOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("添加端口转发失败：\(error.localizedDescription)")
             }
             return false
@@ -397,7 +397,7 @@ final class NetworkF210ViewModel {
             await refreshPortForwardListOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新端口转发失败：\(error.localizedDescription)")
             }
             return false
@@ -429,7 +429,7 @@ final class NetworkF210ViewModel {
             await refreshPortForwardListOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除端口转发失败：\(error.localizedDescription)")
             }
             return false
@@ -453,7 +453,7 @@ final class NetworkF210ViewModel {
             await refreshPortForwardListOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("调整优先级失败：\(error.localizedDescription)")
             }
             return false
@@ -539,7 +539,7 @@ final class NetworkF210ViewModel {
             self.hasLoadedACL = true
             self.aclErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   aclLoadGeneration == loadGeneration
             else {
                 return
@@ -598,7 +598,7 @@ final class NetworkF210ViewModel {
             await refreshACLListOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("添加 ACL 规则失败：\(error.localizedDescription)")
             }
             return false
@@ -651,7 +651,7 @@ final class NetworkF210ViewModel {
             await refreshACLListOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新 ACL 规则失败：\(error.localizedDescription)")
             }
             return false
@@ -683,7 +683,7 @@ final class NetworkF210ViewModel {
             await refreshACLListOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除 ACL 规则失败：\(error.localizedDescription)")
             }
             return false
@@ -707,7 +707,7 @@ final class NetworkF210ViewModel {
             await refreshACLListOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("调整 ACL 优先级失败：\(error.localizedDescription)")
             }
             return false
@@ -791,7 +791,7 @@ final class NetworkF210ViewModel {
             self.hasLoadedManagement = true
             self.managementErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   managementLoadGeneration == loadGeneration
             else {
                 return
@@ -844,7 +844,7 @@ final class NetworkF210ViewModel {
             }
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkF210ErrorMapper.mapLocalAccessError(error))
             }
             return false
@@ -871,7 +871,7 @@ final class NetworkF210ViewModel {
             await refreshOpenPortRulesOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存远程访问配置失败：\(error.localizedDescription)")
             }
             return false
@@ -919,7 +919,7 @@ final class NetworkF210ViewModel {
             self.hasLoadedOpenPorts = true
             self.openPortsErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   openPortsLoadGeneration == loadGeneration
             else {
                 return
@@ -961,7 +961,7 @@ final class NetworkF210ViewModel {
             await refreshOpenPortRulesOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("添加开放端口失败：\(error.localizedDescription)")
             }
             return false
@@ -997,7 +997,7 @@ final class NetworkF210ViewModel {
             await refreshOpenPortRulesOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新开放端口失败：\(error.localizedDescription)")
             }
             return false
@@ -1029,7 +1029,7 @@ final class NetworkF210ViewModel {
             await refreshOpenPortRulesOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除开放端口失败：\(error.localizedDescription)")
             }
             return false

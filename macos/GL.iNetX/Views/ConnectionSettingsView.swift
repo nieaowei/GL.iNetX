@@ -28,6 +28,7 @@ struct ConnectionSettingsView: View {
                             prompt: "请输入路由器后台密码",
                             roundedBorder: false
                         ) {
+                            guard !isConnecting else { return }
                             Task {
                                 await viewModel.connectAndSave()
                             }

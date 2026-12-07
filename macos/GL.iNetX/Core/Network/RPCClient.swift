@@ -597,7 +597,8 @@ actor RPCClient {
             return false
         }
         let timestampMs = Int(Date().timeIntervalSince1970 * 1000)
-        guard let url = credentials.endpointURL(
+        guard let url = try? resolvedEndpointURL(
+            credentials: credentials,
             path: "/ping.svg",
             queryItems: [URLQueryItem(name: "_t", value: "\(timestampMs)")]
         ) else {
@@ -613,6 +614,7 @@ actor RPCClient {
             guard let httpResponse = urlResponse as? HTTPURLResponse else {
                 return false
             }
+            recordObservedHTTPSUpgradeIfNeeded(credentials: credentials, requestedURL: url, response: httpResponse)
             return (200...299).contains(httpResponse.statusCode)
         } catch {
             return false
@@ -1392,14 +1394,25 @@ actor RPCClient {
                 message: "路由器返回了不受支持或不安全的登录摘要算法（\(method)），已拒绝降级登录。"
             )
         }
-        let hash = try UnixCrypt.loginHash(
-            username: credentials.username,
-            password: credentials.password,
-            alg: challenge.alg,
-            salt: challenge.salt,
-            nonce: challenge.nonce,
-            hashMethod: challenge.hashMethod
-        )
+        // Offload CPU-intensive Unix crypt() off the RPCClient actor executor so concurrent callers aren't blocked.
+        let username = credentials.username
+        let password = credentials.password
+        let alg = challenge.alg
+        let salt = challenge.salt
+        let nonce = challenge.nonce
+        let hashMethod = challenge.hashMethod
+        let hash = try await Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            return try UnixCrypt.loginHash(
+                username: username,
+                password: password,
+                alg: alg,
+                salt: salt,
+                nonce: nonce,
+                hashMethod: hashMethod
+            )
+        }.value
+        try Task.checkCancellation()
 
         let loginParams = LoginRequestParams(username: credentials.username, hash: hash)
         let (loginResult, response): (LoginResponse, HTTPURLResponse) = try await sendRPC(
@@ -1589,12 +1602,39 @@ actor RPCClient {
         return regex.stringByReplacingMatches(in: message, options: [], range: range, withTemplate: "$1[REDACTED]")
     }
 
-    private nonisolated static func createMultipartTempFile(
+    /// Removes leftover `glinetx-upload-*.tmp` files older than `olderThan` seconds
+    /// left behind by an abrupt process crash without racing active uploads.
+    nonisolated static func cleanupStaleUploadTempFiles(
+        in directory: URL = FileManager.default.temporaryDirectory,
+        olderThan: TimeInterval = 3600,
+        now: Date = Date()
+    ) {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsSubdirectoryDescendants]
+        ) else {
+            return
+        }
+        for url in entries where url.lastPathComponent.hasPrefix("glinetx-upload-") && url.pathExtension == "tmp" {
+            if olderThan > 0,
+               let values = try? url.resourceValues(forKeys: [.contentModificationDateKey]),
+               let modifiedAt = values.contentModificationDate,
+               now.timeIntervalSince(modifiedAt) < olderThan {
+                continue
+            }
+            try? fm.removeItem(at: url)
+        }
+    }
+
+    nonisolated static func createMultipartTempFile(
         from fileURL: URL,
         boundary: String,
         sid: String,
         remotePath: String,
-        filename: String
+        filename: String,
+        directory: URL = FileManager.default.temporaryDirectory
     ) async throws -> URL {
         try await Task.detached(priority: .userInitiated) {
             let fileAttributes: [FileAttributeKey: Any]
@@ -1606,9 +1646,16 @@ actor RPCClient {
             let fileSize = (fileAttributes[.size] as? NSNumber)?.int64Value ?? 0
             let safeFilename = Self.sanitizeMultipartFilename(filename)
 
-            let tempURL = FileManager.default.temporaryDirectory
+            let tempURL = directory
                 .appendingPathComponent("glinetx-upload-\(UUID().uuidString).tmp")
-            FileManager.default.createFile(atPath: tempURL.path, contents: nil)
+            let created = FileManager.default.createFile(
+                atPath: tempURL.path,
+                contents: nil,
+                attributes: [.posixPermissions: 0o600]
+            )
+            guard created else {
+                throw RPCError.networkError("创建临时上传文件失败。")
+            }
 
             do {
                 let output = try FileHandle(forWritingTo: tempURL)

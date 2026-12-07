@@ -68,7 +68,7 @@ extension SystemAdminViewModel {
             guard generation == passwordGeneration else { return false }
             let message = Self.mapPasswordChangeError(error)
             passwordErrorMessage = message
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(message)
             }
             return false
@@ -114,7 +114,7 @@ extension SystemAdminViewModel {
             hasLoadedTimezone = true
         } catch {
             guard generation == timezoneGeneration else { return }
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 if !hasLoadedTimezone {
                     timezoneErrorMessage = error.localizedDescription
                 }
@@ -168,7 +168,7 @@ extension SystemAdminViewModel {
             toastManager.showSuccess(syncLocalTime ? "已同步本机时间与时区设置" : "时区设置已保存")
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存时区设置失败：\(error.localizedDescription)")
             }
             return false
@@ -218,7 +218,7 @@ extension SystemAdminViewModel {
             hasLoadedTimedTasks = true
         } catch {
             guard generation == timedTaskGeneration else { return }
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 if !hasLoadedTimedTasks {
                     timedTasksErrorMessage = error.localizedDescription
                 }
@@ -254,7 +254,7 @@ extension SystemAdminViewModel {
             toastManager.showSuccess("LED 定时任务已保存")
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 LED 定时任务失败：\(error.localizedDescription)")
             }
             return false
@@ -283,7 +283,7 @@ extension SystemAdminViewModel {
             toastManager.showSuccess("定时重启任务已保存")
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存定时重启失败：\(error.localizedDescription)")
             }
             return false
@@ -333,7 +333,7 @@ extension SystemAdminViewModel {
             toastManager.showSuccess("Wi-Fi 定时任务已保存")
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 Wi-Fi 定时任务失败：\(error.localizedDescription)")
             }
             return false
@@ -389,7 +389,7 @@ extension SystemAdminViewModel {
             hasLoadedSwitchButton = true
         } catch {
             guard generation == switchButtonGeneration else { return }
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 if !hasLoadedSwitchButton {
                     switchButtonErrorMessage = error.localizedDescription
                 }
@@ -432,7 +432,7 @@ extension SystemAdminViewModel {
             return await performSetSwitchConfig(funcName: funcName, subFunc: effectiveSubFunc, sync: false)
         } catch {
             isSavingSwitchButton = false
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("检查开关状态失败：\(error.localizedDescription)")
             }
             return false
@@ -481,7 +481,7 @@ extension SystemAdminViewModel {
             toastManager.showSuccess("物理开关功能已更新")
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存物理开关设置失败：\(error.localizedDescription)")
             }
             return false

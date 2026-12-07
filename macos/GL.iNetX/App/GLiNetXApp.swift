@@ -81,7 +81,9 @@ final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
 /// without interfering with SwiftUI's own window delegate callbacks.
 @MainActor
 final class WindowCloseGuardDelegate: NSObject, NSWindowDelegate {
-    nonisolated(unsafe) weak var originalDelegate: (any NSWindowDelegate)?
+    // AppKit invokes NSObject delegate forwarding hooks (`responds(to:)` / `forwardingTarget(for:)`)
+    // synchronously on the main thread; guarded by `Thread.isMainThread` + `MainActor.assumeIsolated`.
+    weak var originalDelegate: (any NSWindowDelegate)?
     private let shouldAllowClose: @MainActor () -> Bool
 
     init(
@@ -97,12 +99,26 @@ final class WindowCloseGuardDelegate: NSObject, NSWindowDelegate {
         if super.responds(to: aSelector) {
             return true
         }
-        return originalDelegate?.responds(to: aSelector) ?? false
+        guard Thread.isMainThread else { return false }
+        return MainActor.assumeIsolated {
+            originalDelegate?.responds(to: aSelector) ?? false
+        }
     }
 
     nonisolated override func forwardingTarget(for aSelector: Selector!) -> Any? {
-        if let originalDelegate, originalDelegate.responds(to: aSelector) {
-            return originalDelegate
+        struct UncheckedTargetBox: @unchecked Sendable {
+            let value: Any?
+        }
+        if Thread.isMainThread {
+            let box = MainActor.assumeIsolated { () -> UncheckedTargetBox in
+                guard let delegate = originalDelegate, delegate.responds(to: aSelector) else {
+                    return UncheckedTargetBox(value: nil)
+                }
+                return UncheckedTargetBox(value: delegate)
+            }
+            if let target = box.value {
+                return target
+            }
         }
         return super.forwardingTarget(for: aSelector)
     }
@@ -206,6 +222,7 @@ struct GLiNetXApp: App {
     @Environment(\.openWindow) private var openWindow
 
     init() {
+        RPCClient.cleanupStaleUploadTempFiles()
 #if DEBUG
         let store: any CredentialsStoring = KeychainStore.isRunningXCTest
             ? XCTestNoOpCredentialsStore()

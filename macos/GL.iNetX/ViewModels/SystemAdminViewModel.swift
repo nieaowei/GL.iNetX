@@ -366,7 +366,7 @@ final class SystemAdminViewModel {
             toastManager.showSuccess("风扇温控阈值已更新为 \(temperature)°C")
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存风扇设置失败：\(error.localizedDescription)")
             }
             return false
@@ -393,7 +393,7 @@ final class SystemAdminViewModel {
             return true
         } catch {
             ledEnableDraft = previous
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("切换 LED 状态失败：\(error.localizedDescription)")
             }
             return false
@@ -428,7 +428,7 @@ final class SystemAdminViewModel {
             toastManager.showSuccess("USB 接口模式已切换为 \(trimmed.uppercased())")
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("切换 USB 模式失败：\(error.localizedDescription)")
             }
             return false
@@ -464,9 +464,5 @@ final class SystemAdminViewModel {
             }
         }
         return "修改管理员密码失败：\(error.localizedDescription)"
-    }
-
-    static func isCancellationError(_ error: Error) -> Bool {
-        error.isCancellationError
     }
 }

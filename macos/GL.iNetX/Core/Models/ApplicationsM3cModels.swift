@@ -2150,10 +2150,6 @@ enum AppsM3cValidation {
 }
 
 enum AppsM3cErrorMapper {
-    static func isCancellationError(_ error: Error) -> Bool {
-        error.isCancellationError
-    }
-
     static func errorCode(from error: Error) -> Int? {
         switch error {
         case let RPCError.apiError(code, _): return code

@@ -2,10 +2,6 @@ import Foundation
 import Observation
 
 enum VPNErrorHelper {
-    static func isCancellationError(_ error: Error) -> Bool {
-        error.isCancellationError
-    }
-
     static func mapMessage(_ error: Error) -> String {
         if let rpcError = error as? RPCError {
             switch rpcError {
@@ -200,7 +196,7 @@ final class VPNViewModel {
             if !self.hasLoadedDashboard { self.hasLoadedDashboard = true }
             if self.dashboardErrorMessage != nil { self.dashboardErrorMessage = nil }
         } catch {
-            guard !VPNErrorHelper.isCancellationError(error), dashboardLoadGeneration == loadGen else { return }
+            guard !error.isCancellationError, dashboardLoadGeneration == loadGen else { return }
             let message = VPNErrorHelper.mapMessage(error)
             self.dashboardErrorMessage = message
             if isBackgroundRefresh || hasLoadedDashboard {
@@ -280,7 +276,7 @@ final class VPNViewModel {
             await loadDashboardData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("添加策略隧道失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -327,7 +323,7 @@ final class VPNViewModel {
             await loadDashboardData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新策略隧道失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -359,7 +355,7 @@ final class VPNViewModel {
             await loadDashboardData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除策略隧道失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -388,7 +384,7 @@ final class VPNViewModel {
             await loadDashboardData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("调整优先级失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -411,7 +407,7 @@ final class VPNViewModel {
             await loadDashboardData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存默认流量策略失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -454,7 +450,7 @@ final class VPNViewModel {
             await loadDashboardData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存隧道选项失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -481,7 +477,7 @@ final class VPNViewModel {
             self.domainCheckResult = result
             toastManager.showInfo("域名检查完成：成功 \(result.success) 条，失败 \(result.failed) 条")
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("在线域名检查失败：\(VPNErrorHelper.mapMessage(error))")
             }
         }
@@ -503,7 +499,7 @@ final class VPNViewModel {
             await loadDashboardData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("操作 TAP-S2S 失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -526,7 +522,7 @@ final class VPNViewModel {
             await loadDashboardData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("停止隧道失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -545,7 +541,7 @@ final class VPNViewModel {
             )
             self.systemLogText = resp.log
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("读取日志失败：\(VPNErrorHelper.mapMessage(error))")
             }
         }
@@ -612,7 +608,7 @@ final class VPNViewModel {
             self.hasLoadedWGClient = true
             self.wgClientErrorMessage = nil
         } catch {
-            guard !VPNErrorHelper.isCancellationError(error), wgLoadGeneration == loadGen else { return }
+            guard !error.isCancellationError, wgLoadGeneration == loadGen else { return }
             let message = VPNErrorHelper.mapMessage(error)
             self.wgClientErrorMessage = message
             if isBackgroundRefresh || hasLoadedWGClient {
@@ -637,7 +633,7 @@ final class VPNViewModel {
             guard !Task.isCancelled, wgConfigLoadGeneration == generation else { return }
             self.wgConfigList = list
         } catch {
-            if !VPNErrorHelper.isCancellationError(error), wgConfigLoadGeneration == generation {
+            if !error.isCancellationError, wgConfigLoadGeneration == generation {
                 toastManager.showError("获取 WireGuard 配置列表失败：\(VPNErrorHelper.mapMessage(error))")
             }
         }
@@ -664,7 +660,7 @@ final class VPNViewModel {
             await loadWGClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("创建分组失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -696,7 +692,7 @@ final class VPNViewModel {
             await loadWGClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("重命名分组失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -724,7 +720,7 @@ final class VPNViewModel {
             await loadWGClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除分组失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -741,7 +737,7 @@ final class VPNViewModel {
             )
             return resp
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("生成密钥失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return nil
@@ -869,7 +865,7 @@ final class VPNViewModel {
             await loadWGClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 WireGuard 节点失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -922,7 +918,7 @@ final class VPNViewModel {
             }
             return checkRes
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("上传 WireGuard 配置失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return nil
@@ -947,7 +943,7 @@ final class VPNViewModel {
             await loadWGClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("确认导入失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -972,7 +968,7 @@ final class VPNViewModel {
             await loadWGClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除配置失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -994,7 +990,7 @@ final class VPNViewModel {
             await loadWGClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("登录服务商失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -1024,7 +1020,7 @@ final class VPNViewModel {
             toastManager.showSuccess("已同步服务商配置")
             await loadWGClientData(isBackgroundRefresh: true)
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("拉取服务商配置失败：\(VPNErrorHelper.mapMessage(error))")
             }
         }
@@ -1046,7 +1042,7 @@ final class VPNViewModel {
             toastManager.showSuccess("已退出服务商账号")
             await loadWGClientData(isBackgroundRefresh: true)
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("退出账号失败：\(VPNErrorHelper.mapMessage(error))")
             }
         }
@@ -1097,7 +1093,7 @@ final class VPNViewModel {
             self.hasLoadedOVPNClient = true
             self.ovpnClientErrorMessage = nil
         } catch {
-            guard !VPNErrorHelper.isCancellationError(error), ovpnLoadGeneration == loadGen else { return }
+            guard !error.isCancellationError, ovpnLoadGeneration == loadGen else { return }
             let message = VPNErrorHelper.mapMessage(error)
             self.ovpnClientErrorMessage = message
             if isBackgroundRefresh || hasLoadedOVPNClient {
@@ -1123,7 +1119,7 @@ final class VPNViewModel {
             guard !Task.isCancelled, ovpnConfigLoadGeneration == generation else { return }
             self.ovpnConfigList = list
         } catch {
-            if !VPNErrorHelper.isCancellationError(error), ovpnConfigLoadGeneration == generation {
+            if !error.isCancellationError, ovpnConfigLoadGeneration == generation {
                 toastManager.showError("获取 OpenVPN 配置列表失败：\(VPNErrorHelper.mapMessage(error))")
             }
         }
@@ -1150,7 +1146,7 @@ final class VPNViewModel {
             await loadOVPNClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("创建分组失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -1197,7 +1193,7 @@ final class VPNViewModel {
             await loadOVPNClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新分组失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -1225,7 +1221,7 @@ final class VPNViewModel {
             await loadOVPNClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除分组失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -1257,7 +1253,7 @@ final class VPNViewModel {
             await loadOVPNClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("重命名配置失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -1296,7 +1292,7 @@ final class VPNViewModel {
             }
             return checkRes
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("上传 OpenVPN 配置失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return nil
@@ -1342,7 +1338,7 @@ final class VPNViewModel {
             await loadOVPNClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("确认 OpenVPN 导入失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -1367,7 +1363,7 @@ final class VPNViewModel {
             await loadOVPNClientData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除配置失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false
@@ -1390,7 +1386,7 @@ final class VPNViewModel {
             toastManager.showSuccess("已清除分组凭据")
             await loadOVPNClientData(isBackgroundRefresh: true)
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("清除凭据失败：\(VPNErrorHelper.mapMessage(error))")
             }
         }
@@ -1454,7 +1450,7 @@ final class VPNViewModel {
             await loadDashboardData(isBackgroundRefresh: true)
             return true
         } catch {
-            if !VPNErrorHelper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("启动 VPN 连接失败：\(VPNErrorHelper.mapMessage(error))")
             }
             return false

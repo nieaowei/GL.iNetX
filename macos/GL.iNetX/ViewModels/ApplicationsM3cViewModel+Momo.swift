@@ -48,7 +48,7 @@ extension ApplicationsM3cViewModel {
             guard generation == momoLoadGeneration, isMomoViewActive != false, !Task.isCancelled else { return }
             startMomoPolling()
         } catch {
-            guard generation == momoLoadGeneration, !AppsM3cErrorMapper.isCancellationError(error) else { return }
+            guard generation == momoLoadGeneration, !error.isCancellationError else { return }
             if !hasLoadedMomo {
                 momoErrorMessage = error.localizedDescription
             } else {
@@ -93,7 +93,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("切换 Momo 服务失败：\(error.localizedDescription)")
             }
             return false
@@ -124,7 +124,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 Momo 配置失败：\(error.localizedDescription)")
             }
             return false
@@ -151,7 +151,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("执行 Momo 操作失败：\(error.localizedDescription)")
             }
             return false
@@ -174,7 +174,7 @@ extension ApplicationsM3cViewModel {
             momoDashboardURL = url
             return url
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("获取 Momo 控制面板地址失败：\(error.localizedDescription)")
             }
             return nil
@@ -196,7 +196,7 @@ extension ApplicationsM3cViewModel {
             toastManager.showSuccess("Momo 控制面板已更新")
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新控制面板失败：\(error.localizedDescription)")
             }
             return false
@@ -216,7 +216,7 @@ extension ApplicationsM3cViewModel {
             )
             momoProxies = resp
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("加载代理列表失败：\(error.localizedDescription)")
             }
         }
@@ -239,7 +239,7 @@ extension ApplicationsM3cViewModel {
             toastManager.showSuccess("已切换代理 \(group) -> \(name)")
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("切换代理失败：\(error.localizedDescription)")
             }
             return false
@@ -263,7 +263,7 @@ extension ApplicationsM3cViewModel {
             toastManager.showSuccess("运行模式已切换为 \(mode)")
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("切换运行模式失败：\(error.localizedDescription)")
             }
             return false
@@ -283,7 +283,7 @@ extension ApplicationsM3cViewModel {
             )
             momoProxyDelays[name] = resp.delay
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 momoProxyDelays[name] = 0
             }
         }
@@ -349,7 +349,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存订阅失败：\(error.localizedDescription)")
             }
             return false
@@ -376,7 +376,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("更新订阅失败：\(error.localizedDescription)")
             }
             return false
@@ -403,7 +403,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除订阅失败：\(error.localizedDescription)")
             }
             return false
@@ -429,7 +429,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("调整订阅顺序失败：\(error.localizedDescription)")
             }
             return false
@@ -451,7 +451,7 @@ extension ApplicationsM3cViewModel {
             momoProfileSource = source
             momoProfileText = resp.text
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("读取配置文件失败：\(error.localizedDescription)")
             }
         }
@@ -509,7 +509,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存配置文件失败：\(error.localizedDescription)")
             }
             return false
@@ -541,7 +541,7 @@ extension ApplicationsM3cViewModel {
             }
             return resp.source
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("重命名失败：\(error.localizedDescription)")
             }
             return nil
@@ -572,7 +572,7 @@ extension ApplicationsM3cViewModel {
             }
             return true
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除配置文件失败：\(error.localizedDescription)")
             }
             return false
@@ -621,7 +621,7 @@ extension ApplicationsM3cViewModel {
             )
             momoLogText = resp.text
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("读取 Momo 日志失败：\(error.localizedDescription)")
             }
         }
@@ -642,7 +642,7 @@ extension ApplicationsM3cViewModel {
             momoLogText = ""
             toastManager.showSuccess("已清空日志")
         } catch {
-            if !AppsM3cErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("清空日志失败：\(error.localizedDescription)")
             }
         }

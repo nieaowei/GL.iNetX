@@ -67,7 +67,7 @@ extension SystemAdminViewModel {
             hasLoadedLogs = true
         } catch {
             guard generation == logsGeneration else { return }
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 if !hasLoadedLogs {
                     logsErrorMessage = error.localizedDescription
                 }
@@ -103,7 +103,7 @@ extension SystemAdminViewModel {
             return true
         } catch {
             guard generation == logsGeneration else { return false }
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 if !hasLoadedLogs {
                     logsErrorMessage = error.localizedDescription
                 }
@@ -215,7 +215,7 @@ extension SystemAdminViewModel {
             toastManager.showSuccess("已清除崩溃日志")
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("清除崩溃日志失败：\(error.localizedDescription)")
             }
             return false
@@ -243,7 +243,7 @@ extension SystemAdminViewModel {
             toastManager.showSuccess("日志压缩包已生成，请选择保存位置")
             return data
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("导出日志失败：\(error.localizedDescription)")
             }
             return nil
@@ -313,7 +313,7 @@ extension SystemAdminViewModel {
             } catch {
                 if let self, self.securityScanTaskBox.isCurrent(token) {
                     self.isWebSocketSubscribed = false
-                    if !Self.isCancellationError(error) {
+                    if !error.isCancellationError {
                         self.securityScanErrorMessage = error.localizedDescription
                     }
                 }
@@ -339,7 +339,7 @@ extension SystemAdminViewModel {
             )
             return true
         } catch {
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 securityScanErrorMessage = error.localizedDescription
                 toastManager.showError("启动安全扫描失败：\(error.localizedDescription)")
             }
@@ -376,7 +376,7 @@ extension SystemAdminViewModel {
             return true
         } catch {
             pendingFixingItemID = nil
-            if !Self.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("修复安全项失败：\(error.localizedDescription)")
             }
             return false

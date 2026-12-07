@@ -785,4 +785,260 @@ final class CodeReviewRemediationTests: XCTestCase {
         await staleVM.loadStatusAndPortal()
         XCTAssertEqual(luciLoginCount(), countBeforeStaleReload + 1)
     }
+
+    func testLuCIPollingDoesNotBusyLoopDuringInstallAndAuthenticatesOnCompletion() async throws {
+        let harness = MockRouterHarness()
+        defer { harness.cleanup() }
+        harness.luciStatus = 1 // installing
+        let client = try await harness.makeAuthenticatedClient(useHTTPS: true)
+
+        let portalVM = LuCIPortalViewModel(
+            rpcClient: client,
+            toastManager: ToastManager(),
+            timing: LuCIPortalViewModel.TimingConfiguration(
+                pollInterval: .milliseconds(80),
+                initialInstallPollDelay: .milliseconds(120),
+                sessionRefreshInterval: 600
+            )
+        )
+        defer { portalVM.stopPolling() }
+        portalVM.activate()
+
+        func luciStatusCallCount() -> Int {
+            harness.recordedRPCCalls.filter { $0.routeKey == "luci.get_status" }.count
+        }
+        func luciLoginCount() -> Int {
+            harness.recordedHTTPRequests.filter { $0.method == "POST" && $0.path.hasPrefix("/cgi-bin/luci") }.count
+        }
+
+        let started = await portalVM.installLuCI()
+        XCTAssertTrue(started)
+        XCTAssertEqual(portalVM.status, .installing)
+
+        // During initialInstallPollDelay (120ms), no luci.get_status poll should have fired yet.
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(luciStatusCallCount(), 0, "Initial install poll delay must be respected")
+
+        // After ~250ms total, polling should have fired only a couple of times (definitely not a 0ms busy loop).
+        try await Task.sleep(for: .milliseconds(200))
+        let pollsDuringInstall = luciStatusCallCount()
+        XCTAssertGreaterThanOrEqual(pollsDuringInstall, 1)
+        XCTAssertLessThanOrEqual(pollsDuringInstall, 5, "Busy-loop detected: \(pollsDuringInstall) luci.get_status calls in 250ms")
+
+        // Transition to installed and verify polling finishes AND authenticates without self-cancelling.
+        harness.luciStatus = 2
+        for _ in 0..<25 {
+            if portalVM.status == .installed && portalVM.targetURL != nil {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        XCTAssertEqual(portalVM.status, .installed)
+        XCTAssertNotNil(portalVM.targetURL, "Authentication must complete when transitioning installing -> installed during poll")
+        XCTAssertEqual(luciLoginCount(), 1)
+    }
+
+    func testLuCIStatusResponseThrowsOnMissingOrInvalidStatus() throws {
+        XCTAssertThrowsError(try JSONDecoder().decode(LuCIStatusResponse.self, from: Data("{}".utf8)))
+        XCTAssertThrowsError(try JSONDecoder().decode(LuCIStatusResponse.self, from: Data(#"{"status":"invalid"}"#.utf8)))
+        XCTAssertThrowsError(try JSONDecoder().decode(LuCIStatusResponse.self, from: Data(#"{"status":null}"#.utf8)))
+
+        let intDecoded = try JSONDecoder().decode(LuCIStatusResponse.self, from: Data(#"{"status":2}"#.utf8))
+        XCTAssertEqual(intDecoded.installStatus, .installed)
+
+        let strDecoded = try JSONDecoder().decode(LuCIStatusResponse.self, from: Data(#"{"status":"1"}"#.utf8))
+        XCTAssertEqual(strDecoded.installStatus, .installing)
+    }
+
+    func testRefreshSystemStatusToleratesTransientFailuresBeforeDisconnecting() async throws {
+        let harness = MockRouterHarness()
+        defer { harness.cleanup() }
+        let client = try await harness.makeAuthenticatedClient()
+
+        let appVM = RouterAppViewModel(
+            rpcClient: client,
+            keychain: KeychainStore(backend: InMemoryKeychainBackend()),
+            toastManager: ToastManager()
+        )
+        await appVM.refreshSystemStatus()
+        XCTAssertEqual(appVM.connectionState, .connected)
+
+        // Transient timeout errors should not kick UI to DisconnectedGateView until threshold is reached.
+        harness.injectTransportError(for: "system.get_status", error: URLError(.timedOut))
+        await appVM.refreshSystemStatus(includeStaticMetadata: false)
+        XCTAssertEqual(appVM.connectionState, .connected, "1st transient timeout must stay connected")
+
+        await appVM.refreshSystemStatus(includeStaticMetadata: false)
+        XCTAssertEqual(appVM.connectionState, .connected, "2nd transient timeout must stay connected")
+
+        // A successful refresh resets the consecutive failure counter.
+        harness.clearInjections()
+        await appVM.refreshSystemStatus(includeStaticMetadata: false)
+        XCTAssertEqual(appVM.connectionState, .connected)
+
+        // 3 consecutive transient failures finally transition to .error.
+        harness.injectTransportError(for: "system.get_status", error: URLError(.timedOut))
+        await appVM.refreshSystemStatus(includeStaticMetadata: false)
+        XCTAssertEqual(appVM.connectionState, .connected)
+        await appVM.refreshSystemStatus(includeStaticMetadata: false)
+        XCTAssertEqual(appVM.connectionState, .connected)
+        await appVM.refreshSystemStatus(includeStaticMetadata: false)
+        if case .error = appVM.connectionState {
+            // expected
+        } else {
+            XCTFail("Expected .error after 3 consecutive transient failures, got \(appVM.connectionState)")
+        }
+
+        // Re-establish connected state and verify auth failure (.accessDenied) disconnects immediately.
+        harness.clearInjections()
+        await appVM.refreshSystemStatus()
+        XCTAssertEqual(appVM.connectionState, .connected)
+
+        harness.injectRPCError(for: "system.get_status", code: -32000, message: "Access denied")
+        await appVM.refreshSystemStatus(includeStaticMetadata: false)
+        if case .error = appVM.connectionState {
+            // expected
+        } else {
+            XCTFail("Expected immediate .error on accessDenied, got \(appVM.connectionState)")
+        }
+    }
+
+    func testConnectAndSaveGuardsAgainstConcurrentReentrancy() async {
+        let harness = MockRouterHarness()
+        defer { harness.cleanup() }
+        let (client, _) = harness.makeClient()
+        let appVM = RouterAppViewModel(
+            rpcClient: client,
+            keychain: KeychainStore(backend: InMemoryKeychainBackend()),
+            toastManager: ToastManager()
+        )
+        appVM.host = "192.168.8.1"
+        appVM.username = "root"
+        appVM.password = "goodpassword"
+        appVM.connectionState = ConnectionState.connecting
+
+        await appVM.connectAndSave(persistToKeychain: false)
+        XCTAssertEqual(harness.loginCount, 0, "connectAndSave must ignore re-entrant calls while already connecting")
+    }
+
+    func testSetUnsavedChangesTracksMultipleDirtyPagesIndependently() {
+        let vm = RouterAppViewModel(
+            rpcClient: RPCClient(),
+            keychain: KeychainStore(backend: InMemoryKeychainBackend()),
+            toastManager: ToastManager()
+        )
+
+        vm.setUnsavedChanges(true, forPage: "Tailscale")
+        vm.setUnsavedChanges(true, forPage: "ZeroTier")
+        XCTAssertTrue(vm.hasUnsavedChanges)
+        XCTAssertEqual(vm.unsavedChangesPageTitle, "ZeroTier")
+
+        vm.setUnsavedChanges(false, forPage: "ZeroTier")
+        XCTAssertTrue(vm.hasUnsavedChanges, "Clearing one page must not erase another dirty page")
+        XCTAssertEqual(vm.unsavedChangesPageTitle, "Tailscale")
+
+        vm.setUnsavedChanges(false, forPage: "Tailscale")
+        XCTAssertFalse(vm.hasUnsavedChanges)
+        XCTAssertNil(vm.unsavedChangesPageTitle)
+    }
+
+    func testKeychainSaveReportsRetryUpdateStatusOnDuplicateRace() {
+        final class DuplicateRaceKeychainBackend: KeychainBackend, @unchecked Sendable {
+            private var updateCallCount = 0
+
+            func update(query: KeychainItemQuery, data: Data) -> OSStatus {
+                updateCallCount += 1
+                return updateCallCount == 1 ? errSecItemNotFound : errSecInteractionNotAllowed
+            }
+
+            func add(query: KeychainItemQuery, data: Data) -> OSStatus {
+                errSecDuplicateItem
+            }
+
+            func copyMatching(query: KeychainItemQuery) -> KeychainLookupOutcome {
+                .notFound
+            }
+
+            func delete(query: KeychainItemQuery) -> OSStatus {
+                errSecSuccess
+            }
+        }
+
+        let store = KeychainStore(backend: DuplicateRaceKeychainBackend())
+        let creds = RouterCredentials(host: "192.168.8.1", useHTTPS: true, username: "root", password: "pw")
+
+        XCTAssertThrowsError(try store.save(creds)) { error in
+            XCTAssertEqual(error as? KeychainError, .unexpectedStatus(errSecInteractionNotAllowed))
+        }
+    }
+
+    func testMultipartTempFileUses0600PermissionsAndCleanupRemovesStaleFiles() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("glinetx-remediation-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let sourceFile = tempDir.appendingPathComponent("firmware.bin")
+        try Data("sample-firmware-payload".utf8).write(to: sourceFile)
+
+        let multipartFile = try await RPCClient.createMultipartTempFile(
+            from: sourceFile,
+            boundary: "TestBoundary123",
+            sid: "secret-sid-token",
+            remotePath: "/tmp/firmware.img",
+            filename: "firmware.bin",
+            directory: tempDir
+        )
+
+        let attrs = try FileManager.default.attributesOfItem(atPath: multipartFile.path)
+        let posixPerms = (attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0
+        XCTAssertEqual(posixPerms & 0o777, 0o600, "Multipart temp file must be owner-only (0600)")
+
+        // Fresh temp file (< 1 hour old) must not be deleted by default startup cleanup.
+        RPCClient.cleanupStaleUploadTempFiles(in: tempDir)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: multipartFile.path), "Active/recent upload temp file must be preserved")
+
+        // Stale temp file older than threshold must be cleaned up while unrelated files remain untouched.
+        RPCClient.cleanupStaleUploadTempFiles(
+            in: tempDir,
+            olderThan: 3600,
+            now: Date().addingTimeInterval(3601)
+        )
+        XCTAssertFalse(FileManager.default.fileExists(atPath: multipartFile.path), "Stale upload temp file must be removed")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceFile.path), "Unrelated files must not be touched")
+    }
+
+    func testClientsBackgroundPollingSkipsStaticConfigRPCs() async throws {
+        let harness = MockRouterHarness()
+        defer { harness.cleanup() }
+        let client = try await harness.makeAuthenticatedClient()
+
+        let clientsVM = ClientsViewModel(rpcClient: client, toastManager: ToastManager())
+        await clientsVM.loadClients(systemInfo: nil, isBackgroundRefresh: false, includeStaticConfig: true)
+
+        func count(_ routeKey: String) -> Int {
+            harness.recordedRPCCalls.filter { $0.routeKey == routeKey }.count
+        }
+
+        let initialACLCount = count("black_white_list.get_config")
+        let initialBindCount = count("vlan_subnet.get_static_bind_list")
+        let initialSubnetsCount = count("vlan_subnet.get_subnets")
+        let initialTunnelCount = count("vpn-client.get_tunnel")
+        let initialClientsCount = count("clients.get_list")
+
+        XCTAssertEqual(initialACLCount, 1)
+        XCTAssertEqual(initialBindCount, 1)
+        XCTAssertEqual(initialSubnetsCount, 1)
+        XCTAssertEqual(initialTunnelCount, 1)
+        XCTAssertEqual(initialClientsCount, 1)
+
+        // Background polling tick skips static config RPCs once already loaded.
+        await clientsVM.loadClients(systemInfo: nil, isBackgroundRefresh: true, includeStaticConfig: false)
+
+        XCTAssertEqual(count("clients.get_list"), initialClientsCount + 1)
+        XCTAssertEqual(count("black_white_list.get_config"), initialACLCount)
+        XCTAssertEqual(count("vlan_subnet.get_static_bind_list"), initialBindCount)
+        XCTAssertEqual(count("vlan_subnet.get_subnets"), initialSubnetsCount)
+        XCTAssertEqual(count("vpn-client.get_tunnel"), initialTunnelCount)
+    }
 }

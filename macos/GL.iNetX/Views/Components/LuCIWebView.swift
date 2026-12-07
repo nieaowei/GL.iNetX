@@ -50,7 +50,11 @@ struct LuCIStatusResponse: Decodable, Equatable, Sendable {
                   let parsed = Int(strVal.trimmingCharacters(in: .whitespacesAndNewlines)) {
             status = parsed
         } else {
-            status = 0
+            throw DecodingError.dataCorruptedError(
+                forKey: .status,
+                in: container,
+                debugDescription: "Missing or invalid LuCI install status value."
+            )
         }
     }
 
@@ -852,6 +856,10 @@ final class LuCIPortalViewModel {
     }
 
     func loadStatusAndPortal(forceReauth: Bool = false) async {
+        await loadStatusAndPortal(forceReauth: forceReauth, fromPolling: false)
+    }
+
+    private func loadStatusAndPortal(forceReauth: Bool, fromPolling: Bool) async {
         loadGeneration &+= 1
         let generation = loadGeneration
 
@@ -892,7 +900,9 @@ final class LuCIPortalViewModel {
                 if showUninstallDone {
                     showUninstallDone = false
                 }
-                pollBox.cancel()
+                if !fromPolling {
+                    pollBox.cancel()
+                }
                 let isSessionStale: Bool = {
                     guard let lastAuthenticatedAt else { return true }
                     return Date().timeIntervalSince(lastAuthenticatedAt) >= timing.sessionRefreshInterval
@@ -913,8 +923,10 @@ final class LuCIPortalViewModel {
                 }
                 if authErrorMessage != nil { authErrorMessage = nil }
                 if resolvedStatus.isBusyTransition {
-                    startPolling()
-                } else {
+                    if !fromPolling && !pollBox.isActive {
+                        startPolling()
+                    }
+                } else if !fromPolling {
                     pollBox.cancel()
                 }
             }
@@ -1040,6 +1052,9 @@ final class LuCIPortalViewModel {
         let token = pollBox.nextGeneration()
         let interval = timing.pollInterval
         let task = Task { [weak self] in
+            defer {
+                self?.pollBox.clearIfCurrent(token)
+            }
             if let initialDelay {
                 try? await Task.sleep(for: initialDelay)
             }
@@ -1047,7 +1062,7 @@ final class LuCIPortalViewModel {
                 guard let self,
                       self.pollBox.isCurrent(token),
                       self.isViewActive != false else { break }
-                await self.loadStatusAndPortal()
+                await self.loadStatusAndPortal(forceReauth: false, fromPolling: true)
                 guard !Task.isCancelled,
                       self.pollBox.isCurrent(token),
                       self.isViewActive != false,

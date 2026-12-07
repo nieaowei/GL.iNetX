@@ -299,6 +299,7 @@ final class KeychainStore: CredentialsStoring, Sendable {
             if retryStatus == errSecSuccess {
                 return
             }
+            throw KeychainError.unexpectedStatus(retryStatus)
         }
         throw KeychainError.unexpectedStatus(addStatus)
     }

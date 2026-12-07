@@ -189,7 +189,7 @@ final class NetworkF29ViewModel {
             self.hasLoadedVLAN = true
             self.vlanErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   vlanLoadGeneration == loadGeneration
             else {
                 return
@@ -280,7 +280,7 @@ final class NetworkF29ViewModel {
             self.hasLoadedStaticBind = true
             self.staticBindErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   staticBindLoadGeneration == loadGeneration
             else {
                 return
@@ -303,7 +303,7 @@ final class NetworkF29ViewModel {
             )
             return response.ip
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("获取推荐 IP 失败：\(error.localizedDescription)")
             }
             return nil
@@ -331,7 +331,7 @@ final class NetworkF29ViewModel {
             await loadVLANData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapVLANMutationError(error, operation: .setFixedSubnet))
             }
             return false
@@ -355,7 +355,7 @@ final class NetworkF29ViewModel {
             await loadVLANData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapVLANMutationError(error, operation: .addCustomSubnet))
             }
             return false
@@ -379,7 +379,7 @@ final class NetworkF29ViewModel {
             await loadVLANData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapVLANMutationError(error, operation: .updateCustomSubnet))
             }
             return false
@@ -403,7 +403,7 @@ final class NetworkF29ViewModel {
             await loadVLANData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapVLANMutationError(error, operation: .removeCustomSubnet))
             }
             return false
@@ -443,7 +443,7 @@ final class NetworkF29ViewModel {
                 self.availableClients = clientsResp.clients
             }
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   staticBindLoadGeneration == loadGeneration
             else {
                 return
@@ -502,7 +502,7 @@ final class NetworkF29ViewModel {
             await loadStaticBindList(systemInfo: systemInfo)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapVLANMutationError(error, operation: .setStaticBind))
             }
             return false
@@ -558,7 +558,7 @@ final class NetworkF29ViewModel {
             await loadStaticBindList(systemInfo: systemInfo)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapVLANMutationError(error, operation: .setStaticBind))
             }
             return false
@@ -622,7 +622,7 @@ final class NetworkF29ViewModel {
             await loadStaticBindList(systemInfo: systemInfo)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapVLANMutationError(error, operation: .removeStaticBind))
             }
             return false
@@ -719,7 +719,7 @@ final class NetworkF29ViewModel {
             self.hasLoadedDNS = true
             self.dnsErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   dnsLoadGeneration == loadGeneration
             else {
                 return
@@ -789,7 +789,7 @@ final class NetworkF29ViewModel {
             await refreshDNSConfigOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapDNSError(error))
             }
             return false
@@ -813,7 +813,7 @@ final class NetworkF29ViewModel {
             await refreshDNSConfigOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapDNSError(error))
             }
             return false
@@ -842,7 +842,7 @@ final class NetworkF29ViewModel {
             await refreshDNSConfigOnly()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkErrorMapper.mapDNSError(error))
             }
             return false
@@ -871,7 +871,7 @@ final class NetworkF29ViewModel {
             )
             self.hostsContent = response.content
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("加载 Hosts 失败：\(error.localizedDescription)")
             }
         }
@@ -900,7 +900,7 @@ final class NetworkF29ViewModel {
             toastManager.showSuccess("Hosts 文件已保存")
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 Hosts 失败：\(error.localizedDescription)")
             }
             return false

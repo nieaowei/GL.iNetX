@@ -146,8 +146,8 @@ final class ClientsViewModel {
     var offlinePageLimit: Int = 50
 
     @ObservationIgnored private let clientsPollingBox = PollingTaskBox()
-    @ObservationIgnored private var clientsPollingGeneration = 0
     @ObservationIgnored private var clientsLoadGeneration = 0
+    @ObservationIgnored private var hasLoadedStaticClientConfigs = false
 
     // MARK: - F2.8 DPI & Flow Statistics State
 
@@ -378,28 +378,39 @@ final class ClientsViewModel {
     // MARK: - F2.7 Clients Loading & Polling
 
     func startClientsPolling(systemInfo: SystemInfoResponse?) {
-        clientsPollingGeneration &+= 1
-        clientsPollingBox.cancel()
-        let generation = clientsPollingGeneration
+        let token = clientsPollingBox.nextGeneration()
         let interval = pollInterval
 
         let task = Task<Void, Never> { [weak self] in
-            do {
-                guard let self, !Task.isCancelled, generation == self.clientsPollingGeneration else { return }
-                if !self.hasLoadedClients || self.isAutoRefreshEnabled {
-                    await self.loadClients(systemInfo: systemInfo, isBackgroundRefresh: self.hasLoadedClients)
+            defer {
+                self?.clientsPollingBox.clearIfCurrent(token)
+            }
+            if let initialSelf = self {
+                guard !Task.isCancelled, initialSelf.clientsPollingBox.isCurrent(token) else { return }
+                if !initialSelf.hasLoadedClients || initialSelf.isAutoRefreshEnabled {
+                    await initialSelf.loadClients(
+                        systemInfo: systemInfo,
+                        isBackgroundRefresh: initialSelf.hasLoadedClients,
+                        includeStaticConfig: true
+                    )
                 }
+            } else {
+                return
             }
             while !Task.isCancelled {
                 try? await Task.sleep(for: interval)
                 guard !Task.isCancelled,
                       let self,
-                      generation == self.clientsPollingGeneration,
+                      self.clientsPollingBox.isCurrent(token),
                       self.isAutoRefreshEnabled
                 else {
                     break
                 }
-                await self.loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
+                await self.loadClients(
+                    systemInfo: systemInfo,
+                    isBackgroundRefresh: true,
+                    includeStaticConfig: !self.hasLoadedStaticClientConfigs
+                )
             }
         }
         clientsPollingBox.setTask(task)
@@ -411,14 +422,17 @@ final class ClientsViewModel {
     }
 
     func stopClientsPolling() {
-        clientsPollingGeneration &+= 1
         clientsLoadGeneration &+= 1
         clientsPollingBox.cancel()
         isLoadingClients = false
         isRefreshingClients = false
     }
 
-    func loadClients(systemInfo: SystemInfoResponse?, isBackgroundRefresh: Bool = false) async {
+    func loadClients(
+        systemInfo: SystemInfoResponse?,
+        isBackgroundRefresh: Bool = false,
+        includeStaticConfig: Bool = true
+    ) async {
         clientsLoadGeneration &+= 1
         let loadGeneration = clientsLoadGeneration
 
@@ -441,8 +455,9 @@ final class ClientsViewModel {
         }
 
         do {
+            let shouldFetchStatic = includeStaticConfig || !hasLoadedStaticClientConfigs
             let bindModule = staticBindModuleName(systemInfo: systemInfo)
-            let fetchSubnets = bindModule == "vlan_subnet"
+            let fetchSubnets = shouldFetchStatic && bindModule == "vlan_subnet"
 
             async let statusTask: ClientsSystemStatusResponse? = try? rpcClient.call(
                 module: "system",
@@ -456,14 +471,12 @@ final class ClientsViewModel {
                 module: "clients",
                 method: "get_status"
             )
-            async let aclTask: BlackWhiteListConfigResponse? = try? rpcClient.call(
-                module: "black_white_list",
-                method: "get_config"
-            )
-            async let bindTask: StaticBindListResponse? = try? rpcClient.call(
-                module: bindModule,
-                method: "get_static_bind_list"
-            )
+            async let aclTask: BlackWhiteListConfigResponse? = shouldFetchStatic
+                ? (try? rpcClient.call(module: "black_white_list", method: "get_config"))
+                : nil
+            async let bindTask: StaticBindListResponse? = shouldFetchStatic
+                ? (try? rpcClient.call(module: bindModule, method: "get_static_bind_list"))
+                : nil
             async let subnetsTask: VLANSubnetsResponse? = fetchSubnets
                 ? (try? rpcClient.call(module: "vlan_subnet", method: "get_subnets"))
                 : nil
@@ -488,10 +501,9 @@ final class ClientsViewModel {
                     module: "vpn-client",
                     method: "get_vpn_using_status"
                 )
-                async let tunnelsTask: VPNTunnelListResponse? = try? rpcClient.call(
-                    module: "vpn-client",
-                    method: "get_tunnel"
-                )
+                async let tunnelsTask: VPNTunnelListResponse? = shouldFetchStatic
+                    ? (try? rpcClient.call(module: "vpn-client", method: "get_tunnel"))
+                    : nil
                 (vpnList, tunnelsResp) = await (vpnListTask, tunnelsTask)
             } else {
                 vpnList = nil
@@ -541,11 +553,14 @@ final class ClientsViewModel {
                 }
             }
 
+            if shouldFetchStatic {
+                self.hasLoadedStaticClientConfigs = true
+            }
             if !self.hasLoadedClients { self.hasLoadedClients = true }
             if self.clientsErrorMessage != nil { self.clientsErrorMessage = nil }
             if self.lastBackgroundRefreshError != nil { self.lastBackgroundRefreshError = nil }
         } catch {
-            guard !isCancellationError(error), clientsLoadGeneration == loadGeneration else {
+            guard !error.isCancellationError, clientsLoadGeneration == loadGeneration else {
                 return
             }
             if isBackgroundRefresh {
@@ -1161,7 +1176,7 @@ final class ClientsViewModel {
             if self.flowErrorMessage != nil { self.flowErrorMessage = nil }
             if self.lastFlowBackgroundError != nil { self.lastFlowBackgroundError = nil }
         } catch {
-            guard !isCancellationError(error), flowLoadGeneration == loadGeneration else {
+            guard !error.isCancellationError, flowLoadGeneration == loadGeneration else {
                 return
             }
             if isBackgroundRefresh {
@@ -1246,7 +1261,7 @@ final class ClientsViewModel {
             guard !Task.isCancelled, appFlowDetailLoadGeneration == loadGeneration else { return }
             self.selectedAppDetail = detail
         } catch {
-            guard !isCancellationError(error), appFlowDetailLoadGeneration == loadGeneration else { return }
+            guard !error.isCancellationError, appFlowDetailLoadGeneration == loadGeneration else { return }
             toastManager.showError("加载应用流量详情失败：\(error.localizedDescription)")
         }
     }
@@ -1347,7 +1362,7 @@ final class ClientsViewModel {
 
             self.hasLoadedContentProtection = true
         } catch {
-            guard !isCancellationError(error), contentProtectionLoadGeneration == loadGeneration else { return }
+            guard !error.isCancellationError, contentProtectionLoadGeneration == loadGeneration else { return }
             if !hasLoadedContentProtection {
                 self.contentProtectionErrorMessage = error.localizedDescription
             } else {
@@ -1448,7 +1463,7 @@ final class ClientsViewModel {
 
             self.hasLoadedParentalControl = true
         } catch {
-            guard !isCancellationError(error), parentalLoadGeneration == loadGeneration else { return }
+            guard !error.isCancellationError, parentalLoadGeneration == loadGeneration else { return }
             if !hasLoadedParentalControl {
                 self.parentalControlErrorMessage = error.localizedDescription
             } else {
@@ -1644,29 +1659,6 @@ final class ClientsViewModel {
             macs: normalizedMACs,
             blacklist: blacklistValidation.entries
         )
-    }
-
-    private func isCancellationError(_ error: Error) -> Bool {
-        if Task.isCancelled || error is CancellationError {
-            return true
-        }
-        if let urlError = error as? URLError, urlError.code == .cancelled {
-            return true
-        }
-        let nsError = error as NSError
-        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
-            return true
-        }
-        if case let RPCError.networkError(message) = error {
-            let normalized = message.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            let localizedCancel = URLError(.cancelled).localizedDescription
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .lowercased()
-            if normalized == "cancelled" || normalized == "canceled" || normalized == "已取消" || normalized == localizedCancel {
-                return true
-            }
-        }
-        return false
     }
 
     private func sortedClients(_ list: [ClientInfo], pinRemoteSelf: Bool) -> [ClientInfo] {

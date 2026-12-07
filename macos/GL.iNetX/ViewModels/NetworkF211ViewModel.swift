@@ -282,7 +282,7 @@ final class NetworkF211ViewModel {
             self.hasLoadedUPnP = true
             self.upnpErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   upnpLoadGeneration == loadGeneration
             else {
                 return
@@ -323,7 +323,7 @@ final class NetworkF211ViewModel {
             toastManager.showSuccess(enabled ? "已开启 UPnP" : "已关闭 UPnP")
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 UPnP 设置失败：\(error.localizedDescription)")
             }
             return false
@@ -350,7 +350,7 @@ final class NetworkF211ViewModel {
             await refreshUPnPMappingsOnce()
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("删除 UPnP 映射失败：\(error.localizedDescription)")
             }
             return false
@@ -440,7 +440,7 @@ final class NetworkF211ViewModel {
             self.hasLoadedIPv6 = true
             self.ipv6ErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   ipv6LoadGeneration == loadGeneration
             else {
                 return
@@ -478,7 +478,7 @@ final class NetworkF211ViewModel {
                 timeoutInterval: 30
             )
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 IPv6 配置失败：\(error.localizedDescription)")
             }
             return false
@@ -549,7 +549,7 @@ final class NetworkF211ViewModel {
             self.hasLoadedIGMP = true
             self.igmpErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   igmpLoadGeneration == loadGeneration
             else {
                 return
@@ -577,7 +577,7 @@ final class NetworkF211ViewModel {
                 timeoutInterval: 30
             )
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 IGMP 设置失败：\(error.localizedDescription)")
             }
             return false
@@ -652,7 +652,7 @@ final class NetworkF211ViewModel {
             self.hasLoadedEdgeRouter = true
             self.edgeRouterErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   edgeRouterLoadGeneration == loadGeneration
             else {
                 return
@@ -698,7 +698,7 @@ final class NetworkF211ViewModel {
             await loadEdgeRouterData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存旁路由配置失败：\(error.localizedDescription)")
             }
             return false
@@ -776,7 +776,7 @@ final class NetworkF211ViewModel {
             self.hasLoadedNetNAT = true
             self.netNATErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   netNATLoadGeneration == loadGeneration
             else {
                 return
@@ -816,7 +816,7 @@ final class NetworkF211ViewModel {
             await loadNetNATData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError(NetworkF211ErrorMapper.mapNetNATError(error))
             }
             return false
@@ -858,7 +858,7 @@ final class NetworkF211ViewModel {
             self.hasLoadedNetAdvanced = true
             self.netAdvancedErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   netAdvancedLoadGeneration == loadGeneration
             else {
                 return
@@ -888,7 +888,7 @@ final class NetworkF211ViewModel {
                 timeoutInterval: 30
             )
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 NAT 设置失败：\(error.localizedDescription)")
             }
             return false
@@ -986,7 +986,7 @@ final class NetworkF211ViewModel {
             self.hasLoadedQoS = true
             self.qosErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   qosLoadGeneration == loadGeneration
             else {
                 return
@@ -1023,7 +1023,7 @@ final class NetworkF211ViewModel {
             await loadQoSData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("启用 DPI 基础服务失败：\(error.localizedDescription)")
             }
             return false
@@ -1058,7 +1058,7 @@ final class NetworkF211ViewModel {
             await loadQoSData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 QoS 配置失败：\(error.localizedDescription)")
             }
             return false
@@ -1088,7 +1088,7 @@ final class NetworkF211ViewModel {
                 timeoutInterval: 30
             )
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("启动测速失败：\(error.localizedDescription)")
             }
             return nil
@@ -1130,7 +1130,7 @@ final class NetworkF211ViewModel {
                     continue
                 }
             } catch {
-                if NetworkErrorMapper.isCancellationError(error) {
+                if error.isCancellationError {
                     return nil
                 }
             }
@@ -1190,7 +1190,7 @@ final class NetworkF211ViewModel {
             self.hasLoadedSQM = true
             self.sqmErrorMessage = nil
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   sqmLoadGeneration == loadGeneration
             else {
                 return
@@ -1237,7 +1237,7 @@ final class NetworkF211ViewModel {
             await loadSQMData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存 SQM 配置失败：\(error.localizedDescription)")
             }
             return false
@@ -1259,7 +1259,7 @@ final class NetworkF211ViewModel {
             await loadSQMData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("重置 SQM 参数失败：\(error.localizedDescription)")
             }
             return false
@@ -1320,7 +1320,7 @@ final class NetworkF211ViewModel {
             } catch {
                 if let self, self.networkQualityStreamBox.isCurrent(token) {
                     self.isNetworkQualitySubscribed = false
-                    if !NetworkErrorMapper.isCancellationError(error) {
+                    if !error.isCancellationError {
                         self.networkQualityStreamErrorMessage = error.localizedDescription
                     }
                 }
@@ -1385,7 +1385,7 @@ final class NetworkF211ViewModel {
                 stopNetworkQualitySubscription(clearStatus: true)
             }
         } catch {
-            guard !NetworkErrorMapper.isCancellationError(error),
+            guard !error.isCancellationError,
                   networkQualityLoadGeneration == loadGeneration
             else {
                 return
@@ -1435,7 +1435,7 @@ final class NetworkF211ViewModel {
             }
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 toastManager.showError("保存网络质量监测配置失败：\(error.localizedDescription)")
             }
             return false
@@ -1460,7 +1460,7 @@ final class NetworkF211ViewModel {
             toastManager.showSuccess(enable ? "已发起网络质量缓冲区膨胀测速" : "已停止缓冲区膨胀测速")
             return true
         } catch {
-            if !NetworkErrorMapper.isCancellationError(error) {
+            if !error.isCancellationError {
                 if networkQualityConfig.enabled && (isNetworkQualityViewActive || isNetworkQualitySubscribed) {
                     startNetworkQualitySubscription(forceRestart: true)
                 }
