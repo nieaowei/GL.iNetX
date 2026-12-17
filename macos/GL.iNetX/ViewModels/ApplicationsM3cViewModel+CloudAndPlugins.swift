@@ -49,7 +49,7 @@ extension ApplicationsM3cViewModel {
             if !hasLoadedGoodCloud {
                 goodCloudErrorMessage = error.localizedDescription
             } else {
-                toastManager.showError("刷新 GoodCloud 状态失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Plugins.failedToRefreshGoodcloudStatus(error.localizedDescription))
             }
         }
     }
@@ -77,14 +77,14 @@ extension ApplicationsM3cViewModel {
                 params: GoodCloudSetConfigParams(cloudEnable: enabled, url: resolvedURL)
             )
             goodCloudBindError = nil
-            toastManager.showSuccess(enabled ? "已启用 GoodCloud 服务" : "已停用 GoodCloud 服务")
+            toastManager.showSuccess(enabled ? L10n.Apps.Plugins.goodcloudServiceEnabled : L10n.Apps.Plugins.goodcloudServiceDisabled)
             if isGoodCloudViewActive != false, generation == goodCloudLoadGeneration, !Task.isCancelled {
                 await loadGoodCloud(isBackgroundRefresh: true)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("更新 GoodCloud 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Plugins.failedToUpdateGoodcloudSettings(error.localizedDescription))
             }
             return false
         }
@@ -104,15 +104,15 @@ extension ApplicationsM3cViewModel {
             )
             goodCloudBindURL = resp
             if resp.resolvedServiceURL == nil {
-                goodCloudBindError = "未获取到有效绑定链接，请确认已启用云服务且设备可访问互联网。"
+                goodCloudBindError = L10n.Apps.Plugins.failedObtainValidBindingLink
             }
             return resp
         } catch {
             if !error.isCancellationError {
                 let code = AppsM3cErrorMapper.errorCode(from: error)
                 let msg = code == -1
-                    ? "获取绑定链接失败：请确认已启用 GoodCloud 且路由器联网正常 (-1)。"
-                    : "获取绑定链接失败：\(error.localizedDescription)"
+                    ? L10n.Apps.Plugins.failedGetBindingLinkEnsure
+                    : L10n.Apps.Plugins.failedToGetBindingLink(error.localizedDescription)
                 goodCloudBindError = msg
                 toastManager.showError(msg)
             }
@@ -134,7 +134,7 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 30
             )
             goodCloudBindURL = nil
-            toastManager.showSuccess("已解除 GoodCloud 设备绑定")
+            toastManager.showSuccess(L10n.Apps.Plugins.unboundDeviceFromGoodcloud)
             if isGoodCloudViewActive != false, generation == goodCloudLoadGeneration, !Task.isCancelled {
                 await loadGoodCloud(isBackgroundRefresh: true)
             }
@@ -143,8 +143,8 @@ extension ApplicationsM3cViewModel {
             if !error.isCancellationError {
                 let code = AppsM3cErrorMapper.errorCode(from: error)
                 let msg = code == -1
-                    ? "解除绑定失败：网络不可达 (-1)。"
-                    : "解除绑定失败：\(error.localizedDescription)"
+                    ? L10n.Apps.Plugins.unbindFailedNetworkUnreachable1
+                    : L10n.Apps.Plugins.failedToUnbind(error.localizedDescription)
                 toastManager.showError(msg)
             }
             return false
@@ -263,7 +263,7 @@ extension ApplicationsM3cViewModel {
             if !hasLoadedPlugins {
                 pluginsErrorMessage = error.localizedDescription
             } else {
-                toastManager.showError("加载软件包仓库状态失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Plugins.failedLoadPackageRepositoryStatus(error.localizedDescription))
             }
         }
     }
@@ -290,12 +290,12 @@ extension ApplicationsM3cViewModel {
                 method: "update_repository",
                 timeoutInterval: 180
             )
-            toastManager.showSuccess("已触发软件仓库更新")
+            toastManager.showSuccess(L10n.Apps.Plugins.packageRepositoryUpdateTriggered)
             guard isPluginsViewActive != false, generation == pluginsLoadGeneration, !Task.isCancelled else { return }
             await pollRepositoryAfterUpdate(expectedGeneration: generation)
         } catch {
             if !error.isCancellationError {
-                toastManager.showError(AppsM3cErrorMapper.mapPluginError(error, defaultPrefix: "更新软件仓库失败"))
+                toastManager.showError(AppsM3cErrorMapper.mapPluginError(error, defaultPrefix: L10n.Apps.Plugins.failedToUpdateSoftwareRepository))
             }
             guard isPluginsViewActive != false, generation == pluginsLoadGeneration, !Task.isCancelled else { return }
             await pollRepositoryAfterUpdate(expectedGeneration: generation)
@@ -339,7 +339,7 @@ extension ApplicationsM3cViewModel {
         } catch {
             guard listGen == pluginListGeneration else { return }
             if !error.isCancellationError {
-                toastManager.showError("加载软件包列表失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Plugins.failedToLoadPackageList(error.localizedDescription))
             }
         }
     }
@@ -383,11 +383,11 @@ extension ApplicationsM3cViewModel {
                 method: "get_package_info",
                 params: PluginsPackageNameParams(name: package.name)
             )
-            selectedPackageInfoText = resp.info.isEmpty ? "暂无详细信息" : resp.info
+            selectedPackageInfoText = resp.info.isEmpty ? L10n.Apps.Plugins.noDetailsAvailable : resp.info
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("获取软件包信息失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Plugins.failedToFetchPackageInfo(error.localizedDescription))
             }
             return false
         }
@@ -408,9 +408,9 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 180
             )
             if let errMsg = resp.errMsg, !errMsg.isEmpty {
-                toastManager.showError("安装失败：\(errMsg)")
+                toastManager.showError(L10n.Apps.Plugins.installationFailed(errMsg))
             } else {
-                toastManager.showSuccess("软件包 \(name) 安装成功")
+                toastManager.showSuccess(L10n.Apps.Plugins.packageInstalledSuccessfully(name))
             }
             if isPluginsViewActive != false, generation == pluginsLoadGeneration, !Task.isCancelled {
                 await refreshAfterPackageMutation(packageName: name, expectedGeneration: generation)
@@ -418,7 +418,7 @@ extension ApplicationsM3cViewModel {
             return resp
         } catch {
             if !error.isCancellationError {
-                toastManager.showError(AppsM3cErrorMapper.mapPluginError(error, defaultPrefix: "安装软件包失败"))
+                toastManager.showError(AppsM3cErrorMapper.mapPluginError(error, defaultPrefix: L10n.Apps.Plugins.failedToInstallPackage))
             }
             return nil
         }
@@ -439,9 +439,9 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 180
             )
             if let errMsg = resp.errMsg, !errMsg.isEmpty {
-                toastManager.showError("卸载失败：\(errMsg)")
+                toastManager.showError(L10n.Apps.Plugins.uninstallFailed(errMsg))
             } else {
-                toastManager.showSuccess("已卸载软件包 \(name)")
+                toastManager.showSuccess(L10n.Apps.Plugins.uninstalledPackage(name))
             }
             if isPluginsViewActive != false, generation == pluginsLoadGeneration, !Task.isCancelled {
                 await refreshAfterPackageMutation(packageName: name, expectedGeneration: generation)
@@ -449,7 +449,7 @@ extension ApplicationsM3cViewModel {
             return resp
         } catch {
             if !error.isCancellationError {
-                toastManager.showError(AppsM3cErrorMapper.mapPluginError(error, defaultPrefix: "卸载软件包失败"))
+                toastManager.showError(AppsM3cErrorMapper.mapPluginError(error, defaultPrefix: L10n.Apps.Plugins.failedToUninstallPackage))
             }
             return nil
         }
@@ -468,7 +468,7 @@ extension ApplicationsM3cViewModel {
             pluginSources = resp.source
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("加载软件源失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Plugins.failedToLoadSoftwareFeeds(error.localizedDescription))
             }
         }
     }
@@ -487,11 +487,11 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 180
             )
             pluginSources = sources
-            toastManager.showSuccess("已保存自定义软件源")
+            toastManager.showSuccess(L10n.Apps.Plugins.savedCustomPackageRepositories)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存软件源失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Plugins.failedToSaveSoftwareRepository(error.localizedDescription))
             }
             return false
         }

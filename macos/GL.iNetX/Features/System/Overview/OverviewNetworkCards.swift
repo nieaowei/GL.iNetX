@@ -11,14 +11,14 @@ struct OverviewEthernetPortsCard: View {
     ]
 
     var body: some View {
-        SectionCardView(title: "物理网口面板", systemImage: "cable.connector", compact: true) {
+        SectionCardView(title: L10n.Overview.physicalPortsPanel, systemImage: "cable.connector", compact: true) {
             HStack(spacing: 6) {
                 let activeCount = ports.filter(\.isLinkUp).count
                 StatusBadgeView(
-                    text: "\(activeCount) / \(ports.count) 已连接",
+                    text: L10n.Overview.connected(activeCount, ports.count),
                     tone: activeCount > 0 ? .positive : .neutral
                 )
-                OverviewDestinationLinkButton("物理网口") {
+                OverviewDestinationLinkButton(L10n.Common.ethernetPorts) {
                     onNavigate(.ethernetPorts)
                 }
             }
@@ -44,7 +44,7 @@ struct OverviewEthernetPortsCard: View {
 
                 Spacer(minLength: 2)
 
-                Text(port.isWANMode ? "WAN" : "LAN")
+                Text(port.isWANMode ? L10n.verbatim("WAN") : L10n.verbatim("LAN"))
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
@@ -112,24 +112,24 @@ struct OverviewClientsCard: View {
     ]
 
     var body: some View {
-        SectionCardView(title: "客户端概览", systemImage: "laptopcomputer.and.iphone", compact: true) {
+        SectionCardView(title: L10n.Overview.clientOverview, systemImage: "laptopcomputer.and.iphone", compact: true) {
             OverviewDestinationLinkButton {
                 onNavigate(.clients)
             }
         } content: {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(onlineCount)")
+                    Text(L10n.verbatim("\(onlineCount)"))
                         .font(.title3.weight(.bold))
                         .monospacedDigit()
-                    Text("台在线")
+                    Text(L10n.Overview.online)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
 
                     Spacer()
 
                     if offlineCount > 0 {
-                        Text("离线 \(offlineCount) 台")
+                        Text(L10n.Overview.offline(offlineCount))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
@@ -154,12 +154,12 @@ struct OverviewClientsCard: View {
                                 Circle()
                                     .fill(color(for: bucket.tone))
                                     .frame(width: 6, height: 6)
-                                Text(localizedDisplayString(bucket.label))
+                                Text(bucket.label)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                 Spacer(minLength: 2)
-                                Text("\(bucket.count)")
+                                Text(L10n.verbatim("\(bucket.count)"))
                                     .font(.caption2.weight(.semibold))
                                     .monospacedDigit()
                             }
@@ -167,7 +167,7 @@ struct OverviewClientsCard: View {
                     }
                 } else {
                     EmptyInlineStateView(
-                        title: "暂无在线客户端",
+                        title: L10n.Overview.noOnlineClients,
                         systemImage: "laptopcomputer.and.iphone"
                     )
                 }
@@ -194,14 +194,14 @@ struct OverviewWifiCard: View {
     let onNavigate: (SidebarDestination) -> Void
 
     var body: some View {
-        SectionCardView(title: "无线网络 (Wi-Fi)", systemImage: "wifi", compact: true) {
+        SectionCardView(title: L10n.Overview.wifi, systemImage: "wifi", compact: true) {
             OverviewDestinationLinkButton {
                 onNavigate(.wireless)
             }
         } content: {
             if bands.isEmpty {
                 EmptyInlineStateView(
-                    title: "暂无无线配置",
+                    title: L10n.Overview.noWifiConfigurations,
                     systemImage: "wifi.slash"
                 )
             } else {
@@ -214,7 +214,7 @@ struct OverviewWifiCard: View {
 
                             VStack(alignment: .leading, spacing: 1) {
                                 HStack(spacing: 4) {
-                                    Text(localizedDisplayString(band.title))
+                                    Text(band.title)
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(band.enabled ? .primary : .secondary)
 
@@ -226,7 +226,7 @@ struct OverviewWifiCard: View {
                                     if band.enabled && !band.ssid.isEmpty {
                                         CopyIconButton(
                                             text: band.ssid,
-                                            help: "复制 SSID",
+                                            help: L10n.Overview.copySsid,
                                             toastManager: toastManager
                                         )
                                     }
@@ -235,10 +235,10 @@ struct OverviewWifiCard: View {
                                 HStack(spacing: 4) {
                                     Text(band.channelText)
                                     if let htmode = band.htmodeText {
-                                        Text("· \(htmode)")
+                                        Text(L10n.verbatim("· \(htmode)"))
                                     }
                                     if !band.enabled {
-                                        Text("· \(band.stateText)")
+                                        Text(L10n.verbatim("· \(band.stateText)"))
                                     }
                                 }
                                 .font(.caption2)
@@ -249,12 +249,12 @@ struct OverviewWifiCard: View {
                             Spacer(minLength: 4)
 
                             if band.enabled {
-                                Text("\(band.clientCount) 台")
+                                Text(L10n.Overview.devices(band.clientCount))
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.secondary)
                                     .monospacedDigit()
                             } else {
-                                Text("关")
+                                Text(L10n.Overview.off)
                                     .font(.caption2)
                                     .foregroundStyle(.tertiary)
                             }
@@ -283,16 +283,16 @@ struct OverviewServicesMatrixCard: View {
     ]
 
     var body: some View {
-        SectionCardView(title: "VPN 与核心服务", systemImage: "square.grid.2x2", compact: true) {
+        SectionCardView(title: L10n.Overview.vpnCoreServices, systemImage: "square.grid.2x2", compact: true) {
             let activeCount = tiles.filter(\.isActive).count
             StatusBadgeView(
-                text: "\(activeCount) 项运行中",
+                text: L10n.Overview.running(activeCount),
                 tone: activeCount > 0 ? .positive : .neutral
             )
         } content: {
             if tiles.isEmpty {
                 EmptyInlineStateView(
-                    title: "暂无可用服务状态",
+                    title: L10n.Overview.noServiceStatusAvailable,
                     systemImage: "square.grid.2x2"
                 )
             } else {
@@ -308,7 +308,7 @@ struct OverviewServicesMatrixCard: View {
                                     .frame(width: 12)
 
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(localizedDisplayString(tile.title))
+                                    Text(tile.title)
                                         .font(.caption2.weight(.semibold))
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)

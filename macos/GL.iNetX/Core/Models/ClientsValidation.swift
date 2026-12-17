@@ -59,7 +59,7 @@ enum ClientsValidation {
     }
 
     static func formatSpeedLimitKBps(_ kbps: Int64) -> String {
-        guard kbps > 0 else { return "不限速" }
+        guard kbps > 0 else { return L10n.Clients.unlimited }
         if kbps >= 1024 {
             let mbps = Double(kbps) / 1024.0
             if kbps % 1024 == 0 {
@@ -144,21 +144,21 @@ enum ClientsValidation {
         selfMAC: String?
     ) -> String? {
         if macs.count > maxAccessControlMACCount {
-            return "访问控制列表最多支持 \(maxAccessControlMACCount) 个 MAC 地址（当前 \(macs.count) 个）。"
+            return L10n.Clients.Validation.accessControlListSupportsUp(maxAccessControlMACCount, macs.count)
         }
         for mac in macs where !isValidMAC(mac) {
-            return "包含无效的 MAC 地址：\(mac)。"
+            return L10n.Clients.Validation.containsInvalidMacAddress(mac)
         }
         let normalizedSet = Set(macs.compactMap { normalizeMAC($0) })
         if let selfMAC, let normalizedSelf = normalizeMAC(selfMAC) {
             switch mode {
             case .black:
                 if normalizedSet.contains(normalizedSelf) {
-                    return "不能将当前管理设备 (\(normalizedSelf)) 加入黑名单，否则将导致断开连接。"
+                    return L10n.Clients.Validation.cannotAddCurrentManagementDevice(normalizedSelf)
                 }
             case .white:
                 if !normalizedSet.contains(normalizedSelf) {
-                    return "白名单模式下必须包含当前管理设备 (\(normalizedSelf))，否则将导致管理端被拦截。"
+                    return L10n.Clients.Validation.allowlistModeMustIncludeCurrent(normalizedSelf)
                 }
             }
         }
@@ -174,7 +174,7 @@ enum ClientsValidation {
         var seen: Set<String> = []
         for rawMAC in macs {
             guard let normalized = normalizeMAC(rawMAC) else {
-                return ([], "包含无效的 MAC 地址：\(rawMAC)。")
+                return ([], L10n.Clients.Validation.containsInvalidMacAddress(rawMAC))
             }
             if seen.insert(normalized).inserted {
                 unique.append(normalized)
@@ -188,7 +188,7 @@ enum ClientsValidation {
             if unique.count >= maxAccessControlMACCount {
                 return (
                     [],
-                    "白名单模式下将自动包含当前管理设备 (\(normalizedSelf))，其余设备最多支持 \(maxAccessControlMACCount - 1) 个（当前 \(unique.count) 个）。"
+                    L10n.Clients.Validation.allowlistModeAutomaticallyIncludesCurrent(normalizedSelf, maxAccessControlMACCount - 1, unique.count)
                 )
             }
             unique.insert(normalizedSelf, at: 0)
@@ -204,20 +204,20 @@ enum ClientsValidation {
 
     static func validateAlias(_ alias: String) -> String? {
         if alias.count > maxAliasLength {
-            return "设备别名长度不能超过 \(maxAliasLength) 个字符（当前 \(alias.count) 个）。"
+            return L10n.Clients.Validation.deviceAliasCannotExceedCharacters(maxAliasLength, alias.count)
         }
         if alias.contains(",") || alias.contains("\"") {
-            return "设备别名不能包含英文逗号 (,) 或双引号 (\")。"
+            return L10n.Clients.Validation.deviceAliasCannotContainCommas
         }
         return nil
     }
 
     static func validateStaticBindName(_ name: String) -> String? {
         if name.count > maxAliasLength {
-            return "名称长度不能超过 \(maxAliasLength) 个字符。"
+            return L10n.Clients.Validation.nameCannotExceedCharacters(maxAliasLength)
         }
         if name.contains(",") || name.contains("\"") {
-            return "名称不能包含英文逗号 (,) 或双引号 (\")。"
+            return L10n.Clients.Validation.nameCannotContainCommasDouble
         }
         return nil
     }
@@ -227,7 +227,7 @@ enum ClientsValidation {
         guard !trimmed.isEmpty else { return nil }
         let pattern = #"^(?!^\d+$)(?=.{2,63}$)[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$"#
         if trimmed.range(of: pattern, options: .regularExpression) == nil {
-            return "主机名格式无效（2~63 位字母、数字或连字符，不能全为数字）。"
+            return L10n.Common.invalidHostname263Letters
         }
         return nil
     }
@@ -238,10 +238,10 @@ enum ClientsValidation {
             return (0, nil)
         }
         guard trimmed.allSatisfy(\.isNumber), let parsed = Int64(trimmed) else {
-            return (nil, "限速值必须为非负整数（KB/s）。")
+            return (nil, L10n.Clients.Validation.speedLimitMustNonNegative)
         }
         if parsed < 0 || parsed > maxSpeedLimitKBps {
-            return (nil, "限速值必须在 0 到 \(maxSpeedLimitKBps) KB/s 之间。")
+            return (nil, L10n.Clients.Validation.speedLimitMustBetween0(maxSpeedLimitKBps))
         }
         return (parsed, nil)
     }
@@ -395,7 +395,7 @@ enum ClientsValidation {
     static func validateContentProtectionDomains(_ text: String) -> (entries: [String], error: String?) {
         let lines = splitNormalizedLines(text)
         if lines.count > maxDomainLines {
-            return ([], "域名/IP 黑名单最多支持 \(maxDomainLines) 行（当前 \(lines.count) 行）。")
+            return ([], L10n.Clients.Validation.domainIpBlocklistSupportsUp(maxDomainLines, lines.count))
         }
 
         let forbiddenIPs: Set<String> = ["0.0.0.0", "255.255.255.255", "127.0.0.1"]
@@ -415,7 +415,7 @@ enum ClientsValidation {
             let valid: Bool
             if isValidIPv4(candidate) {
                 if forbiddenIPs.contains(candidate) {
-                    return ([], "第 \(index + 1) 行包含受保护的特殊 IP：\(candidate)。")
+                    return ([], L10n.Clients.Validation.lineContainsProtectedSpecialIp(index + 1, candidate))
                 }
                 valid = true
             } else if isValidIPv4CIDR(candidate) || isValidIPv6(candidate) || isValidIPv6CIDR(candidate) || isValidDomain(candidate) {
@@ -425,7 +425,7 @@ enum ClientsValidation {
             }
 
             guard valid else {
-                return ([], "第 \(index + 1) 行格式无效：\(candidate)。仅支持域名、IPv4/IPv6 或 CIDR。")
+                return ([], L10n.Clients.Validation.invalidFormatLineOnlyDomains(index + 1, candidate))
             }
             entries.append(trimmed)
         }
@@ -436,7 +436,7 @@ enum ClientsValidation {
     static func validateParentalBlacklist(_ text: String) -> (entries: [String], error: String?) {
         let lines = splitNormalizedLines(text)
         if lines.count > maxDomainLines {
-            return ([], "黑名单规则最多支持 \(maxDomainLines) 行（当前 \(lines.count) 行）。")
+            return ([], L10n.Clients.Validation.blocklistSupportsUpLinesCurrently(maxDomainLines, lines.count))
         }
 
         var entries: [String] = []
@@ -452,11 +452,11 @@ enum ClientsValidation {
             if candidate.isEmpty { continue }
 
             if isValidIPv4(candidate) || isValidIPv4CIDR(candidate) || isValidIPv6(candidate) || isValidIPv6CIDR(candidate) {
-                return ([], "第 \(index + 1) 行不允许使用 IP 或 CIDR (\(candidate))，家长控制仅支持域名或 [proto;;port;keyword;;] 规则。")
+                return ([], L10n.Clients.Validation.lineIpCidrNotAllowed(index + 1, candidate))
             }
 
             guard isValidDomain(candidate) || isValidParentalProtocolRule(candidate) else {
-                return ([], "第 \(index + 1) 行格式无效：\(candidate)。请填写域名或 [tcp;;443;keyword;;] 格式。")
+                return ([], L10n.Clients.Validation.invalidFormatLineEnterDomain(index + 1, candidate))
             }
             entries.append(trimmed)
         }
@@ -476,7 +476,7 @@ enum ClientsValidation {
         guard schedulesEnabled else { return nil }
         for entry in schedules {
             if !isValidScheduleTime(entry.begin) || !isValidScheduleTime(entry.end) {
-                return "\(entry.weekTitle)的时段格式无效（\(entry.begin) - \(entry.end)），请使用 24 小时制 HH:mm（00:00 ~ 23:59）。"
+                return L10n.Clients.Validation.invalidTimeRangeUse24(entry.weekTitle, entry.begin, entry.end)
             }
         }
         return nil
@@ -485,10 +485,10 @@ enum ClientsValidation {
     static func validateParentalGroupName(_ name: String) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            return "分组名称不能为空。"
+            return L10n.Clients.Validation.groupNameCannotBeEmpty
         }
         if trimmed.utf8.count > maxParentalGroupNameUTF8Bytes {
-            return "分组名称长度不能超过 \(maxParentalGroupNameUTF8Bytes) 个字节（当前 \(trimmed.utf8.count) 字节）。"
+            return L10n.Clients.Validation.groupNameCannotExceedBytes(maxParentalGroupNameUTF8Bytes, trimmed.utf8.count)
         }
         return nil
     }

@@ -9,7 +9,7 @@ struct EasyMeshOnboardingSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("添加 EasyMesh 子节点")
+                Text(L10n.Wireless.EasyMesh.addEasymeshSubNode)
                     .font(.title3.weight(.semibold))
                 Spacer()
                 StatusBadgeView(
@@ -18,7 +18,7 @@ struct EasyMeshOnboardingSheet: View {
                 )
             }
 
-            Text("请确保待添加的 GL.iNet Mesh 子节点已通电并处于可配对状态。")
+            Text(L10n.Wireless.EasyMesh.makeSureGlInetMesh)
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
@@ -32,15 +32,15 @@ struct EasyMeshOnboardingSheet: View {
                 if viewModel.isScanningOnboarding && viewModel.onboardingScannedNodes.isEmpty {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("正在扫描附近 EasyMesh 节点...")
+                        Text(L10n.Wireless.EasyMesh.scanningNearbyEasymeshNodes)
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, minHeight: 140)
                 } else if viewModel.onboardingScannedNodes.isEmpty {
                     ContentUnavailableView {
-                        Label("暂未发现可添加节点", systemImage: "antenna.radiowaves.left.and.right.slash")
+                        Label(L10n.Wireless.EasyMesh.noNodesFoundToAdd, systemImage: "antenna.radiowaves.left.and.right.slash")
                     } description: {
-                        Text("请检查子节点电源及距离，然后点击重新扫描。")
+                        Text(L10n.Wireless.EasyMesh.checkSubNodeSPower)
                     }
                     .frame(maxWidth: .infinity, minHeight: 140)
                 } else {
@@ -62,13 +62,13 @@ struct EasyMeshOnboardingSheet: View {
                                     Text(node.displayName)
                                         .font(.body.weight(.medium))
                                     HStack(spacing: 12) {
-                                        Text("MAC: \(node.mac)")
+                                        Text(L10n.verbatim("MAC: \(node.mac)"))
                                             .monospaced()
                                         if let model = node.model, !model.isEmpty {
-                                            Text("型号: \(model)")
+                                            Text(L10n.Wireless.EasyMesh.model(model))
                                         }
                                         if let signal = node.signal {
-                                            Text("信号: \(signal) dBm")
+                                            Text(L10n.Wireless.EasyMesh.signalDbm(signal))
                                                 .monospacedDigit()
                                         }
                                     }
@@ -84,7 +84,7 @@ struct EasyMeshOnboardingSheet: View {
             }
 
             HStack {
-                Button("重新扫描") {
+                Button(L10n.Common.rescan) {
                     selectedMACs.removeAll()
                     viewModel.startOnboardingScan()
                 }
@@ -93,7 +93,7 @@ struct EasyMeshOnboardingSheet: View {
 
                 Spacer()
 
-                Button("关闭") {
+                Button(L10n.Common.close) {
                     viewModel.cancelOnboardingScan()
                     dismiss()
                 }
@@ -101,8 +101,8 @@ struct EasyMeshOnboardingSheet: View {
                 .keyboardShortcut(.cancelAction)
 
                 SaveActionButton(
-                    title: "添加选中节点 (\(selectedMACs.count))",
-                    savingTitle: "正在添加...",
+                    title: L10n.Wireless.EasyMesh.addSelectedPeers(selectedMACs.count),
+                    savingTitle: L10n.Wireless.EasyMesh.adding,
                     isSaving: viewModel.isAddingNodes,
                     isDisabled: selectedMACs.isEmpty
                 ) {
@@ -127,12 +127,12 @@ struct EasyMeshOnboardingSheet: View {
 
     private var scanStatusText: String {
         switch viewModel.onboardingScanStatus.lowercased() {
-        case "scanning": return "扫描中"
-        case "succ": return "扫描完成"
-        case "failed": return "扫描失败"
-        case "timeout": return "扫描超时"
-        case "disabled": return "Mesh 未启用"
-        default: return "就绪"
+        case "scanning": return L10n.Wireless.EasyMesh.scanning
+        case "succ": return L10n.Wireless.EasyMesh.scanComplete
+        case "failed": return L10n.Wireless.EasyMesh.scanFailed
+        case "timeout": return L10n.Wireless.EasyMesh.scanTimedOut
+        case "disabled": return L10n.Wireless.EasyMesh.meshDisabled
+        default: return L10n.Wireless.ready
         }
     }
 

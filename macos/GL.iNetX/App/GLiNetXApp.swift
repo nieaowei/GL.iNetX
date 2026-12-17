@@ -13,18 +13,18 @@ enum UnsavedChangesPromptAction: Equatable, Sendable {
     var confirmButtonTitle: String {
         switch self {
         case .closeWindow:
-            return String(localized: "放弃并关闭")
+            return L10n.App.discardClose
         case .quitApplication:
-            return String(localized: "放弃并退出")
+            return L10n.App.discardQuit
         }
     }
 
     var messageSuffix: String {
         switch self {
         case .closeWindow:
-            return String(localized: "关闭窗口将丢失这些草稿。")
+            return L10n.App.closingWindowWillDiscardThese
         case .quitApplication:
-            return String(localized: "退出应用将丢失这些草稿。")
+            return L10n.App.quittingAppWillDiscardThese
         }
     }
 }
@@ -65,11 +65,11 @@ final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
         }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = String(localized: "放弃未保存的更改？")
-        let resolvedTitle = localizedDisplayString(pageTitle)
-        alert.informativeText = String(localized: "当前“\(resolvedTitle)”存在尚未保存的修改，\(action.messageSuffix)")
+        alert.messageText = L10n.App.discardUnsavedChanges
+        let resolvedTitle = pageTitle
+        alert.informativeText = L10n.App.hasUnsavedChanges(resolvedTitle, action.messageSuffix)
         alert.addButton(withTitle: action.confirmButtonTitle)
-        alert.addButton(withTitle: String(localized: "继续编辑"))
+        alert.addButton(withTitle: L10n.App.continueEditing)
         if let discardButton = alert.buttons.first {
             discardButton.hasDestructiveAction = true
         }
@@ -234,7 +234,7 @@ struct GLiNetXApp: App {
     }
 
     var body: some Scene {
-        Window("GL.iNetX", id: "main") {
+        Window(L10n.verbatim("GL.iNetX"), id: "main") {
             ContentView(viewModel: viewModel)
                 .frame(minWidth: 840, minHeight: 560)
                 .background(WindowCloseGuardView(lifecycleDelegate: appDelegate, viewModel: viewModel))
@@ -242,21 +242,21 @@ struct GLiNetXApp: App {
         .defaultSize(width: 1120, height: 740)
         .commands {
             CommandGroup(replacing: .appSettings) {
-                Button("连接设置...") {
+                Button(L10n.App.connectionSettings) {
                     openWindow(id: "main")
                     viewModel.requestNavigation(to: .connectionSettings)
                 }
                 .keyboardShortcut(",", modifiers: .command)
             }
 
-            CommandMenu("导航") {
-                Button("系统概览") {
+            CommandMenu(L10n.App.navigate) {
+                Button(L10n.Common.systemOverview) {
                     openWindow(id: "main")
                     viewModel.requestNavigation(to: .overview)
                 }
                 .keyboardShortcut("1", modifiers: .command)
 
-                Button("搜索侧边栏功能") {
+                Button(L10n.App.searchSidebarFeatures) {
                     openWindow(id: "main")
                     NotificationCenter.default.post(name: .glFocusSidebarSearch, object: nil)
                 }
@@ -264,7 +264,7 @@ struct GLiNetXApp: App {
 
                 Divider()
 
-                Button("刷新系统状态") {
+                Button(L10n.App.refreshSystemStatus) {
                     Task {
                         await viewModel.refreshSystemStatus()
                     }

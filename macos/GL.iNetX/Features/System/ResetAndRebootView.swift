@@ -19,7 +19,7 @@ struct ResetAndRebootView: View {
             rebootCard
             factoryResetCard
         }
-        .navigationTitle("重启与重置")
+        .navigationTitle(L10n.Common.rebootReset)
         .onChange(of: appViewModel.connectionState.isConnected) { _, isConnected in
             if isConnected && !viewModel.isWaitingForRebootRecovery {
                 viewModel.stopPingPolling()
@@ -30,48 +30,48 @@ struct ResetAndRebootView: View {
             viewModel.stopPingPolling()
         }
         .confirmationDialog(
-            "确认重启路由器？",
+            L10n.System.Reset.rebootRouterQuestion,
             isPresented: $showRebootConfirm,
             titleVisibility: .visible
         ) {
-            Button("立即重启", role: .destructive) {
+            Button(L10n.System.Reset.rebootNow, role: .destructive) {
                 Task { await viewModel.rebootRouter(appViewModel: appViewModel) }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("重启过程中所有网络连接与 Wi-Fi 将暂时中断约 1–2 分钟，当前配置将会保留。")
+            Text(L10n.System.Reset.allNetworkWifiConnectionsWill)
         }
         .confirmationDialog(
-            "警告：恢复出厂设置",
+            L10n.System.Reset.warningFactoryReset,
             isPresented: $showResetFirstConfirm,
             titleVisibility: .visible
         ) {
-            Button("继续", role: .destructive) {
+            Button(L10n.Common.continueAction, role: .destructive) {
                 showResetSecondConfirm = true
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("恢复出厂设置将清除所有自定义配置、Wi-Fi 密码、VPN 配置文件及已安装的第三方插件。")
+            Text(L10n.System.Reset.factoryResetWillEraseAll)
         }
         .confirmationDialog(
-            "最终确认：立即恢复出厂设置？",
+            L10n.System.Reset.finalConfirmationFactoryResetNow,
             isPresented: $showResetSecondConfirm,
             titleVisibility: .visible
         ) {
-            Button("确认恢复出厂设置", role: .destructive) {
+            Button(L10n.System.Reset.factoryReset, role: .destructive) {
                 Task { await viewModel.resetFirmware(appViewModel: appViewModel) }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("此操作不可撤销！设备恢复期间请勿断开电源，整个过程约需 3 分钟。")
+            Text(L10n.System.Reset.actionCannotUndoneDoNot)
         }
     }
 
     private var rebootCard: some View {
         SectionCardView(
-            title: "重启路由器",
+            title: L10n.System.Reset.rebootRouter,
             systemImage: "arrow.clockwise.circle",
-            subtitle: "重新启动路由器操作系统，保留所有已保存的网络与系统设置"
+            subtitle: L10n.System.Reset.restartRouterOsWhileKeeping
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
@@ -82,7 +82,7 @@ struct ResetAndRebootView: View {
                     Spacer()
                 }
 
-                Text("当路由器运行变慢、切换底层网络模式或需要释放内存时，可执行系统重启。")
+                Text(L10n.System.Reset.rebootRouterIfPerformanceSlows)
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
@@ -94,10 +94,10 @@ struct ResetAndRebootView: View {
                         if viewModel.isRebootingRouter {
                             HStack(spacing: 6) {
                                 ProgressView().controlSize(.small)
-                                Text("正在发送重启指令...")
+                                Text(L10n.System.Reset.sendingRebootCommand)
                             }
                         } else {
-                            Label("重启路由器", systemImage: "power")
+                            Label(L10n.System.Reset.rebootRouter, systemImage: "power")
                         }
                     }
                     .buttonStyle(.bordered)
@@ -110,18 +110,18 @@ struct ResetAndRebootView: View {
 
     private var factoryResetCard: some View {
         SectionCardView(
-            title: "恢复出厂设置",
+            title: L10n.Common.factoryReset,
             systemImage: "exclamationmark.triangle",
-            subtitle: "将固件配置完全还原至出厂默认状态"
+            subtitle: L10n.System.Reset.restoreAllFirmwareSettingsFactory
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 InlineBannerView(
                     tone: .critical,
-                    title: "高危操作",
-                    message: "将抹除全部用户配置、密码、VPN 凭证与插件数据"
+                    title: L10n.System.Reset.highRiskAction,
+                    message: L10n.System.Reset.erasesAllUserSettingsPasswords
                 )
 
-                Text("恢复出厂设置完成后，路由器管理密码、Wi-Fi SSID 及局域网网段将重置为机身标签默认值，您需要使用默认配置重新初始化并连接。")
+                Text(L10n.System.Reset.afterFactoryResetAdminPassword)
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
@@ -133,10 +133,10 @@ struct ResetAndRebootView: View {
                         if viewModel.isResettingFirmware {
                             HStack(spacing: 6) {
                                 ProgressView().controlSize(.small)
-                                Text("正在恢复出厂设置...")
+                                Text(L10n.System.resettingToFactoryDefaults)
                             }
                         } else {
-                            Label("恢复出厂设置", systemImage: "trash.circle")
+                            Label(L10n.Common.factoryReset, systemImage: "trash.circle")
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -150,12 +150,12 @@ struct ResetAndRebootView: View {
     private var recoveryStatusCard: some View {
         let cardTitle: String = {
             if viewModel.rebootRecoverySucceeded {
-                return "路由器已恢复响应"
+                return L10n.System.Reset.routerIsRespondingAgain
             }
             if viewModel.rebootRecoveryTimeoutMessage != nil {
-                return "等待路由器恢复超时"
+                return L10n.System.Reset.routerRecoveryTimedOut
             }
-            return "正在等待路由器重启恢复"
+            return L10n.System.Reset.waitingForRouterToReboot
         }()
 
         let cardIcon: String = {
@@ -171,15 +171,15 @@ struct ResetAndRebootView: View {
         return SectionCardView(
             title: cardTitle,
             systemImage: cardIcon,
-            subtitle: "正在自动探测路由器在线状态"
+            subtitle: L10n.System.Reset.autoDetectingRouterOnlineStatus
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if viewModel.rebootRecoverySucceeded {
-                    Text("路由器已重新上线，请前往「连接设置」重新认证登录。")
+                    Text(L10n.System.Reset.routerBackOnlineGoConnection)
                         .font(.callout)
                         .foregroundStyle(.green)
 
-                    Button("前往连接设置") {
+                    Button(L10n.Common.goToConnectionSettings) {
                         appViewModel.requestNavigation(to: .connectionSettings)
                     }
                     .buttonStyle(.borderedProminent)
@@ -188,14 +188,14 @@ struct ResetAndRebootView: View {
                         .font(.callout)
                         .foregroundStyle(.orange)
 
-                    Button("前往连接设置") {
+                    Button(L10n.Common.goToConnectionSettings) {
                         appViewModel.requestNavigation(to: .connectionSettings)
                     }
                     .buttonStyle(.bordered)
                 } else {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text(viewModel.resetRebootActionLabel ?? "正在等待设备重新启动并恢复网络连接...")
+                        Text(viewModel.resetRebootActionLabel ?? L10n.System.Reset.waitingDeviceRebootRestoreNetwork)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }

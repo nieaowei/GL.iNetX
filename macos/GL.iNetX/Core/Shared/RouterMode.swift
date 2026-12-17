@@ -26,13 +26,13 @@ enum RouterMode: Int, Codable, Equatable, Hashable, Sendable, CaseIterable {
 
     var displayTitle: String {
         switch self {
-        case .router: return "路由模式"
-        case .wds: return "WDS 桥接"
-        case .relay: return "中继扩展 (Extender)"
-        case .mesh: return "Mesh 主节点"
-        case .ap: return "无线接入点 (AP)"
-        case .passthrough: return "直通模式 (Passthrough)"
-        case .agent: return "Mesh 子节点 (Agent)"
+        case .router: return L10n.Common.routerMode
+        case .wds: return L10n.Nav.wdsBridge
+        case .relay: return L10n.Nav.extenderV2
+        case .mesh: return L10n.Nav.meshMainNode
+        case .ap: return L10n.Nav.accessPointAp
+        case .passthrough: return L10n.Nav.passthrough
+        case .agent: return L10n.Nav.meshSubNodeAgent
         }
     }
 
@@ -43,6 +43,6 @@ enum RouterMode: Int, Codable, Equatable, Hashable, Sendable, CaseIterable {
 
     static func displayTitle(for rawMode: Int?) -> String {
         guard let rawMode else { return RouterMode.router.displayTitle }
-        return RouterMode(rawValue: rawMode)?.displayTitle ?? "模式 \(rawMode)"
+        return RouterMode(rawValue: rawMode)?.displayTitle ?? L10n.Nav.mode(rawMode)
     }
 }

@@ -52,7 +52,7 @@ struct TailscaleView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingTailscale && !viewModel.hasLoadedTailscale,
             errorMessage: viewModel.hasLoadedTailscale ? nil : viewModel.tailscaleErrorMessage,
-            loadingMessage: "正在加载 Tailscale 配置...",
+            loadingMessage: L10n.Apps.Tailscale.loadingTailscaleSettings,
             retryAction: {
                 await viewModel.loadTailscale()
                 syncFormFromConfig()
@@ -63,7 +63,7 @@ struct TailscaleView: View {
                 configCard
             }
         }
-        .navigationTitle("Tailscale")
+        .navigationTitle(L10n.verbatim("Tailscale"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingTailscale) {
@@ -95,26 +95,26 @@ struct TailscaleView: View {
             viewModel.deactivateTailscaleView()
         }
         .alert(confirmationTitle, isPresented: $showConfirmationAlert) {
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
             if pendingActionEnableMasq {
-                Button("开启 IP 伪装并应用") {
+                Button(L10n.Apps.Tailscale.enableIpMasqueradingApply) {
                     form.masq = true
                     Task { await submitSave() }
                 }
             }
-            Button("直接应用") {
+            Button(L10n.Apps.Tailscale.applyDirectly) {
                 Task { await submitSave() }
             }
         } message: {
             Text(confirmationMessage)
         }
-        .confirmationDialog("确认退出 Tailscale 登录？", isPresented: $showLogoutConfirmation, titleVisibility: .visible) {
-            Button("退出登录", role: .destructive) {
+        .confirmationDialog(L10n.Apps.Tailscale.signOutOfTailscale, isPresented: $showLogoutConfirmation, titleVisibility: .visible) {
+            Button(L10n.Apps.Tailscale.signOut, role: .destructive) {
                 Task { await viewModel.logoutTailscale() }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("退出登录将注销当前设备在 Tailscale 网络中的认证状态，需要重新授权登录。")
+            Text(L10n.Apps.Tailscale.signingOutWillRevokeDevice)
         }
     }
 
@@ -124,9 +124,9 @@ struct TailscaleView: View {
             : .stopped
 
         return SectionCardView(
-            title: "Tailscale 运行状态",
+            title: L10n.Apps.Tailscale.tailscaleStatus,
             systemImage: "link.circle",
-            subtitle: "基于 WireGuard 的零配置 Mesh VPN，支持子网路由与出口节点"
+            subtitle: L10n.Apps.Tailscale.zeroConfigWireguardBasedMesh
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -137,13 +137,13 @@ struct TailscaleView: View {
                 if viewModel.tailscaleConfig.enabled {
                     if let loginName = viewModel.tailscaleStatus.loginName, !loginName.isEmpty {
                         HStack(spacing: 12) {
-                            KeyValueRow(label: "登录账号", value: loginName)
+                            KeyValueRow(label: L10n.Apps.Tailscale.accountLogin, value: loginName)
                             Button(role: .destructive) {
                                 showLogoutConfirmation = true
                             } label: {
                                 HStack(spacing: 4) {
                                     if viewModel.isLoggingOutTailscale { ProgressView().controlSize(.small) }
-                                    Text(viewModel.isLoggingOutTailscale ? "退出中..." : "退出登录")
+                                    Text(viewModel.isLoggingOutTailscale ? L10n.Apps.Tailscale.signingOut : L10n.Apps.Tailscale.signOut)
                                 }
                             }
                             .buttonStyle(.bordered)
@@ -158,7 +158,7 @@ struct TailscaleView: View {
 
                     if !viewModel.tailscaleStatus.dns.isEmpty {
                         KeyValueRow(
-                            label: "下发 DNS",
+                            label: L10n.Apps.Tailscale.assignedDns,
                             value: viewModel.tailscaleStatus.dns.joined(separator: ", "),
                             monospaced: true
                         )
@@ -168,7 +168,7 @@ struct TailscaleView: View {
                     case .needAuth:
                         Divider()
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("设备尚未绑定 Tailscale 账号，请获取授权链接并在浏览器中完成登录。")
+                            Text(L10n.Apps.Tailscale.deviceNotLinkedTailscaleAccount)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
 
@@ -179,7 +179,7 @@ struct TailscaleView: View {
                                     HStack(spacing: 6) {
                                         if viewModel.isFetchingTailscaleAuthURL { ProgressView().controlSize(.small) }
                                         Label(
-                                            viewModel.isFetchingTailscaleAuthURL ? "正在获取授权链接..." : "获取授权链接",
+                                            viewModel.isFetchingTailscaleAuthURL ? L10n.Apps.Tailscale.fetchingAuthorizationLink : L10n.Apps.Tailscale.getAuthorizationLink,
                                             systemImage: "key.fill"
                                         )
                                     }
@@ -188,12 +188,12 @@ struct TailscaleView: View {
                                 .disabled(viewModel.isFetchingTailscaleAuthURL)
 
                                 if let authURL = viewModel.tailscaleAuthURL, let url = URL(string: authURL) {
-                                    Link("在浏览器中打开", destination: url)
+                                    Link(L10n.Common.openInBrowser, destination: url)
                                         .buttonStyle(.bordered)
-                                    Button("复制链接") {
+                                    Button(L10n.Apps.copyLink) {
                                         NSPasteboard.general.clearContents()
                                         NSPasteboard.general.setString(authURL, forType: .string)
-                                        appViewModel.toastManager.showSuccess("已复制授权链接")
+                                        appViewModel.toastManager.showSuccess(L10n.Apps.Tailscale.authorizationLinkCopied)
                                     }
                                     .buttonStyle(.bordered)
                                 }
@@ -210,12 +210,12 @@ struct TailscaleView: View {
                     case .needApproval:
                         Divider()
                         HStack {
-                            Text("此设备已登录，但需要在 Tailscale 控制台中批准上线。")
+                            Text(L10n.Apps.Tailscale.deviceSignedButRequiresApproval)
                                 .font(.callout)
                                 .foregroundStyle(.orange)
                             Spacer()
                             if let adminURL = URL(string: "https://login.tailscale.com/admin/machines") {
-                                Link("前往 Tailscale 控制台", destination: adminURL)
+                                Link(L10n.Apps.Tailscale.goToTailscaleConsole, destination: adminURL)
                                     .buttonStyle(.bordered)
                             }
                         }
@@ -225,11 +225,11 @@ struct TailscaleView: View {
                            let adminURL = URL(string: "https://login.tailscale.com/admin/machines") {
                             Divider()
                             HStack {
-                                Text("已广播子网路由，如尚未生效请在 Tailscale 控制台确认批准子网路由。")
+                                Text(L10n.Apps.Tailscale.subnetRoutesAdvertisedIfNot)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Spacer()
-                                Link("打开控制台", destination: adminURL)
+                                Link(L10n.Apps.Tailscale.openConsole, destination: adminURL)
                                     .font(.caption)
                             }
                         }
@@ -244,7 +244,7 @@ struct TailscaleView: View {
 
     private var configCard: some View {
         SectionCardView(
-            title: "Tailscale 配置",
+            title: L10n.Apps.Tailscale.tailscaleConfiguration,
             systemImage: "slider.horizontal.3",
             showsContent: form.enabled,
             headerAccessory: {
@@ -254,7 +254,7 @@ struct TailscaleView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 Tailscale",
+                        L10n.Apps.Tailscale.enableTailscale,
                         isOn: Binding(
                             get: { form.enabled },
                             set: { newValue in
@@ -278,10 +278,10 @@ struct TailscaleView: View {
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 if form.enabled {
-                    Text("出口节点 (Exit Node)")
+                    Text(L10n.Apps.Tailscale.exitNode)
                         .font(.subheadline.weight(.semibold))
 
-                    Toggle("指定自定义出口节点", isOn: $form.manualExitNode)
+                    Toggle(L10n.Apps.Tailscale.specifyCustomExitNode, isOn: $form.manualExitNode)
                         .disabled(form.runExitNode)
                         .onChange(of: form.manualExitNode) { _, newValue in
                             if newValue && form.runExitNode {
@@ -292,14 +292,14 @@ struct TailscaleView: View {
                     if form.manualExitNode {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 8) {
-                                TextField("搜索节点 IP / 地区", text: $exitNodeFilter)
+                                TextField(L10n.Apps.Tailscale.searchNodeIpRegion, text: $exitNodeFilter)
                                     .textFieldStyle(.roundedBorder)
                                 Button {
                                     Task { await viewModel.refreshTailscaleExitNodes(showSuccessToast: true) }
                                 } label: {
                                     HStack(spacing: 4) {
                                         if viewModel.isRefreshingTailscaleNodes { ProgressView().controlSize(.small) }
-                                        Label("刷新节点", systemImage: "arrow.clockwise")
+                                        Label(L10n.Apps.Tailscale.refreshNodes, systemImage: "arrow.clockwise")
                                     }
                                 }
                                 .buttonStyle(.bordered)
@@ -307,12 +307,12 @@ struct TailscaleView: View {
                             }
 
                             if displayedExitNodes.isEmpty {
-                                Text(exitNodeFilter.isEmpty ? "暂无可用出口节点，请先刷新节点列表。" : "没有匹配“\(exitNodeFilter)”的出口节点。")
+                                Text(exitNodeFilter.isEmpty ? L10n.Apps.Tailscale.noExitNodesAvailableRefresh : L10n.Apps.Tailscale.noExitNodesMatching(exitNodeFilter))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             } else {
-                                Picker("选择出口节点", selection: exitNodeSelectionBinding) {
-                                    Text("请选择出口节点").tag("")
+                                Picker(L10n.Apps.Tailscale.selectExitNode, selection: exitNodeSelectionBinding) {
+                                    Text(L10n.Apps.Tailscale.selectAnExitNode).tag("")
                                     ForEach(displayedExitNodes) { node in
                                         Text(nodeLabel(node)).tag(node.ip)
                                     }
@@ -321,14 +321,14 @@ struct TailscaleView: View {
                             }
 
                             if viewModel.tailscaleStatus.hasPrivateDNSWarning {
-                                Text("警告：Tailscale 当前下发的 DNS (\(viewModel.tailscaleStatus.dns.joined(separator: ", "))) 均为私网地址，使用出口节点时可能影响域名解析。")
+                                Text(L10n.Apps.Tailscale.warningTailscaleCurrentlyPushingOnly(viewModel.tailscaleStatus.dns.joined(separator: ", ")))
                                     .font(.caption)
                                     .foregroundStyle(.orange)
                             }
                         }
                     }
 
-                    Toggle("将本路由器作为出口节点 (Run Exit Node)", isOn: $form.runExitNode)
+                    Toggle(L10n.Apps.Tailscale.runRouterExitNode, isOn: $form.runExitNode)
                         .disabled(form.manualExitNode)
                         .onChange(of: form.runExitNode) { _, newValue in
                             if newValue && form.manualExitNode {
@@ -338,23 +338,23 @@ struct TailscaleView: View {
 
                     Divider()
 
-                    Text("子网路由与 NAT")
+                    Text(L10n.Apps.Tailscale.subnetRoutingNat)
                         .font(.subheadline.weight(.semibold))
 
-                    Toggle("允许访问广域网子网 (WAN Subnet Routes)", isOn: $form.wanEnabled)
-                    Toggle("允许访问局域网子网 (LAN Subnet Routes)", isOn: $form.lanEnabled)
-                    Toggle("启用 IP 伪装 (IP Masquerading)", isOn: $form.masq)
+                    Toggle(L10n.Apps.Tailscale.allowAccessWanSubnetRoutes, isOn: $form.wanEnabled)
+                    Toggle(L10n.Apps.Tailscale.allowAccessLanSubnetRoutes, isOn: $form.lanEnabled)
+                    Toggle(L10n.Apps.Tailscale.enableIpMasquerading, isOn: $form.masq)
 
                     if let lanIP = viewModel.tailscaleConfig.lanIP, !lanIP.isEmpty {
-                        KeyValueRow(label: "局域网网段", value: lanIP, monospaced: true)
+                        KeyValueRow(label: L10n.Apps.Tailscale.lanSubnet, value: lanIP, monospaced: true)
                     }
                 }
 
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "应用",
-                        savingTitle: "正在应用...",
+                        title: L10n.Common.apply,
+                        savingTitle: L10n.Common.applying,
                         isSaving: viewModel.isSavingTailscale,
                         isDisabled: !hasUnsavedChanges
                     ) {
@@ -369,26 +369,26 @@ struct TailscaleView: View {
         if form.enabled && form.manualExitNode {
             let trimmedIP = form.selectedExitNodeIP.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmedIP.isEmpty else {
-                appViewModel.toastManager.showError("请选择一个有效的 Tailscale 出口节点。")
+                appViewModel.toastManager.showError(L10n.Apps.Tailscale.selectValidTailscaleExitNode)
                 return
             }
             if selectedNodeIsMullvad && !form.masq {
-                confirmationTitle = "开启 IP 伪装建议"
-                confirmationMessage = "使用 Mullvad 出口节点时建议同时开启 IP 伪装 (IP Masquerading)，否则内网客户端可能无法正常转发流量。"
+                confirmationTitle = L10n.Apps.Tailscale.ipMasqueradingRecommendation
+                confirmationMessage = L10n.Apps.Tailscale.enableIpMasqueradingWhenUsing
                 pendingActionEnableMasq = true
                 showConfirmationAlert = true
                 return
             }
             if !form.lanEnabled && !form.masq {
-                confirmationTitle = "出口节点路由提示"
-                confirmationMessage = "使用自定义出口节点时，通常需要开启“IP 伪装”或“允许访问局域网子网”。是否继续？"
+                confirmationTitle = L10n.Apps.Tailscale.exitNodeRoutingTip
+                confirmationMessage = L10n.Apps.Tailscale.usingCustomExitNodeTypically
                 pendingActionEnableMasq = true
                 showConfirmationAlert = true
                 return
             }
         } else if form.enabled && !viewModel.tailscaleConfig.runExitNode && form.runExitNode {
-            confirmationTitle = "确认作为出口节点"
-            confirmationMessage = "开启“作为出口节点”后，Tailscale 网络中的其他设备将可通过本路由器访问互联网。确认启用吗？"
+            confirmationTitle = L10n.Apps.Tailscale.confirmAsExitNode
+            confirmationMessage = L10n.Apps.Tailscale.enablingRunExitNodeAllows
             pendingActionEnableMasq = false
             showConfirmationAlert = true
             return

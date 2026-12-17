@@ -340,7 +340,7 @@ final class SystemAdminViewModel {
             minimum: minimumTemperature,
             maximum: 90
         ) else {
-            toastManager.showError("风扇目标温度需设置在 \(minimumTemperature)°C 至 90°C 之间。")
+            toastManager.showError(L10n.System.Admin.targetFanTemperatureMustBetween(minimumTemperature))
             return false
         }
 
@@ -363,11 +363,11 @@ final class SystemAdminViewModel {
             if let updatedStatus: FanStatusResponse = try? await rpcClient.call(module: "fan", method: "get_status") {
                 fanStatus = updatedStatus
             }
-            toastManager.showSuccess("风扇温控阈值已更新为 \(temperature)°C")
+            toastManager.showSuccess(L10n.System.Admin.fanTemperatureThresholdUpdatedC(temperature))
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存风扇设置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Admin.failedToSaveFanSettings(error.localizedDescription))
             }
             return false
         }
@@ -389,12 +389,12 @@ final class SystemAdminViewModel {
             )
             ledConfig = LEDConfigResponse(ledEnable: enabled)
             ledEnableDraft = enabled
-            toastManager.showSuccess(enabled ? "已开启路由器 LED 指示灯" : "已关闭路由器 LED 指示灯")
+            toastManager.showSuccess(enabled ? L10n.System.Admin.routerLedIndicatorsTurnedOn : L10n.System.Admin.routerLedIndicatorsTurnedOff)
             return true
         } catch {
             ledEnableDraft = previous
             if !error.isCancellationError {
-                toastManager.showError("切换 LED 状态失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Admin.failedToToggleLedState(error.localizedDescription))
             }
             return false
         }
@@ -405,7 +405,7 @@ final class SystemAdminViewModel {
         guard !isSavingUSB else { return false }
         let trimmed = protocolType.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            toastManager.showError("请选择有效的 USB 接口模式。")
+            toastManager.showError(L10n.System.Admin.selectValidUsbPortMode)
             return false
         }
 
@@ -425,11 +425,11 @@ final class SystemAdminViewModel {
                 usbConfig = USBConfigResponse(protocolType: trimmed)
                 usbProtocolDraft = trimmed
             }
-            toastManager.showSuccess("USB 接口模式已切换为 \(trimmed.uppercased())")
+            toastManager.showSuccess(L10n.System.Admin.usbPortModeSwitchedTo(trimmed.uppercased()))
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("切换 USB 模式失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Admin.failedToSwitchUsbMode(error.localizedDescription))
             }
             return false
         }
@@ -441,16 +441,16 @@ final class SystemAdminViewModel {
         if let rpcError = error as? RPCError {
             switch rpcError {
             case .httpError(let statusCode) where statusCode == 413:
-                return "固件文件过大（HTTP 413），超出路由器允许范围。"
+                return L10n.System.Admin.firmwareFileTooLargeHttp
             case .httpError(let statusCode) where statusCode == 507:
-                return "路由器可用内存不足（HTTP 507），建议重启后再上传固件。"
+                return L10n.System.Admin.insufficientRouterMemoryHttp507
             case .apiError(_, let msg) where msg.localizedCaseInsensitiveContains("meoryLack") || msg.localizedCaseInsensitiveContains("memory"):
-                return "路由器可用内存不足，请重启后再上传固件。"
+                return L10n.System.Admin.insufficientRouterMemoryRebootBefore
             default:
                 break
             }
         }
-        return "上传固件失败：\(error.localizedDescription)"
+        return L10n.System.Admin.failedToUploadFirmware(error.localizedDescription)
     }
 
     static func mapPasswordChangeError(_ error: Error) -> String {
@@ -458,11 +458,11 @@ final class SystemAdminViewModel {
             switch rpcError {
             case .apiError(let code, _) where code == -1,
                  .rpcError(let code, _) where code == -1:
-                return "当前管理员密码不正确，请检查后重试。"
+                return L10n.System.Admin.currentAdminPasswordIncorrectCheck
             default:
                 break
             }
         }
-        return "修改管理员密码失败：\(error.localizedDescription)"
+        return L10n.System.Admin.failedToChangeAdministratorPassword(error.localizedDescription)
     }
 }

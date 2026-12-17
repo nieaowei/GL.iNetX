@@ -48,9 +48,9 @@ extension InternetViewModel {
             if let suggested = result.suggestProto?.lowercased(),
                let parsed = CableProtocol(rawValue: suggested) {
                 cableProtocol = parsed
-                toastManager.showInfo("检测到推荐协议：\(parsed.title)")
+                toastManager.showInfo(L10n.Internet.Cable.recommendedProtocolDetected(parsed.title))
             } else {
-                toastManager.showInfo("未检测到可用的自动协议建议")
+                toastManager.showInfo(L10n.Internet.Cable.noAvailableAutoProtocolSuggestions)
             }
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -62,7 +62,7 @@ extension InternetViewModel {
         var parsedVlan: Int?
         if !trimmedVlan.isEmpty {
             guard let v = Int(trimmedVlan), (1...4094).contains(v) else {
-                toastManager.showError("VLAN ID 必须在 1 到 4094 之间。")
+                toastManager.showError(L10n.Internet.Cable.vlanIdMustBetween1)
                 return
             }
             parsedVlan = v
@@ -99,7 +99,7 @@ extension InternetViewModel {
         case .pppoe:
             let user = pppoeUsername.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !user.isEmpty else {
-                toastManager.showError("请输入 PPPoE 用户名。")
+                toastManager.showError(L10n.Internet.Cable.pleaseEnterAPppoeUsername)
                 return
             }
             username = user
@@ -109,26 +109,26 @@ extension InternetViewModel {
             let mask = staticNetmask.trimmingCharacters(in: .whitespacesAndNewlines)
             let gw = staticGateway.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !ip.isEmpty, !mask.isEmpty, !gw.isEmpty else {
-                toastManager.showError("静态 IP 模式下请填写 IP 地址、子网掩码和默认网关。")
+                toastManager.showError(L10n.Internet.Cable.staticIpModeEnterIpAddressSubnetMask)
                 return
             }
             guard NetworkValidation.isValidIPv4(ip) else {
-                toastManager.showError("静态 IPv4 地址格式无效。")
+                toastManager.showError(L10n.Internet.Cable.invalidStaticIpv4AddressFormat)
                 return
             }
             guard NetworkValidation.isValidIPv4(mask) else {
-                toastManager.showError("子网掩码格式无效。")
+                toastManager.showError(L10n.Common.invalidSubnetMaskFormat)
                 return
             }
             guard NetworkValidation.isValidIPv4(gw) else {
-                toastManager.showError("默认网关 IPv4 地址格式无效。")
+                toastManager.showError(L10n.Internet.Cable.invalidDefaultGatewayIpv4Address)
                 return
             }
             let dns = [staticDNS1, staticDNS2]
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             for entry in dns where !NetworkValidation.isValidIPv4(entry) {
-                toastManager.showError("DNS 服务器 IPv4 地址无效：\(entry)")
+                toastManager.showError(L10n.Internet.Cable.invalidDnsServerIpv4Address(entry))
                 return
             }
             ipv4 = CableIPv4Config(ip: ip, netmask: mask, gateway: gw, dns: dns)
@@ -139,15 +139,15 @@ extension InternetViewModel {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             if !ip6.isEmpty && !NetworkValidation.isValidIPv6(ip6) && !VPNValidation.isValidIPv6CIDR(ip6) {
-                toastManager.showError("静态 IPv6 地址格式无效。")
+                toastManager.showError(L10n.Internet.Cable.invalidStaticIpv6AddressFormat)
                 return
             }
             if !gw6.isEmpty && !NetworkValidation.isValidIPv6(gw6) {
-                toastManager.showError("IPv6 默认网关格式无效。")
+                toastManager.showError(L10n.Internet.Cable.invalidIpv6DefaultGatewayFormat)
                 return
             }
             for entry in dns6 where !NetworkValidation.isValidIPv6(entry) {
-                toastManager.showError("IPv6 DNS 地址无效：\(entry)")
+                toastManager.showError(L10n.Internet.Cable.invalidIpv6DnsAddress(entry))
                 return
             }
             if !ip6.isEmpty || !gw6.isEmpty || !dns6.isEmpty {
@@ -189,7 +189,7 @@ extension InternetViewModel {
                     syncCableForm(for: targetWAN)
                 }
             }
-            toastManager.showSuccess("\(targetWAN.title)配置已应用")
+            toastManager.showSuccess(L10n.Internet.Cable.configurationApplied(targetWAN.title))
         } catch RPCError.apiError(let code, let message) {
             toastManager.showError(Self.localizedCableErrorMessage(code: code, message: message))
         } catch {
@@ -202,11 +202,11 @@ extension InternetViewModel {
     static func localizedCableErrorMessage(code: Int, message: String) -> String {
         switch code {
         case -1:
-            return "VLAN ID 冲突，请更换其他 VLAN ID。"
+            return L10n.Internet.Cable.vlanIdConflictChooseDifferent
         case -6:
-            return "VLAN 网段与 LAN 子网冲突，请调整配置。"
+            return L10n.Internet.Cable.vlanSubnetConflictsLanSubnet
         default:
-            return "以太网 WAN 配置失败 [\(code)]: \(message)"
+            return L10n.Internet.Cable.ethernetWanConfigurationFailed(code, message)
         }
     }
 
@@ -233,7 +233,7 @@ extension InternetViewModel {
                 repeaterConfig = cfg
                 syncRepeaterConfigForm()
             }
-            toastManager.showSuccess("中继选项已保存")
+            toastManager.showSuccess(L10n.Internet.Cable.repeaterOptionsSaved)
         } catch {
             toastManager.showError(error.localizedDescription)
         }
@@ -265,11 +265,11 @@ extension InternetViewModel {
             let msg: String
             switch code {
             case -1:
-                msg = "DFS 信道检测失败，请重试。"
+                msg = L10n.Internet.Cable.dfsChannelCheckFailedTry
             case -2:
-                msg = "信道探测失败，请检查无线状态。"
+                msg = L10n.Internet.Cable.channelScanFailedCheckWireless
             default:
-                msg = "扫描周围 Wi-Fi 失败 [\(code)]: \(message)"
+                msg = L10n.Internet.Cable.failedToScanNearbyWifi(code, message)
             }
             repeaterScanError = msg
             toastManager.showError(msg)
@@ -338,7 +338,7 @@ extension InternetViewModel {
             async let savedTask: RepeaterSavedAPListResponse? = try? await rpcClient.call(module: "repeater", method: "get_saved_ap_list")
             repeaterStatus = await stTask
             repeaterSavedAPs = (await savedTask)?.res ?? repeaterSavedAPs
-            toastManager.showSuccess("已连接至 \(params.ssid)")
+            toastManager.showSuccess(L10n.Common.connectedTo(params.ssid))
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -349,21 +349,21 @@ extension InternetViewModel {
     func connectRepeaterFromForm(supportsEAP: Bool = true) async -> Bool {
         let ssid = connectSSID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !ssid.isEmpty else {
-            toastManager.showError("请选择或输入 Wi-Fi 名称 (SSID)。")
+            toastManager.showError(L10n.Internet.Cable.selectEnterWifiNameSsid)
             return false
         }
 
         let mode = selectedRepeaterAP?.securityMode ?? (connectIdentity.isEmpty ? (connectKey.isEmpty ? .open : .psk) : .enterpriseEAP)
         if mode == .enterpriseEAP && !supportsEAP {
-            toastManager.showError("当前路由器固件不支持 802.1X 企业认证 (EAP) Wi-Fi 中继。")
+            toastManager.showError(L10n.Internet.Cable.currentRouterFirmwareDoesNot)
             return false
         }
         if mode == .psk && connectKey.isEmpty {
-            toastManager.showError("请输入 Wi-Fi 密码。")
+            toastManager.showError(L10n.Internet.pleaseEnterTheWifiPassword)
             return false
         }
         if mode == .enterpriseEAP && (connectIdentity.isEmpty || connectKey.isEmpty) {
-            toastManager.showError("802.1X 企业认证需要填写身份与密码。")
+            toastManager.showError(L10n.Internet.n8021xEnterpriseRequiresIdentity)
             return false
         }
 
@@ -380,7 +380,7 @@ extension InternetViewModel {
             case "clone":
                 let mac = connectManualMac.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !mac.isEmpty else {
-                    toastManager.showError("请输入要克隆的 MAC 地址。")
+                    toastManager.showError(L10n.Internet.Cable.enterMacAddressClone)
                     return false
                 }
                 macConfig = RepeaterMacConfig(mode: "clone", macaddr: mac)
@@ -409,7 +409,7 @@ extension InternetViewModel {
             let mask = connectStaticNetmask.trimmingCharacters(in: .whitespacesAndNewlines)
             let gw = connectStaticGateway.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !ip.isEmpty, !mask.isEmpty, !gw.isEmpty else {
-                toastManager.showError("静态 IP 模式下请填写 IP、掩码与网关。")
+                toastManager.showError(L10n.Internet.Cable.staticIpModeEnterIp)
                 return false
             }
             staticIP = ip
@@ -477,7 +477,7 @@ extension InternetViewModel {
         do {
             try await rpcClient.callVoid(module: "repeater", method: "disconnect")
             repeaterStatus = try? await rpcClient.call(module: "repeater", method: "get_status")
-            toastManager.showInfo("已断开中继连接")
+            toastManager.showInfo(L10n.Internet.Cable.repeaterDisconnected)
         } catch {
             toastManager.showError(error.localizedDescription)
         }
@@ -494,7 +494,7 @@ extension InternetViewModel {
                 params: RepeaterRemoveSavedAPParams(ssid: ssid)
             )
             repeaterSavedAPs.removeAll { $0.ssid == ssid }
-            toastManager.showSuccess("已移除保存的网络 \(ssid)")
+            toastManager.showSuccess(L10n.Internet.Cable.removedSavedNetwork(ssid))
         } catch {
             toastManager.showError(error.localizedDescription)
         }
@@ -505,7 +505,7 @@ extension InternetViewModel {
             let params = RepeaterChannelPrompt(chanPromptEn: chanPromptEn, popupPromptEn: popupPromptEn)
             try await rpcClient.callVoid(module: "repeater", method: "set_channel_prompt", params: params)
             repeaterChannelPrompt = params
-            toastManager.showSuccess("DFS 信道提示设置已更新")
+            toastManager.showSuccess(L10n.Internet.Cable.dfsChannelNotificationSettingsUpdated)
         } catch {
             toastManager.showError(error.localizedDescription)
         }
@@ -518,7 +518,7 @@ extension InternetViewModel {
         do {
             try await rpcClient.callVoid(module: "repeater", method: "enter_bare_mode")
             repeaterStatus = try? await rpcClient.call(module: "repeater", method: "get_status")
-            toastManager.showInfo("已进入无干扰认证模式 (Bare Mode)")
+            toastManager.showInfo(L10n.Internet.Cable.enteredBareMode)
         } catch {
             toastManager.showError(error.localizedDescription)
         }
@@ -531,7 +531,7 @@ extension InternetViewModel {
         do {
             try await rpcClient.callVoid(module: "repeater", method: "exit_bare_mode")
             repeaterStatus = try? await rpcClient.call(module: "repeater", method: "get_status")
-            toastManager.showInfo("已退出无干扰认证模式")
+            toastManager.showInfo(L10n.Internet.Cable.exitedBareMode)
         } catch {
             toastManager.showError(error.localizedDescription)
         }
@@ -553,7 +553,7 @@ extension InternetViewModel {
     func connectTethering() async {
         let device = tetheringSelectedDevice.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !device.isEmpty else {
-            toastManager.showError("请先插入并选择支持 USB 网络共享的手机设备。")
+            toastManager.showError(L10n.Internet.Cable.connectSelectPhoneSupportsUsb)
             return
         }
 
@@ -578,7 +578,7 @@ extension InternetViewModel {
             tetheringStatus = try? await rpcClient.call(module: "tethering", method: "get_status")
             let cfg: EmptyArrayOrObject<TetheringConfig>? = try? await rpcClient.call(module: "tethering", method: "get_config")
             tetheringConfig = cfg?.value
-            toastManager.showSuccess("USB 网络共享已连接")
+            toastManager.showSuccess(L10n.Internet.Cable.usbTetheringConnected)
         } catch {
             toastManager.showError(error.localizedDescription)
         }
@@ -591,7 +591,7 @@ extension InternetViewModel {
         do {
             try await rpcClient.callVoid(module: "tethering", method: "disconnect")
             tetheringStatus = try? await rpcClient.call(module: "tethering", method: "get_status")
-            toastManager.showInfo("USB 网络共享已断开")
+            toastManager.showInfo(L10n.Internet.Cable.usbTetheringDisconnected)
         } catch {
             toastManager.showError(error.localizedDescription)
         }

@@ -54,7 +54,7 @@ struct PluginsView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingPlugins && !viewModel.hasLoadedPlugins,
             errorMessage: viewModel.hasLoadedPlugins ? nil : viewModel.pluginsErrorMessage,
-            loadingMessage: "正在加载软件包仓库状态...",
+            loadingMessage: L10n.Apps.Plugins.loadingPackageRepositoryStatus,
             retryAction: {
                 await viewModel.loadPlugins()
             }
@@ -67,12 +67,12 @@ struct PluginsView: View {
                 packageBrowserCard
             }
         }
-        .navigationTitle("软件包")
+        .navigationTitle(L10n.Common.packages)
         .toolbar {
             if viewModel.hasLoadedPlugins {
                 ToolbarItem(placement: .principal) {
                     ToolbarSegmentedPicker(
-                        "状态筛选",
+                        L10n.Apps.Plugins.statusFilter,
                         selection: pluginFilterBinding,
                         data: PluginsFilterStatus.allCases,
                         title: \.title
@@ -86,14 +86,14 @@ struct PluginsView: View {
                     showSourcesSheet = true
                     Task { await viewModel.loadPluginSources() }
                 } label: {
-                    Label("管理软件源", systemImage: "externaldrive.badge.icloud")
+                    Label(L10n.Apps.Plugins.manageFeeds, systemImage: "externaldrive.badge.icloud")
                 }
                 .disabled(viewModel.repoStatus.isUpdating)
 
                 Button {
                     Task { await viewModel.updateRepository() }
                 } label: {
-                    Label("刷新软件源", systemImage: "arrow.clockwise")
+                    Label(L10n.Apps.Plugins.refreshFeeds, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.repoStatus.isUpdating || viewModel.isUpdatingRepo)
             }
@@ -186,25 +186,25 @@ struct PluginsView: View {
     private var repoStatusCard: some View {
         let repo = viewModel.repoStatus
         return SectionCardView(
-            title: "软件仓库与存储空间",
+            title: L10n.Apps.Plugins.repositoriesStorage,
             systemImage: "puzzlepiece.extension",
-            subtitle: "管理路由器 OpenWrt opkg 软件包、自定义软件源与已安装的 LuCI 插件"
+            subtitle: L10n.Apps.Plugins.manageOpenwrtOpkgPackagesCustom
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: repo.isUpdating ? "正在更新仓库索引..." : (repo.isFailed ? "仓库索引更新失败" : "仓库索引就绪"),
+                        text: repo.isUpdating ? L10n.Apps.Plugins.updatingRepositoryIndex : (repo.isFailed ? L10n.Apps.Plugins.failedToUpdateRepositoryIndex : L10n.Apps.Plugins.repositoryIndexReady),
                         tone: repo.isUpdating ? .accent : (repo.isFailed ? .warning : .positive),
                         systemImage: repo.isUpdating ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill"
                     )
                     Spacer()
-                    Text("上次更新：\(repo.formattedLastUpdate)")
+                    Text(L10n.Apps.Plugins.lastUpdated(repo.formattedLastUpdate))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 if repo.isFailed {
-                    Text("更新软件仓库列表失败，请检查路由器互联网连接后点击右上角“刷新软件源”重试。")
+                    Text(L10n.Apps.Plugins.failedUpdatePackageRepositoryList)
                         .font(.callout)
                         .foregroundStyle(.orange)
                 }
@@ -218,11 +218,11 @@ struct PluginsView: View {
                     let totalStr = OverviewFormatters.formatFileBytes(total)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("可用闪存空间")
+                            Text(L10n.Apps.Plugins.availableFlash)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Text("\(String(format: "%.1f", percent))% 可用 (\(freeStr) / \(totalStr))")
+                            Text(L10n.Apps.Plugins.available(String(format: "%.1f", percent), freeStr, totalStr))
                                 .font(.caption.monospacedDigit())
                         }
                         ProgressView(value: Double(max(0, total - free)), total: Double(total))
@@ -236,10 +236,10 @@ struct PluginsView: View {
                     alignment: .leading,
                     spacing: 10
                 ) {
-                    KeyValueRow(label: "全部软件包", value: "\(repo.countAll)", monospaced: true)
-                    KeyValueRow(label: "已安装", value: "\(repo.countInstalled)", monospaced: true)
-                    KeyValueRow(label: "可更新", value: "\(repo.countUpdatable)", monospaced: true)
-                    KeyValueRow(label: "用户保留", value: "\(repo.countReserve)", monospaced: true)
+                    KeyValueRow(label: L10n.Apps.Plugins.allPackages, value: "\(repo.countAll)", monospaced: true)
+                    KeyValueRow(label: L10n.Common.installed, value: "\(repo.countInstalled)", monospaced: true)
+                    KeyValueRow(label: L10n.Apps.Plugins.updateAvailable, value: "\(repo.countUpdatable)", monospaced: true)
+                    KeyValueRow(label: L10n.Apps.userReserved, value: "\(repo.countReserve)", monospaced: true)
                 }
             }
         }
@@ -247,13 +247,13 @@ struct PluginsView: View {
 
     private var installedLuCIAppsCard: some View {
         SectionCardView(
-            title: "已安装的第三方 LuCI 插件 (luci-app-*)",
+            title: L10n.Apps.Plugins.installedThirdPartyLuciPlugins,
             systemImage: "safari",
             subtitle: viewModel.luciInstalledForPlugins
-                ? "检测到以下 LuCI 插件，可在内置 LuCI WebView 容器中免密打开并自动注入会话 Cookie"
-                : "检测到已安装的 luci-app-* 插件；点击打开时将检查并引导安装 LuCI 基础组件",
+                ? L10n.Apps.Plugins.detectedFollowingLuciPluginsWhich
+                : L10n.Apps.Plugins.installedLuciAppPluginsDetected,
             headerAccessory: {
-                Button("LuCI 首页") {
+                Button(L10n.Apps.Plugins.luciHome) {
                     luciLaunchTarget = PluginsLuCILaunchTarget(
                         title: "LuCI",
                         subpath: nil
@@ -271,13 +271,13 @@ struct PluginsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(pkg.name)
                                 .font(.callout.weight(.medium))
-                            Text("版本：\(pkg.version)")
+                            Text(L10n.Apps.version(pkg.version))
                                 .font(.caption)
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("在 LuCI 中打开") {
+                        Button(L10n.Apps.Plugins.openInLuci) {
                             luciLaunchTarget = PluginsLuCILaunchTarget(
                                 title: pkg.name,
                                 subpath: pkg.suggestedLuCISubpath
@@ -296,27 +296,27 @@ struct PluginsView: View {
 
     private var packageBrowserCard: some View {
         SectionCardView(
-            title: "软件包列表",
+            title: L10n.Apps.Plugins.packageList,
             systemImage: "shippingbox",
-            subtitle: "筛选、搜索并安装或卸载 opkg 软件包（点击包名可查看详细信息）"
+            subtitle: L10n.Apps.Plugins.filterSearchInstallUninstallOpkg
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    TextField("搜索软件包名称...", text: $searchInput)
+                    TextField(L10n.Apps.Plugins.searchPackageName, text: $searchInput)
                         .textFieldStyle(.roundedBorder)
                         .disabled(viewModel.repoStatus.isUpdating)
                         .onSubmit {
                             applySearch()
                         }
 
-                    Button("搜索") {
+                    Button(L10n.Common.search) {
                         applySearch()
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(viewModel.repoStatus.isUpdating)
 
                     if !searchInput.isEmpty || !viewModel.pluginSearchInitials.isEmpty {
-                        Button("清空") {
+                        Button(L10n.Common.clear) {
                             searchInput = ""
                             viewModel.pluginSearchCondition = ""
                             viewModel.pluginSearchInitials = ""
@@ -356,14 +356,14 @@ struct PluginsView: View {
                     HStack(spacing: 10) {
                         ProgressView()
                             .controlSize(.small)
-                        Text("正在加载软件包列表...")
+                        Text(L10n.Apps.Plugins.loadingPackageList)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 20)
                 } else if viewModel.pluginPackages.isEmpty {
-                    Text("没有符合条件的软件包")
+                    Text(L10n.Apps.Plugins.noMatchingPackages)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -383,14 +383,14 @@ struct PluginsView: View {
                     Divider()
 
                     HStack(spacing: 10) {
-                        Text("第 \(viewModel.pluginPage) / \(totalPages) 页（共 \(totalItemsCount) 项）")
+                        Text(L10n.Apps.Plugins.pageOfItems(viewModel.pluginPage, totalPages, totalItemsCount))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
 
                         Spacer()
 
-                        Button("上一页") {
+                        Button(L10n.Common.previous) {
                             guard viewModel.pluginPage > 1 else { return }
                             viewModel.pluginPage -= 1
                             goToPageInput = "\(viewModel.pluginPage)"
@@ -399,7 +399,7 @@ struct PluginsView: View {
                         .buttonStyle(.bordered)
                         .disabled(viewModel.pluginPage <= 1 || viewModel.isLoadingPackageList)
 
-                        Button("下一页") {
+                        Button(L10n.Common.next) {
                             guard viewModel.pluginPage < totalPages else { return }
                             viewModel.pluginPage += 1
                             goToPageInput = "\(viewModel.pluginPage)"
@@ -408,7 +408,7 @@ struct PluginsView: View {
                         .buttonStyle(.bordered)
                         .disabled(viewModel.pluginPage >= totalPages || viewModel.isLoadingPackageList)
 
-                        TextField("页码", text: $goToPageInput)
+                        TextField(L10n.Apps.Plugins.page, text: $goToPageInput)
                             .textFieldStyle(.roundedBorder)
                             .monospacedDigit()
                             .frame(width: 56)
@@ -416,7 +416,7 @@ struct PluginsView: View {
                                 jumpToPage()
                             }
 
-                        Button("跳转") {
+                        Button(L10n.Apps.Plugins.go) {
                             jumpToPage()
                         }
                         .buttonStyle(.bordered)
@@ -444,22 +444,22 @@ struct PluginsView: View {
                     .buttonStyle(.link)
 
                     if pkg.isSystemPackage {
-                        StatusBadgeView(text: "系统内置", tone: .neutral)
+                        StatusBadgeView(text: L10n.Apps.Plugins.builtIn, tone: .neutral)
                     }
                     if pkg.isLuCIApp && pkg.isInstalled {
-                        StatusBadgeView(text: "LuCI 插件", tone: .accent)
+                        StatusBadgeView(text: L10n.Apps.Plugins.luciPlugins, tone: .accent)
                     }
                 }
 
                 HStack(spacing: 10) {
-                    Text("版本：\(pkg.version.isEmpty ? "—" : pkg.version)")
+                    Text(L10n.Apps.version(pkg.version.isEmpty ? "—" : pkg.version))
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                     if let newVer = pkg.newVersion, !newVer.isEmpty {
-                        StatusBadgeView(text: "新版本：\(newVer)", tone: .warning)
+                        StatusBadgeView(text: L10n.Apps.Plugins.newVersion(newVer), tone: .warning)
                     }
-                    Text("大小：\(pkg.formattedSize)")
+                    Text(L10n.Apps.Plugins.size(pkg.formattedSize))
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -469,7 +469,7 @@ struct PluginsView: View {
             Spacer()
 
             if pkg.isLuCIApp && pkg.isInstalled {
-                Button("在 LuCI 中打开") {
+                Button(L10n.Apps.Plugins.openInLuci) {
                     luciLaunchTarget = PluginsLuCILaunchTarget(
                         title: pkg.name,
                         subpath: pkg.suggestedLuCISubpath
@@ -479,7 +479,7 @@ struct PluginsView: View {
             }
 
             if !pkg.isInstalled || pkg.isUpdatable {
-                Button(pkg.isUpdatable ? "更新" : "安装") {
+                Button(pkg.isUpdatable ? L10n.Common.update : L10n.Common.install) {
                     Task { await viewModel.installPackage(name: pkg.name) }
                 }
                 .buttonStyle(.borderedProminent)
@@ -490,7 +490,7 @@ struct PluginsView: View {
             }
 
             if !pkg.isNotInstalled && pkg.uninstallable && !pkg.isUserRetention {
-                Button("卸载", role: .destructive) {
+                Button(L10n.Common.uninstall, role: .destructive) {
                     uninstallCandidate = pkg
                     forceRemove = false
                 }
@@ -538,10 +538,10 @@ private struct PluginsPackageInfoSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("软件包信息 · \(title)")
+                Text(L10n.Apps.Plugins.packageInfo(title))
                     .font(.headline)
                 Spacer()
-                CopyIconButton(text: infoText, help: "复制软件包信息")
+                CopyIconButton(text: infoText, help: L10n.Apps.Plugins.copyPackageInfo)
             }
             Divider()
             ScrollView {
@@ -555,20 +555,20 @@ private struct PluginsPackageInfoSheet: View {
             HStack(spacing: 10) {
                 if let package {
                     if package.isLuCIApp && package.isInstalled {
-                        Button("在 LuCI 中打开") {
+                        Button(L10n.Apps.Plugins.openInLuci) {
                             onOpenLuCI(package)
                         }
                         .buttonStyle(.bordered)
                     }
                     if !package.isInstalled || package.isUpdatable {
-                        Button(package.isUpdatable ? "更新" : "安装") {
+                        Button(package.isUpdatable ? L10n.Common.update : L10n.Common.install) {
                             onInstall(package)
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(isMutating || (package.isUserRetention && !repoReady))
                     }
                     if !package.isNotInstalled && package.uninstallable && !package.isUserRetention {
-                        Button("卸载", role: .destructive) {
+                        Button(L10n.Common.uninstall, role: .destructive) {
                             onUninstall(package)
                         }
                         .buttonStyle(.bordered)
@@ -576,7 +576,7 @@ private struct PluginsPackageInfoSheet: View {
                     }
                 }
                 Spacer()
-                Button("关闭", action: onClose)
+                Button(L10n.Common.close, action: onClose)
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.cancelAction)
             }
@@ -595,18 +595,18 @@ private struct PluginsUninstallSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("确认卸载软件包", systemImage: "exclamationmark.triangle")
+            Label(L10n.Apps.Plugins.uninstallPackage, systemImage: "exclamationmark.triangle")
                 .font(.headline)
-            Text("确定要卸载 \(package.name) 吗？")
+            Text(L10n.Apps.Plugins.uninstallFormatted(package.name))
                 .font(.callout)
-            Toggle("同时移除不再需要的依赖包 (force)", isOn: $forceRemove)
+            Toggle(L10n.Apps.Plugins.alsoRemoveUnneededDependencyPackages, isOn: $forceRemove)
             Spacer()
             HStack {
-                Button("取消", action: onCancel)
+                Button(L10n.Common.cancel, action: onCancel)
                     .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                Button("确认卸载", role: .destructive, action: onConfirm)
+                Button(L10n.Apps.Plugins.uninstall, role: .destructive, action: onConfirm)
                     .buttonStyle(.borderedProminent)
                     .disabled(isMutating)
             }
@@ -627,20 +627,20 @@ private struct PluginsSourcesSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("管理自定义软件源")
+            Text(L10n.Apps.Plugins.manageCustomFeeds)
                 .font(.headline)
-            Text("软件源的压缩格式统一为 src/gz；系统内置源不允许修改或删除。")
+            Text(L10n.Apps.Plugins.feedCompressionFormatMustSrc)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Divider()
 
             HStack(spacing: 8) {
-                TextField("名称 (如 custom_feed)", text: $newName)
+                TextField(L10n.Apps.Plugins.nameEGCustomFeed, text: $newName)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 160)
-                TextField("URL (https://...)", text: $newURL)
+                TextField(L10n.verbatim("URL (https://...)"), text: $newURL)
                     .textFieldStyle(.roundedBorder)
-                Button("添加") {
+                Button(L10n.Common.add) {
                     if let err = AppsM3cValidation.validatePluginSource(
                         name: newName,
                         url: newURL,
@@ -671,7 +671,7 @@ private struct PluginsSourcesSheet: View {
             }
 
             if viewModel.isLoadingSources {
-                ProgressView("正在读取软件源...")
+                ProgressView(L10n.Apps.Plugins.readingSoftwareFeeds)
                     .frame(maxWidth: .infinity, minHeight: 160)
             } else {
                 List {
@@ -682,7 +682,7 @@ private struct PluginsSourcesSheet: View {
                                     Text(src.name)
                                         .font(.callout.weight(.medium))
                                     if src.system {
-                                        StatusBadgeView(text: "系统", tone: .neutral)
+                                        StatusBadgeView(text: L10n.Common.system, tone: .neutral)
                                     }
                                 }
                                 Text(src.url)
@@ -700,7 +700,7 @@ private struct PluginsSourcesSheet: View {
                                     Image(systemName: "trash")
                                 }
                                 .buttonStyle(.borderless)
-                                .accessibilityLabel("删除软件源")
+                                .accessibilityLabel(L10n.Apps.Plugins.deleteFeed)
                             }
                         }
                     }
@@ -709,13 +709,13 @@ private struct PluginsSourcesSheet: View {
             }
 
             HStack {
-                Button("取消", action: onClose)
+                Button(L10n.Common.cancel, action: onClose)
                     .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 SaveActionButton(
-                    title: "应用",
-                    savingTitle: "正在保存...",
+                    title: L10n.Common.apply,
+                    savingTitle: L10n.Common.saving,
                     isSaving: viewModel.isSavingSources
                 ) {
                     if await viewModel.savePluginSources(editableSources) {

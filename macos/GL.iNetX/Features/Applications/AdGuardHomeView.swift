@@ -40,7 +40,7 @@ struct AdGuardHomeView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingAdGuard && !viewModel.hasLoadedAdGuard,
             errorMessage: viewModel.hasLoadedAdGuard ? nil : viewModel.adGuardErrorMessage,
-            loadingMessage: "正在加载 AdGuard Home 配置...",
+            loadingMessage: L10n.Apps.AdGuard.loadingAdguardHomeSettings,
             retryAction: {
                 await viewModel.loadAdGuardHome()
                 syncFormFromConfig()
@@ -54,7 +54,7 @@ struct AdGuardHomeView: View {
                 }
             }
         }
-        .navigationTitle("AdGuard Home")
+        .navigationTitle(L10n.verbatim("AdGuard Home"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingAdGuard) {
@@ -92,9 +92,9 @@ struct AdGuardHomeView: View {
 
     private var overviewAndConfigCard: some View {
         SectionCardView(
-            title: "AdGuard Home 服务设置",
+            title: L10n.Apps.AdGuard.adguardHomeSettings,
             systemImage: "checkmark.shield",
-            subtitle: "全网广告与追踪器拦截 DNS 服务器；启用后可通过上游规则过滤恶意域名",
+            subtitle: L10n.Apps.AdGuard.networkWideAdTrackerBlocking,
             showsContent: enabled,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -103,7 +103,7 @@ struct AdGuardHomeView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 AdGuard Home",
+                        L10n.Apps.AdGuard.enableAdguardHome,
                         isOn: Binding(
                             get: { enabled },
                             set: { newValue in
@@ -132,14 +132,14 @@ struct AdGuardHomeView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: viewModel.adGuardConfig.enabled ? "运行中" : "已停用",
+                        text: viewModel.adGuardConfig.enabled ? L10n.Common.running : L10n.Common.stopped,
                         tone: viewModel.adGuardConfig.enabled ? .positive : .neutral,
                         systemImage: viewModel.adGuardConfig.enabled ? "checkmark.circle.fill" : "pause.circle"
                     )
                     Spacer()
                     if viewModel.adGuardConfig.enabled, let adminURL = viewModel.adGuardAdminURL {
                         Link(destination: adminURL) {
-                            Label("打开 AdGuard 管理界面", systemImage: "arrow.up.right.square")
+                            Label(L10n.Apps.AdGuard.openAdguardDashboard, systemImage: "arrow.up.right.square")
                                 .font(.callout)
                         }
                     }
@@ -147,16 +147,16 @@ struct AdGuardHomeView: View {
 
                 Divider()
 
-                Toggle("AdGuard Home 处理来自 VPN 客户端的请求", isOn: $overrideVPN)
-                Toggle("AdGuard Home 处理客户端 DNS 请求", isOn: $dnsEnabled)
+                Toggle(L10n.Apps.AdGuard.adguardHomeHandlesRequestsVpn, isOn: $overrideVPN)
+                Toggle(L10n.Apps.AdGuard.adguardHomeHandlesClientDns, isOn: $dnsEnabled)
 
-                Text("开启“处理客户端 DNS 请求”后，路由器将把局域网 DNS 请求交由 AdGuard Home 解析与过滤。")
+                Text(L10n.Apps.AdGuard.whenHandleClientDnsRequests)
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
                 if !viewModel.adGuardConfig.dns.isEmpty {
                     KeyValueRow(
-                        label: "上游 DNS",
+                        label: L10n.Apps.AdGuard.upstreamDns,
                         value: viewModel.adGuardConfig.dns.joined(separator: ", "),
                         monospaced: true
                     )
@@ -165,8 +165,8 @@ struct AdGuardHomeView: View {
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "应用",
-                        savingTitle: "正在应用...",
+                        title: L10n.Common.apply,
+                        savingTitle: L10n.Common.applying,
                         isSaving: viewModel.isSavingAdGuard,
                         isDisabled: !hasUnsavedChanges
                     ) {
@@ -188,14 +188,14 @@ struct AdGuardHomeView: View {
     private var statsSection: some View {
         if viewModel.adGuardStatsUnavailable {
             SectionCardView(
-                title: "统计概览",
+                title: L10n.Apps.AdGuard.statisticsOverview,
                 systemImage: "chart.bar",
-                subtitle: "查询统计接口暂未就绪（HTTP 502），配置状态正常"
+                subtitle: L10n.Apps.AdGuard.statisticsEndpointNotReadyYet
             ) {
                 HStack(spacing: 12) {
                     Image(systemName: "clock.arrow.circlepath")
                         .foregroundStyle(.orange)
-                    Text("AdGuard Home 正在启动或统计服务尚未响应，稍后将自动重试刷新。")
+                    Text(L10n.Apps.AdGuard.adguardHomeStartingStatsNot)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -208,7 +208,7 @@ struct AdGuardHomeView: View {
                     } label: {
                         HStack(spacing: 6) {
                             if isRefreshingStats { ProgressView().controlSize(.small) }
-                            Text(isRefreshingStats ? "刷新中..." : "立即刷新统计")
+                            Text(isRefreshingStats ? L10n.Apps.AdGuard.refreshing : L10n.Apps.AdGuard.refreshStatisticsNow)
                         }
                     }
                     .buttonStyle(.bordered)
@@ -218,39 +218,39 @@ struct AdGuardHomeView: View {
         } else {
             let stats = viewModel.adGuardStats
             let intervalText = viewModel.adGuardStatsIntervalDays <= 1
-                ? String(localized: "最近 24 小时")
-                : String(localized: "最近 \(viewModel.adGuardStatsIntervalDays) 天")
+                ? L10n.Common.last24Hours
+                : L10n.Apps.AdGuard.lastDays(viewModel.adGuardStatsIntervalDays)
 
             VStack(alignment: .leading, spacing: 16) {
                 SectionCardView(
-                    title: "DNS 查询统计",
+                    title: L10n.Apps.AdGuard.dnsQueryStatistics,
                     systemImage: "chart.bar.xaxis",
-                    subtitle: "\(intervalText) · 平均处理耗时 \(String(format: "%.2f", stats.avgProcessingTimeMs)) ms"
+                    subtitle: L10n.Apps.AdGuard.avgProcessingTimeMs(intervalText, String(format: "%.2f", stats.avgProcessingTimeMs))
                 ) {
                     LazyVGrid(
                         columns: Self.kpiGridColumns,
                         spacing: 12
                     ) {
                         adGuardKPICell(
-                            title: "DNS 查询总数",
+                            title: L10n.Apps.AdGuard.totalDnsQueries,
                             value: "\(stats.numDNSQueries)",
                             percentText: nil,
                             tint: .blue
                         )
                         adGuardKPICell(
-                            title: "已被过滤拦截",
+                            title: L10n.Apps.AdGuard.blockedByFilter,
                             value: "\(stats.numBlockedFiltering)",
                             percentText: formatPercent(stats.numBlockedFiltering, total: stats.numDNSQueries),
                             tint: .red
                         )
                         adGuardKPICell(
-                            title: "恶意/钓鱼拦截",
+                            title: L10n.Apps.AdGuard.malwarePhishingBlocking,
                             value: "\(stats.numReplacedSafebrowsing)",
                             percentText: formatPercent(stats.numReplacedSafebrowsing, total: stats.numDNSQueries),
                             tint: .green
                         )
                         adGuardKPICell(
-                            title: "家长控制 / 安全搜索",
+                            title: L10n.Apps.AdGuard.parentalControlsSafesearch,
                             value: "\(stats.numReplacedParental + stats.numReplacedSafesearch)",
                             percentText: formatPercent(stats.numReplacedParental + stats.numReplacedSafesearch, total: stats.numDNSQueries),
                             tint: .orange
@@ -274,17 +274,17 @@ struct AdGuardHomeView: View {
                     spacing: 16
                 ) {
                     AdGuardRankingCard(
-                        title: "热门请求域名",
+                        title: L10n.Apps.AdGuard.topRequestedDomains,
                         subtitle: intervalText,
-                        labelHeader: "域名",
+                        labelHeader: L10n.Common.domain,
                         entries: stats.topQueriedDomains,
                         total: stats.numDNSQueries,
                         tint: .green
                     )
                     AdGuardRankingCard(
-                        title: "热门被拦截域名",
+                        title: L10n.Apps.AdGuard.topBlockedDomains,
                         subtitle: intervalText,
-                        labelHeader: "域名",
+                        labelHeader: L10n.Common.domain,
                         entries: stats.topBlockedDomains,
                         total: stats.numBlockedFiltering,
                         tint: .red
@@ -293,9 +293,9 @@ struct AdGuardHomeView: View {
 
                 if !stats.topClients.isEmpty {
                     AdGuardRankingCard(
-                        title: "活跃客户端",
+                        title: L10n.Apps.AdGuard.activeClients,
                         subtitle: intervalText,
-                        labelHeader: "客户端",
+                        labelHeader: L10n.Common.clients,
                         entries: stats.topClients,
                         total: stats.numDNSQueries,
                         tint: .blue
@@ -354,14 +354,14 @@ private struct AdGuardTrendBarChart: View {
         let peak = max(1, queries.max() ?? 1)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("请求趋势 (\(timeUnits == "days" ? "按天" : "按小时"))")
+                Text(L10n.Apps.AdGuard.requestTrend(timeUnits == "days" ? L10n.Apps.AdGuard.byDay : L10n.Apps.AdGuard.byHour))
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 HStack(spacing: 12) {
-                    Label("总查询", systemImage: "square.fill")
+                    Label(L10n.Apps.AdGuard.totalQueries, systemImage: "square.fill")
                         .font(.caption)
                         .foregroundStyle(.blue.opacity(0.7))
-                    Label("已拦截", systemImage: "square.fill")
+                    Label(L10n.Apps.AdGuard.blocked, systemImage: "square.fill")
                         .font(.caption)
                         .foregroundStyle(.red.opacity(0.85))
                 }
@@ -383,7 +383,7 @@ private struct AdGuardTrendBarChart: View {
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56, alignment: .bottom)
-                    .help("总计: \(total) · 拦截: \(blockedCount)")
+                    .help(L10n.Apps.AdGuard.totalBlocked(total, blockedCount))
                 }
             }
             .frame(height: 60)
@@ -402,7 +402,7 @@ private struct AdGuardRankingCard: View {
     var body: some View {
         SectionCardView(title: title, systemImage: "list.number", subtitle: subtitle) {
             if entries.isEmpty {
-                Text("暂无统计数据")
+                Text(L10n.Apps.AdGuard.noStatisticsAvailable)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -414,7 +414,7 @@ private struct AdGuardRankingCard: View {
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Text("请求次数")
+                        Text(L10n.Apps.AdGuard.requests)
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
@@ -428,9 +428,9 @@ private struct AdGuardRankingCard: View {
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     .textSelection(.enabled)
-                                CopyIconButton(text: entry.name, help: "复制 \(labelHeader)")
+                                CopyIconButton(text: entry.name, help: L10n.Common.copyFormatted(labelHeader))
                                 Spacer()
-                                Text("\(entry.count) (\(String(format: "%.1f%%", ratio * 100)))")
+                                Text(L10n.verbatim("\(entry.count) (\(String(format: "%.1f%%", ratio * 100)))"))
                                     .font(.caption)
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)

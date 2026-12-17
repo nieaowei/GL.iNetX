@@ -33,7 +33,7 @@ struct EasyMeshView: View {
 
     var body: some View {
         mainContent
-            .navigationTitle("EasyMesh")
+            .navigationTitle(L10n.verbatim("EasyMesh"))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     ToolbarRefreshControls(isRefreshing: viewModel.isLoadingMesh) {
@@ -48,26 +48,26 @@ struct EasyMeshView: View {
             .sheet(isPresented: $showOnboardingSheet) {
                 EasyMeshOnboardingSheet(viewModel: viewModel)
             }
-            .alert("确认关闭 EasyMesh？", isPresented: $showDisableConfirm) {
-                Button("取消", role: .cancel) {}
-                Button("确认关闭", role: .destructive) {
+            .alert(L10n.Wireless.EasyMesh.turnOffEasymesh, isPresented: $showDisableConfirm) {
+                Button(L10n.Common.cancel, role: .cancel) {}
+                Button(L10n.Wireless.EasyMesh.turnOff, role: .destructive) {
                     Task {
                         _ = await viewModel.saveMeshConfig(enabled: false, mode: viewModel.selectedMeshMode)
                     }
                 }
             } message: {
-                Text("关闭或重置 EasyMesh 将解散当前 Mesh 组网；若当前设备为子节点，可能恢复为独立路由器并更改管理 IP。")
+                Text(L10n.Wireless.EasyMesh.disablingResettingEasymeshWillDissolve)
             }
             .alert(
-                "重命名节点",
+                L10n.Wireless.EasyMesh.renameNode,
                 isPresented: Binding(
                     get: { renamingNode != nil },
                     set: { if !$0 { renamingNode = nil } }
                 )
             ) {
-                TextField("节点名称（1–32 字符）", text: $renameDraft)
-                Button("取消", role: .cancel) { renamingNode = nil }
-                Button("保存") {
+                TextField(L10n.Wireless.EasyMesh.nodeName132Characters, text: $renameDraft)
+                Button(L10n.Common.cancel, role: .cancel) { renamingNode = nil }
+                Button(L10n.Common.save) {
                     if let target = renamingNode {
                         let trimmed = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                         renamingNode = nil
@@ -79,17 +79,17 @@ struct EasyMeshView: View {
                 }
                 .disabled(renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             } message: {
-                Text("请输入新的 Mesh 节点名称（1–32 字符）。")
+                Text(L10n.Wireless.EasyMesh.enterNewMeshNodeName)
             }
             .alert(
-                "确认升级节点 \(upgradingNode?.displayName ?? "") 固件？",
+                L10n.Wireless.EasyMesh.upgradeFirmwareForNode(upgradingNode?.displayName ?? ""),
                 isPresented: Binding(
                     get: { upgradingNode != nil },
                     set: { if !$0 { upgradingNode = nil } }
                 )
             ) {
-                Button("取消", role: .cancel) { upgradingNode = nil }
-                Button("确认升级") {
+                Button(L10n.Common.cancel, role: .cancel) { upgradingNode = nil }
+                Button(L10n.Wireless.EasyMesh.upgrade) {
                     if let target = upgradingNode {
                         upgradingNode = nil
                         Task {
@@ -98,17 +98,17 @@ struct EasyMeshView: View {
                     }
                 }
             } message: {
-                Text("升级期间子节点将下载固件并自动重启，过程可能需要数分钟，请勿断电。")
+                Text(L10n.Wireless.EasyMesh.subNodesWillDownloadFirmware)
             }
             .alert(
-                "确认移除节点 \(removingNode?.displayName ?? "")？",
+                L10n.Wireless.EasyMesh.removeNodeFormatted(removingNode?.displayName ?? ""),
                 isPresented: Binding(
                     get: { removingNode != nil },
                     set: { if !$0 { removingNode = nil } }
                 )
             ) {
-                Button("取消", role: .cancel) { removingNode = nil }
-                Button("确认移除", role: .destructive) {
+                Button(L10n.Common.cancel, role: .cancel) { removingNode = nil }
+                Button(L10n.Wireless.EasyMesh.remove, role: .destructive) {
                     if let target = removingNode {
                         removingNode = nil
                         Task {
@@ -117,17 +117,17 @@ struct EasyMeshView: View {
                     }
                 }
             } message: {
-                Text("该节点将从当前 EasyMesh 网络中移除并恢复未配对状态。")
+                Text(L10n.Wireless.EasyMesh.nodeWillRemovedCurrentEasymesh)
             }
             .alert(
-                "确认重启节点 \(rebootingNode?.displayName ?? "")？",
+                L10n.Wireless.EasyMesh.rebootNodeFormatted(rebootingNode?.displayName ?? ""),
                 isPresented: Binding(
                     get: { rebootingNode != nil },
                     set: { if !$0 { rebootingNode = nil } }
                 )
             ) {
-                Button("取消", role: .cancel) { rebootingNode = nil }
-                Button("确认重启", role: .destructive) {
+                Button(L10n.Common.cancel, role: .cancel) { rebootingNode = nil }
+                Button(L10n.Common.reboot, role: .destructive) {
                     if let target = rebootingNode {
                         rebootingNode = nil
                         Task {
@@ -136,7 +136,7 @@ struct EasyMeshView: View {
                     }
                 }
             } message: {
-                Text("重启期间该节点及其下挂客户端将短暂断网。")
+                Text(L10n.Wireless.EasyMesh.nodeItsConnectedClientsWill)
             }
     }
 
@@ -167,14 +167,14 @@ struct EasyMeshView: View {
 
     private var meshConfigCard: some View {
         SectionCardView(
-            title: "EasyMesh 组网配置",
+            title: L10n.Wireless.EasyMesh.easymeshConfiguration,
             systemImage: "point.3.connected.trianglepath.dotted",
-            subtitle: "配置路由器作为主路由 (Controller) 或 Mesh 子节点 (Agent)"
+            subtitle: L10n.Wireless.EasyMesh.configureRouterMainRouterController
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: isMeshEnabled ? "已启用" : "未启用",
+                        text: isMeshEnabled ? L10n.Common.enabled : L10n.Common.disabledV2,
                         tone: isMeshEnabled ? .positive : .neutral
                     )
                     if let config = viewModel.meshConfig {
@@ -184,13 +184,13 @@ struct EasyMeshView: View {
                 }
 
                 HStack {
-                    Text("设备角色")
+                    Text(L10n.Wireless.EasyMesh.deviceRole)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Picker("设备角色", selection: $viewModel.selectedMeshMode) {
+                    Picker(L10n.Wireless.EasyMesh.deviceRole, selection: $viewModel.selectedMeshMode) {
                         ForEach(MeshMode.allCases) { mode in
-                            Text(localizedDisplayString(mode.title)).tag(mode)
+                            Text(mode.title).tag(mode)
                         }
                     }
                     .labelsHidden()
@@ -199,12 +199,12 @@ struct EasyMeshView: View {
                 }
 
                 if let resetIP = viewModel.lastMeshResetIP, !resetIP.isEmpty {
-                    KeyValueRow(label: "重置后管理 IP", value: resetIP, monospaced: true)
+                    KeyValueRow(label: L10n.Wireless.EasyMesh.adminIpAfterReset, value: resetIP, monospaced: true)
                 }
 
                 HStack {
                     if isMeshEnabled {
-                        Button("关闭 / 重置 Mesh", role: .destructive) {
+                        Button(L10n.Wireless.EasyMesh.disableResetMesh, role: .destructive) {
                             showDisableConfirm = true
                         }
                         .buttonStyle(.bordered)
@@ -214,7 +214,7 @@ struct EasyMeshView: View {
                     Spacer()
 
                     SaveActionButton(
-                        title: isMeshEnabled ? "应用角色设置" : "启用 EasyMesh",
+                        title: isMeshEnabled ? L10n.Wireless.EasyMesh.applyRoleSettings : L10n.Wireless.EasyMesh.enableEasymesh,
                         isSaving: viewModel.isSavingMeshConfig
                     ) {
                         _ = await viewModel.saveMeshConfig(enabled: true, mode: viewModel.selectedMeshMode)
@@ -226,23 +226,23 @@ struct EasyMeshView: View {
 
     private func meshLANCard(_ lan: MeshLANStatusResponse) -> some View {
         SectionCardView(
-            title: "LAN 网络信息",
+            title: L10n.Wireless.EasyMesh.lanInformation,
             systemImage: "network",
-            subtitle: "当前 Mesh 网络局域网地址、前缀、网关与 DNS 配置"
+            subtitle: L10n.Wireless.EasyMesh.currentMeshNetworkLanAddress
         ) {
             VStack(alignment: .leading, spacing: 8) {
                 if let ip = lan.ip, !ip.isEmpty {
                     KeyValueRow(label: "LAN IP", value: ip, monospaced: true)
                 }
                 if let mask = lan.mask {
-                    KeyValueRow(label: "子网前缀", value: "/\(mask)", monospaced: true)
+                    KeyValueRow(label: L10n.Wireless.EasyMesh.subnetPrefix, value: "/\(mask)", monospaced: true)
                 }
                 if let gateway = lan.gateway, !gateway.isEmpty {
-                    KeyValueRow(label: "网关", value: gateway, monospaced: true)
+                    KeyValueRow(label: L10n.Wireless.EasyMesh.gateway, value: gateway, monospaced: true)
                 }
                 KeyValueRow(
-                    label: "DNS 服务器",
-                    value: lan.dns.isEmpty ? "无" : lan.dns.joined(separator: ", "),
+                    label: L10n.Common.dnsServer,
+                    value: lan.dns.isEmpty ? L10n.Common.none : lan.dns.joined(separator: ", "),
                     monospaced: true
                 )
             }
@@ -251,12 +251,12 @@ struct EasyMeshView: View {
 
     private var disabledEmptyStateCard: some View {
         SectionCardView(
-            title: "EasyMesh 当前未启用",
+            title: L10n.Wireless.EasyMesh.easymeshIsCurrentlyDisabled,
             systemImage: "wifi.exclamationmark",
-            subtitle: "路由器尚未加入或创建 EasyMesh 网络"
+            subtitle: L10n.Wireless.EasyMesh.routerHasNotJoinedCreated
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("选择上方的设备角色并点击“启用 EasyMesh”，即可作为主路由组建 Mesh 网络或作为子节点加入现有网络。")
+                Text(L10n.Wireless.EasyMesh.selectDeviceRoleAboveClick)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -265,45 +265,45 @@ struct EasyMeshView: View {
 
     private var meshStatusCard: some View {
         SectionCardView(
-            title: "组网运行状态",
+            title: L10n.Wireless.EasyMesh.networkingStatus,
             systemImage: "waveform.path.ecg",
-            subtitle: "实时初始化、回程链路、配对与拓扑优化状态"
+            subtitle: L10n.Wireless.EasyMesh.realTimeInitializationBackhaulLink
         ) {
             VStack(alignment: .leading, spacing: 8) {
                 let status = viewModel.meshConnectionStatus
                 FlowLayout(spacing: 8, lineSpacing: 6) {
                     StatusBadgeView(
-                        text: status?.initialized == true ? "Mesh 服务已就绪" : "正在初始化",
+                        text: status?.initialized == true ? L10n.Wireless.EasyMesh.meshServiceReady : L10n.Wireless.EasyMesh.initializing,
                         tone: status?.initialized == true ? .positive : .warning
                     )
                     if let optState = status?.topologyOptimization?.state, !optState.isEmpty {
                         StatusBadgeView(
-                            text: "拓扑优化：\(optState)",
+                            text: L10n.Wireless.EasyMesh.topologyOptimization(optState),
                             tone: optState == "idle" ? .neutral : .accent
                         )
                     }
                     if let pairing = status?.pairingStatus, !pairing.isEmpty {
-                        StatusBadgeView(text: "配对：\(pairing)", tone: .accent)
+                        StatusBadgeView(text: L10n.Wireless.EasyMesh.pairing(pairing), tone: .accent)
                     }
                 }
 
                 if let conn = status?.connection {
-                    KeyValueRow(label: "回程连接状态", value: conn.status ?? "-")
+                    KeyValueRow(label: L10n.Wireless.EasyMesh.backhaulConnectionStatus, value: conn.status ?? "-")
                     if let type = conn.type, !type.isEmpty {
-                        KeyValueRow(label: "回程链路类型", value: type)
+                        KeyValueRow(label: L10n.Wireless.EasyMesh.backhaulLinkType, value: type)
                     }
                     if let signal = conn.signal {
-                        KeyValueRow(label: "回程信号强度", value: "\(signal) dBm", monospaced: true)
+                        KeyValueRow(label: L10n.Wireless.EasyMesh.backhaulSignalStrength, value: "\(signal) dBm", monospaced: true)
                     }
                 }
 
                 if let code = status?.onbdCode?.code, !code.isEmpty {
-                    let remainText = status?.onbdCode?.remain.map { "（剩余 \($0) 秒）" } ?? ""
-                    KeyValueRow(label: "配对码", value: "\(code)\(remainText)", monospaced: true)
+                    let remainText = status?.onbdCode?.remain.map { L10n.Wireless.EasyMesh.sRemaining($0) } ?? ""
+                    KeyValueRow(label: L10n.Wireless.EasyMesh.pairingCode, value: "\(code)\(remainText)", monospaced: true)
                 }
 
                 if let cntrMac = status?.cntrMac, !cntrMac.isEmpty {
-                    KeyValueRow(label: "主路由 MAC", value: cntrMac, monospaced: true)
+                    KeyValueRow(label: L10n.Wireless.EasyMesh.mainRouterMac, value: cntrMac, monospaced: true)
                 }
             }
         }
@@ -311,9 +311,9 @@ struct EasyMeshView: View {
 
     private var meshTopologyCard: some View {
         SectionCardView(
-            title: "Mesh 拓扑与节点管理",
+            title: L10n.Wireless.EasyMesh.meshTopologyNodes,
             systemImage: "square.grid.3x3.topleft.filled",
-            subtitle: "查看主从节点层级、客户端数、LED 灯控与固件升级"
+            subtitle: L10n.Wireless.EasyMesh.viewMainSubNodeHierarchy
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 FlowLayout(spacing: 10, lineSpacing: 8) {
@@ -321,7 +321,7 @@ struct EasyMeshView: View {
                         Button {
                             showOnboardingSheet = true
                         } label: {
-                            Label("扫描添加节点", systemImage: "plus.circle")
+                            Label(L10n.Wireless.EasyMesh.scanToAddNode, systemImage: "plus.circle")
                         }
                         .buttonStyle(.borderedProminent)
 
@@ -331,7 +331,7 @@ struct EasyMeshView: View {
                                     _ = await viewModel.startTopologyOptimization()
                                 }
                             } label: {
-                                Label("优化拓扑", systemImage: "wand.and.stars")
+                                Label(L10n.Wireless.EasyMesh.optimizeTopology, systemImage: "wand.and.stars")
                             }
                             .buttonStyle(.bordered)
                             .disabled(viewModel.isRunningMeshAction)
@@ -343,7 +343,7 @@ struct EasyMeshView: View {
                             await viewModel.queryFirmwareVersions()
                         }
                     } label: {
-                        Label("检查节点固件", systemImage: "arrow.down.circle")
+                        Label(L10n.Wireless.EasyMesh.checkNodeFirmware, systemImage: "arrow.down.circle")
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isRunningMeshAction)
@@ -356,7 +356,7 @@ struct EasyMeshView: View {
                 let flattened = viewModel.flattenedTopologyNodes
                 let upgradeMap = viewModel.upgradeStatusByUpperMAC
                 if flattened.isEmpty {
-                    Text("暂未获取到 Mesh 拓扑节点。")
+                    Text(L10n.Wireless.EasyMesh.noMeshTopologyNodesAvailable)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
@@ -413,11 +413,11 @@ private struct MeshTopologyNodeRowView: View {
                         Text(node.displayName)
                             .font(.body.weight(.semibold))
                         StatusBadgeView(
-                            text: isRoot ? "主节点" : "子节点 L\(item.level)",
+                            text: isRoot ? L10n.Common.primaryNode : L10n.Wireless.EasyMesh.agentL(item.level),
                             tone: isRoot ? .accent : .neutral
                         )
                         StatusBadgeView(
-                            text: node.online ? "在线" : "离线",
+                            text: node.online ? L10n.Common.online : L10n.Common.offline,
                             tone: node.online ? .positive : .critical
                         )
                         if let conn = node.connection, !conn.isEmpty {
@@ -429,29 +429,29 @@ private struct MeshTopologyNodeRowView: View {
                     }
 
                     FlowLayout(spacing: 12, lineSpacing: 4) {
-                        Text("MAC: \(node.mac)")
+                        Text(L10n.verbatim("MAC: \(node.mac)"))
                             .monospaced()
                             .textSelection(.enabled)
                         if let ip = node.ip, !ip.isEmpty {
-                            Text("IP: \(ip)")
+                            Text(L10n.verbatim("IP: \(ip)"))
                                 .monospaced()
                                 .textSelection(.enabled)
                         }
                         if let model = node.model, !model.isEmpty {
-                            Text("型号: \(model)")
+                            Text(L10n.Wireless.EasyMesh.model(model))
                         }
                         if let fw = node.firmwareVersion, !fw.isEmpty {
-                            Text("固件: \(fw)")
+                            Text(L10n.Wireless.EasyMesh.firmware(fw))
                                 .monospacedDigit()
                         }
-                        Text("客户端: \(node.clients.count)")
+                        Text(L10n.Wireless.EasyMesh.clients(node.clients.count))
                             .monospacedDigit()
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
                     if let parentName = item.parentName {
-                        Text("上级节点：\(parentName)")
+                        Text(L10n.Wireless.EasyMesh.upstreamNode(parentName))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -459,7 +459,7 @@ private struct MeshTopologyNodeRowView: View {
                     if let upgradeProgress {
                         HStack(spacing: 8) {
                             StatusBadgeView(
-                                text: "升级状态：\(upgradeProgress.statusDescription)",
+                                text: L10n.Wireless.EasyMesh.upgradeStatus(upgradeProgress.statusDescription),
                                 tone: upgradeProgress.isInProgress ? .warning : .accent
                             )
                             if let percent = upgradeProgress.percent {
@@ -469,8 +469,8 @@ private struct MeshTopologyNodeRowView: View {
                         }
                     } else if let fwItem, fwItem.hasUpdate, let newVersion = fwItem.newVersion {
                         HStack(spacing: 8) {
-                            StatusBadgeView(text: "发现新固件：\(newVersion)", tone: .warning)
-                            Button("升级固件", action: onUpgrade)
+                            StatusBadgeView(text: L10n.Wireless.EasyMesh.newFirmwareAvailable(newVersion), tone: .warning)
+                            Button(L10n.Wireless.EasyMesh.upgradeFirmware, action: onUpgrade)
                                 .buttonStyle(.borderedProminent)
                                 .controlSize(.small)
                                 .disabled(isRunningMeshAction)
@@ -483,7 +483,7 @@ private struct MeshTopologyNodeRowView: View {
                 HStack(spacing: 8) {
                     if let ledEnabled = node.ledEnabled {
                         Toggle(
-                            "LED",
+                            L10n.verbatim("LED"),
                             isOn: Binding(
                                 get: { ledEnabled },
                                 set: { onToggleLED($0) }
@@ -493,18 +493,18 @@ private struct MeshTopologyNodeRowView: View {
                         .disabled(isRunningMeshAction || !node.online)
                     }
 
-                    Button("重命名", action: onRename)
+                    Button(L10n.Common.rename, action: onRename)
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                         .disabled(isRunningMeshAction)
 
                     if !isRoot {
-                        Button("重启", action: onReboot)
+                        Button(L10n.Common.restart, action: onReboot)
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .disabled(isRunningMeshAction || !node.online)
 
-                        Button("移除", role: .destructive, action: onRemove)
+                        Button(L10n.Common.remove, role: .destructive, action: onRemove)
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .disabled(isRunningMeshAction)
@@ -524,23 +524,23 @@ private struct MeshTopologyNodeRowView: View {
             }
         }
         .contextMenu {
-            Button("复制 MAC 地址") {
+            Button(L10n.Common.copyMacAddress) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(node.mac, forType: .string)
             }
             if let ip = node.ip, !ip.isEmpty {
-                Button("复制 IP 地址") {
+                Button(L10n.Common.copyIpAddress) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(ip, forType: .string)
                 }
             }
             Divider()
-            Button("重命名", action: onRename)
+            Button(L10n.Common.rename, action: onRename)
             if !isRoot {
                 if node.online {
-                    Button("重启节点", action: onReboot)
+                    Button(L10n.Wireless.EasyMesh.rebootNode, action: onReboot)
                 }
-                Button("移除节点", role: .destructive, action: onRemove)
+                Button(L10n.Wireless.EasyMesh.removeNode, role: .destructive, action: onRemove)
             }
         }
     }

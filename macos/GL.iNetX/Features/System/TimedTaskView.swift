@@ -5,20 +5,20 @@ struct TimedTaskView: View {
     @Bindable var viewModel: SystemAdminViewModel
 
     private let weekdayLabels: [(Int, String)] = [
-        (0, "周日"),
-        (1, "周一"),
-        (2, "周二"),
-        (3, "周三"),
-        (4, "周四"),
-        (5, "周五"),
-        (6, "周六")
+        (0, L10n.Common.sun),
+        (1, L10n.Common.mon),
+        (2, L10n.Common.tue),
+        (3, L10n.Common.wed),
+        (4, L10n.Common.thu),
+        (5, L10n.Common.fri),
+        (6, L10n.Common.sat)
     ]
 
     var body: some View {
         LoadingStateView(
             isLoading: viewModel.isLoadingTimedTasks && !viewModel.hasLoadedTimedTasks,
             errorMessage: viewModel.hasLoadedTimedTasks ? nil : viewModel.timedTasksErrorMessage,
-            loadingMessage: "正在加载定时任务配置...",
+            loadingMessage: L10n.System.Time.loadingScheduledTasks,
             retryAction: { await viewModel.loadTimedTasks(systemInfo: appViewModel.systemInfo) }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
@@ -29,7 +29,7 @@ struct TimedTaskView: View {
                 wifiTimerCard
             }
         }
-        .navigationTitle("定时任务")
+        .navigationTitle(L10n.Common.scheduledTasks)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isLoadingTimedTasks) {
@@ -55,9 +55,9 @@ struct TimedTaskView: View {
 
     private var ledTimerCard: some View {
         SectionCardView(
-            title: "LED 定时开关",
+            title: L10n.System.Time.ledSchedule,
             systemImage: "lightbulb.led",
-            subtitle: "按星期和时段自动开启或熄灭设备指示灯",
+            subtitle: L10n.System.Time.automaticallyTurnDeviceLedsOff,
             showsContent: viewModel.ledTimerConfigDraft.enable,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -66,7 +66,7 @@ struct TimedTaskView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 LED 定时任务",
+                        L10n.System.Time.enableLedSchedule,
                         isOn: Binding(
                             get: { viewModel.ledTimerConfigDraft.enable },
                             set: { newValue in
@@ -92,7 +92,7 @@ struct TimedTaskView: View {
             VStack(alignment: .leading, spacing: 12) {
                 FlowLayout(spacing: 16) {
                     DatePicker(
-                        "开启时间",
+                        L10n.System.Time.startTime,
                         selection: Binding(
                             get: {
                                 SystemAdminValidation.dateFromHourMinute(
@@ -110,7 +110,7 @@ struct TimedTaskView: View {
                     )
 
                     DatePicker(
-                        "关闭时间",
+                        L10n.System.Time.turnOffTime,
                         selection: Binding(
                             get: {
                                 SystemAdminValidation.dateFromHourMinute(
@@ -131,13 +131,13 @@ struct TimedTaskView: View {
                 weekdayPicker(selection: $viewModel.ledTimerConfigDraft.week)
 
                 if !viewModel.ledTimerConfigDraft.hasDistinctOnOffTimes {
-                    InlineBannerView(tone: .critical, title: "", message: "开启时间与关闭时间不能相同")
+                    InlineBannerView(tone: .critical, title: "", message: L10n.System.Time.timeOffTimeCannotSame)
                 }
 
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "保存 LED 定时",
+                        title: L10n.System.Time.saveLedSchedule,
                         isSaving: viewModel.isSavingLEDTimer,
                         isDisabled: !viewModel.ledTimerConfigDraft.hasDistinctOnOffTimes
                             || viewModel.ledTimerConfigDraft.week.isEmpty
@@ -153,9 +153,9 @@ struct TimedTaskView: View {
 
     private var rebootTimerCard: some View {
         SectionCardView(
-            title: "定时重启",
+            title: L10n.Common.scheduledReboot,
             systemImage: "arrow.clockwise.circle",
-            subtitle: "按指定时间自动重启路由器以保持最佳运行状态",
+            subtitle: L10n.System.Time.automaticallyRebootRouterScheduleMaintain,
             showsContent: viewModel.rebootTimerConfigDraft.enable,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -164,7 +164,7 @@ struct TimedTaskView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用定时重启",
+                        L10n.System.Time.enableScheduledReboot,
                         isOn: Binding(
                             get: { viewModel.rebootTimerConfigDraft.enable },
                             set: { newValue in
@@ -189,7 +189,7 @@ struct TimedTaskView: View {
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 DatePicker(
-                    "重启时间",
+                    L10n.System.Time.rebootTime,
                     selection: Binding(
                         get: {
                             SystemAdminValidation.dateFromHourMinute(
@@ -211,7 +211,7 @@ struct TimedTaskView: View {
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "保存定时重启",
+                        title: L10n.System.Time.saveScheduledReboot,
                         isSaving: viewModel.isSavingRebootTimer,
                         isDisabled: viewModel.rebootTimerConfigDraft.week.isEmpty
                     ) {
@@ -226,13 +226,13 @@ struct TimedTaskView: View {
 
     private var wifiTimerCard: some View {
         SectionCardView(
-            title: "Wi-Fi 定时任务",
+            title: L10n.System.Time.wifiSchedule,
             systemImage: "wifi",
-            subtitle: "管理 2.4G / 5G / MLO (MLD) 频段的定时开关或定时发射功率调节"
+            subtitle: L10n.System.Time.manageScheduledOffScheduledTx
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 if viewModel.wifiBandTimerDrafts.isEmpty {
-                    Text("当前设备未返回可配置的 Wi-Fi 定时规则。")
+                    Text(L10n.System.Time.deviceReturnedNoConfigurableWifi)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
@@ -243,7 +243,7 @@ struct TimedTaskView: View {
                     HStack {
                         Spacer()
                         SaveActionButton(
-                            title: "保存 Wi-Fi 定时",
+                            title: L10n.System.Time.saveWifiSchedule,
                             isSaving: viewModel.isSavingWiFiTimer,
                             isDisabled: hasInvalidWiFiTimer
                         ) {
@@ -284,30 +284,30 @@ struct TimedTaskView: View {
                 Text(value.bandDisplayName)
                     .font(.subheadline.weight(.semibold))
                 StatusBadgeView(
-                    text: value.isPowerSwitchActive ? "功率调节" : "定时开关",
+                    text: value.isPowerSwitchActive ? L10n.System.Time.powerControl : L10n.Common.timerSwitch,
                     tone: .neutral
                 )
                 Spacer()
                 if value.isPowerSwitchActive {
-                    Toggle("启用", isOn: band.powerSwitch.enable)
+                    Toggle(L10n.Common.enable, isOn: band.powerSwitch.enable)
                         .labelsHidden()
                         .toggleStyle(.switch)
                 } else {
-                    Toggle("启用", isOn: band.turnOnOff.enable)
+                    Toggle(L10n.Common.enable, isOn: band.turnOnOff.enable)
                         .labelsHidden()
                         .toggleStyle(.switch)
                 }
             }
 
             if value.supportsPowerSwitch {
-                Picker("模式", selection: band.activeFunc) {
+                Picker(L10n.System.Time.mode, selection: band.activeFunc) {
                     ForEach(WiFiTimerFunc.allCases, id: \.rawValue) { mode in
-                        Text(localizedDisplayString(mode.label)).tag(mode.rawValue)
+                        Text(mode.label).tag(mode.rawValue)
                     }
                 }
                 .pickerStyle(.segmented)
             } else if value.isMLD {
-                Text("MLD 频段仅支持定时开关模式。")
+                Text(L10n.System.Time.mldBandOnlySupportsScheduled)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -316,7 +316,7 @@ struct TimedTaskView: View {
                 if value.powerSwitch.enable {
                     FlowLayout(spacing: 16) {
                         DatePicker(
-                            "切换功率时间",
+                            L10n.System.Time.powerSwitchTime,
                             selection: Binding(
                                 get: {
                                     SystemAdminValidation.dateFromHourMinute(
@@ -333,7 +333,7 @@ struct TimedTaskView: View {
                             displayedComponents: .hourAndMinute
                         )
 
-                        Picker("目标功率", selection: band.powerSwitch.switchPower) {
+                        Picker(L10n.System.Time.targetPower, selection: band.powerSwitch.switchPower) {
                             ForEach(WiFiPowerLevel.allCases, id: \.rawValue) { level in
                                 Text(level.rawValue).tag(level.rawValue)
                             }
@@ -343,7 +343,7 @@ struct TimedTaskView: View {
 
                     FlowLayout(spacing: 16) {
                         DatePicker(
-                            "恢复功率时间",
+                            L10n.System.Time.powerRestoreTime,
                             selection: Binding(
                                 get: {
                                     SystemAdminValidation.dateFromHourMinute(
@@ -360,7 +360,7 @@ struct TimedTaskView: View {
                             displayedComponents: .hourAndMinute
                         )
 
-                        Picker("恢复功率", selection: band.powerSwitch.restorePower) {
+                        Picker(L10n.System.Time.restorePower, selection: band.powerSwitch.restorePower) {
                             ForEach(WiFiPowerLevel.allCases, id: \.rawValue) { level in
                                 Text(level.rawValue).tag(level.rawValue)
                             }
@@ -371,14 +371,14 @@ struct TimedTaskView: View {
                     weekdayPicker(selection: band.powerSwitch.week)
 
                     if !value.powerSwitch.hasDistinctTimesWhenEnabled {
-                        InlineBannerView(tone: .critical, title: "", message: "起始时间与结束时间不能相同")
+                        InlineBannerView(tone: .critical, title: "", message: L10n.System.Time.startEndTimesCannotSame)
                     }
                 }
             } else {
                 if value.turnOnOff.enable {
                     FlowLayout(spacing: 16) {
                         DatePicker(
-                            "开启时间",
+                            L10n.System.Time.startTime,
                             selection: Binding(
                                 get: {
                                     SystemAdminValidation.dateFromHourMinute(
@@ -396,7 +396,7 @@ struct TimedTaskView: View {
                         )
 
                         DatePicker(
-                            "关闭时间",
+                            L10n.System.Time.turnOffTime,
                             selection: Binding(
                                 get: {
                                     SystemAdminValidation.dateFromHourMinute(
@@ -417,19 +417,19 @@ struct TimedTaskView: View {
                     weekdayPicker(selection: band.turnOnOff.week)
 
                     if !value.turnOnOff.hasDistinctTimesWhenEnabled {
-                        InlineBannerView(tone: .critical, title: "", message: "起始时间与结束时间不能相同")
+                        InlineBannerView(tone: .critical, title: "", message: L10n.System.Time.startEndTimesCannotSame)
                     }
                 }
 
                 if let guestPreset = value.guestTurnOnOff {
                     Divider()
                     HStack {
-                        Text("访客 Wi-Fi 定时")
+                        Text(L10n.System.Time.guestWifiSchedule)
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                         Spacer()
                         Toggle(
-                            "启用访客 Wi-Fi 定时",
+                            L10n.System.Time.enableGuestWifiSchedule,
                             isOn: Binding(
                                 get: { band.wrappedValue.guestTurnOnOff?.enable ?? false },
                                 set: { band.wrappedValue.guestTurnOnOff?.enable = $0 }
@@ -442,7 +442,7 @@ struct TimedTaskView: View {
                     if guestPreset.enable {
                         FlowLayout(spacing: 16) {
                             DatePicker(
-                                "开启时间",
+                                L10n.System.Time.startTime,
                                 selection: Binding(
                                     get: {
                                         SystemAdminValidation.dateFromHourMinute(
@@ -460,7 +460,7 @@ struct TimedTaskView: View {
                             )
 
                             DatePicker(
-                                "关闭时间",
+                                L10n.System.Time.turnOffTime,
                                 selection: Binding(
                                     get: {
                                         SystemAdminValidation.dateFromHourMinute(
@@ -486,7 +486,7 @@ struct TimedTaskView: View {
                         )
 
                         if !guestPreset.hasDistinctTimesWhenEnabled {
-                            InlineBannerView(tone: .critical, title: "", message: "访客 Wi-Fi 起始时间与结束时间不能相同")
+                            InlineBannerView(tone: .critical, title: "", message: L10n.System.Time.guestWifiStartEndTimes)
                         }
                     }
                 }
@@ -499,7 +499,7 @@ struct TimedTaskView: View {
     private func weekdayPicker(selection: Binding<[Int]>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             FlowLayout(spacing: 6) {
-                Text("重复周期")
+                Text(L10n.System.Time.repeatInterval)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
@@ -520,7 +520,7 @@ struct TimedTaskView: View {
                 }
             }
             if selection.wrappedValue.isEmpty {
-                Text("请至少选择一天")
+                Text(L10n.System.Time.selectAtLeastOneDay)
                     .font(.caption)
                     .foregroundStyle(.red)
             }

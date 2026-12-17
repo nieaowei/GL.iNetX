@@ -24,9 +24,9 @@ struct WirelessSettingsView: View {
             isLoading: viewModel.isLoadingWireless && !hasAnyData,
             errorMessage: hasAnyData ? nil : viewModel.wirelessErrorMessage,
             isEmpty: !viewModel.isLoadingWireless && viewModel.wirelessErrorMessage == nil && !hasAnyData,
-            emptyTitle: "暂无无线频段",
+            emptyTitle: L10n.Wireless.noWifiBands,
             emptySystemImage: "wifi.slash",
-            emptyDescription: "未能获取 2.4 GHz 或 5 GHz 无线接口配置。",
+            emptyDescription: L10n.Wireless.failedRetrieve2g45gWifi,
             retryAction: {
                 await viewModel.loadWireless(systemInfo: appViewModel.systemInfo)
             }
@@ -47,7 +47,7 @@ struct WirelessSettingsView: View {
                 }
             }
         }
-        .navigationTitle("无线设置")
+        .navigationTitle(L10n.Common.wifiSettings)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isLoadingWireless) {
@@ -64,31 +64,31 @@ struct WirelessSettingsView: View {
     private var lpmSleepBanner: some View {
         InlineBannerView(
             tone: .warning,
-            title: "低功耗休眠模式已激活",
-            message: "路由器当前处于无线低功耗休眠状态，部分射频接口可能暂不可用。",
+            title: L10n.Wireless.lowPowerSleepModeActive,
+            message: L10n.Wireless.routerWifiLowPowerSleep,
             systemImage: "moon.zzz.fill"
         )
     }
 
     private var environmentCard: some View {
         SectionCardView(
-            title: "使用环境与射频地区",
+            title: L10n.Wireless.environmentRfRegion,
             systemImage: "antenna.radiowaves.left.and.right",
-            subtitle: "配置室内/室外射频法规模式及查看无线国家码"
+            subtitle: L10n.Wireless.configureIndoorOutdoorRegulatoryMode
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if let country = viewModel.wirelessCountry, !country.isEmpty {
-                    KeyValueRow(label: "无线国家/地区", value: country)
+                    KeyValueRow(label: L10n.Wireless.wifiCountryRegion, value: country)
                 }
-                KeyValueRow(label: "DFS 动态频率选择", value: viewModel.dfsSupport ? "支持" : "不支持")
+                KeyValueRow(label: L10n.Wireless.dynamicFrequencySelectionDfs, value: viewModel.dfsSupport ? L10n.Common.supported : L10n.Wireless.unsupported)
 
                 HStack {
-                    Text("使用环境")
+                    Text(L10n.Wireless.environment)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Picker(
-                        "使用环境",
+                        L10n.Wireless.environment,
                         selection: Binding(
                             get: { viewModel.useEnvironment },
                             set: { newValue in
@@ -98,8 +98,8 @@ struct WirelessSettingsView: View {
                             }
                         )
                     ) {
-                        Text("室外 (Outdoor)").tag(0)
-                        Text("室内 (Indoor)").tag(1)
+                        Text(L10n.Wireless.outdoor).tag(0)
+                        Text(L10n.Wireless.indoor).tag(1)
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)

@@ -10,11 +10,11 @@ enum ConnectionState: Equatable, Sendable {
     var label: String {
         switch self {
         case .disconnected:
-            return String(localized: "未连接")
+            return L10n.Common.disconnected
         case .connecting:
-            return String(localized: "正在连接...")
+            return L10n.Common.connectingEllipsis
         case .connected:
-            return String(localized: "已连接")
+            return L10n.Common.connected
         case .error(let message):
             return message
         }
@@ -355,7 +355,7 @@ final class RouterAppViewModel {
     func saveCredentialsOnly() {
         let credentials = makeCredentials()
         guard credentials.rpcURL != nil else {
-            let message = String(localized: "请输入有效的路由器 IP 或域名。")
+            let message = L10n.Connection.enterValidRouterIpDomain
             connectionState = .error(message)
             toastManager.showError(message)
             return
@@ -363,7 +363,7 @@ final class RouterAppViewModel {
         do {
             try keychain.save(credentials)
             hasSavedCredentials = true
-            let message = String(localized: "凭据已安全保存至 macOS Keychain。")
+            let message = L10n.Connection.credentialsSecurelySavedMacosKeychain
             statusBannerMessage = message
             toastManager.showSuccess(message)
         } catch {
@@ -378,13 +378,13 @@ final class RouterAppViewModel {
         }
         let credentials = makeCredentials()
         guard credentials.rpcURL != nil else {
-            let message = String(localized: "请输入有效的路由器 IP 或域名。")
+            let message = L10n.Connection.enterValidRouterIpDomain
             connectionState = .error(message)
             toastManager.showError(message)
             return
         }
         guard !credentials.username.isEmpty, !credentials.password.isEmpty else {
-            let message = String(localized: "请输入用户名和密码。")
+            let message = L10n.Connection.enterUsernamePassword
             connectionState = .error(message)
             toastManager.showError(message)
             return
@@ -422,7 +422,7 @@ final class RouterAppViewModel {
             if selectedDestination == .connectionSettings {
                 selectedDestination = .overview
             }
-            toastManager.showSuccess("已连接至 \(credentials.host)")
+            toastManager.showSuccess(L10n.Common.connectedTo(credentials.host))
         } catch {
             guard generation == refreshGeneration else { return }
             if error.isCancellationError {
@@ -450,7 +450,7 @@ final class RouterAppViewModel {
         installedSDK4Plugins = []
         hasUSBPowerPlugin = false
         lastUpdated = nil
-        let message = String(localized: "已断开与路由器的连接。")
+        let message = L10n.Connection.disconnectedFromTheRouter
         statusBannerMessage = message
         if showToast {
             toastManager.showInfo(message)
@@ -477,7 +477,7 @@ final class RouterAppViewModel {
             try keychain.delete()
             hasSavedCredentials = false
             password = ""
-            let message = String(localized: "已清除 Keychain 中保存的路由器凭据。")
+            let message = L10n.Connection.clearedSavedRouterCredentialsKeychain
             statusBannerMessage = message
             toastManager.showInfo(message)
         } catch {

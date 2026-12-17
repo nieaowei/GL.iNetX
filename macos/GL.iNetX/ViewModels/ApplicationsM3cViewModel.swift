@@ -237,7 +237,7 @@ final class ApplicationsM3cViewModel {
             if !hasLoadedDDNS {
                 ddnsErrorMessage = error.localizedDescription
             } else {
-                toastManager.showError("获取 DDNS 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToFetchDdnsSettings(error.localizedDescription))
             }
         }
     }
@@ -255,12 +255,12 @@ final class ApplicationsM3cViewModel {
                 params: DDNSSetConfigParams(enableDDNS: enableDDNS)
             )
             ddnsConfig = DDNSConfigResponse(deviceID: ddnsConfig.deviceID, enableDDNS: enableDDNS)
-            toastManager.showSuccess(enableDDNS ? "已启用动态 DNS，正在同步记录..." : "已关闭动态 DNS")
+            toastManager.showSuccess(enableDDNS ? L10n.Apps.dynamicDnsEnabledSyncingRecords : L10n.Apps.dynamicDnsTurnedOff)
             scheduleDDNSRefreshAfterApply()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 DDNS 设置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToSaveDdnsSettings(error.localizedDescription))
             }
             return false
         }
@@ -276,7 +276,7 @@ final class ApplicationsM3cViewModel {
             ddnsStatus = status
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("DDNS 解析测试失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.ddnsResolutionTestFailed(error.localizedDescription))
             }
         }
     }

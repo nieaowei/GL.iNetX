@@ -262,7 +262,7 @@ final class ApplicationsViewModel {
             let message = error.localizedDescription
             self.adGuardErrorMessage = message
             if isBackgroundRefresh || hasLoadedAdGuard {
-                toastManager.showError("加载 AdGuard Home 配置失败：\(message)")
+                toastManager.showError(L10n.Apps.failedLoadAdguardHomeConfiguration(message))
             }
         }
     }
@@ -294,7 +294,7 @@ final class ApplicationsViewModel {
                 try? await Task.sleep(for: timing.adGuardApplyDelay)
                 if Task.isCancelled { return false }
             }
-            toastManager.showSuccess(enabled ? "已应用 AdGuard Home 配置" : "已停用 AdGuard Home")
+            toastManager.showSuccess(enabled ? L10n.Apps.adguardHomeConfigurationApplied : L10n.Apps.adguardHomeDisabled)
             let canPoll = !Task.isCancelled
                 && adGuardStopCount == entryStopCount
                 && isAdGuardViewActive != false
@@ -312,7 +312,7 @@ final class ApplicationsViewModel {
                 await loadAdGuardHome(isBackgroundRefresh: true, allowPolling: canPoll)
                 return false
             }
-            toastManager.showError("保存 AdGuard Home 配置失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Apps.failedSaveAdguardHomeSettings(error.localizedDescription))
             return false
         }
     }
@@ -461,7 +461,7 @@ final class ApplicationsViewModel {
             let message = error.localizedDescription
             self.tailscaleErrorMessage = message
             if isBackgroundRefresh || hasLoadedTailscale {
-                toastManager.showError("加载 Tailscale 配置失败：\(message)")
+                toastManager.showError(L10n.Apps.failedToLoadTailscaleConfiguration(message))
             }
         }
     }
@@ -493,11 +493,11 @@ final class ApplicationsViewModel {
             guard !Task.isCancelled else { return }
             self.tailscaleExitNodes = response.value?.exitNodeList ?? []
             if showSuccessToast {
-                toastManager.showSuccess("已刷新出口节点列表")
+                toastManager.showSuccess(L10n.Apps.exitNodeListRefreshed)
             }
         } catch {
             if showSuccessToast && !error.isCancellationError {
-                toastManager.showError("刷新出口节点失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToRefreshExitNodes(error.localizedDescription))
             }
         }
     }
@@ -512,7 +512,7 @@ final class ApplicationsViewModel {
             guard !trimmedExitNode.isEmpty,
                   VPNValidation.isValidIPv4(trimmedExitNode) || VPNValidation.isValidIPv6(trimmedExitNode)
             else {
-                toastManager.showError("请选择有效的 Tailscale 出口节点 IP。")
+                toastManager.showError(L10n.Apps.selectValidTailscaleExitNode)
                 return false
             }
         }
@@ -536,7 +536,7 @@ final class ApplicationsViewModel {
                 try? await Task.sleep(for: timing.tailscaleApplyDelay)
                 if Task.isCancelled { return false }
             }
-            toastManager.showSuccess(params.enabled ? "已应用 Tailscale 配置" : "已停用 Tailscale")
+            toastManager.showSuccess(params.enabled ? L10n.Apps.tailscaleConfigurationApplied : L10n.Apps.tailscaleDisabled)
             let canPoll = !Task.isCancelled
                 && tailscaleStopCount == entryStopCount
                 && isTailscaleViewActive != false
@@ -544,7 +544,7 @@ final class ApplicationsViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 Tailscale 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToSaveTailscaleSettings(error.localizedDescription))
             }
             return false
         }
@@ -563,14 +563,14 @@ final class ApplicationsViewModel {
             )
             let trimmed = response.authURL.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else {
-                toastManager.showError("未能获取有效的 Tailscale 授权链接。")
+                toastManager.showError(L10n.Apps.failedObtainValidTailscaleAuthorization)
                 return nil
             }
             self.tailscaleAuthURL = trimmed
             return trimmed
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("获取 Tailscale 授权链接失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedFetchTailscaleAuthorizationLink(error.localizedDescription))
             }
             return nil
         }
@@ -594,12 +594,12 @@ final class ApplicationsViewModel {
                 dns: self.tailscaleStatus.dns
             )
             self.tailscaleAuthURL = nil
-            toastManager.showSuccess("已退出 Tailscale 登录")
+            toastManager.showSuccess(L10n.Apps.signedOutOfTailscale)
             await refreshTailscaleStatus()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("退出 Tailscale 失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedLogOutTailscale(error.localizedDescription))
             }
             return false
         }
@@ -691,7 +691,7 @@ final class ApplicationsViewModel {
             let message = error.localizedDescription
             self.zeroTierErrorMessage = message
             if isBackgroundRefresh || hasLoadedZeroTier {
-                toastManager.showError("加载 ZeroTier 配置失败：\(message)")
+                toastManager.showError(L10n.Apps.failedToLoadZerotierConfiguration(message))
             }
         }
     }
@@ -750,7 +750,7 @@ final class ApplicationsViewModel {
                 try? await Task.sleep(for: timing.zeroTierApplyDelay)
                 if Task.isCancelled { return false }
             }
-            toastManager.showSuccess(enabled ? "已应用 ZeroTier 配置" : "已停用 ZeroTier")
+            toastManager.showSuccess(enabled ? L10n.Apps.zerotierConfigurationApplied : L10n.Apps.zerotierDisabled)
             let canPoll = !Task.isCancelled
                 && zeroTierStopCount == entryStopCount
                 && isZeroTierViewActive != false
@@ -758,7 +758,7 @@ final class ApplicationsViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 ZeroTier 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToSaveZerotierSettings(error.localizedDescription))
             }
             return false
         }
@@ -886,7 +886,7 @@ final class ApplicationsViewModel {
             let message = error.localizedDescription
             self.nasErrorMessage = message
             if isBackgroundRefresh || hasLoadedNAS {
-                toastManager.showError("加载网络存储状态失败：\(message)")
+                toastManager.showError(L10n.Apps.failedLoadNetworkStorageStatus(message))
             }
         }
     }
@@ -904,7 +904,7 @@ final class ApplicationsViewModel {
                 try? await Task.sleep(for: timing.nasStartDelay)
                 if Task.isCancelled { return false }
             }
-            toastManager.showSuccess("已启动网络存储服务")
+            toastManager.showSuccess(L10n.Apps.networkStorageServiceStarted)
             let canPoll = !Task.isCancelled
                 && nasStopCount == entryStopCount
                 && isNASViewActive != false
@@ -912,7 +912,7 @@ final class ApplicationsViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("启动网络存储服务失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedStartNetworkStorageService(error.localizedDescription))
             }
             return false
         }
@@ -948,7 +948,7 @@ final class ApplicationsViewModel {
                 timeoutInterval: 20
             )
             nasDirectoryCache.removeAll()
-            toastManager.showSuccess("已安全弹出磁盘 \(devName)")
+            toastManager.showSuccess(L10n.Apps.safelyEjectedDisk(devName))
             let canPoll = !Task.isCancelled
                 && nasStopCount == entryStopCount
                 && isNASViewActive != false
@@ -956,7 +956,7 @@ final class ApplicationsViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("安全弹出失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToEjectSafely(error.localizedDescription))
             }
             return false
         }
@@ -973,12 +973,12 @@ final class ApplicationsViewModel {
             let proto = updatedProtos[idx]
             if let portText = portInputs[proto.name] {
                 guard let parsedPort = AppsValidation.parsePort(portText) else {
-                    toastManager.showError("\(proto.displayName) 端口必须为 1–65535 之间的有效整数。")
+                    toastManager.showError(L10n.Apps.portMustValidIntegerBetween(proto.displayName))
                     return false
                 }
                 updatedProtos[idx].port = parsedPort
             } else if let existingPort = proto.port, !(1...65535).contains(existingPort) {
-                toastManager.showError("\(proto.displayName) 端口必须为 1–65535 之间的有效整数。")
+                toastManager.showError(L10n.Apps.portMustValidIntegerBetween(proto.displayName))
                 return false
             }
 
@@ -1009,14 +1009,14 @@ final class ApplicationsViewModel {
             } else {
                 self.nasProtos = updatedProtos
             }
-            toastManager.showSuccess("已保存文件服务协议配置")
+            toastManager.showSuccess(L10n.Apps.savedFileServiceProtocolSettings)
             return true
         } catch {
             if !error.isCancellationError {
                 if AppsErrorMapper.errorCode(from: error) == -1 {
-                    toastManager.showError("端口被占用，请更换其他端口 [-1]。")
+                    toastManager.showError(L10n.Apps.portAlreadyUseChooseAnother)
                 } else {
-                    toastManager.showError("保存协议配置失败：\(error.localizedDescription)")
+                    toastManager.showError(L10n.Apps.failedToSaveProtocolSettings(error.localizedDescription))
                 }
             }
             return false
@@ -1049,11 +1049,11 @@ final class ApplicationsViewModel {
                 params: NASUserMutationParams(name: name, password: password)
             )
             await refreshNASUsers(module: module)
-            toastManager.showSuccess("已添加用户 \(name)")
+            toastManager.showSuccess(L10n.Apps.addedUser(name))
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("添加用户失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Common.failedToAddUser(error.localizedDescription))
             }
             return false
         }
@@ -1076,11 +1076,11 @@ final class ApplicationsViewModel {
                 params: NASUserMutationParams(name: name, password: password)
             )
             await refreshNASUsers(module: module)
-            toastManager.showSuccess("已更新用户 \(name) 的密码")
+            toastManager.showSuccess(L10n.Apps.updatedPasswordForUser(name))
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("修改用户密码失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToChangeUserPassword(error.localizedDescription))
             }
             return false
         }
@@ -1108,11 +1108,11 @@ final class ApplicationsViewModel {
             )
             await refreshNASUsers(module: module)
             await refreshNASShares(module: module)
-            toastManager.showSuccess(removeAll ? "已删除所有用户" : "已删除用户 \(name ?? "")")
+            toastManager.showSuccess(removeAll ? L10n.Apps.deletedAllUsers : L10n.Apps.deletedUser(name ?? ""))
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除用户失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Common.failedToDeleteUser(error.localizedDescription))
             }
             return false
         }
@@ -1133,7 +1133,7 @@ final class ApplicationsViewModel {
             return resp.files
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("读取目录失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToReadDirectory(error.localizedDescription))
             }
             return nasDirectoryCache[path] ?? []
         }
@@ -1142,11 +1142,11 @@ final class ApplicationsViewModel {
     @discardableResult
     func addNASShare(module: String, params: NASAddShareParams) async -> Bool {
         guard !params.file.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            toastManager.showError("请选择要共享的文件夹路径。")
+            toastManager.showError(L10n.Apps.selectFolderPathShare)
             return false
         }
         if nasShares.first(where: { $0.n == params.file })?.protos.contains(where: { $0.name == params.proto }) == true {
-            toastManager.showError("该目录已存在 \(params.proto.uppercased()) 共享。")
+            toastManager.showError(L10n.Apps.shareAlreadyExistsDirectory(params.proto.uppercased()))
             return false
         }
         if let nameErr = AppsValidation.validateNASShareName(
@@ -1170,14 +1170,14 @@ final class ApplicationsViewModel {
                 timeoutInterval: 35
             )
             await refreshNASShares(module: module)
-            toastManager.showSuccess("已添加共享文件夹")
+            toastManager.showSuccess(L10n.Apps.sharedFolderAdded)
             return true
         } catch {
             if !error.isCancellationError {
                 if AppsErrorMapper.errorCode(from: error) == -2 {
-                    toastManager.showError("共享文件夹数量已达上限（最多 10 个）[-2]。")
+                    toastManager.showError(L10n.Apps.maximumNumberSharedFoldersReached)
                 } else {
-                    toastManager.showError("添加共享失败：\(error.localizedDescription)")
+                    toastManager.showError(L10n.Apps.failedToAddShare(error.localizedDescription))
                 }
             }
             return false
@@ -1207,11 +1207,11 @@ final class ApplicationsViewModel {
                 timeoutInterval: 35
             )
             await refreshNASShares(module: module)
-            toastManager.showSuccess("已更新共享设置")
+            toastManager.showSuccess(L10n.Apps.sharingSettingsUpdated)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("更新共享失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToUpdateShare(error.localizedDescription))
             }
             return false
         }
@@ -1243,11 +1243,11 @@ final class ApplicationsViewModel {
                 params: params
             )
             await refreshNASShares(module: module)
-            toastManager.showSuccess(removeAll ? "已移除所有共享文件夹" : "已移除共享文件夹")
+            toastManager.showSuccess(removeAll ? L10n.Apps.allSharedFoldersRemoved : L10n.Apps.sharedFolderRemoved)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("移除共享失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.failedToRemoveShare(error.localizedDescription))
             }
             return false
         }

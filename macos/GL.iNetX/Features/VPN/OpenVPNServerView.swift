@@ -23,11 +23,11 @@ private enum OVPNPEMField: String, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .ca: return "CA 根证书 (ca)"
-        case .cert: return "服务器证书 (cert)"
-        case .key: return "服务器私钥 (key)"
-        case .dh: return "DH 参数 (dh)"
-        case .ta: return "TLS Auth 密钥 (ta)"
+        case .ca: return L10n.VPN.OVPNServer.caRootCertificateCa
+        case .cert: return L10n.VPN.OVPNServer.serverCertificateCert
+        case .key: return L10n.VPN.OVPNServer.serverPrivateKeyKey
+        case .dh: return L10n.VPN.OVPNServer.dhParametersDh
+        case .ta: return L10n.VPN.OVPNServer.tlsAuthKeyTa
         }
     }
 }
@@ -97,7 +97,7 @@ struct OpenVPNServerView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingOVPNServer && !viewModel.hasLoadedOVPNServer,
             errorMessage: viewModel.hasLoadedOVPNServer ? nil : viewModel.ovpnServerErrorMessage,
-            loadingMessage: "正在加载 OpenVPN 服务器...",
+            loadingMessage: L10n.VPN.OVPNServer.loadingOpenvpnServer,
             retryAction: { await viewModel.loadOVPNServerData() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
@@ -112,7 +112,7 @@ struct OpenVPNServerView: View {
                 }
             }
         }
-        .navigationTitle("OpenVPN 服务器")
+        .navigationTitle(L10n.Common.openvpnServer)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingOVPNServer) {
@@ -126,19 +126,19 @@ struct OpenVPNServerView: View {
                         }
                         showExportSheet = true
                     } label: {
-                        Label("导出 .ovpn", systemImage: "square.and.arrow.down")
+                        Label(L10n.VPN.OVPNServer.exportOvpn, systemImage: "square.and.arrow.down")
                     }
 
                     Button {
                         showOptionsSheet = true
                     } label: {
-                        Label("服务器选项", systemImage: "slider.horizontal.3")
+                        Label(L10n.VPN.serverOptions, systemImage: "slider.horizontal.3")
                     }
 
                     Button {
                         showRoutesSheet = true
                     } label: {
-                        Label("静态路由", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                        Label(L10n.VPN.staticRoutes, systemImage: "point.topleft.down.curvedto.point.bottomright.up")
                     }
                 }
             }
@@ -173,9 +173,9 @@ struct OpenVPNServerView: View {
             defaultFilename: "client.ovpn"
         ) { result in
             if case .failure(let error) = result {
-                viewModel.toastManager.showError("保存 client.ovpn 失败：\(error.localizedDescription)")
+                viewModel.toastManager.showError(L10n.VPN.OVPNServer.failedToSaveClientOvpn(error.localizedDescription))
             } else {
-                viewModel.toastManager.showSuccess("client.ovpn 已保存")
+                viewModel.toastManager.showSuccess(L10n.VPN.OVPNServer.clientOvpnSaved)
             }
         }
         .sheet(isPresented: $showExportSheet) {
@@ -186,7 +186,7 @@ struct OpenVPNServerView: View {
         }
         .sheet(isPresented: $showRoutesSheet) {
             VPNServerRoutesSheet(
-                title: "OpenVPN 服务器静态路由",
+                title: L10n.VPN.OVPNServer.openvpnServerStaticRoutes,
                 routes: viewModel.ovpnRoutes,
                 isSaving: viewModel.isSavingOVPNServer,
                 onSave: { params in await viewModel.saveOVPNServerRoute(params) },
@@ -196,71 +196,71 @@ struct OpenVPNServerView: View {
         }
         .sheet(isPresented: $showLogSheet) {
             VPNLogViewerSheet(
-                title: "OpenVPN 服务器日志",
+                title: L10n.VPN.OVPNServer.openvpnServerLog,
                 logModule: $logModule,
-                availableModules: [("ovpnserver", "OpenVPN 服务器")],
+                availableModules: [("ovpnserver", L10n.Common.openvpnServer)],
                 logText: viewModel.serverLogText,
                 isLoading: viewModel.isLoadingServerLog,
                 toastManager: viewModel.toastManager,
                 onRefresh: { module in await viewModel.fetchServerLog(module: module, lines: 20) }
             )
         }
-        .confirmationDialog("确认停止 OpenVPN 服务器？", isPresented: $showConfirmStopServer, titleVisibility: .visible) {
-            Button("停止服务器", role: .destructive) {
+        .confirmationDialog(L10n.VPN.OVPNServer.stopOpenvpnServer, isPresented: $showConfirmStopServer, titleVisibility: .visible) {
+            Button(L10n.VPN.stopServer, role: .destructive) {
                 Task { await viewModel.stopOVPNServer() }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("停止后所有已连接的 OpenVPN 客户端将断开。")
+            Text(L10n.VPN.OVPNServer.stoppingWillDisconnectAllConnected)
         }
         .confirmationDialog(
-            "确认删除 OpenVPN 用户？",
+            L10n.VPN.OVPNServer.deleteOpenvpnUser,
             isPresented: Binding(get: { confirmDeleteUser != nil }, set: { if !$0 { confirmDeleteUser = nil } }),
             titleVisibility: .visible,
             presenting: confirmDeleteUser
         ) { user in
-            Button("删除「\(user.username)」", role: .destructive) {
+            Button(L10n.Common.deleteFormatted(user.username), role: .destructive) {
                 confirmDeleteUser = nil
                 Task { await viewModel.removeOVPNServerUser(user: user, removeAll: false) }
             }
-            Button("取消", role: .cancel) { confirmDeleteUser = nil }
+            Button(L10n.Common.cancel, role: .cancel) { confirmDeleteUser = nil }
         }
     }
 
     private var initCard: some View {
         SectionCardView(
-            title: "初始化 OpenVPN 证书",
+            title: L10n.VPN.OVPNServer.initializeOpenvpnCertificates,
             systemImage: "lock.doc",
-            subtitle: "首次使用需生成 CA 根证书与 DH 参数（约耗时 30–120 秒）"
+            subtitle: L10n.VPN.OVPNServer.firstTimeUseRequiresGenerating
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("您也可以选择导入自定义的 CA 根证书或 DH 参数文本；留空则由路由器自动生成。")
+                Text(L10n.VPN.OVPNServer.optionallyImportCustomCaRoot)
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
                 HStack(spacing: 10) {
-                    Button("导入 CA PEM（可选）") {
+                    Button(L10n.VPN.OVPNServer.importCaPemOptional) {
                         activePEMTarget = (.ca, true)
                         showPEMImporter = true
                     }
                     .buttonStyle(.bordered)
                     if !initCA.isEmpty {
-                        StatusBadgeView(text: "已导入 CA", tone: .positive)
+                        StatusBadgeView(text: L10n.VPN.OVPNServer.caImported, tone: .positive)
                     }
 
-                    Button("导入 DH PEM（可选）") {
+                    Button(L10n.VPN.OVPNServer.importDhPemOptional) {
                         activePEMTarget = (.dh, true)
                         showPEMImporter = true
                     }
                     .buttonStyle(.bordered)
                     if !initDH.isEmpty {
-                        StatusBadgeView(text: "已导入 DH", tone: .positive)
+                        StatusBadgeView(text: L10n.VPN.OVPNServer.dhImported, tone: .positive)
                     }
                 }
 
                 SaveActionButton(
-                    title: "生成服务器证书",
-                    savingTitle: "正在生成证书...",
+                    title: L10n.VPN.OVPNServer.generateServerCertificate,
+                    savingTitle: L10n.VPN.OVPNServer.generatingCertificate,
                     isSaving: viewModel.isGeneratingCert
                 ) {
                     _ = await viewModel.generateOVPNServerCertificate(caPEM: initCA, dhPEM: initDH)
@@ -272,12 +272,12 @@ struct OpenVPNServerView: View {
     private var statusCard: some View {
         let st = viewModel.ovpnStatus
         let statusTone: StatusBadgeView.StatusTone = st.status == 1 ? .positive : (st.status == 2 ? .warning : .neutral)
-        let statusText = st.status == 1 ? "运行中" : (st.status == 2 ? "启动中" : "已停止")
+        let statusText = st.status == 1 ? L10n.Common.running : (st.status == 2 ? L10n.Common.starting : L10n.Common.stoppedV2)
 
         return SectionCardView(
-            title: "运行状态与流量统计",
+            title: L10n.VPN.statusTrafficStatistics,
             systemImage: "waveform.path.ecg",
-            subtitle: st.tunnelIP.isEmpty ? "端口：\(viewModel.ovpnConfig.port) (\(viewModel.ovpnConfig.proto.uppercased()))" : "隧道 IP：\(st.tunnelIP)"
+            subtitle: st.tunnelIP.isEmpty ? L10n.VPN.OVPNServer.port(viewModel.ovpnConfig.port, viewModel.ovpnConfig.proto.uppercased()) : L10n.VPN.tunnelIp(st.tunnelIP)
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 FlowLayout(spacing: 10, lineSpacing: 8) {
@@ -289,7 +289,7 @@ struct OpenVPNServerView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 if viewModel.isCheckingConnectivity { ProgressView().controlSize(.small) }
-                                Text(viewModel.isCheckingConnectivity ? "检测中..." : "端口连通性检测")
+                                Text(viewModel.isCheckingConnectivity ? L10n.Common.checkingMessage : L10n.VPN.portConnectivityCheck)
                             }
                         }
                         .buttonStyle(.bordered)
@@ -300,20 +300,20 @@ struct OpenVPNServerView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 if viewModel.isTogglingOVPNServer { ProgressView().controlSize(.small) }
-                                Text(viewModel.isTogglingOVPNServer ? "启动中..." : "启动服务器")
+                                Text(viewModel.isTogglingOVPNServer ? L10n.VPN.starting : L10n.VPN.startServer)
                             }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(viewModel.isTogglingOVPNServer)
                     } else {
-                        Button("停止服务器", role: .destructive) {
+                        Button(L10n.VPN.stopServer, role: .destructive) {
                             showConfirmStopServer = true
                         }
                         .buttonStyle(.bordered)
                         .disabled(viewModel.isTogglingOVPNServer)
                     }
 
-                    Button("查看日志") {
+                    Button(L10n.VPN.viewLogs) {
                         showLogSheet = true
                         Task { await viewModel.fetchServerLog(module: "ovpnserver", lines: 20) }
                     }
@@ -334,13 +334,13 @@ struct OpenVPNServerView: View {
                 }
 
                 if let check = viewModel.connectivityCheckResult {
-                    KeyValueRow(label: "连通性检测", value: check.summaryText)
+                    KeyValueRow(label: L10n.VPN.connectivityCheck, value: check.summaryText)
                 }
 
                 if st.status == 1 {
                     Divider()
-                    KeyValueRow(label: "已发送 (TX)", value: VPNValidation.formatBytes(st.txBytes), monospaced: true)
-                    KeyValueRow(label: "已接收 (RX)", value: VPNValidation.formatBytes(st.rxBytes), monospaced: true)
+                    KeyValueRow(label: L10n.VPN.sentTx, value: VPNValidation.formatBytes(st.txBytes), monospaced: true)
+                    KeyValueRow(label: L10n.VPN.receivedRx, value: VPNValidation.formatBytes(st.rxBytes), monospaced: true)
                 }
             }
         }
@@ -348,110 +348,110 @@ struct OpenVPNServerView: View {
 
     private var configCard: some View {
         SectionCardView(
-            title: "OpenVPN 服务器配置",
+            title: L10n.VPN.OVPNServer.openvpnServerConfiguration,
             systemImage: "lock.rectangle.stack",
-            subtitle: "支持 TUN / TAP / TAP-S2S 模式与自定义证书/密钥"
+            subtitle: L10n.VPN.OVPNServer.supportsTunTapTapS2s
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                     GridRow {
-                        Text("工作模式").foregroundStyle(.secondary)
-                        Picker("工作模式", selection: $mode) {
-                            Text("TUN (路由模式)").tag("tun")
-                            Text("TAP (桥接模式)").tag("tap")
-                            Text("TAP-S2S (站点互联)").tag("tap-s2s")
+                        Text(L10n.Common.operatingMode).foregroundStyle(.secondary)
+                        Picker(L10n.Common.operatingMode, selection: $mode) {
+                            Text(L10n.VPN.OVPNServer.tunRoutedMode).tag("tun")
+                            Text(L10n.VPN.OVPNServer.tapBridgeMode).tag("tap")
+                            Text(L10n.VPN.OVPNServer.tapS2sSiteToSite).tag("tap-s2s")
                         }
                         .labelsHidden()
                     }
                     GridRow {
-                        Text("传输协议").foregroundStyle(.secondary)
-                        Picker("传输协议", selection: $proto) {
-                            Text("TCP").tag("tcp")
-                            Text("UDP").tag("udp")
+                        Text(L10n.Common.transportProtocol).foregroundStyle(.secondary)
+                        Picker(L10n.Common.transportProtocol, selection: $proto) {
+                            Text(L10n.verbatim("TCP")).tag("tcp")
+                            Text(L10n.verbatim("UDP")).tag("udp")
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
                     }
                     GridRow {
-                        Text("监听端口").foregroundStyle(.secondary)
-                        TextField("1194", text: $portText)
+                        Text(L10n.VPN.listenPort).foregroundStyle(.secondary)
+                        TextField(L10n.verbatim("1194"), text: $portText)
                             .textFieldStyle(.roundedBorder)
                     }
 
                     if mode == "tap" {
                         GridRow {
-                            Text("TAP 接口地址").foregroundStyle(.secondary)
-                            TextField("10.8.0.1", text: $tapAddress).textFieldStyle(.roundedBorder)
+                            Text(L10n.VPN.OVPNServer.tapInterfaceAddress).foregroundStyle(.secondary)
+                            TextField(L10n.verbatim("10.8.0.1"), text: $tapAddress).textFieldStyle(.roundedBorder)
                         }
                         GridRow {
-                            Text("子网掩码").foregroundStyle(.secondary)
-                            TextField("255.255.255.0", text: $tapMask).textFieldStyle(.roundedBorder)
+                            Text(L10n.Common.subnetMask).foregroundStyle(.secondary)
+                            TextField(L10n.verbatim("255.255.255.0"), text: $tapMask).textFieldStyle(.roundedBorder)
                         }
                         GridRow {
-                            Text("DHCP 起始 IP").foregroundStyle(.secondary)
-                            TextField("10.8.0.10", text: $tapStart).textFieldStyle(.roundedBorder)
+                            Text(L10n.VPN.OVPNServer.dhcpStartIp).foregroundStyle(.secondary)
+                            TextField(L10n.verbatim("10.8.0.10"), text: $tapStart).textFieldStyle(.roundedBorder)
                         }
                         GridRow {
-                            Text("DHCP 结束 IP").foregroundStyle(.secondary)
-                            TextField("10.8.0.200", text: $tapEnd).textFieldStyle(.roundedBorder)
+                            Text(L10n.VPN.OVPNServer.dhcpEndIp).foregroundStyle(.secondary)
+                            TextField(L10n.verbatim("10.8.0.200"), text: $tapEnd).textFieldStyle(.roundedBorder)
                         }
                     } else {
                         GridRow {
-                            Text("IPv4 子网 (CIDR)").foregroundStyle(.secondary)
-                            TextField("10.8.0.0/24", text: $subnetV4CIDR).textFieldStyle(.roundedBorder)
+                            Text(L10n.VPN.OVPNServer.ipv4SubnetCidr).foregroundStyle(.secondary)
+                            TextField(L10n.verbatim("10.8.0.0/24"), text: $subnetV4CIDR).textFieldStyle(.roundedBorder)
                         }
                         GridRow {
-                            Text("IPv6 子网（可选）").foregroundStyle(.secondary)
-                            TextField("fd00:8::/64", text: $subnetV6).textFieldStyle(.roundedBorder)
+                            Text(L10n.VPN.OVPNServer.ipv6SubnetOptional).foregroundStyle(.secondary)
+                            TextField(L10n.verbatim("fd00:8::/64"), text: $subnetV6).textFieldStyle(.roundedBorder)
                         }
                     }
 
                     GridRow {
-                        Text("客户端认证模式").foregroundStyle(.secondary)
-                        Picker("认证模式", selection: $clientAuth) {
-                            Text("仅证书").tag(1)
-                            Text("仅账号密码").tag(2)
-                            Text("证书 + 账号密码").tag(3)
+                        Text(L10n.VPN.OVPNServer.clientAuthMode).foregroundStyle(.secondary)
+                        Picker(L10n.VPN.OVPNServer.authMode, selection: $clientAuth) {
+                            Text(L10n.VPN.OVPNServer.certificateOnly).tag(1)
+                            Text(L10n.VPN.OVPNServer.usernamePasswordOnly).tag(2)
+                            Text(L10n.VPN.OVPNServer.certificateUsernamePassword).tag(3)
                         }
                         .labelsHidden()
                     }
                     GridRow {
-                        Text("加密算法 (Cipher)").foregroundStyle(.secondary)
-                        Picker("Cipher", selection: $cipher) {
-                            Text("AES-256-GCM").tag("AES-256-GCM")
-                            Text("AES-128-GCM").tag("AES-128-GCM")
-                            Text("AES-128-CBC").tag("AES-128-CBC")
-                            Text("CHACHA20-POLY1305").tag("CHACHA20-POLY1305")
+                        Text(L10n.VPN.OVPNServer.cipher).foregroundStyle(.secondary)
+                        Picker(L10n.verbatim("Cipher"), selection: $cipher) {
+                            Text(L10n.verbatim("AES-256-GCM")).tag("AES-256-GCM")
+                            Text(L10n.verbatim("AES-128-GCM")).tag("AES-128-GCM")
+                            Text(L10n.verbatim("AES-128-CBC")).tag("AES-128-CBC")
+                            Text(L10n.verbatim("CHACHA20-POLY1305")).tag("CHACHA20-POLY1305")
                         }
                         .labelsHidden()
                     }
                     GridRow {
-                        Text("摘要算法 (Auth)").foregroundStyle(.secondary)
-                        Picker("Auth", selection: $auth) {
-                            Text("SHA256").tag("SHA256")
-                            Text("SHA512").tag("SHA512")
+                        Text(L10n.VPN.OVPNServer.authDigestAlgorithm).foregroundStyle(.secondary)
+                        Picker(L10n.verbatim("Auth"), selection: $auth) {
+                            Text(L10n.verbatim("SHA256")).tag("SHA256")
+                            Text(L10n.verbatim("SHA512")).tag("SHA512")
                         }
                         .labelsHidden()
                     }
                     GridRow {
-                        Text("日志级别 (Verb)").foregroundStyle(.secondary)
-                        Picker("Verb", selection: $verb) {
+                        Text(L10n.VPN.OVPNServer.logLevelVerb).foregroundStyle(.secondary)
+                        Picker(L10n.verbatim("Verb"), selection: $verb) {
                             ForEach(0...11, id: \.self) { level in
-                                Text("\(level)").tag("\(level)")
+                                Text(L10n.verbatim("\(level)")).tag("\(level)")
                             }
                         }
                         .labelsHidden()
                     }
                 }
 
-                Toggle("启用 LZO 压缩", isOn: $lzo)
-                Toggle("启用 HMAC TLS-Auth 防护", isOn: $hmac)
-                Toggle("允许客户端间互访 (Client-to-Client)", isOn: $clientToClient)
+                Toggle(L10n.VPN.OVPNServer.enableLzoCompression, isOn: $lzo)
+                Toggle(L10n.VPN.OVPNServer.enableHmacTlsAuth, isOn: $hmac)
+                Toggle(L10n.VPN.allowClientToClientAccess, isOn: $clientToClient)
 
                 Divider()
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("证书与密钥（可选覆盖导入 PEM 文本）")
+                    Text(L10n.VPN.OVPNServer.certificatesKeysOptionalPemOverride)
                         .font(.subheadline.weight(.medium))
                     FlowLayout(spacing: 8, lineSpacing: 8) {
                         ForEach([OVPNPEMField.ca, .cert, .key, .dh, .ta]) { field in
@@ -473,7 +473,7 @@ struct OpenVPNServerView: View {
                                         Image(systemName: "checkmark.circle.fill")
                                             .foregroundStyle(.green)
                                     }
-                                    Text("导入 \(field.rawValue.uppercased())")
+                                    Text(L10n.VPN.OVPNServer.importLabel(field.rawValue.uppercased()))
                                 }
                             }
                             .buttonStyle(.bordered)
@@ -517,17 +517,17 @@ struct OpenVPNServerView: View {
 
     private var usersCard: some View {
         SectionCardView(
-            title: "OpenVPN 认证用户列表",
+            title: L10n.VPN.OVPNServer.openvpnAuthenticatedUsers,
             systemImage: "person.badge.shield.checkmark",
-            subtitle: "仅当客户端认证模式包含“账号密码”时需要配置用户"
+            subtitle: L10n.VPN.OVPNServer.usersOnlyRequiredWhenClient
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    TextField("用户名", text: $newUsername)
+                    TextField(L10n.Common.username, text: $newUsername)
                         .textFieldStyle(.roundedBorder)
-                    RevealableSecureField("密码", text: $newPassword, prompt: "密码")
+                    RevealableSecureField(L10n.Common.password, text: $newPassword, prompt: L10n.Common.password)
                     SaveActionButton(
-                        title: "添加用户",
+                        title: L10n.Common.addUser,
                         isSaving: viewModel.isSavingOVPNServer,
                         isDisabled: newUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || newPassword.isEmpty
                     ) {
@@ -540,7 +540,7 @@ struct OpenVPNServerView: View {
                 }
 
                 if viewModel.ovpnUsers.isEmpty {
-                    EmptyInlineStateView(title: "暂无 OpenVPN 用户", systemImage: "person.badge.shield.checkmark")
+                    EmptyInlineStateView(title: L10n.VPN.OVPNServer.noOpenvpnUsers, systemImage: "person.badge.shield.checkmark")
                 } else {
                     let users = viewModel.ovpnUsers
                     let lastUserID = users.last?.id
@@ -550,7 +550,7 @@ struct OpenVPNServerView: View {
                                 Text(user.username)
                                     .font(.headline)
                                 Spacer()
-                                Button("删除", role: .destructive) {
+                                Button(L10n.Common.delete, role: .destructive) {
                                     confirmDeleteUser = user
                                 }
                                 .buttonStyle(.bordered)
@@ -570,10 +570,10 @@ struct OpenVPNServerView: View {
     private var exportSheet: some View {
         NavigationStack {
             Form {
-                Section("选择客户端连接使用的服务器地址") {
+                Section(L10n.VPN.OVPNServer.selectServerAddressClientConnections) {
                     let addrs = viewModel.availableAddresses.allUniqueAddresses
                     if addrs.isEmpty {
-                        Text("未检测到自动可用地址，请手动填写。")
+                        Text(L10n.VPN.OVPNServer.noAvailableAddressDetectedAutomatically)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
@@ -586,20 +586,20 @@ struct OpenVPNServerView: View {
                             ))
                         }
                     }
-                    TextField("附加地址（可选，域名或公网 IP）", text: $customExportAddress)
+                    TextField(L10n.VPN.OVPNServer.additionalAddressOptionalDomainPublic, text: $customExportAddress)
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("导出 OpenVPN 客户端配置")
+            .navigationTitle(L10n.VPN.OVPNServer.exportOpenvpnClientConfig)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { showExportSheet = false }
+                    Button(L10n.Common.cancel) { showExportSheet = false }
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SaveActionButton(
-                        title: "生成并下载",
-                        savingTitle: "正在导出...",
+                        title: L10n.VPN.OVPNServer.generateDownload,
+                        savingTitle: L10n.VPN.OVPNServer.exporting,
                         isSaving: viewModel.isExportingOVPN,
                         isDisabled: selectedExportAddresses.isEmpty
                             && customExportAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -635,7 +635,7 @@ struct OpenVPNServerView: View {
         guard let target = activePEMTarget else { return }
         switch result {
         case .failure(let error):
-            viewModel.toastManager.showError("读取证书文件失败：\(error.localizedDescription)")
+            viewModel.toastManager.showError(L10n.VPN.OVPNServer.failedToReadCertificateFile(error.localizedDescription))
         case .success(let urls):
             guard let url = urls.first else { return }
             let accessing = url.startAccessingSecurityScopedResource()
@@ -659,9 +659,9 @@ struct OpenVPNServerView: View {
                     case .ta: ta = text
                     }
                 }
-                viewModel.toastManager.showInfo("已载入 \(target.field.title)")
+                viewModel.toastManager.showInfo(L10n.VPN.OVPNServer.loaded(target.field.title))
             } catch {
-                viewModel.toastManager.showError("解析 PEM 文本失败：\(error.localizedDescription)")
+                viewModel.toastManager.showError(L10n.VPN.OVPNServer.failedToParsePemText(error.localizedDescription))
             }
         }
     }
@@ -703,16 +703,16 @@ private struct OVPNServerOptionsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("MTU（0 或留空为自动，范围 576–65000）", text: $mtuText)
+                TextField(L10n.VPN.OVPNServer.mtu0BlankAutoRange, text: $mtuText)
                     .monospacedDigit()
-                Toggle("允许访问本地网络 (Local Access)", isOn: $localAccess)
-                Toggle("IP 伪装 (Masquerading)", isOn: $masq)
+                Toggle(L10n.VPN.allowLocalNetworkAccess, isOn: $localAccess)
+                Toggle(L10n.VPN.ipMasquerading, isOn: $masq)
             }
             .formStyle(.grouped)
-            .navigationTitle("OpenVPN 服务器高级选项")
+            .navigationTitle(L10n.VPN.OVPNServer.advancedOpenvpnServerOptions)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(L10n.Common.cancel) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {

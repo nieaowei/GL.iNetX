@@ -91,7 +91,7 @@ extension InternetViewModel {
 
         do {
             try await rpcClient.callVoid(module: "kmwan", method: "set_config", params: request)
-            toastManager.showSuccess("多线负载策略已应用")
+            toastManager.showSuccess(L10n.Internet.MultiWAN.multiwanLoadBalancingPolicyApplied)
             await loadMultiWAN(hiddenFeatures: hiddenFeatures)
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -110,13 +110,13 @@ extension InternetViewModel {
             if (draft.trackProto == MultiWANTrackProto.ipv4.rawValue
                 || draft.trackProto == MultiWANTrackProto.both.rawValue),
                ipv4Filtered.count < 2 {
-                toastManager.showError("启用 IPv4 检测时至少需要填写 2 个有效的追踪 IPv4 地址。")
+                toastManager.showError(L10n.Internet.MultiWAN.enterLeast2ValidIpv4)
                 return false
             }
             if (draft.trackProto == MultiWANTrackProto.ipv6.rawValue
                 || draft.trackProto == MultiWANTrackProto.both.rawValue),
                ipv6Filtered.count < 2 {
-                toastManager.showError("启用 IPv6 检测时至少需要填写 2 个有效的追踪 IPv6 地址。")
+                toastManager.showError(L10n.Internet.MultiWAN.enterLeast2ValidIpv6)
                 return false
             }
         }
@@ -154,7 +154,7 @@ extension InternetViewModel {
 
         do {
             try await rpcClient.callVoid(module: "kmwan", method: "set_interface", params: request)
-            toastManager.showSuccess("\(multiWANDisplayName(for: draft.interface)) 状态跟踪设置已保存")
+            toastManager.showSuccess(L10n.Internet.MultiWAN.stateTrackingSettingsSaved(multiWANDisplayName(for: draft.interface)))
             await loadMultiWAN(hiddenFeatures: hiddenFeatures)
             return true
         } catch {
@@ -179,7 +179,7 @@ extension InternetViewModel {
                 params: MultiWANSensitivityEnvelope(sensitivity: sanitized)
             )
             multiWANSensitivity = sanitized
-            toastManager.showSuccess("灵敏度设置已更新")
+            toastManager.showSuccess(L10n.Internet.MultiWAN.sensitivitySettingsUpdated)
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -191,18 +191,18 @@ extension InternetViewModel {
         let hasSecondWAN = multiWANConfig?.interfaces.contains(where: { $0.interface == "secondwan" }) ?? false
         switch iface {
         case "wan":
-            return hasSecondWAN ? "以太网 WAN 1" : "以太网 WAN"
+            return hasSecondWAN ? L10n.Internet.MultiWAN.ethernetWan1 : L10n.Common.ethernetWan
         case "secondwan":
-            return "以太网 WAN 2"
+            return L10n.Common.ethernetWan2
         case "usbwan":
-            return "USB 以太网"
+            return L10n.Internet.MultiWAN.usbEthernet
         case "wwan":
-            return "无线中继"
+            return L10n.Common.repeater
         case "tethering":
-            return "USB 网络共享"
+            return L10n.Common.usbTethering
         default:
             if iface.hasPrefix("modem") {
-                return "蜂窝网络"
+                return L10n.Common.cellular
             }
             return iface
         }
@@ -212,47 +212,47 @@ extension InternetViewModel {
         for config: MultiWANInterfaceConfig
     ) -> (label: String, tone: StatusBadgeView.StatusTone, partialWarning: String?) {
         guard let st = multiWANStatusByInterface[config.interface] else {
-            return ("未知", .neutral, nil)
+            return (L10n.Common.unknown, .neutral, nil)
         }
         let v4 = st.statusV4
         let v6 = st.statusV6
 
         if !config.enableCheck {
             if v4 == 0 || v6 == 0 {
-                return ("在线", .positive, nil)
+                return (L10n.Common.online, .positive, nil)
             }
-            return ("离线", .neutral, nil)
+            return (L10n.Common.offline, .neutral, nil)
         }
 
         switch config.trackProto {
         case MultiWANTrackProto.ipv4.rawValue:
             switch v4 {
-            case 0: return ("在线", .positive, nil)
-            case 2: return ("异常", .warning, nil)
-            default: return ("离线", .neutral, nil)
+            case 0: return (L10n.Common.online, .positive, nil)
+            case 2: return (L10n.Common.abnormal, .warning, nil)
+            default: return (L10n.Common.offline, .neutral, nil)
             }
         case MultiWANTrackProto.ipv6.rawValue:
             switch v6 {
-            case 0: return ("在线", .positive, nil)
-            case 2: return ("异常", .warning, nil)
-            default: return ("离线", .neutral, nil)
+            case 0: return (L10n.Common.online, .positive, nil)
+            case 2: return (L10n.Common.abnormal, .warning, nil)
+            default: return (L10n.Common.offline, .neutral, nil)
             }
         default:
             if v4 == 0 || v6 == 0 {
                 let partial: String?
                 if v4 == 0 && v6 != 0 {
-                    partial = "仅 IPv4 在线，IPv6 离线"
+                    partial = L10n.Internet.MultiWAN.ipv4OnlineOnlyIpv6Offline
                 } else if v6 == 0 && v4 != 0 {
-                    partial = "仅 IPv6 在线，IPv4 离线"
+                    partial = L10n.Internet.MultiWAN.ipv6OnlineOnlyIpv4Offline
                 } else {
                     partial = nil
                 }
-                return ("在线", .positive, partial)
+                return (L10n.Common.online, .positive, partial)
             }
             if v4 == 2 || v6 == 2 {
-                return ("异常", .warning, nil)
+                return (L10n.Common.abnormal, .warning, nil)
             }
-            return ("离线", .neutral, nil)
+            return (L10n.Common.offline, .neutral, nil)
         }
     }
 
@@ -341,35 +341,35 @@ extension InternetViewModel {
             }
 
             if wanCheck.maccloneEnabled {
-                return "您正在使用克隆 MAC 地址，切换模式前请先在网口/WAN 设置中恢复出厂 MAC 地址。"
+                return L10n.Internet.MultiWAN.youUsingClonedMacAddress
             }
 
             if target == .ap {
                 let wanPort = portsByName["wan"]
                 let wanSilk = wanPort?.silk ?? "WAN"
                 guard wanPort?.mode == "wan" && wanCheck.cableEnabled else {
-                    return "要设置成 AP 模式，请将 \(wanSilk) 配置为 WAN 口并插入网线。"
+                    return L10n.Internet.MultiWAN.switchApModeConfigureWan(wanSilk)
                 }
                 if secondwanCheck?.cableEnabled == true {
                     let silk = portsByName["secondwan"]?.silk ?? "WAN2"
-                    return "请从 \(silk) 处拔掉以太网网线。"
+                    return L10n.Internet.MultiWAN.unplugEthernetCable(silk)
                 }
                 if usbwanCheck.cableEnabled {
-                    return "请从 USB WAN 处拔掉以太网适配器网线。"
+                    return L10n.Internet.MultiWAN.unplugEthernetAdapterCableUsb
                 }
                 return nil
             }
 
             if target == .relay || target == .wds {
                 if wanCheck.cableEnabled || secondwanCheck?.cableEnabled == true || usbwanCheck.cableEnabled {
-                    return "切换到无线扩展/WDS 模式前，请先拔掉插入 WAN/LAN/USB 网口的以太网网线。"
+                    return L10n.Internet.MultiWAN.unplugAnyEthernetCablesWan
                 }
                 return nil
             }
 
             return nil
         } catch {
-            return "预检网口状态失败：\(error.localizedDescription)"
+            return L10n.Internet.MultiWAN.failedToCheckPortStatus(error.localizedDescription)
         }
     }
 
@@ -406,7 +406,7 @@ extension InternetViewModel {
 
         if target == .relay || target == .wds {
             guard let ap else {
-                toastManager.showError("请选择要连接的上级 Wi-Fi 网络。")
+                toastManager.showError(L10n.Internet.MultiWAN.selectUpstreamWifiNetworkJoin)
                 return false
             }
             switch ap.securityMode {
@@ -414,16 +414,16 @@ extension InternetViewModel {
                 break
             case .psk:
                 guard let trimmedKey, !trimmedKey.isEmpty else {
-                    toastManager.showError("请输入 Wi-Fi 密码。")
+                    toastManager.showError(L10n.Internet.pleaseEnterTheWifiPassword)
                     return false
                 }
             case .enterpriseEAP:
                 guard supportsEAP else {
-                    toastManager.showError("当前路由器固件不支持 802.1X 企业认证 (EAP) 桥接。")
+                    toastManager.showError(L10n.Internet.currentFirmwareDoesNotSupport)
                     return false
                 }
                 guard hasIdentity, let trimmedKey, !trimmedKey.isEmpty else {
-                    toastManager.showError("802.1X 企业认证需要填写身份与密码。")
+                    toastManager.showError(L10n.Internet.n8021xEnterpriseRequiresIdentity)
                     return false
                 }
             }
@@ -440,7 +440,7 @@ extension InternetViewModel {
             request = NetmodeSetRequest(mode: target.rawValue)
         case .relay, .wds:
             guard let ap else {
-                toastManager.showError("请选择要连接的上级 Wi-Fi 网络。")
+                toastManager.showError(L10n.Internet.MultiWAN.selectUpstreamWifiNetworkJoin)
                 return false
             }
             request = NetmodeSetRequest(
@@ -467,15 +467,15 @@ extension InternetViewModel {
             if target == .router {
                 lastRouterLANIP = response.lanip
                 if let lanip = response.lanip, !lanip.isEmpty {
-                    toastManager.showSuccess("已切换至路由模式，管理地址：\(lanip)")
+                    toastManager.showSuccess(L10n.Internet.MultiWAN.switchedRouterModeManagementAddress(lanip))
                 } else {
-                    toastManager.showSuccess("已切换至路由模式")
+                    toastManager.showSuccess(L10n.Internet.MultiWAN.switchedToRouterMode)
                 }
             } else {
                 postBridgeAccessGuidance = target == .relay
-                    ? "路由器已切换为无线扩展模式 (Relay)。若当前设备丢失连接，请连接上级 Wi-Fi 并通过上级路由器分配的新 IP 访问管理界面。"
-                    : "路由器已切换为 \(target.title)。请通过上级路由器分配的新 IP 地址重新访问路由器管理界面。"
-                toastManager.showSuccess("已切换至 \(target.title)")
+                    ? L10n.Internet.MultiWAN.routerSwitchedWirelessExtenderRelay
+                    : L10n.Internet.MultiWAN.routerSwitchedReconnectUsingNew(target.title)
+                toastManager.showSuccess(L10n.Internet.MultiWAN.switchedTo(target.title))
             }
             return true
         } catch RPCError.apiError(let code, let message) {
@@ -492,17 +492,17 @@ extension InternetViewModel {
     static func localizedNetmodeErrorMessage(code: Int, message: String, hasIdentity: Bool) -> String {
         switch code {
         case 1:
-            return "连接上级 Wi-Fi 失败。"
+            return L10n.Internet.MultiWAN.failedConnectUpstreamWifi
         case 2:
-            return "获取 IP 地址失败。"
+            return L10n.Internet.MultiWAN.failedToObtainIpAddress
         case 3:
-            return "LAN 子网与上级 Wi-Fi 子网冲突，请先修改路由器 LAN 网段。"
+            return L10n.Internet.MultiWAN.lanSubnetConflictsUpstreamWifi
         case 4:
             return hasIdentity
-                ? "企业级 Wi-Fi 认证失败，请检查用户名和密码。"
-                : "Wi-Fi 密码错误，请检查后重试。"
+                ? L10n.Internet.MultiWAN.enterpriseWifiAuthenticationFailedCheck
+                : L10n.Internet.MultiWAN.incorrectWifiPasswordCheckTry
         default:
-            return "切换失败 [\(code)]: \(message)"
+            return L10n.Internet.MultiWAN.switchFailed(code, message)
         }
     }
 

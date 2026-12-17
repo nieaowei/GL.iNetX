@@ -80,7 +80,7 @@ struct ContentProtectionView: View {
                         HStack {
                             Spacer()
                             SaveActionButton(
-                                title: "应用",
+                                title: L10n.Common.apply,
                                 isSaving: viewModel.isSavingContentProtection,
                                 isDisabled: domainCheck.error != nil
                             ) {
@@ -96,9 +96,9 @@ struct ContentProtectionView: View {
                     if appViewModel.visibleDestinationSet().contains(.adGuardHome) {
                         InlineBannerView(
                             tone: .info,
-                            title: "DNS 层广告与追踪器过滤",
-                            message: "如需在 DNS 解析层拦截全网广告与追踪器，可前往「\(SidebarDestination.adGuardHome.breadcrumbPath)」启用 AdGuard Home。",
-                            actionTitle: "前往 AdGuard Home"
+                            title: L10n.Clients.Protection.dnsLevelAdTrackerBlocking,
+                            message: L10n.Clients.Protection.blockNetworkWideAdsTrackers(SidebarDestination.adGuardHome.breadcrumbPath),
+                            actionTitle: L10n.Common.goToAdguardHome
                         ) {
                             appViewModel.requestNavigation(to: .adGuardHome)
                         }
@@ -106,7 +106,7 @@ struct ContentProtectionView: View {
                 }
             }
         }
-        .navigationTitle("内容过滤")
+        .navigationTitle(L10n.Common.contentFiltering)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isLoadingContentProtection) {
@@ -122,15 +122,15 @@ struct ContentProtectionView: View {
         .onChange(of: viewModel.contentProtectionConfig) { _, _ in
             syncDraftFromConfig()
         }
-        .alert("网络加速 (NetNat) 冲突提示", isPresented: $isShowingNetNatAlert) {
-            Button("仍然保存") {
+        .alert(L10n.Clients.networkAccelerationNetnatConflict, isPresented: $isShowingNetNatAlert) {
+            Button(L10n.Clients.Protection.saveAnyway) {
                 Task {
                     await submitSave()
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("路由器当前开启了网络加速 (NetNat)，部分加速转发流量可能会绕过内容过滤检测。是否继续保存？")
+            Text(L10n.Clients.Protection.networkAccelerationNetnatCurrentlyEnabled)
         }
     }
 
@@ -154,17 +154,17 @@ struct ContentProtectionView: View {
 
     private var netNatWarningCard: some View {
         SectionCardView(
-            title: "硬件加速 (NetNat) 已启用",
+            title: L10n.Clients.hardwareAccelerationNetnatEnabled,
             systemImage: "exclamationmark.triangle.fill",
             headerAccessory: {
-                Button("前往网络加速") {
+                Button(L10n.Clients.goToNetworkAcceleration) {
                     appViewModel.requestNavigation(to: .natAcceleration)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
         ) {
-            Text("开启 NetNat 加速时，部分流量可能绕过 DPI 内容过滤规则；建议在「\(SidebarDestination.natAcceleration.breadcrumbPath)」中关闭以获得完整过滤效果。")
+            Text(L10n.Clients.Protection.whenNetnatAccelerationEnabledSome(SidebarDestination.natAcceleration.breadcrumbPath))
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -172,9 +172,9 @@ struct ContentProtectionView: View {
 
     private func statsAndMasterCard(hasDomainError: Bool) -> some View {
         SectionCardView(
-            title: "内容过滤总览",
+            title: L10n.Clients.Protection.contentFilteringOverview,
             systemImage: "hand.raised.shield",
-            subtitle: "按危险网站分类、特定应用及自定义域名/IP 黑名单进行拦截",
+            subtitle: L10n.Clients.Protection.blockMaliciousSiteCategoriesSpecific,
             showsContent: draftEnable,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -183,7 +183,7 @@ struct ContentProtectionView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用内容过滤",
+                        L10n.Clients.Protection.enableContentFiltering,
                         isOn: Binding(
                             get: { draftEnable },
                             set: { newValue in
@@ -213,17 +213,17 @@ struct ContentProtectionView: View {
         ) {
             HStack(spacing: 12) {
                 StatusBadgeView(
-                    text: "今日已拦截 \(viewModel.dpiStats.contentProtectionDay.value) 次",
+                    text: L10n.Clients.Protection.blockedTimesToday(viewModel.dpiStats.contentProtectionDay.value),
                     tone: .accent,
                     systemImage: "shield.checkered"
                 )
                 StatusBadgeView(
-                    text: "累计已拦截 \(viewModel.dpiStats.contentProtectionAll.value) 次",
+                    text: L10n.Clients.Protection.blockedInTotal(viewModel.dpiStats.contentProtectionAll.value),
                     tone: .neutral
                 )
                 Spacer()
                 SaveActionButton(
-                    title: "应用",
+                    title: L10n.Common.apply,
                     isSaving: viewModel.isSavingContentProtection,
                     isDisabled: hasDomainError
                 ) {
@@ -239,9 +239,9 @@ struct ContentProtectionView: View {
 
     private var standaloneCategoriesCard: some View {
         SectionCardView(
-            title: "危险内容分类拦截",
+            title: L10n.Clients.Protection.dangerousContentFiltering,
             systemImage: "exclamationmark.shield",
-            subtitle: "自动拦截所选高风险网站分类"
+            subtitle: L10n.Clients.Protection.automaticallyBlockSelectedHighRisk
         ) {
             let categoriesToShow: [DPIAppCategory] = standaloneCategories.isEmpty
                 ? ["adult", "gambling", "malware"].map { DPIAppCategory(categoryName: $0) }
@@ -272,20 +272,20 @@ struct ContentProtectionView: View {
         let apps = filteredApps
 
         return SectionCardView(
-            title: "应用拦截列表 (已选 \(draftApps.count) 个)",
+            title: L10n.Clients.Protection.appBlocklistSelected(draftApps.count),
             systemImage: "app.badge.checkmark",
-            subtitle: "支持全部 \(populated.count) 个应用分类检索"
+            subtitle: L10n.Clients.Protection.searchAcrossAllAppCategories(populated.count)
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 FlowLayout(spacing: 12, lineSpacing: 8) {
-                    TextField("搜索应用名称...", text: $appSearchQuery)
+                    TextField(L10n.Clients.Protection.searchAppName, text: $appSearchQuery)
                         .textFieldStyle(.roundedBorder)
                         .frame(minWidth: 200, maxWidth: 360)
 
-                    Picker("应用分类", selection: $selectedCategoryFilter) {
-                        Text("全部分类").tag("")
+                    Picker(L10n.Clients.Protection.appCategories, selection: $selectedCategoryFilter) {
+                        Text(L10n.Clients.Protection.allCategories).tag("")
                         ForEach(populated) { cat in
-                            Text("\(cat.displayTitle) (\(cat.apps.count))").tag(cat.categoryName)
+                            Text(L10n.verbatim("\(cat.displayTitle) (\(cat.apps.count))")).tag(cat.categoryName)
                         }
                     }
                     .labelsHidden()
@@ -294,11 +294,11 @@ struct ContentProtectionView: View {
 
                 if !draftApps.isEmpty {
                     HStack {
-                        Text("已勾选：\(draftApps.sorted().prefix(6).joined(separator: "、"))\(draftApps.count > 6 ? " 等 \(draftApps.count) 项" : "")")
+                        Text(L10n.Clients.Protection.selected(draftApps.sorted().prefix(6).joined(separator: L10n.Common.listSeparator), draftApps.count > 6 ? L10n.Clients.Protection.andMore(draftApps.count) : ""))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button("清空已选应用") {
+                        Button(L10n.Clients.Protection.clearSelectedApps) {
                             draftApps.removeAll()
                         }
                         .buttonStyle(.bordered)
@@ -307,7 +307,7 @@ struct ContentProtectionView: View {
                 }
 
                 if apps.isEmpty {
-                    EmptyInlineStateView(title: "没有匹配的应用", systemImage: "magnifyingglass")
+                    EmptyInlineStateView(title: L10n.Clients.Protection.noMatchingApps, systemImage: "magnifyingglass")
                 } else {
                     LazyVStack(alignment: .leading, spacing: 6) {
                         ForEach(apps.prefix(120), id: \.app.name) { item in
@@ -336,7 +336,7 @@ struct ContentProtectionView: View {
                     .padding(4)
 
                     if apps.count > 120 {
-                        Text("当前匹配 \(apps.count) 项，已显示前 120 项；请输入关键字或选择分类缩小范围。")
+                        Text(L10n.Clients.Protection.matchedItemsShowingFirst120(apps.count))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -347,17 +347,17 @@ struct ContentProtectionView: View {
 
     private func domainListCard(validation: (entries: [String], error: String?)) -> some View {
         SectionCardView(
-            title: "自定义域名 / IP / CIDR 黑名单",
+            title: L10n.Clients.Protection.customDomainIpCidrBlocklist,
             systemImage: "globe.badge.chevron.backward",
-            subtitle: "每行一条规则，支持 # 注释，最多 \(ClientsValidation.maxDomainLines) 行"
+            subtitle: L10n.Clients.Protection.oneRulePerLineComments(ClientsValidation.maxDomainLines)
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("已解析有效规则：\(validation.entries.count) 条")
+                    Text(L10n.Clients.Protection.parsedValidRules(validation.entries.count))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("一键清理 URL 格式") {
+                    Button(L10n.Clients.Protection.cleanUpUrlFormat) {
                         draftDomainText = ClientsValidation.cleanDomainLines(draftDomainText)
                     }
                     .buttonStyle(.bordered)
@@ -377,7 +377,7 @@ struct ContentProtectionView: View {
                         .font(.caption)
                         .foregroundStyle(.red)
                 } else {
-                    Text("示例：example.com、192.168.100.5、10.0.0.0/8、# 注释内容")
+                    Text(L10n.Clients.Protection.examplesExampleCom192168)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

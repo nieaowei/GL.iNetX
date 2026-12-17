@@ -50,7 +50,7 @@ struct SystemLogView: View {
 
     private var selectedModulesSummary: String {
         if viewModel.logSelectedModules.isEmpty || viewModel.logSelectedModules == ["all"] {
-            return "全部模块"
+            return L10n.System.allModules
         }
         return viewModel.logSelectedModules
             .map { SystemAdminValidation.localizedLogModuleName($0) }
@@ -61,7 +61,7 @@ struct SystemLogView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingLogs && !viewModel.hasLoadedLogs,
             errorMessage: viewModel.hasLoadedLogs ? nil : viewModel.logsErrorMessage,
-            loadingMessage: "正在加载路由器日志...",
+            loadingMessage: L10n.System.Log.loadingRouterLogs,
             retryAction: {
                 await viewModel.loadLogsBootstrap(isMeshNode: isMeshNode)
             }
@@ -70,7 +70,7 @@ struct SystemLogView: View {
                 if visibleTabs.count > 1 {
                     HStack {
                         ToolbarSegmentedPicker(
-                            "日志类别",
+                            L10n.System.Log.logCategory,
                             selection: $viewModel.selectedLogTab,
                             data: visibleTabs,
                             title: \.shortTitle
@@ -96,7 +96,7 @@ struct SystemLogView: View {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .clipped()
         }
-        .navigationTitle("系统日志")
+        .navigationTitle(L10n.Common.systemLog)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.selectedLogTab == .crash {
@@ -107,11 +107,11 @@ struct SystemLogView: View {
                             ProgressView()
                                 .controlSize(.small)
                         } else {
-                            Label("清除崩溃日志", systemImage: "trash")
+                            Label(L10n.System.Log.clearCrashLogs, systemImage: "trash")
                         }
                     }
                     .disabled(viewModel.isClearingCrashLog || activeContent.displayedText.isEmpty)
-                    .help("清除崩溃日志")
+                    .help(L10n.System.Log.clearCrashLogs)
                 }
 
                 ToolbarRefreshControls(isRefreshing: viewModel.isLoadingLogs) {
@@ -128,7 +128,7 @@ struct SystemLogView: View {
                         ProgressView()
                             .controlSize(.small)
                     } else {
-                        Label("导出日志 (.tar)", systemImage: "square.and.arrow.up")
+                        Label(L10n.System.Log.exportLogsTar, systemImage: "square.and.arrow.up")
                     }
                 }
                 .disabled(viewModel.isExportingLogs)
@@ -144,31 +144,31 @@ struct SystemLogView: View {
             await viewModel.fetchActiveLogTab(isMeshNode: isMeshNode)
         }
         .confirmationDialog(
-            "导出系统日志",
+            L10n.System.Log.exportSystemLogs,
             isPresented: $showExportConfirm,
             titleVisibility: .visible
         ) {
-            Button("包含调试信息并导出") {
+            Button(L10n.System.Log.includeDebugInfoExport) {
                 Task { await performExport(includeDebug: true) }
             }
-            Button("仅导出常规日志") {
+            Button(L10n.System.Log.exportGeneralLogsOnly) {
                 Task { await performExport(includeDebug: false) }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("是否将调试诊断信息一并打包进 logread.tar？")
+            Text(L10n.System.Log.includeDebugDiagnosticsLogreadTar)
         }
         .confirmationDialog(
-            "清除崩溃日志",
+            L10n.System.Log.clearCrashLogs,
             isPresented: $showClearCrashConfirm,
             titleVisibility: .visible
         ) {
-            Button("确认清除", role: .destructive) {
+            Button(L10n.System.Log.clear, role: .destructive) {
                 Task { await viewModel.clearCrashLog() }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("确定要清除路由器中保存的崩溃转储日志吗？此操作不可恢复。")
+            Text(L10n.System.Log.clearCrashDumpLogsStored)
         }
         .fileExporter(
             isPresented: $showExporter,
@@ -178,18 +178,18 @@ struct SystemLogView: View {
         ) { result in
             switch result {
             case .success:
-                viewModel.toastManager.showSuccess("logread.tar 已保存到本地")
+                viewModel.toastManager.showSuccess(L10n.System.Log.logreadTarSavedLocally)
             case .failure(let error):
-                viewModel.toastManager.showError("保存 logread.tar 失败：\(error.localizedDescription)")
+                viewModel.toastManager.showError(L10n.System.Log.failedToSaveLogreadTar(error.localizedDescription))
             }
         }
     }
 
     private var headerControlsCard: some View {
         SectionCardView(
-            title: "日志筛选",
+            title: L10n.System.Log.logFilter,
             systemImage: "line.3.horizontal.decrease.circle",
-            subtitle: "按级别、模块与关键词过滤系统日志"
+            subtitle: L10n.System.Log.filterSystemLogsLevelModule
         ) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
@@ -220,9 +220,9 @@ struct SystemLogView: View {
     }
 
     private var logLevelPicker: some View {
-        Picker("级别", selection: $viewModel.logLevelFilter) {
+        Picker(L10n.System.Log.level, selection: $viewModel.logLevelFilter) {
             ForEach(SystemLogLevel.allCases) { level in
-                Text(localizedDisplayString(level.title)).tag(level)
+                Text(level.title).tag(level)
             }
         }
     }
@@ -233,7 +233,7 @@ struct SystemLogView: View {
                 viewModel.toggleLogModuleSelection("all")
             } label: {
                 Label(
-                    "全部模块",
+                    L10n.System.allModules,
                     systemImage: viewModel.logSelectedModules == ["all"] ? "checkmark" : ""
                 )
             }
@@ -252,7 +252,7 @@ struct SystemLogView: View {
                 }
             }
         } label: {
-            Label("模块：\(selectedModulesSummary)", systemImage: "line.3.horizontal.decrease.circle")
+            Label(L10n.System.Log.module(selectedModulesSummary), systemImage: "line.3.horizontal.decrease.circle")
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
@@ -260,7 +260,7 @@ struct SystemLogView: View {
 
     private var logKeywordField: some View {
         TextField(
-            "关键词过滤（支持 A-Za-z0-9 .-_:#/）",
+            L10n.System.Log.keywordFilterSupportsZaZ0,
             text: Binding(
                 get: { viewModel.logKeywordFilter },
                 set: { viewModel.updateLogKeywordInput($0) }
@@ -278,7 +278,7 @@ struct SystemLogView: View {
     }
 
     private var logQueryButton: some View {
-        Button("查询") {
+        Button(L10n.System.Log.query) {
             Task {
                 await viewModel.fetchActiveLogTab(
                     showSuccessToast: true,
@@ -297,12 +297,12 @@ struct SystemLogView: View {
             subtitle: logStatsSubtitle
         ) {
             HStack(spacing: 10) {
-                Toggle("自动换行", isOn: $wrapLines)
+                Toggle(L10n.System.Log.wordWrap, isOn: $wrapLines)
                     .toggleStyle(.checkbox)
                     .controlSize(.small)
                 CopyIconButton(
                     text: activeContent.displayedText,
-                    help: "复制当前日志",
+                    help: L10n.Common.copyCurrentLogs,
                     toastManager: viewModel.toastManager
                 )
             }
@@ -312,7 +312,7 @@ struct SystemLogView: View {
                     InlineBannerView(
                         tone: .info,
                         title: "",
-                        message: "日志体积较大（共 \(activeContent.totalLineCount) 行），界面仅截取显示最后 \(activeContent.displayedLineCount) 行以保持流畅。如需完整日志请使用右上角导出。"
+                        message: L10n.System.Log.logLargeLinesTotalShowing(activeContent.totalLineCount, activeContent.displayedLineCount)
                     )
                 }
 
@@ -321,13 +321,13 @@ struct SystemLogView: View {
                         .opacity(activeContent.displayedText.isEmpty ? 0 : 1)
 
                     if viewModel.isLoadingLogs && activeContent.displayedText.isEmpty {
-                        ProgressView("正在拉取日志...")
+                        ProgressView(L10n.System.Log.fetchingLogs)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if activeContent.displayedText.isEmpty {
                         ContentUnavailableView(
-                            "暂无日志内容",
+                            L10n.System.Log.noLogEntries,
                             systemImage: "doc.text",
-                            description: Text("当前筛选条件下没有可显示的日志记录。")
+                            description: Text(L10n.System.Log.noLogEntriesMatchCurrent)
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -346,9 +346,9 @@ struct SystemLogView: View {
     private var logStatsSubtitle: String {
         let sizeString = OverviewFormatters.formatFileBytes(Int64(activeContent.totalByteCount))
         if activeContent.isTruncated {
-            return "显示末尾 \(activeContent.displayedLineCount) / 共 \(activeContent.totalLineCount) 行 · 原始大小 \(sizeString)"
+            return L10n.System.Log.showingLastLinesOriginalSize(activeContent.displayedLineCount, activeContent.totalLineCount, sizeString)
         }
-        return "共 \(activeContent.totalLineCount) 行 · 大小 \(sizeString)"
+        return L10n.System.Log.linesTotalSize(activeContent.totalLineCount, sizeString)
     }
 
     private func performExport(includeDebug: Bool) async {

@@ -52,7 +52,7 @@ extension ApplicationsM3cViewModel {
             if !hasLoadedMomo {
                 momoErrorMessage = error.localizedDescription
             } else {
-                toastManager.showError("加载 Momo 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToLoadMomoConfiguration(error.localizedDescription))
             }
         }
     }
@@ -87,14 +87,14 @@ extension ApplicationsM3cViewModel {
                 ),
                 timeoutInterval: 130
             )
-            toastManager.showSuccess(enabled ? "已启用 Momo" : "已关闭 Momo")
+            toastManager.showSuccess(enabled ? L10n.Apps.Momo.momoEnabled : L10n.Apps.Momo.momoTurnedOff)
             if isMomoViewActive != false, generation == momoLoadGeneration, !Task.isCancelled {
                 await loadMomo(isBackgroundRefresh: true)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("切换 Momo 服务失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToToggleMomoService(error.localizedDescription))
             }
             return false
         }
@@ -118,14 +118,14 @@ extension ApplicationsM3cViewModel {
                 params: MomoSetConfigParams(settings: settings, apply: apply, rules: rules),
                 timeoutInterval: apply ? 130 : 30
             )
-            toastManager.showSuccess(apply ? "已保存并应用 Momo 配置" : "已保存 Momo 配置")
+            toastManager.showSuccess(apply ? L10n.Apps.Momo.savedAndAppliedMomoConfiguration : L10n.Apps.Momo.savedMomoConfiguration)
             if isMomoViewActive != false, generation == momoLoadGeneration, !Task.isCancelled {
                 await loadMomo(isBackgroundRefresh: true)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 Momo 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToSaveMomoSettings(error.localizedDescription))
             }
             return false
         }
@@ -145,14 +145,14 @@ extension ApplicationsM3cViewModel {
                 params: SDK4ServiceActionParams(action: action),
                 timeoutInterval: 130
             )
-            toastManager.showSuccess("已执行 Momo \(action) 操作")
+            toastManager.showSuccess(L10n.Apps.Momo.executedMomoAction(action))
             if isMomoViewActive != false, generation == momoLoadGeneration, !Task.isCancelled {
                 await refreshMomoStatus()
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("执行 Momo 操作失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToPerformMomoOperation(error.localizedDescription))
             }
             return false
         }
@@ -175,7 +175,7 @@ extension ApplicationsM3cViewModel {
             return url
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("获取 Momo 控制面板地址失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedFetchMomoDashboardUrl(error.localizedDescription))
             }
             return nil
         }
@@ -193,11 +193,11 @@ extension ApplicationsM3cViewModel {
                 method: "update_dashboard",
                 timeoutInterval: 130
             )
-            toastManager.showSuccess("Momo 控制面板已更新")
+            toastManager.showSuccess(L10n.Apps.Momo.momoDashboardUpdated)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("更新控制面板失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToUpdateControlPanel(error.localizedDescription))
             }
             return false
         }
@@ -217,7 +217,7 @@ extension ApplicationsM3cViewModel {
             momoProxies = resp
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("加载代理列表失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToLoadProxyList(error.localizedDescription))
             }
         }
     }
@@ -236,11 +236,11 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 30
             )
             await loadMomoProxies()
-            toastManager.showSuccess("已切换代理 \(group) -> \(name)")
+            toastManager.showSuccess(L10n.Apps.Momo.switchedProxy(group, name))
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("切换代理失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToSwitchProxy(error.localizedDescription))
             }
             return false
         }
@@ -260,11 +260,11 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 30
             )
             await loadMomoProxies()
-            toastManager.showSuccess("运行模式已切换为 \(mode)")
+            toastManager.showSuccess(L10n.Apps.Momo.operatingModeSwitchedTo(mode))
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("切换运行模式失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToSwitchOperatingMode(error.localizedDescription))
             }
             return false
         }
@@ -305,7 +305,7 @@ extension ApplicationsM3cViewModel {
             await testMomoProxy(name: node)
         }
         if momoProxyTestGeneration == gen, isMomoViewActive != false {
-            toastManager.showSuccess("代理组 \(groupName) 测速完成")
+            toastManager.showSuccess(L10n.Apps.Momo.latencyTestCompletedProxyGroup(groupName))
         }
     }
 
@@ -321,7 +321,7 @@ extension ApplicationsM3cViewModel {
               let host = parsedURL.host,
               !host.isEmpty
         else {
-            toastManager.showError("请填写有效的订阅名称与 HTTP/HTTPS 订阅地址。")
+            toastManager.showError(L10n.Apps.Momo.enterValidSubscriptionNameHttp)
             return false
         }
 
@@ -343,14 +343,14 @@ extension ApplicationsM3cViewModel {
                 ),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已保存订阅 \(trimmedName)")
+            toastManager.showSuccess(L10n.Apps.Momo.savedSubscription(trimmedName))
             if isMomoViewActive != false, generation == momoLoadGeneration, !Task.isCancelled {
                 await loadMomo(isBackgroundRefresh: true)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存订阅失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToSaveSubscription(error.localizedDescription))
             }
             return false
         }
@@ -370,14 +370,14 @@ extension ApplicationsM3cViewModel {
                 params: MomoSubscriptionIDParams(id: id),
                 timeoutInterval: 610
             )
-            toastManager.showSuccess("订阅已更新")
+            toastManager.showSuccess(L10n.Apps.Momo.subscriptionsUpdated)
             if isMomoViewActive != false, generation == momoLoadGeneration, !Task.isCancelled {
                 await loadMomo(isBackgroundRefresh: true)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("更新订阅失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToUpdateSubscription(error.localizedDescription))
             }
             return false
         }
@@ -397,14 +397,14 @@ extension ApplicationsM3cViewModel {
                 params: MomoSubscriptionIDParams(id: id),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已删除订阅")
+            toastManager.showSuccess(L10n.Apps.Momo.subscriptionDeleted)
             if isMomoViewActive != false, generation == momoLoadGeneration, !Task.isCancelled {
                 await loadMomo(isBackgroundRefresh: true)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除订阅失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToDeleteSubscription(error.localizedDescription))
             }
             return false
         }
@@ -430,7 +430,7 @@ extension ApplicationsM3cViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("调整订阅顺序失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToReorderSubscriptions(error.localizedDescription))
             }
             return false
         }
@@ -452,7 +452,7 @@ extension ApplicationsM3cViewModel {
             momoProfileText = resp.text
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("读取配置文件失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToReadConfigFile(error.localizedDescription))
             }
         }
     }
@@ -503,14 +503,14 @@ extension ApplicationsM3cViewModel {
                 }
             }
 
-            toastManager.showSuccess(activateAfterSave ? "配置已保存并应用" : "配置文件已保存")
+            toastManager.showSuccess(activateAfterSave ? L10n.Apps.settingsSavedAndApplied : L10n.Apps.Momo.configFileSaved)
             if isMomoViewActive != false, generation == momoLoadGeneration, !Task.isCancelled {
                 await loadMomo(isBackgroundRefresh: true)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存配置文件失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToSaveConfigurationFile(error.localizedDescription))
             }
             return false
         }
@@ -535,14 +535,14 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 30
             )
             momoProfileSource = resp.source
-            toastManager.showSuccess("已重命名为 \(newName)")
+            toastManager.showSuccess(L10n.Apps.Momo.renamedTo(newName))
             if isMomoViewActive != false, generation == momoLoadGeneration, !Task.isCancelled {
                 await loadMomo(isBackgroundRefresh: true)
             }
             return resp.source
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("重命名失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToRename(error.localizedDescription))
             }
             return nil
         }
@@ -566,14 +566,14 @@ extension ApplicationsM3cViewModel {
                 momoProfileSource = ""
                 momoProfileText = ""
             }
-            toastManager.showSuccess("已删除本地配置 \(name)")
+            toastManager.showSuccess(L10n.Apps.Momo.deletedLocalProfile(name))
             if isMomoViewActive != false, generation == momoLoadGeneration, !Task.isCancelled {
                 await loadMomo(isBackgroundRefresh: true)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除配置文件失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToDeleteProfile(error.localizedDescription))
             }
             return false
         }
@@ -622,7 +622,7 @@ extension ApplicationsM3cViewModel {
             momoLogText = resp.text
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("读取 Momo 日志失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToReadMomoLogs(error.localizedDescription))
             }
         }
     }
@@ -640,10 +640,10 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 30
             )
             momoLogText = ""
-            toastManager.showSuccess("已清空日志")
+            toastManager.showSuccess(L10n.Apps.Momo.logsCleared)
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("清空日志失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.Momo.failedToClearLogs(error.localizedDescription))
             }
         }
     }

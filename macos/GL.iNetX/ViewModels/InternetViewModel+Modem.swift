@@ -147,7 +147,7 @@ extension InternetViewModel {
                 method: "set_connect",
                 params: ModemSlotParams(bus: modem.bus, slot: slot)
             )
-            toastManager.showSuccess("正在拨号连接 USB 蜂窝调制解调器")
+            toastManager.showSuccess(L10n.Internet.Modem.dialingUsbCellularModem)
             await refreshUSBModems()
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -167,7 +167,7 @@ extension InternetViewModel {
                 method: "disconnect",
                 params: ModemSlotParams(bus: modem.bus, slot: slot)
             )
-            toastManager.showInfo("已断开 USB 蜂窝调制解调器")
+            toastManager.showInfo(L10n.Internet.Modem.usbCellularModemDisconnected)
             await refreshUSBModems()
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -209,7 +209,7 @@ extension InternetViewModel {
 
         do {
             try await rpcClient.callVoid(module: "modem", method: "set_sim_config", params: params)
-            toastManager.showSuccess("SIM 拨号参数已保存")
+            toastManager.showSuccess(L10n.Internet.Modem.simDialParametersSaved)
             await loadModemDetails()
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -220,7 +220,7 @@ extension InternetViewModel {
         guard let modem = activeUSBModem, let sim = activeUSBModemSlot else { return false }
         let trimmed = pinCode.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            toastManager.showError("请输入 SIM PIN 码。")
+            toastManager.showError(L10n.Internet.Modem.pleaseEnterTheSimPin)
             return false
         }
 
@@ -236,16 +236,16 @@ extension InternetViewModel {
                 timeoutInterval: 30
             )
             modemPINCounterRemaining = nil
-            toastManager.showSuccess("SIM PIN 解锁成功")
+            toastManager.showSuccess(L10n.Internet.Modem.simPinUnlocked)
             await refreshUSBModems()
             return true
         } catch RPCError.apiError(let code, let message) {
             if code == 20002022 {
-                toastManager.showError("PIN 码错误，请核对后重试。")
+                toastManager.showError(L10n.Internet.Modem.incorrectPinVerifyTryAgain)
             } else if code == 20002045 {
-                toastManager.showError("调制解调器正在初始化，请稍后再试。")
+                toastManager.showError(L10n.Internet.Modem.modemInitializingTryAgainLater)
             } else {
-                toastManager.showError("PIN 解锁失败 [\(code)]: \(message)")
+                toastManager.showError(L10n.Internet.Modem.pinUnlockFailed(code, message))
             }
             return false
         } catch {
@@ -258,7 +258,7 @@ extension InternetViewModel {
         guard let modem = activeUSBModem else { return }
         let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            toastManager.showError("请输入 AT 指令。")
+            toastManager.showError(L10n.Internet.Modem.pleaseEnterAnAtCommand)
             return
         }
 
@@ -273,12 +273,12 @@ extension InternetViewModel {
                 params: ModemATCommandParams(bus: modem.bus, command: trimmed, slot: activeUSBModemSlot?.slot ?? selectedModemSlot),
                 timeoutInterval: 300
             )
-            modemATOutput = result.response ?? "(空响应)"
+            modemATOutput = result.response ?? L10n.Internet.Modem.emptyResponse
         } catch RPCError.apiError(let code, let message) {
             if code == 20002005 {
-                toastManager.showError("不支持或未知的 AT 指令。")
+                toastManager.showError(L10n.Internet.Modem.unsupportedOrUnknownAtCommand)
             } else {
-                toastManager.showError("AT 指令执行失败 [\(code)]: \(message)")
+                toastManager.showError(L10n.Internet.Modem.atCommandFailed(code, message))
             }
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -294,7 +294,7 @@ extension InternetViewModel {
         if !clearUsed && modemTrafficLimitEnabled {
             let trimmed = modemTrafficThreshold.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let val = Int64(trimmed), (1...99_999).contains(val) else {
-                toastManager.showError("流量限额阈值必须是 1 到 99999 之间的整数。")
+                toastManager.showError(L10n.Internet.Modem.trafficLimitThresholdMustInteger)
                 return
             }
             let multiplier: Int64
@@ -342,7 +342,7 @@ extension InternetViewModel {
             try await rpcClient.callVoid(module: "modem", method: "set_traffic_config", params: params)
             modemTrafficConfig = ModemTrafficConfigResponse(traffic: params.traffic, limit: params.limit)
             syncModemTrafficForm()
-            toastManager.showSuccess(isClearAction ? "已清零已用流量统计" : "流量限额设置已更新")
+            toastManager.showSuccess(isClearAction ? L10n.Internet.Modem.dataUsageStatisticsReset : L10n.Internet.Modem.trafficLimitSettingsUpdated)
         } catch {
             toastManager.showError(error.localizedDescription)
         }
@@ -370,7 +370,7 @@ extension InternetViewModel {
             try await rpcClient.callVoid(module: "modem", method: "set_slot_failover_config", params: config)
             modemSlotFailoverConfig = config
             syncModemFailoverForm()
-            toastManager.showSuccess("卡槽切换策略已更新")
+            toastManager.showSuccess(L10n.Internet.Modem.simSlotSwitchingPolicyUpdated)
         } catch {
             toastManager.showError(error.localizedDescription)
         }
@@ -383,7 +383,7 @@ extension InternetViewModel {
 
         do {
             try await rpcClient.callVoid(module: "modem", method: "set_profile", params: params)
-            toastManager.showSuccess("APN 配置文件已保存")
+            toastManager.showSuccess(L10n.Internet.Modem.apnProfileSaved)
             await loadModemDetails()
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -401,7 +401,7 @@ extension InternetViewModel {
                 method: "remove_profile",
                 params: ModemRemoveProfileParams(id: id)
             )
-            toastManager.showSuccess("APN 配置文件已删除")
+            toastManager.showSuccess(L10n.Internet.Modem.apnProfileDeleted)
             await loadModemDetails()
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -422,7 +422,7 @@ extension InternetViewModel {
                 timeoutInterval: 30
             )
             let wait = result.waitTime ?? 30
-            toastManager.showInfo("调制解调器正在重启，预计等待 \(wait) 秒")
+            toastManager.showInfo(L10n.Internet.Modem.modemRebootingEstimatedWaitS(wait))
         } catch {
             toastManager.showError(error.localizedDescription)
         }

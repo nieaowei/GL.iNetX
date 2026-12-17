@@ -240,17 +240,17 @@ struct DDNSInterfaceIP: Decodable, Equatable, Hashable, Identifiable, Sendable {
         let lower = interface.lowercased()
         let base: String
         if lower.hasPrefix("wan") {
-            base = "有线 WAN"
+            base = L10n.Apps.ethernetWan
         } else if lower.hasPrefix("secondwan") {
-            base = "有线 WAN 2"
+            base = L10n.Apps.ethernetWan2
         } else if lower.hasPrefix("usbwan") {
-            base = "USB 网络"
+            base = L10n.Apps.usbNetwork
         } else if lower.hasPrefix("tethering") {
-            base = "USB 网络共享"
+            base = L10n.Common.usbTethering
         } else if lower.hasPrefix("wwan") {
-            base = "中继 WWAN"
+            base = L10n.Apps.repeaterWwan
         } else if lower.hasPrefix("modem") || lower.hasPrefix("simo") {
-            base = "蜂窝移动网络"
+            base = L10n.Apps.cellular
         } else {
             base = interface
         }
@@ -288,20 +288,20 @@ struct DDNSStatusResponse: Decodable, Equatable, Sendable {
 
     var statusTitle: String {
         switch status {
-        case 0: return "解析正常"
-        case 2: return "解析 IP 与设备 WAN IP 不一致"
-        default: return "尚未解析到 DNS 记录"
+        case 0: return L10n.Apps.resolved
+        case 2: return L10n.Apps.resolvedIpDoesNotMatch
+        default: return L10n.Apps.noDnsRecordsResolvedYet
         }
     }
 
     var statusDescription: String {
         switch status {
         case 0:
-            return "DDNS 域名已正确解析为本设备的公网 IP。"
+            return L10n.Apps.ddnsDomainResolvedDeviceS
         case 2:
-            return "从 DDNS 域名解析得到的 IP 地址与本设备的 WAN IP 不同。若路由器位于上级 NAT/光猫之后，请在上级路由器设置端口转发；如启用了 VPN 客户端，请确保 GL.iNet 服务不走 VPN。"
+            return L10n.Apps.ipResolvedDdnsDomainDiffers
         default:
-            return "未能在 DNS 服务器中找到此 DDNS 域名的 DNS 记录。记录同步通常需要最多 10 分钟，请确认互联网连接正常后重试。"
+            return L10n.Apps.dnsRecordDdnsDomainWas
         }
     }
 }
@@ -422,13 +422,13 @@ struct GoodCloudConfigResponse: Decodable, Equatable, Sendable {
 
     var tokenStatusDescription: String {
         switch tokenStatus {
-        case 0: return "未连接 / 初始化"
-        case 1: return "等待绑定"
-        case 2: return "已绑定且在线"
-        case 3: return "Token 验证中"
-        case 4: return "Token 无效或过期"
-        case 5: return "连接异常"
-        default: return "状态 (\(tokenStatus))"
+        case 0: return L10n.Apps.disconnectedInitializing
+        case 1: return L10n.Apps.awaitingBinding
+        case 2: return L10n.Apps.boundOnline
+        case 3: return L10n.Apps.verifyingToken
+        case 4: return L10n.Apps.invalidOrExpiredToken
+        case 5: return L10n.Apps.connectionError
+        default: return L10n.Apps.status(tokenStatus)
         }
     }
 
@@ -444,8 +444,8 @@ struct GoodCloudConfigResponse: Decodable, Equatable, Sendable {
     }
 
     static let serverPresets: [(label: String, url: String)] = [
-        ("中国大陆 (cloud.gl-inet.cn)", "https://cloud.gl-inet.cn"),
-        ("国际 / GoodCloud (www.goodcloud.xyz)", "https://www.goodcloud.xyz")
+        (L10n.Apps.mainlandChinaCloudGlInet, "https://cloud.gl-inet.cn"),
+        (L10n.Apps.globalGoodcloudWwwGoodcloudXyz, "https://www.goodcloud.xyz")
     ]
 }
 
@@ -570,11 +570,11 @@ enum PluginsFilterStatus: Int, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .all: return "所有"
-        case .notInstalled: return "未安装"
-        case .installed: return "已安装"
-        case .updatable: return "可用更新"
-        case .userRetention: return "用户保留"
+        case .all: return L10n.Apps.all
+        case .notInstalled: return L10n.Common.notInstalled
+        case .installed: return L10n.Common.installed
+        case .updatable: return L10n.Apps.availableUpdates
+        case .userRetention: return L10n.Apps.userReserved
         }
     }
 
@@ -650,7 +650,7 @@ struct PluginsRepoStatusResponse: Decodable, Equatable, Sendable {
     }
 
     var formattedLastUpdate: String {
-        guard timeLastUpdate > 0 else { return "从未刷新" }
+        guard timeLastUpdate > 0 else { return L10n.Apps.neverRefreshed }
         return M3cFormattersBox.shared.formatDate(Date(timeIntervalSince1970: TimeInterval(timeLastUpdate)))
     }
 }
@@ -752,7 +752,7 @@ struct PluginsPackageItem: Decodable, Equatable, Hashable, Identifiable, Sendabl
     }
 
     var formattedSize: String {
-        guard let size, size > 0 else { return "未知" }
+        guard let size, size > 0 else { return L10n.Common.unknown }
         return M3cFormattersBox.shared.formatFileBytes(size)
     }
 }
@@ -2054,18 +2054,18 @@ enum AppsM3cValidation {
         let trimmedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard !trimmedName.isEmpty, trimmedName.count <= 100 else {
-            return "软件源名称长度必须在 1 到 100 个字符之间。"
+            return L10n.Apps.feedNameMustBetween1
         }
         guard trimmedName.range(of: pluginSourceNameRegex, options: .regularExpression) != nil else {
-            return "软件源名称包含不支持的字符（不能含空格或中文）。"
+            return L10n.Apps.feedNameContainsUnsupportedCharacters
         }
         if existing.contains(where: { $0.name == trimmedName }) {
-            return "软件源名称 \"\(trimmedName)\" 已存在。"
+            return L10n.Apps.repositoryNameAlreadyExists(trimmedName)
         }
         guard !trimmedURL.isEmpty, trimmedURL.count <= 1024,
               trimmedURL.range(of: #"^[a-zA-Z]+://[^\s]+$"#, options: .regularExpression) != nil
         else {
-            return "请输入有效的软件源 URL（例如 https://...，不超过 1024 字符）。"
+            return L10n.Apps.enterValidRepositoryUrlE
         }
         return nil
     }
@@ -2077,13 +2077,13 @@ enum AppsM3cValidation {
     ) -> String? {
         let trimmedName = rule.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmedName.isEmpty || trimmedName.count > 80 {
-            return "规则名称长度必须在 1 到 80 个字符之间。"
+            return L10n.Apps.ruleNameMustBetween1
         }
         if rule.port < 1 || rule.port > 65535 {
-            return "UDP 端口必须在 1 到 65535 之间。"
+            return L10n.Apps.udpPortMustBetween1
         }
         if protectedUDPPorts.contains(rule.port) {
-            return "端口 \(rule.port) 为 DNS/DHCP/SSDP/mDNS 保留端口，不能用于中继。"
+            return L10n.Apps.portReservedDnsDhcpSsdp(rule.port)
         }
         let octets = rule.multicast.split(separator: ".", omittingEmptySubsequences: false)
         let validIPv4 = octets.count == 4 && octets.allSatisfy { part in
@@ -2093,18 +2093,18 @@ enum AppsM3cValidation {
               ((224...239).contains(firstOctet) || rule.multicast == "255.255.255.255"),
               rule.multicast != "224.0.0.251"
         else {
-            return "请输入有效的 IPv4 组播地址 (224.0.0.0–239.255.255.255) 或广播地址 255.255.255.255（不支持 mDNS 224.0.0.251）。"
+            return L10n.Apps.enterValidIpv4MulticastAddress
         }
         if rule.direction == "bidirectional" {
             if rule.network.count < 2 || rule.network.count > 16 {
-                return "双向规则请选择 2 到 16 个不同的逻辑网络。"
+                return L10n.Apps.select216DistinctLogical
             }
         } else {
             if rule.input.isEmpty {
-                return "单向规则请至少选择一个输入网络。"
+                return L10n.Apps.selectLeastOneSourceNetwork
             }
             if rule.output.isEmpty || rule.output.contains(where: { rule.input.contains($0) }) {
-                return "请选择输出网络，且不能与输入网络重复。"
+                return L10n.Apps.selectOutputNetworkDifferentInput
             }
         }
         if rule.enabled {
@@ -2112,7 +2112,7 @@ enum AppsM3cValidation {
                 idx != editingIndex && other.enabled && other.port == rule.port && other.multicast == rule.multicast
             }
             if conflict {
-                return "已有启用的规则使用相同的地址 \(rule.multicast) 和端口 \(rule.port)。"
+                return L10n.Apps.enabledRuleAlreadyUsesSame(rule.multicast, rule.port)
             }
         }
         return nil
@@ -2120,13 +2120,13 @@ enum AppsM3cValidation {
 
     static func validateMomoProfileFilename(_ name: String) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "请输入配置文件名。" }
+        guard !trimmed.isEmpty else { return L10n.Apps.pleaseEnterAProfileFilename }
         guard !trimmed.hasPrefix("."), !trimmed.contains("..") else {
-            return "文件名不能以 '.' 开头或包含 '..'。"
+            return L10n.Apps.filenameCannotStartContain
         }
         let invalidChars = CharacterSet(charactersIn: "\\/:\u{007f}").union(.controlCharacters)
         if trimmed.rangeOfCharacter(from: invalidChars) != nil {
-            return "文件名不能包含斜杠、冒号或控制字符。"
+            return L10n.Apps.filenameCannotContainSlashesColons
         }
         return nil
     }
@@ -2162,9 +2162,9 @@ enum AppsM3cErrorMapper {
         if let code = errorCode(from: error) {
             switch code {
             case -2:
-                return "无互联网连接，无法更新软件仓库 (-2)。"
+                return L10n.Apps.noInternetConnectionCannotUpdate
             case 20002501:
-                return "设备可用存储/内存空间不足，无法安装软件包 (20002501)。"
+                return L10n.Apps.insufficientStorageMemoryDeviceInstall
             default:
                 break
             }

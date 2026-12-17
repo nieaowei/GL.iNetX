@@ -55,14 +55,14 @@ struct FirewallView: View {
             PageScrollContainer(maxWidth: .wide) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "端口转发与 DMZ"
+                    featureName: L10n.Common.portForwardingDmz
                 )
 
                 dmzCard
                 portForwardSection
             }
         }
-        .navigationTitle("端口转发与 DMZ")
+        .navigationTitle(L10n.Common.portForwardingDmz)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingFirewall {
@@ -72,7 +72,7 @@ struct FirewallView: View {
                 Button {
                     editorContext = .create
                 } label: {
-                    Label("添加端口转发", systemImage: "plus")
+                    Label(L10n.Network.Firewall.addPortForwarding, systemImage: "plus")
                 }
                 .disabled(isOperationLocked || isReordering || viewModel.isSavingPortForward)
 
@@ -81,7 +81,7 @@ struct FirewallView: View {
                         await viewModel.loadFirewallData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
                     }
                 } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingFirewall || viewModel.isRefreshingFirewall)
             }
@@ -112,12 +112,12 @@ struct FirewallView: View {
                 viewModel: viewModel
             )
         }
-        .alert("删除端口转发规则", isPresented: Binding(
+        .alert(L10n.Network.Firewall.deletePortForwardingRule, isPresented: Binding(
             get: { deletingRule != nil },
             set: { if !$0 { deletingRule = nil } }
         )) {
-            Button("取消", role: .cancel) { deletingRule = nil }
-            Button("删除", role: .destructive) {
+            Button(L10n.Common.cancel, role: .cancel) { deletingRule = nil }
+            Button(L10n.Common.delete, role: .destructive) {
                 if let rule = deletingRule {
                     deletingRule = nil
                     Task {
@@ -126,17 +126,17 @@ struct FirewallView: View {
                 }
             }
         } message: {
-            Text("确定要删除端口转发规则 \"\(deletingRule?.displayName ?? "")\" 吗？")
+            Text(L10n.Network.Firewall.deletePortForwardingRuleFormatted(deletingRule?.displayName ?? ""))
         }
-        .alert("清空所有端口转发规则", isPresented: $isConfirmingDeleteAll) {
-            Button("取消", role: .cancel) {}
-            Button("全部清空", role: .destructive) {
+        .alert(L10n.Network.Firewall.clearAllPortForwardingRules, isPresented: $isConfirmingDeleteAll) {
+            Button(L10n.Common.cancel, role: .cancel) {}
+            Button(L10n.Network.clearAll, role: .destructive) {
                 Task {
                     await viewModel.removePortForward(id: nil, removeAll: true)
                 }
             }
         } message: {
-            Text("确定要删除全部 \(viewModel.portForwardList.count) 条端口转发规则吗？此操作不可撤销。")
+            Text(L10n.Network.Firewall.deleteAllPortForwardingRules(viewModel.portForwardList.count))
         }
     }
 
@@ -144,9 +144,9 @@ struct FirewallView: View {
 
     private var dmzCard: some View {
         SectionCardView(
-            title: "DMZ 主机",
+            title: L10n.Network.Firewall.dmzHost,
             systemImage: "shield.lefthalf.filled",
-            subtitle: "将指定局域网主机完全暴露至公网（未匹配到端口转发规则的入站流量将直接转发到该主机）。",
+            subtitle: L10n.Network.Firewall.exposeSpecifiedLanHostPublic,
             showsContent: draftDMZEnabled,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -155,7 +155,7 @@ struct FirewallView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 DMZ",
+                        L10n.Network.Firewall.enableDmz,
                         isOn: Binding(
                             get: { draftDMZEnabled },
                             set: { newValue in
@@ -187,13 +187,13 @@ struct FirewallView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if draftDMZEnabled {
                     HStack(spacing: 10) {
-                        TextField("DMZ 主机 IPv4 地址 (例如 192.168.8.50)", text: $draftDMZIP)
+                        TextField(L10n.Network.Firewall.dmzHostIpv4AddressE, text: $draftDMZIP)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
                             .disabled(isOperationLocked)
 
                         if !mergedIPOptions.isEmpty {
-                            Menu("选择设备 IP") {
+                            Menu(L10n.Network.Firewall.selectDeviceIp) {
                                 ForEach(mergedIPOptions, id: \.ip) { option in
                                     Button(option.label) {
                                         draftDMZIP = option.ip
@@ -204,11 +204,11 @@ struct FirewallView: View {
                         }
                     }
 
-                    Toggle("DMZ 规则优先级高于端口转发规则", isOn: $draftDMZPriority)
+                    Toggle(L10n.Network.Firewall.dmzRulesTakePrecedenceOver, isOn: $draftDMZPriority)
                         .disabled(isOperationLocked)
                     Text(draftDMZPriority
-                         ? "当前配置：优先匹配 DMZ 转发，再匹配下方端口转发规则。"
-                         : "当前配置：优先匹配端口转发规则，未命中时再转发至 DMZ 主机。")
+                         ? L10n.Network.Firewall.currentBehaviorMatchDmzForwarding
+                         : L10n.Network.Firewall.currentBehaviorMatchPortForwarding)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -220,8 +220,8 @@ struct FirewallView: View {
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "应用 DMZ 设置",
-                        savingTitle: "正在保存...",
+                        title: L10n.Network.Firewall.applyDmzSettings,
+                        savingTitle: L10n.Common.saving,
                         isSaving: viewModel.isSavingDMZ,
                         isDisabled: isOperationLocked
                     ) {
@@ -260,13 +260,13 @@ struct FirewallView: View {
         }
 
         return SectionCardView(
-            title: "端口转发规则",
+            title: L10n.Common.portForwardingRules,
             systemImage: "arrow.triangle.branch",
-            subtitle: "将 WAN / VPN 等外部区域的端口流量转发到内网指定主机和端口（单次端口范围跨度不超过 99）。"
+            subtitle: L10n.Network.Firewall.forwardPortTrafficExternalZones
         ) {
             HStack(spacing: 8) {
                 if isReordering {
-                    Button("取消排序") {
+                    Button(L10n.Network.cancelReordering) {
                         isReordering = false
                         draftOrderList = viewModel.portForwardList
                     }
@@ -275,8 +275,8 @@ struct FirewallView: View {
                     .disabled(viewModel.isSavingPortForward)
 
                     SaveActionButton(
-                        title: "应用优先级",
-                        savingTitle: "正在保存...",
+                        title: L10n.Network.appPriority,
+                        savingTitle: L10n.Common.saving,
                         isSaving: viewModel.isSavingPortForward
                     ) {
                         let ids = draftOrderList.map(\.id)
@@ -291,7 +291,7 @@ struct FirewallView: View {
                             draftOrderList = viewModel.portForwardList
                             isReordering = true
                         } label: {
-                            Label("调整优先级", systemImage: "arrow.up.arrow.down")
+                            Label(L10n.Network.adjustPriority, systemImage: "arrow.up.arrow.down")
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -302,7 +302,7 @@ struct FirewallView: View {
                         Button(role: .destructive) {
                             isConfirmingDeleteAll = true
                         } label: {
-                            Label("清空", systemImage: "trash")
+                            Label(L10n.Common.clear, systemImage: "trash")
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -317,7 +317,7 @@ struct FirewallView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "magnifyingglass")
                                 .foregroundStyle(.secondary)
-                            TextField("搜索规则名称、端口或内部 IP...", text: $searchQuery)
+                            TextField(L10n.Network.Firewall.searchRuleNamePortInternal, text: $searchQuery)
                                 .textFieldStyle(.plain)
                             if !searchQuery.isEmpty {
                                 Button {
@@ -327,7 +327,7 @@ struct FirewallView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("清除搜索")
+                                .accessibilityLabel(L10n.Common.clearSearch)
                             }
                         }
                         .padding(.horizontal, 10)
@@ -335,7 +335,7 @@ struct FirewallView: View {
                         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                     }
 
-                    Text("共 \(viewModel.portForwardList.count) 条规则")
+                    Text(L10n.Network.Firewall.rulesTotal(viewModel.portForwardList.count))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -347,15 +347,15 @@ struct FirewallView: View {
 
                 if viewModel.portForwardList.isEmpty {
                     EmptyInlineStateView(
-                        title: "暂无端口转发规则",
+                        title: L10n.Network.Firewall.noPortForwardingRules,
                         systemImage: "arrow.triangle.branch",
-                        description: "点击右上角工具栏“添加端口转发”创建规则。"
+                        description: L10n.Network.Firewall.clickAddPortForwardTop
                     )
                 } else if displayedRules.isEmpty {
                     EmptyInlineStateView(
-                        title: "未找到匹配的规则",
+                        title: L10n.Common.noMatchingRulesFound,
                         systemImage: "magnifyingglass",
-                        description: "请尝试调整搜索关键词。"
+                        description: L10n.Network.tryAdjustingYourSearchKeywords
                     )
                 } else {
                     LazyVStack(spacing: 8) {
@@ -370,7 +370,7 @@ struct FirewallView: View {
 
     private func portForwardRow(rule: NetworkFirewallPortForwardItem, index: Int, total: Int) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            Text("#\(index + 1)")
+            Text(L10n.verbatim("#\(index + 1)"))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(width: 28, alignment: .leading)
@@ -381,12 +381,12 @@ struct FirewallView: View {
                         .font(.headline)
                     StatusBadgeView(text: protocolLabel(rule.proto), tone: .accent)
                     StatusBadgeView(
-                        text: rule.enabled ? "已启用" : "已禁用",
+                        text: rule.enabled ? L10n.Common.enabled : L10n.Common.disabled,
                         tone: rule.enabled ? .positive : .neutral
                     )
                 }
 
-                Text("\(NetworkF210Validation.zoneDisplayTitle(rule.src)) : \(rule.srcDport)  →  \(NetworkF210Validation.zoneDisplayTitle(rule.dest)) \(rule.destIP):\(rule.destPort)")
+                Text(L10n.verbatim("\(NetworkF210Validation.zoneDisplayTitle(rule.src)) : \(rule.srcDport)  →  \(NetworkF210Validation.zoneDisplayTitle(rule.dest)) \(rule.destIP):\(rule.destPort)"))
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
             }
@@ -401,7 +401,7 @@ struct FirewallView: View {
                     Image(systemName: "arrow.up")
                 }
                 .buttonStyle(.bordered)
-                .accessibilityLabel("上移转发规则")
+                .accessibilityLabel(L10n.Network.Firewall.moveForwardingRuleUp)
                 .disabled(index == 0 || viewModel.isSavingPortForward)
 
                 Button {
@@ -411,10 +411,10 @@ struct FirewallView: View {
                     Image(systemName: "arrow.down")
                 }
                 .buttonStyle(.bordered)
-                .accessibilityLabel("下移转发规则")
+                .accessibilityLabel(L10n.Network.Firewall.moveForwardingRuleDown)
                 .disabled(index + 1 >= total || viewModel.isSavingPortForward)
             } else {
-                Toggle("", isOn: Binding(
+                Toggle(L10n.verbatim(""), isOn: Binding(
                     get: { rule.enabled },
                     set: { newEnabled in
                         let params = NetworkFirewallSetPortForwardParams(
@@ -436,7 +436,7 @@ struct FirewallView: View {
                 .labelsHidden()
                 .disabled(isOperationLocked || viewModel.isSavingPortForward)
 
-                Button("编辑") {
+                Button(L10n.Common.edit) {
                     editorContext = .edit(rule)
                 }
                 .buttonStyle(.bordered)
@@ -448,7 +448,7 @@ struct FirewallView: View {
                     Image(systemName: "trash")
                 }
                 .buttonStyle(.bordered)
-                .accessibilityLabel("删除转发规则")
+                .accessibilityLabel(L10n.Network.Firewall.deleteForwardingRule)
                 .disabled(isOperationLocked || viewModel.isSavingPortForward)
             }
         }
@@ -563,7 +563,7 @@ private struct NetworkPortForwardEditorSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(isEditing ? "编辑端口转发规则" : "添加端口转发规则")
+                Text(isEditing ? L10n.Network.Firewall.editPortForwardingRule : L10n.Network.Firewall.addPortForwardingRule)
                     .font(.headline)
                 Spacer()
             }
@@ -572,51 +572,51 @@ private struct NetworkPortForwardEditorSheet: View {
             Divider()
 
             Form {
-                Section("基本信息") {
-                    TextField("规则名称", text: $name, prompt: Text("可选，不能为 DMZ，最多 32 字符"))
+                Section(L10n.Common.basicInfo) {
+                    TextField(L10n.Common.ruleName, text: $name, prompt: Text(L10n.Network.Firewall.optionalCannotDmzUp32))
                         .disabled(isLocked)
 
-                    Picker("协议", selection: $proto) {
-                        Text("TCP + UDP").tag("tcp udp")
-                        Text("TCP").tag("tcp")
-                        Text("UDP").tag("udp")
+                    Picker(L10n.Common.protocolLabel, selection: $proto) {
+                        Text(L10n.verbatim("TCP + UDP")).tag("tcp udp")
+                        Text(L10n.verbatim("TCP")).tag("tcp")
+                        Text(L10n.verbatim("UDP")).tag("udp")
                     }
                     .disabled(isLocked)
 
-                    Toggle("启用此规则", isOn: $enabled)
+                    Toggle(L10n.Network.enableThisRule, isOn: $enabled)
                         .disabled(isLocked)
                 }
 
-                Section("外部入站") {
-                    Picker("外部区域", selection: $srcZone) {
+                Section(L10n.Network.Firewall.externalInbound) {
+                    Picker(L10n.Network.Firewall.externalZone, selection: $srcZone) {
                         ForEach(externalOptions, id: \.self) { zone in
                             Text(NetworkF210Validation.zoneDisplayTitle(zone)).tag(zone)
                         }
                     }
                     .disabled(isLocked)
 
-                    TextField("外部端口", text: $srcDport, prompt: Text("如 80 或 8000-8010（跨度 ≤ 99）"))
+                    TextField(L10n.Network.Firewall.externalPort, text: $srcDport, prompt: Text(L10n.Network.Firewall.eG8080008010))
                         .font(.system(.body, design: .monospaced))
                         .disabled(isLocked)
                 }
 
-                Section("内部目标") {
-                    Picker("内部区域", selection: $destZone) {
+                Section(L10n.Network.Firewall.internalDestination) {
+                    Picker(L10n.Network.Firewall.internalZone, selection: $destZone) {
                         ForEach(internalOptions, id: \.self) { zone in
                             Text(NetworkF210Validation.zoneDisplayTitle(zone)).tag(zone)
                         }
                     }
                     .disabled(isLocked)
 
-                    LabeledContent("内部主机 IPv4") {
+                    LabeledContent(L10n.Network.Firewall.internalHostIpv4) {
                         HStack(spacing: 8) {
-                            TextField("", text: $destIP, prompt: Text("例如 192.168.8.50"))
+                            TextField(L10n.verbatim(""), text: $destIP, prompt: Text(L10n.Network.Firewall.eG1921688))
                                 .labelsHidden()
                                 .font(.system(.body, design: .monospaced))
                                 .disabled(isLocked)
 
                             if !ipOptions.isEmpty {
-                                Menu("选择 IP") {
+                                Menu(L10n.Network.Firewall.selectIp) {
                                     ForEach(ipOptions, id: \.ip) { option in
                                         Button(option.label) {
                                             destIP = option.ip
@@ -628,7 +628,7 @@ private struct NetworkPortForwardEditorSheet: View {
                         }
                     }
 
-                    TextField("内部端口", text: $destPort, prompt: Text("留空则与外部端口保持一致"))
+                    TextField(L10n.Network.Firewall.internalPort, text: $destPort, prompt: Text(L10n.Network.Firewall.leaveBlankMatchExternalPort))
                         .font(.system(.body, design: .monospaced))
                         .disabled(isLocked)
                 }
@@ -645,14 +645,14 @@ private struct NetworkPortForwardEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") {
+                Button(L10n.Common.cancel) {
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
 
                 SaveActionButton(
-                    title: isEditing ? "保存修改" : "添加规则",
-                    savingTitle: "正在提交...",
+                    title: isEditing ? L10n.Common.saveChanges : L10n.Common.addRule,
+                    savingTitle: L10n.Common.submitting,
                     isSaving: viewModel.isSavingPortForward,
                     isDisabled: isLocked
                 ) {

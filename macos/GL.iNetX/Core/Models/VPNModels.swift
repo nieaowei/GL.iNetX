@@ -33,20 +33,20 @@ enum VPNValidation {
     static func validateTunnelName(_ rawName: String, existingNames: [String] = [], currentName: String? = nil) -> String? {
         let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            return "隧道名称不能为空或仅包含空白字符。"
+            return L10n.VPN.tunnelNameCannotEmptyContain
         }
         if trimmed.utf8.count > 64 {
-            return "隧道名称长度不能超过 64 字节。"
+            return L10n.VPN.tunnelNameCannotExceed64
         }
         if trimmed.hasPrefix(".") {
-            return "隧道名称不能以点号（.）开头。"
+            return L10n.VPN.tunnelNameCannotStartDot
         }
         if trimmed.contains("~") || trimmed.contains("..") {
-            return "隧道名称不能包含 ~ 或 ..。"
+            return L10n.VPN.tunnelNameCannotContainOr
         }
         let normalizedCurrent = currentName?.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed != normalizedCurrent && existingNames.contains(trimmed) {
-            return "隧道名称“\(trimmed)”已存在，请使用其他名称。"
+            return L10n.VPN.tunnelNameAlreadyExistsChoose(trimmed)
         }
         return nil
     }
@@ -54,20 +54,20 @@ enum VPNValidation {
     static func validateConfigName(_ rawName: String, existingNames: [String] = [], currentName: String? = nil) -> String? {
         let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            return "配置名称不能为空或仅包含空白字符。"
+            return L10n.VPN.profileNameCannotEmptyWhitespace
         }
         if trimmed.utf8.count > 64 {
-            return "配置名称长度不能超过 64 字节。"
+            return L10n.VPN.profileNameCannotExceed64
         }
         if trimmed.hasPrefix(".") {
-            return "配置名称不能以点号（.）开头。"
+            return L10n.VPN.profileNameCannotStartPeriod
         }
         if trimmed.contains("~") || trimmed.contains("..") {
-            return "配置名称不能包含 ~ 或 ..。"
+            return L10n.VPN.profileNameCannotContainOr
         }
         let normalizedCurrent = currentName?.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed != normalizedCurrent && existingNames.contains(trimmed) {
-            return "配置名称“\(trimmed)”已存在。"
+            return L10n.VPN.profileNameAlreadyExists(trimmed)
         }
         return nil
     }
@@ -75,20 +75,20 @@ enum VPNValidation {
     static func validateGroupName(_ rawName: String, existingNames: [String] = [], currentName: String? = nil) -> String? {
         let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            return "分组名称不能为空或仅包含空白字符。"
+            return L10n.VPN.groupNameCannotEmptyWhitespace
         }
         if trimmed.utf8.count > 64 {
-            return "分组名称长度不能超过 64 字节。"
+            return L10n.VPN.groupNameCannotExceed64
         }
         if trimmed.hasPrefix(".") {
-            return "分组名称不能以点号（.）开头。"
+            return L10n.VPN.groupNameCannotStartDot
         }
         if trimmed.contains("~") || trimmed.contains("..") {
-            return "分组名称不能包含 ~ 或 ..。"
+            return L10n.VPN.groupNameCannotContainOr
         }
         let normalizedCurrent = currentName?.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed != normalizedCurrent && existingNames.contains(trimmed) {
-            return "分组名称“\(trimmed)”已存在。"
+            return L10n.VPN.groupNameAlreadyExists(trimmed)
         }
         return nil
     }
@@ -98,8 +98,8 @@ enum VPNValidation {
         if allowZero && mtu == 0 { return nil }
         if !(min...max).contains(mtu) {
             return allowZero
-                ? "MTU 必须为 0（自动）或介于 \(min)...\(max) 之间。"
-                : "MTU 必须介于 \(min)...\(max) 之间。"
+                ? L10n.VPN.mtuMust0AutoBetween(min, max)
+                : L10n.VPN.mtuMustBeBetweenAnd(min, max)
         }
         return nil
     }
@@ -110,7 +110,7 @@ enum VPNValidation {
             return (defaultValue, nil)
         }
         guard let parsed = Int(trimmed) else {
-            return (defaultValue, "\(fieldName) 必须为有效整数。")
+            return (defaultValue, L10n.VPN.mustBeAValidInteger(fieldName))
         }
         return (parsed, nil)
     }
@@ -121,7 +121,7 @@ enum VPNValidation {
             return (nil, nil)
         }
         guard let parsed = Int(trimmed) else {
-            return (nil, "\(fieldName) 必须为有效整数。")
+            return (nil, L10n.VPN.mustBeAValidInteger(fieldName))
         }
         return (parsed, nil)
     }
@@ -287,13 +287,13 @@ enum VPNValidation {
             let clean = withoutComment.trimmingCharacters(in: .whitespaces)
             if clean.isEmpty || clean.hasPrefix(";") { continue }
             guard let eqIdx = clean.firstIndex(where: { $0 == "=" || $0 == ":" || $0 == "：" }) else {
-                return "AmneziaWG 参数格式无效：\(clean)"
+                return L10n.VPN.invalidAmneziawgParameterFormat(clean)
             }
             let rawKey = String(clean[..<eqIdx]).trimmingCharacters(in: .whitespaces)
             let key = WireGuardConfigParser.canonicalAmneziaKey(rawKey) ?? rawKey
             let val = String(clean[clean.index(after: eqIdx)...]).trimmingCharacters(in: .whitespaces)
             guard bounds[key] != nil || signatureKeys.contains(key) else {
-                return "不支持的 AmneziaWG 参数键：\(rawKey)"
+                return L10n.VPN.unsupportedAmneziawgParameterKey(rawKey)
             }
             if let range = bounds[key] {
                 if ["H1", "H2", "H3", "H4"].contains(key), val.contains("-") {
@@ -302,11 +302,11 @@ enum VPNValidation {
                           let low = Int(parts[0]), let high = Int(parts[1]),
                           range.contains(low), range.contains(high), low <= high
                     else {
-                        return "\(key) 范围无效（允许 \(range.lowerBound)...\(range.upperBound)）。"
+                        return L10n.VPN.invalidRangeForAllowed(key, range.lowerBound, range.upperBound)
                     }
                 } else {
                     guard let intVal = Int(val), range.contains(intVal) else {
-                        return "\(key) 数值无效（允许 \(range.lowerBound)...\(range.upperBound)）。"
+                        return L10n.VPN.invalidValueForAllowed(key, range.lowerBound, range.upperBound)
                     }
                 }
             } else if signatureKeys.contains(key) {
@@ -314,14 +314,14 @@ enum VPNValidation {
                       !val.isEmpty,
                       regex.firstMatch(in: val, range: NSRange(val.startIndex..., in: val)) != nil
                 else {
-                    return "\(key) 签名格式无效（示例：<b 0x1234>、<r 16>、<t>）。"
+                    return L10n.VPN.invalidSignatureFormatExamplesB(key)
                 }
             }
             parsed[key] = val
         }
         if let jminStr = parsed["Jmin"], let jmaxStr = parsed["Jmax"],
            let jmin = Int(jminStr), let jmax = Int(jmaxStr), jmin > jmax {
-            return "Jmin 不能大于 Jmax。"
+            return L10n.VPN.jminCannotGreaterThanJmax
         }
         return nil
     }
@@ -528,10 +528,10 @@ enum VPNPolicyFromType: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .default: return "所有客户端"
-        case .interface: return "按网络接口 / VLAN"
-        case .mac: return "指定设备 (MAC)"
-        case .excludeMAC: return "排除指定设备 (MAC)"
+        case .default: return L10n.VPN.allClients
+        case .interface: return L10n.VPN.byInterfaceVlan
+        case .mac: return L10n.VPN.specifiedDevicesMac
+        case .excludeMAC: return L10n.VPN.excludeSpecifiedDevicesMac
         }
     }
 }
@@ -545,9 +545,9 @@ enum VPNPolicyToType: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .default: return "所有目标地址"
-        case .domain: return "仅指定域名 / IP"
-        case .excludeDomain: return "排除指定域名 / IP"
+        case .default: return L10n.VPN.allDestinationAddresses
+        case .domain: return L10n.VPN.specifiedDomainsIpsOnly
+        case .excludeDomain: return L10n.VPN.excludeSpecifiedDomainsIps
         }
     }
 }
@@ -561,9 +561,9 @@ enum VPNPolicyViaType: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .wireguard: return "WireGuard 客户端"
-        case .openvpn: return "OpenVPN 客户端"
-        case .novpn: return "不使用 VPN (直连)"
+        case .wireguard: return L10n.Common.wireguardClient
+        case .openvpn: return L10n.Common.openvpnClient
+        case .novpn: return L10n.VPN.bypassVpnDirect
         }
     }
 }

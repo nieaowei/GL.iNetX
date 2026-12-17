@@ -9,9 +9,9 @@ private enum SecurityScanItemFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: return "全部项目"
-        case .risks: return "风险与建议"
-        case .safe: return "安全项"
+        case .all: return L10n.System.Security.allItems
+        case .risks: return L10n.System.Security.risksRecommendations
+        case .safe: return L10n.System.Security.safe
         }
     }
 }
@@ -54,7 +54,7 @@ struct SecurityScanView: View {
             scoreSummaryCard
             scanItemsCard
         }
-        .navigationTitle("安全扫描")
+        .navigationTitle(L10n.Common.securityScan)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -63,11 +63,11 @@ struct SecurityScanView: View {
                     if viewModel.isRequestingSecurityScan || viewModel.isSecurityScanning {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small)
-                            Text("扫描中...")
+                            Text(L10n.System.scanning)
                         }
                     } else {
                         Label(
-                            statusPayload == nil ? "开始扫描" : "重新扫描",
+                            statusPayload == nil ? L10n.System.Security.startScan : L10n.Common.rescan,
                             systemImage: "shield.lefthalf.filled"
                         )
                     }
@@ -87,7 +87,7 @@ struct SecurityScanView: View {
             viewModel.stopSecurityScanSubscription()
         }
         .confirmationDialog(
-            "确认执行安全修复",
+            L10n.System.Security.applySecurityFix,
             isPresented: Binding(
                 get: { pendingConfirmFixItem != nil },
                 set: { if !$0 { pendingConfirmFixItem = nil } }
@@ -100,12 +100,12 @@ struct SecurityScanView: View {
                     Task { await viewModel.fixSecurityItem(item) }
                 }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 pendingConfirmFixItem = nil
             }
         } message: {
             if let item = pendingConfirmFixItem {
-                Text("确认对「\(item.displayTitle)」执行自动安全修复？\n\(item.displayDescription)")
+                Text(L10n.System.Security.applyAutomaticSecurityFixFor(item.displayTitle, item.displayDescription))
             }
         }
     }
@@ -126,15 +126,15 @@ struct SecurityScanView: View {
         let boxColor: Color = hasPayload ? scoreColor(level) : .secondary
 
         return SectionCardView(
-            title: "路由器安全体检概览",
+            title: L10n.System.Security.routerSecurityHealthOverview,
             systemImage: "checkmark.shield",
-            subtitle: "实时接收安全检测进度与项修复结果"
+            subtitle: L10n.System.Security.receiveRealTimeSecurityScan
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center, spacing: 20) {
                     VStack(spacing: 4) {
                         if hasPayload {
-                            Text("\(score)")
+                            Text(L10n.verbatim("\(score)"))
                                 .font(.system(size: 40, weight: .bold, design: .rounded))
                                 .foregroundStyle(boxColor)
                                 .monospacedDigit()
@@ -142,11 +142,11 @@ struct SecurityScanView: View {
                             ProgressView()
                                 .frame(height: 44)
                         } else {
-                            Text("--")
+                            Text(L10n.verbatim("--"))
                                 .font(.system(size: 36, weight: .bold, design: .rounded))
                                 .foregroundStyle(.secondary)
                         }
-                        Text("安全评分")
+                        Text(L10n.System.Security.securityScore)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -156,22 +156,22 @@ struct SecurityScanView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         FlowLayout(spacing: 8) {
                             StatusBadgeView(
-                                text: isScanning ? "正在扫描..." : (hasPayload ? level.label : "未扫描"),
+                                text: isScanning ? L10n.System.Security.scanning : (hasPayload ? level.label : L10n.System.Security.notScanned),
                                 tone: isScanning ? .accent : tone
                             )
                             StatusBadgeView(
-                                text: viewModel.isWebSocketSubscribed ? "实时通道已连接" : "实时通道未连接",
+                                text: viewModel.isWebSocketSubscribed ? L10n.Common.liveChannelConnected : L10n.Common.liveChannelDisconnected,
                                 tone: viewModel.isWebSocketSubscribed ? .positive : .neutral
                             )
                         }
 
                         if let payload = statusPayload {
                             FlowLayout(spacing: 12) {
-                                Label("高风险：\(payload.highRiskCount)", systemImage: "exclamationmark.octagon")
+                                Label(L10n.System.Security.highRisk(payload.highRiskCount), systemImage: "exclamationmark.octagon")
                                     .foregroundStyle(payload.highRiskCount > 0 ? .red : .secondary)
-                                Label("建议优化：\(payload.mediumRiskCount)", systemImage: "exclamationmark.triangle")
+                                Label(L10n.System.Security.suggestedOptimizations(payload.mediumRiskCount), systemImage: "exclamationmark.triangle")
                                     .foregroundStyle(payload.mediumRiskCount > 0 ? .orange : .secondary)
-                                Label("安全项：\(payload.safeCount)", systemImage: "checkmark.circle")
+                                Label(L10n.System.Security.safeItems(payload.safeCount), systemImage: "checkmark.circle")
                                     .foregroundStyle(.green)
                             }
                             .font(.callout)
@@ -179,15 +179,15 @@ struct SecurityScanView: View {
                         } else {
                             Text(
                                 isScanning
-                                    ? "正在执行安全扫描，等待路由器返回检测结果..."
-                                    : "尚未执行安全扫描，点击「开始扫描」对路由器进行全面安全体检。"
+                                    ? L10n.System.Security.runningSecurityScanWaitingRouter
+                                    : L10n.System.Security.noSecurityScanRunYet
                             )
                             .font(.callout)
                             .foregroundStyle(.secondary)
                         }
 
                         if let scanTime = statusPayload?.formattedLastScanTime {
-                            Text("上次扫描时间：\(scanTime)")
+                            Text(L10n.System.Security.lastScanned(scanTime))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -197,7 +197,7 @@ struct SecurityScanView: View {
                 }
 
                 if let err = viewModel.securityScanErrorMessage, !err.isEmpty {
-                    InlineBannerView(tone: .warning, title: "", message: "通道异常：\(err)")
+                    InlineBannerView(tone: .warning, title: "", message: L10n.System.Security.channelError(err))
                 }
             }
         }
@@ -208,14 +208,14 @@ struct SecurityScanView: View {
         let filtered = filteredScanItems(from: visible)
 
         return SectionCardView(
-            title: "安全检测项目",
+            title: L10n.System.Security.securityCheckItems,
             systemImage: "list.bullet.clipboard",
-            subtitle: "共 \(visible.count) 项检测指标"
+            subtitle: L10n.System.Security.checkItemsInTotal(visible.count)
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Picker("过滤", selection: $itemFilter) {
+                Picker(L10n.System.Security.filter, selection: $itemFilter) {
                     ForEach(SecurityScanItemFilter.allCases) { filter in
-                        Text(localizedDisplayString(filter.title)).tag(filter)
+                        Text(filter.title).tag(filter)
                     }
                 }
                 .labelsHidden()
@@ -226,24 +226,24 @@ struct SecurityScanView: View {
                     ContentUnavailableView {
                         Label(
                             isScanning
-                                ? "正在扫描安全项..."
-                                : (statusPayload == nil ? "尚未进行安全扫描" : "暂无匹配的安全项目"),
+                                ? L10n.System.Security.scanningSecurityItems
+                                : (statusPayload == nil ? L10n.System.Security.notYetScanned : L10n.System.Security.noMatchingSecurityItems),
                             systemImage: "shield"
                         )
                     } description: {
                         Text(
                             isScanning
-                                ? "路由器正在检查系统与网络安全配置，请稍候..."
+                                ? L10n.System.Security.checkingSystemNetworkSecuritySettings
                                 : (statusPayload == nil
-                                    ? "安全扫描不会自动运行，点击下方按钮或右上角「开始扫描」即可开始体检。"
-                                    : "当前筛选条件下没有需要处理的项目。")
+                                    ? L10n.System.Security.securityScanDoesNotRun
+                                    : L10n.System.Security.noItemsProcessUnderCurrent)
                         )
                     } actions: {
                         if statusPayload == nil && !isScanning {
                             Button {
                                 triggerSecurityScan()
                             } label: {
-                                Label("开始扫描", systemImage: "shield.lefthalf.filled")
+                                Label(L10n.System.Security.startScan, systemImage: "shield.lefthalf.filled")
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(viewModel.activeFixingSecurityItemID != nil)
@@ -286,7 +286,7 @@ struct SecurityScanView: View {
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 FlowLayout(spacing: 8) {
-                    Text(localizedDisplayString(item.displayTitle))
+                    Text(item.displayTitle)
                         .font(.body.weight(.medium))
                     if let category = item.metadata?.category {
                         StatusBadgeView(text: category.title, tone: .neutral)

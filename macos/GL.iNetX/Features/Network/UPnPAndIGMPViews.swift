@@ -30,9 +30,9 @@ struct UPnPSectionView: View {
         Group {
             if viewModel.isLoadingUPnP && !viewModel.hasLoadedUPnP {
                 SectionCardView(
-                    title: "UPnP 服务设置",
+                    title: L10n.Network.NAT.upnpSettings,
                     systemImage: "arrow.left.arrow.right.circle",
-                    subtitle: "自动响应局域网设备的 IGD 端口映射请求（每 5 秒自动刷新映射列表）。",
+                    subtitle: L10n.Network.NAT.automaticallyRespondsIgdPortMapping,
                     showsContent: false,
                     headerAccessory: {
                         ProgressView()
@@ -43,15 +43,15 @@ struct UPnPSectionView: View {
                 }
             } else if !viewModel.hasLoadedUPnP, let errorMessage = viewModel.upnpErrorMessage {
                 SectionCardView(
-                    title: "UPnP 服务设置",
+                    title: L10n.Network.NAT.upnpSettings,
                     systemImage: "arrow.left.arrow.right.circle",
-                    subtitle: "自动响应局域网设备的 IGD 端口映射请求（每 5 秒自动刷新映射列表）。"
+                    subtitle: L10n.Network.NAT.automaticallyRespondsIgdPortMapping
                 ) {
                     InlineBannerView(
                         tone: .critical,
-                        title: "加载 UPnP 配置失败",
+                        title: L10n.Network.NAT.failedToLoadUpnpConfiguration,
                         message: errorMessage,
-                        actionTitle: "重试"
+                        actionTitle: L10n.Common.retry
                     ) {
                         Task {
                             await viewModel.loadUPnPData(
@@ -67,21 +67,21 @@ struct UPnPSectionView: View {
                     if viewModel.isTapS2sActive {
                         NetworkWarningBanner(
                             tone: .warning,
-                            title: "已启用 TAP-S2S VPN 桥接模式",
-                            message: "当前存在活跃的 TAP-S2S 隧道，UPnP 端口映射的相关修改已被路由器锁定 (错误码 20016008)。"
+                            title: L10n.Network.tapS2sVpnBridgeMode,
+                            message: L10n.Network.NAT.activeTapS2sTunnelPresent
                         )
                     }
 
                     NetworkWarningBanner(
                         tone: .info,
-                        title: "安全风险提示",
-                        message: "UPnP (IGD) 允许局域网内的软件或游戏主机自动向路由器申请外网端口映射。启用后可能扩大内网服务的外部暴露面，请仅在可信局域网环境开启。"
+                        title: L10n.Network.NAT.securityRiskNotice,
+                        message: L10n.Network.NAT.upnpIgdLetsLanApps
                     )
 
                     SectionCardView(
-                        title: "UPnP 服务设置",
+                        title: L10n.Network.NAT.upnpSettings,
                         systemImage: "arrow.left.arrow.right.circle",
-                        subtitle: "自动响应局域网设备的 IGD 端口映射请求（每 5 秒自动刷新映射列表）。",
+                        subtitle: L10n.Network.NAT.automaticallyRespondsIgdPortMapping,
                         showsContent: viewModel.upnpConfig.enabled,
                         headerAccessory: {
                             HStack(spacing: 8) {
@@ -90,7 +90,7 @@ struct UPnPSectionView: View {
                                         .controlSize(.small)
                                 }
                                 Toggle(
-                                    "启用 UPnP",
+                                    L10n.Network.NAT.enableUpnp,
                                     isOn: Binding(
                                         get: { draftEnabled },
                                         set: { newValue in
@@ -112,10 +112,10 @@ struct UPnPSectionView: View {
                     ) {
                         HStack {
                             StatusBadgeView(
-                                text: "已开启",
+                                text: L10n.Common.on,
                                 tone: .positive
                             )
-                            Text("策略模式：\(viewModel.upnpConfig.policyMode)")
+                            Text(L10n.Network.NAT.policyMode(viewModel.upnpConfig.policyMode))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
@@ -124,15 +124,15 @@ struct UPnPSectionView: View {
 
                     if viewModel.upnpConfig.enabled {
                         SectionCardView(
-                            title: "当前自动映射端口 (\(viewModel.upnpMappings.count))",
+                            title: L10n.Network.NAT.currentAutoMappedPorts(viewModel.upnpMappings.count),
                             systemImage: "list.bullet.rectangle",
-                            subtitle: "以下条目由局域网设备通过 UPnP 自动创建。"
+                            subtitle: L10n.Network.NAT.theseEntriesWereAutomaticallyCreated
                         ) {
                             if viewModel.upnpMappings.isEmpty {
                                 EmptyInlineStateView(
-                                    title: "暂无活跃的 UPnP 端口映射条目",
+                                    title: L10n.Network.NAT.noActiveUpnpPortMappings,
                                     systemImage: "list.bullet.rectangle",
-                                    description: "当支持 UPnP 的局域网设备发起端口请求时，条目将显示在此处。"
+                                    description: L10n.Network.NAT.entriesWillAppearHereWhen
                                 )
                             } else {
                                 let filtered = computeFilteredMappings()
@@ -146,7 +146,7 @@ struct UPnPSectionView: View {
                                     HStack(spacing: 6) {
                                         Image(systemName: "magnifyingglass")
                                             .foregroundStyle(.secondary)
-                                        TextField("搜索描述、协议、外部端口或内网目标...", text: $searchQuery)
+                                        TextField(L10n.Network.NAT.searchDescriptionProtocolExternalPort, text: $searchQuery)
                                             .textFieldStyle(.plain)
                                             .onChange(of: searchQuery) { _, _ in
                                                 currentPage = 1
@@ -160,7 +160,7 @@ struct UPnPSectionView: View {
                                                     .foregroundStyle(.secondary)
                                             }
                                             .buttonStyle(.plain)
-                                            .accessibilityLabel("清除搜索")
+                                            .accessibilityLabel(L10n.Common.clearSearch)
                                         }
                                     }
                                     .padding(.horizontal, 10)
@@ -169,9 +169,9 @@ struct UPnPSectionView: View {
 
                                     if paged.isEmpty {
                                         EmptyInlineStateView(
-                                            title: "未找到匹配的 UPnP 映射",
+                                            title: L10n.Network.NAT.noMatchingUpnpMappingsFound,
                                             systemImage: "magnifyingglass",
-                                            description: "请尝试调整搜索关键词。"
+                                            description: L10n.Network.tryAdjustingYourSearchKeywords
                                         )
                                     } else {
                                         LazyVStack(spacing: 8) {
@@ -183,15 +183,15 @@ struct UPnPSectionView: View {
 
                                     if pages > 1 {
                                         HStack {
-                                            Text("第 \(clampedPage) / \(pages) 页")
+                                            Text(L10n.Network.NAT.pageOf(clampedPage, pages))
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                             Spacer()
-                                            Button("上一页") {
+                                            Button(L10n.Common.previous) {
                                                 currentPage = max(1, currentPage - 1)
                                             }
                                             .disabled(currentPage <= 1)
-                                            Button("下一页") {
+                                            Button(L10n.Common.next) {
                                                 currentPage = min(pages, currentPage + 1)
                                             }
                                             .disabled(currentPage >= pages)
@@ -226,7 +226,7 @@ struct UPnPSectionView: View {
             viewModel.stopUPnPMappingPolling()
         }
         .confirmationDialog(
-            "删除 UPnP 映射",
+            L10n.Network.NAT.deleteUpnpMapping,
             isPresented: Binding(
                 get: { deletingMapping != nil },
                 set: { if !$0 { deletingMapping = nil } }
@@ -234,17 +234,17 @@ struct UPnPSectionView: View {
             titleVisibility: .visible,
             presenting: deletingMapping
         ) { item in
-            Button("删除", role: .destructive) {
+            Button(L10n.Common.delete, role: .destructive) {
                 deletingMapping = nil
                 Task {
                     await viewModel.deleteUPnPMapping(item)
                 }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 deletingMapping = nil
             }
         } message: { item in
-            Text("确定要删除 “\(item.displayDescription)”（外部端口 \(item.externalPort) → \(item.internalTargetDisplay)）吗？")
+            Text(L10n.Network.NAT.deleteExternalPort(item.displayDescription, item.externalPort, item.internalTargetDisplay))
         }
     }
 
@@ -261,15 +261,15 @@ struct UPnPSectionView: View {
                     StatusBadgeView(text: item.protocolName.uppercased(), tone: .accent)
                 }
                 FlowLayout(spacing: 12) {
-                    Text("外部端口：\(item.externalPort)")
+                    Text(L10n.Network.NAT.externalPort(item.externalPort))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
-                    Text("内部目标：\(item.internalTargetDisplay)")
+                    Text(L10n.Network.NAT.internalDestination(item.internalTargetDisplay))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospaced()
-                    Text("租期：\(item.formattedLease)")
+                    Text(L10n.Network.NAT.lease(item.formattedLease))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -282,8 +282,8 @@ struct UPnPSectionView: View {
             }
             .buttonStyle(.bordered)
             .disabled(isOperationLocked || viewModel.isDeletingUPnPMapping)
-            .help("删除此 UPnP 映射")
-            .accessibilityLabel("删除此 UPnP 映射")
+            .help(L10n.Network.NAT.deleteThisUpnpMapping)
+            .accessibilityLabel(L10n.Network.NAT.deleteThisUpnpMapping)
         }
         .padding(10)
         .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -346,15 +346,15 @@ struct IGMPSettingsView: View {
                     if viewModel.isSettlingIGMP {
                         NetworkWarningBanner(
                             tone: .info,
-                            title: "正在重启 IGMP 代理与网络接口",
-                            message: "路由器需要约 15 秒完成组播转发状态重建，界面将在完成后自动刷新。"
+                            title: L10n.Network.NAT.restartingIgmpProxyNetworkInterfaces,
+                            message: L10n.Network.NAT.routerNeeds15SecondsRebuild
                         )
                     }
 
                     SectionCardView(
-                        title: "IGMP Snooping / 组播代理",
+                        title: L10n.Network.NAT.igmpSnoopingMulticastProxy,
                         systemImage: "dot.radiowaves.left.and.right",
-                        subtitle: "优化 IPTV 与局域网组播流分发，避免组播数据包向未订阅设备泛洪。",
+                        subtitle: L10n.Network.NAT.optimizeIptvLanMulticastDistribution,
                         showsContent: draftEnable,
                         headerAccessory: {
                             HStack(spacing: 8) {
@@ -363,7 +363,7 @@ struct IGMPSettingsView: View {
                                         .controlSize(.small)
                                 }
                                 Toggle(
-                                    "启用 IGMP Snooping",
+                                    L10n.Network.NAT.enableIgmpSnooping,
                                     isOn: Binding(
                                         get: { draftEnable },
                                         set: { newValue in
@@ -386,27 +386,27 @@ struct IGMPSettingsView: View {
                         }
                     ) {
                         VStack(alignment: .leading, spacing: 14) {
-                            Picker("IGMP 协议版本", selection: $draftVersion) {
-                                Text("IGMP v1").tag(1)
-                                Text("IGMP v2").tag(2)
-                                Text("IGMP v3 (推荐)").tag(3)
+                            Picker(L10n.Network.NAT.igmpVersion, selection: $draftVersion) {
+                                Text(L10n.verbatim("IGMP v1")).tag(1)
+                                Text(L10n.verbatim("IGMP v2")).tag(2)
+                                Text(L10n.Network.NAT.igmpV3Recommended).tag(3)
                             }
                             .pickerStyle(.segmented)
                             .disabled(!draftEnable || isOperationLocked || viewModel.isSavingIGMP)
 
-                            Text("修改 IGMP 配置后，路由器需约 15 秒应用变更，期间操作按钮将被暂时锁定。")
+                            Text(L10n.Network.NAT.afterChangingIgmpSettingsRouter)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
 
                             HStack {
                                 StatusBadgeView(
-                                    text: viewModel.igmpConfig.enable ? "已启用 (v\(viewModel.igmpConfig.version))" : "已关闭",
+                                    text: viewModel.igmpConfig.enable ? L10n.Network.NAT.enabledV(viewModel.igmpConfig.version) : L10n.Common.off,
                                     tone: viewModel.igmpConfig.enable ? .positive : .neutral
                                 )
                                 Spacer()
                                 SaveActionButton(
-                                    title: "应用",
-                                    savingTitle: viewModel.isSettlingIGMP ? "等待生效 (15s)..." : "正在保存...",
+                                    title: L10n.Common.apply,
+                                    savingTitle: viewModel.isSettlingIGMP ? L10n.Network.NAT.waitingToTakeEffect15s : L10n.Common.saving,
                                     isSaving: viewModel.isSavingIGMP || viewModel.isSettlingIGMP,
                                     isDisabled: isOperationLocked || !hasUnsavedChanges
                                 ) {
@@ -417,7 +417,7 @@ struct IGMPSettingsView: View {
                     }
             }
         }
-        .navigationTitle("IGMP 组播")
+        .navigationTitle(L10n.Common.igmpMulticast)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingIGMP {
@@ -433,7 +433,7 @@ struct IGMPSettingsView: View {
                         syncDraftFromConfig()
                     }
                 } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingIGMP || viewModel.isRefreshingIGMP || viewModel.isSettlingIGMP)
             }
@@ -455,10 +455,10 @@ struct IGMPSettingsView: View {
             syncDraftFromConfig()
         }
         .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
-            appViewModel.setUnsavedChanges(dirty, forPage: "IGMP 组播")
+            appViewModel.setUnsavedChanges(dirty, forPage: L10n.Common.igmpMulticast)
         }
         .onDisappear {
-            appViewModel.setUnsavedChanges(false, forPage: "IGMP 组播")
+            appViewModel.setUnsavedChanges(false, forPage: L10n.Common.igmpMulticast)
         }
     }
 

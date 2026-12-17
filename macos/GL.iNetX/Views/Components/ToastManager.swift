@@ -50,31 +50,16 @@ final class ToastManager {
 
     init() {}
 
-    func showSuccess(_ message: LocalizedStringResource, duration: Duration = .seconds(3)) {
-        show(String(localized: message), style: .success, duration: duration)
-    }
-
-    @_disfavoredOverload
     func showSuccess(_ message: String, duration: Duration = .seconds(3)) {
-        show(localizedDisplayString(message), style: .success, duration: duration)
+        show(message, style: .success, duration: duration)
     }
 
-    func showError(_ message: LocalizedStringResource, duration: Duration = .seconds(4)) {
-        show(String(localized: message), style: .error, duration: duration)
-    }
-
-    @_disfavoredOverload
     func showError(_ message: String, duration: Duration = .seconds(4)) {
-        show(localizedDisplayString(message), style: .error, duration: duration)
+        show(message, style: .error, duration: duration)
     }
 
-    func showInfo(_ message: LocalizedStringResource, duration: Duration = .seconds(3)) {
-        show(String(localized: message), style: .info, duration: duration)
-    }
-
-    @_disfavoredOverload
     func showInfo(_ message: String, duration: Duration = .seconds(3)) {
-        show(localizedDisplayString(message), style: .info, duration: duration)
+        show(message, style: .info, duration: duration)
     }
 
     func dismiss() {

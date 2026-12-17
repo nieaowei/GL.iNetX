@@ -52,7 +52,7 @@ extension ApplicationsM3cViewModel {
             if !hasLoadedAvahi {
                 avahiErrorMessage = error.localizedDescription
             } else {
-                toastManager.showError("加载 Avahi 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.failedToLoadAvahiConfiguration(error.localizedDescription))
             }
         }
     }
@@ -95,11 +95,11 @@ extension ApplicationsM3cViewModel {
                 interfaces: avahiConfig.interfaces
             )
             if let warning = resp.warning, !warning.isEmpty {
-                toastManager.showInfo("配置已保存（\(warning)）")
+                toastManager.showInfo(L10n.Apps.SDK4.configurationSaved(warning))
             } else if apply {
-                toastManager.showSuccess(resp.stopped == true ? "配置已保存，下次启动服务时生效" : "配置已保存并应用")
+                toastManager.showSuccess(resp.stopped == true ? L10n.Apps.SDK4.configurationSavedTakesEffectNext : L10n.Apps.settingsSavedAndApplied)
             } else {
-                toastManager.showSuccess("Avahi 配置已保存")
+                toastManager.showSuccess(L10n.Apps.SDK4.avahiSettingsSaved)
             }
             if isAvahiViewActive != false, generation == avahiLoadGeneration, !Task.isCancelled {
                 await refreshAvahiStatus()
@@ -107,7 +107,7 @@ extension ApplicationsM3cViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 Avahi 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.failedToSaveAvahiSettings(error.localizedDescription))
             }
             return false
         }
@@ -127,14 +127,14 @@ extension ApplicationsM3cViewModel {
                 params: SDK4ServiceActionParams(action: action),
                 timeoutInterval: 65
             )
-            toastManager.showSuccess("Avahi 服务操作 (\(action)) 已完成")
+            toastManager.showSuccess(L10n.Apps.SDK4.avahiServiceActionCompleted(action))
             if isAvahiViewActive != false, generation == avahiLoadGeneration, !Task.isCancelled {
                 await refreshAvahiStatus()
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("Avahi 服务操作失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.avahiServiceActionFailed(error.localizedDescription))
             }
             return false
         }
@@ -157,9 +157,9 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 65
             )
             if resp.missing == true {
-                toastManager.showInfo("当前系统未安装 umdns")
+                toastManager.showInfo(L10n.Apps.SDK4.umdnsNotInstalledSystem)
             } else {
-                toastManager.showSuccess(enable ? "已启用 umdns 服务" : "已禁用 umdns 服务（避免与 Avahi 冲突）")
+                toastManager.showSuccess(enable ? L10n.Apps.SDK4.umdnsServiceEnabled : L10n.Apps.SDK4.umdnsServiceDisabledAvoidConflicts)
             }
             if isAvahiViewActive != false, generation == avahiLoadGeneration, !Task.isCancelled {
                 await refreshAvahiStatus()
@@ -167,7 +167,7 @@ extension ApplicationsM3cViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("切换 umdns 失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.failedToToggleUmdns(error.localizedDescription))
             }
             return false
         }
@@ -187,7 +187,7 @@ extension ApplicationsM3cViewModel {
             avahiLogText = resp.text
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("读取 Avahi 日志失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.failedToReadAvahiLogs(error.localizedDescription))
             }
         }
     }
@@ -265,7 +265,7 @@ extension ApplicationsM3cViewModel {
             if !hasLoadedUDPRelay {
                 udpRelayErrorMessage = error.localizedDescription
             } else {
-                toastManager.showError("加载 UDP Discovery Relay 失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.failedLoadUdpDiscoveryRelay(error.localizedDescription))
             }
         }
     }
@@ -307,9 +307,9 @@ extension ApplicationsM3cViewModel {
                 settings: settings
             )
             if let warning = resp.warning, !warning.isEmpty {
-                toastManager.showInfo("配置已保存（\(warning)）")
+                toastManager.showInfo(L10n.Apps.SDK4.configurationSaved(warning))
             } else {
-                toastManager.showSuccess(apply && resp.applied == true ? "配置已保存并重新加载" : "UDP 中继配置已保存")
+                toastManager.showSuccess(apply && resp.applied == true ? L10n.Apps.SDK4.settingsSavedAndReloaded : L10n.Apps.SDK4.udpRelaySettingsSaved)
             }
             if isUDPRelayViewActive != false, generation == udpRelayLoadGeneration, !Task.isCancelled {
                 await refreshUDPRelayStatus()
@@ -317,7 +317,7 @@ extension ApplicationsM3cViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 UDP 中继配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.failedSaveUdpRelaySettings(error.localizedDescription))
             }
             return false
         }
@@ -337,14 +337,14 @@ extension ApplicationsM3cViewModel {
                 params: UDPRelayResetParams(revision: udpRelayConfig.revision),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已恢复 LocalSend 默认配置")
+            toastManager.showSuccess(L10n.Apps.SDK4.restoredLocalsendDefaultSettings)
             if isUDPRelayViewActive != false, generation == udpRelayLoadGeneration, !Task.isCancelled {
                 await loadUDPRelay(isBackgroundRefresh: true)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("恢复默认配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.failedToRestoreDefaultSettings(error.localizedDescription))
             }
             return false
         }
@@ -364,14 +364,14 @@ extension ApplicationsM3cViewModel {
                 params: SDK4ServiceActionParams(action: action),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("UDP 中继服务操作 (\(action)) 已完成")
+            toastManager.showSuccess(L10n.Apps.SDK4.udpRelayServiceActionCompleted(action))
             if isUDPRelayViewActive != false, generation == udpRelayLoadGeneration, !Task.isCancelled {
                 await refreshUDPRelayStatus()
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("UDP 中继操作失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.udpRelayActionFailed(error.localizedDescription))
             }
             return false
         }
@@ -391,7 +391,7 @@ extension ApplicationsM3cViewModel {
             udpRelayLogText = resp.text
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("读取 UDP 中继日志失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.failedReadUdpRelayLogs(error.localizedDescription))
             }
         }
     }
@@ -449,7 +449,7 @@ extension ApplicationsM3cViewModel {
         genericPluginLogs = logsVal?.text
 
         if statusVal == nil && configVal == nil {
-            genericPluginErrorMessage = "插件模块 \"\(module)\" 未响应 get_status 或 get_config。"
+            genericPluginErrorMessage = L10n.Apps.SDK4.pluginModuleDidNotRespond(module)
         } else {
             hasLoadedGenericPlugin = true
         }
@@ -469,11 +469,11 @@ extension ApplicationsM3cViewModel {
                 timeoutInterval: 30
             )
             await loadGenericSDK4Plugin(module: module)
-            toastManager.showSuccess("已向 \(module) 发送 \(action) 指令")
+            toastManager.showSuccess(L10n.Apps.SDK4.sentTheCommand(module, action))
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("执行插件服务操作失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Apps.SDK4.failedPerformPluginServiceOperation(error.localizedDescription))
             }
             return false
         }

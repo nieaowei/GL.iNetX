@@ -14,17 +14,17 @@ struct RepeaterSectionView: View {
     private var statusBadge: (text: String, tone: StatusBadgeView.StatusTone) {
         switch viewModel.repeaterStatus?.state {
         case -1:
-            return ("初始化中", .neutral)
+            return (L10n.Internet.Repeater.initializing, .neutral)
         case 1:
-            return ("正在连接", .warning)
+            return (L10n.Common.connectingV2, .warning)
         case 2:
-            return ("已连接", .positive)
+            return (L10n.Common.connected, .positive)
         case 3:
-            return ("连接失败/重试中", .critical)
+            return (L10n.Internet.Repeater.connectionFailedRetrying, .critical)
         case 4:
-            return ("正在恢复扫描", .warning)
+            return (L10n.Internet.Repeater.resumingScan, .warning)
         default:
-            return ("未连接", .neutral)
+            return (L10n.Common.disconnected, .neutral)
         }
     }
 
@@ -32,30 +32,30 @@ struct RepeaterSectionView: View {
         guard let fail = viewModel.repeaterStatus?.failType, !fail.isEmpty else { return nil }
         switch fail {
         case "key":
-            return "认证失败：请检查 Wi-Fi 密码或企业身份凭据。"
+            return L10n.Internet.Repeater.authenticationFailedCheckWifiPassword
         case "not-found":
-            return "未扫描到目标 Wi-Fi 网络。"
+            return L10n.Internet.Repeater.targetWifiNetworkNotFound
         case "mac-conflict":
-            return "检测到 MAC 地址冲突，请尝试修改中继 MAC 模式。"
+            return L10n.Internet.Repeater.macAddressConflictDetectedTry
         default:
-            return "中继连接异常：\(fail)"
+            return L10n.Internet.Repeater.repeaterConnectionError(fail)
         }
     }
 
     var body: some View {
         SectionCardView(
-            title: "无线中继 (Wi-Fi Repeater)",
+            title: L10n.Internet.Repeater.wifiRepeater,
             systemImage: "wifi",
-            subtitle: "连接上级 Wi-Fi 无线网络作为互联网出口",
+            subtitle: L10n.Internet.Repeater.connectUpstreamWifiNetworkInternet,
             headerAccessory: {
                 FlowLayout(alignment: .trailing, spacing: 6, lineSpacing: 6) {
                     StatusBadgeView(text: statusBadge.text, tone: statusBadge.tone)
 
                     if viewModel.repeaterStatus?.dfs == true {
-                        StatusBadgeView(text: "DFS 信道", tone: .warning)
+                        StatusBadgeView(text: L10n.Internet.Repeater.dfsChannel, tone: .warning)
                     }
                     if viewModel.repeaterStatus?.portal == true {
-                        StatusBadgeView(text: "需 Portal 认证", tone: .accent)
+                        StatusBadgeView(text: L10n.Internet.Repeater.portalAuthRequired, tone: .accent)
                     }
                 }
             }
@@ -65,7 +65,7 @@ struct RepeaterSectionView: View {
                     Spacer()
 
                     if viewModel.repeaterStatus?.state == 2 || viewModel.repeaterStatus?.state == 1 {
-                        Button("断开连接") {
+                        Button(L10n.Common.disconnect) {
                             showDisconnectConfirmation = true
                         }
                         .buttonStyle(.bordered)
@@ -81,7 +81,7 @@ struct RepeaterSectionView: View {
                             )
                         }
                     } label: {
-                        Label("扫描周围 Wi-Fi", systemImage: "dot.radiowaves.left.and.right")
+                        Label(L10n.Internet.Repeater.scanNearbyWifi, systemImage: "dot.radiowaves.left.and.right")
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -93,29 +93,29 @@ struct RepeaterSectionView: View {
                 if let status = viewModel.repeaterStatus,
                    let ssid = status.ssid ?? status.config?.ssid, !ssid.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        KeyValueRow(label: "网络名称 (SSID)", value: ssid)
+                        KeyValueRow(label: L10n.Internet.Repeater.networkNameSsid, value: ssid)
                         if let bssid = status.bssid, !bssid.isEmpty {
                             KeyValueRow(label: "BSSID", value: bssid, monospaced: true)
                         }
                         if let band = status.band, !band.isEmpty {
-                            let chText = status.channel.map { " · 信道 \($0)" } ?? ""
-                            KeyValueRow(label: "频段", value: "\(band.uppercased())\(chText)")
+                            let chText = status.channel.map { L10n.Internet.Repeater.ch($0) } ?? ""
+                            KeyValueRow(label: L10n.Internet.Repeater.band, value: "\(band.uppercased())\(chText)")
                         }
                         if let signal = status.signal {
-                            KeyValueRow(label: "信号强度", value: "\(signal) dBm", monospaced: true)
+                            KeyValueRow(label: L10n.Internet.Repeater.signalStrength, value: "\(signal) dBm", monospaced: true)
                         }
                         if let ip = status.ipv4?.ip, !ip.isEmpty {
-                            KeyValueRow(label: "IPv4 地址", value: ip, monospaced: true)
+                            KeyValueRow(label: L10n.Common.ipv4Address, value: ip, monospaced: true)
                         }
                         if let gw = status.ipv4?.gateway, !gw.isEmpty {
-                            KeyValueRow(label: "IPv4 网关", value: gw, monospaced: true)
+                            KeyValueRow(label: L10n.Internet.ipv4Gateway, value: gw, monospaced: true)
                         }
                         if let dns = status.ipv4?.dns, !dns.isEmpty {
                             KeyValueRow(label: "IPv4 DNS", value: dns.joined(separator: ", "), monospaced: true)
                         }
                         let ipv6Ips = status.ipv6Entries.compactMap(\.ip).filter { !$0.isEmpty }
                         if !ipv6Ips.isEmpty {
-                            KeyValueRow(label: "IPv6 地址", value: ipv6Ips.joined(separator: "\n"), monospaced: true)
+                            KeyValueRow(label: L10n.Common.ipv6Address, value: ipv6Ips.joined(separator: "\n"), monospaced: true)
                         }
                     }
                     .padding(10)
@@ -124,18 +124,18 @@ struct RepeaterSectionView: View {
 
                 if viewModel.repeaterStatus?.portal == true {
                     HStack {
-                        Text("上级网络存在强制门户 (Captive Portal)，可切换无干扰认证模式完成网页认证。")
+                        Text(L10n.Internet.Repeater.upstreamNetworkHasCaptivePortal)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
                         if viewModel.repeaterStatus?.bareMode == true {
-                            Button("退出无干扰模式") {
+                            Button(L10n.Internet.Repeater.exitBareMode) {
                                 Task { await viewModel.exitBareMode() }
                             }
                             .buttonStyle(.bordered)
                             .disabled(viewModel.isRunningRepeaterAction)
                         } else {
-                            Button("进入无干扰模式") {
+                            Button(L10n.Internet.Repeater.enterBareMode) {
                                 Task { await viewModel.enterBareMode() }
                             }
                             .buttonStyle(.bordered)
@@ -144,18 +144,18 @@ struct RepeaterSectionView: View {
                     }
                 }
 
-                DisclosureGroup("中继选项与 DFS 提示", isExpanded: $isOptionsExpanded) {
+                DisclosureGroup(L10n.Internet.Repeater.repeaterOptionsDfsNotice, isExpanded: $isOptionsExpanded) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Toggle("自动扫描并重新连接已保存的网络", isOn: $viewModel.repeaterAutoSwitch)
+                        Toggle(L10n.Internet.Repeater.autoScanReconnectSavedNetworks, isOn: $viewModel.repeaterAutoSwitch)
 
                         HStack {
-                            Text("锁定频段")
+                            Text(L10n.Internet.Repeater.lockBand)
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Picker("", selection: $viewModel.repeaterLockBand) {
-                                Text("自动 (不锁定)").tag("")
-                                Text("仅 2.4 GHz").tag("2g")
-                                Text("仅 5 GHz").tag("5g")
+                            Picker(L10n.verbatim(""), selection: $viewModel.repeaterLockBand) {
+                                Text(L10n.Internet.Repeater.autoUnlocked).tag("")
+                                Text(L10n.Internet.Repeater.n2g4Only).tag("2g")
+                                Text(L10n.Internet.Repeater.n5gOnly).tag("5g")
                             }
                             .labelsHidden()
                             .frame(width: 180)
@@ -163,7 +163,7 @@ struct RepeaterSectionView: View {
 
                         if let prompt = viewModel.repeaterChannelPrompt {
                             Toggle(
-                                "启用 DFS 信道占用提示",
+                                L10n.Internet.Repeater.enableDfsChannelOccupancyAlert,
                                 isOn: Binding(
                                     get: { prompt.chanPromptEn ?? true },
                                     set: { newValue in
@@ -182,7 +182,7 @@ struct RepeaterSectionView: View {
                         HStack {
                             Spacer()
                             SaveActionButton(
-                                title: "保存选项",
+                                title: L10n.Internet.Repeater.saveOptions,
                                 isSaving: viewModel.isSavingRepeaterConfig
                             ) {
                                 await viewModel.saveRepeaterConfig()
@@ -195,7 +195,7 @@ struct RepeaterSectionView: View {
                 if !viewModel.repeaterSavedAPs.isEmpty {
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("已保存的网络")
+                        Text(L10n.Internet.Repeater.savedNetworks)
                             .font(.subheadline.weight(.semibold))
                         ForEach(viewModel.repeaterSavedAPs) { saved in
                             HStack {
@@ -209,13 +209,13 @@ struct RepeaterSectionView: View {
                                     }
                                 }
                                 Spacer()
-                                Button("连接") {
+                                Button(L10n.Common.connect) {
                                     Task { await viewModel.connectSavedAP(saved) }
                                 }
                                 .buttonStyle(.bordered)
                                 .disabled(viewModel.isConnectingRepeater)
 
-                                Button("忘记", role: .destructive) {
+                                Button(L10n.Internet.Repeater.forget, role: .destructive) {
                                     forgettingSavedAP = saved
                                 }
                                 .buttonStyle(.bordered)
@@ -228,21 +228,21 @@ struct RepeaterSectionView: View {
             }
         }
         .confirmationDialog(
-            "断开当前无线中继",
+            L10n.Internet.Repeater.disconnectCurrentRepeater,
             isPresented: $showDisconnectConfirmation,
             titleVisibility: .visible
         ) {
-            Button("断开连接", role: .destructive) {
+            Button(L10n.Common.disconnect, role: .destructive) {
                 Task {
                     await viewModel.disconnectRepeater()
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("断开后通过无线中继的上网连接将中断。")
+            Text(L10n.Internet.Repeater.disconnectingWillInterruptInternetAccess)
         }
         .confirmationDialog(
-            "忘记已保存的网络",
+            L10n.Internet.Repeater.forgetSavedNetwork,
             isPresented: Binding(
                 get: { forgettingSavedAP != nil },
                 set: { if !$0 { forgettingSavedAP = nil } }
@@ -250,18 +250,18 @@ struct RepeaterSectionView: View {
             titleVisibility: .visible,
             presenting: forgettingSavedAP
         ) { ap in
-            Button("忘记网络", role: .destructive) {
+            Button(L10n.Internet.Repeater.forgetNetwork, role: .destructive) {
                 let targetSSID = ap.ssid
                 forgettingSavedAP = nil
                 Task {
                     await viewModel.removeSavedAP(ssid: targetSSID)
                 }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 forgettingSavedAP = nil
             }
         } message: { ap in
-            Text("确定要删除已保存的 Wi-Fi “\(ap.ssid)” 及其密码吗？")
+            Text(L10n.Internet.Repeater.deleteSavedWifiItsPassword(ap.ssid))
         }
         .sheet(isPresented: $showScanSheet, onDismiss: {
             if pendingOpenConnectSheet {
@@ -313,7 +313,7 @@ private struct RepeaterScanSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("选择上游 Wi-Fi 网络")
+                Text(L10n.Internet.Repeater.selectUpstreamWifiNetwork)
                     .font(.headline)
                 Spacer()
                 if viewModel.isScanningRepeater {
@@ -327,10 +327,10 @@ private struct RepeaterScanSheet: View {
                         )
                     }
                 } label: {
-                    Label("重新扫描", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.rescan, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isScanningRepeater)
-                Button("关闭") { dismiss() }
+                Button(L10n.Common.close) { dismiss() }
                     .keyboardShortcut(.cancelAction)
             }
 
@@ -339,7 +339,7 @@ private struct RepeaterScanSheet: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("搜索 SSID、BSSID 或频段...", text: $searchQuery)
+                TextField(L10n.Internet.searchSsidBssidOrBand, text: $searchQuery)
                     .textFieldStyle(.roundedBorder)
                 if !searchQuery.isEmpty {
                     Button {
@@ -349,20 +349,20 @@ private struct RepeaterScanSheet: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("清除搜索")
+                    .accessibilityLabel(L10n.Common.clearSearch)
                 }
             }
 
             if !supportsEAP {
-                InlineBannerView(tone: .warning, title: "", message: "当前固件不支持 802.1X 企业认证 (EAP) Wi-Fi 中继。")
+                InlineBannerView(tone: .warning, title: "", message: L10n.Internet.Repeater.currentFirmwareDoesNotSupport)
             }
 
             LoadingStateView(
                 isLoading: viewModel.isScanningRepeater && viewModel.repeaterScanAPs.isEmpty,
                 errorMessage: viewModel.repeaterScanAPs.isEmpty ? viewModel.repeaterScanError : nil,
                 isEmpty: viewModel.repeaterScanAPs.isEmpty,
-                loadingMessage: "正在扫描周围 Wi-Fi 信号...",
-                emptyTitle: "未发现可用 Wi-Fi",
+                loadingMessage: L10n.Internet.Repeater.scanningNearbyWifiNetworks,
+                emptyTitle: L10n.Internet.Repeater.noWifiNetworksFound,
                 emptySystemImage: "wifi.slash",
                 retryAction: {
                     await viewModel.scanRepeater(
@@ -374,9 +374,9 @@ private struct RepeaterScanSheet: View {
                 let aps = filteredAPs
                 if aps.isEmpty {
                     EmptyInlineStateView(
-                        title: "未找到匹配的 Wi-Fi",
+                        title: L10n.Internet.noMatchingWifiFound,
                         systemImage: "magnifyingglass",
-                        description: "没有符合“\(searchQuery)”的扫描结果。"
+                        description: L10n.Internet.noScanResultsMatching(searchQuery)
                     )
                     .frame(maxHeight: .infinity)
                 } else {
@@ -387,10 +387,10 @@ private struct RepeaterScanSheet: View {
                                 .foregroundStyle(Color.accentColor)
                             VStack(alignment: .leading, spacing: 4) {
                                 FlowLayout(spacing: 6, lineSpacing: 4) {
-                                    Text(ap.ssid.isEmpty ? "(隐藏网络)" : ap.ssid)
+                                    Text(ap.ssid.isEmpty ? L10n.Internet.hiddenNetwork : ap.ssid)
                                         .font(.callout.weight(.medium))
                                     if ap.saved == true {
-                                        StatusBadgeView(text: "已保存", tone: .positive)
+                                        StatusBadgeView(text: L10n.Internet.Repeater.saved, tone: .positive)
                                     }
                                     if ap.dfs == true {
                                         StatusBadgeView(text: "DFS", tone: .warning)
@@ -399,11 +399,11 @@ private struct RepeaterScanSheet: View {
                                         StatusBadgeView(text: "MLO", tone: .accent)
                                     }
                                     if isUnsupportedEAP {
-                                        StatusBadgeView(text: "不支持 EAP", tone: .warning)
+                                        StatusBadgeView(text: L10n.Internet.Repeater.eapUnsupported, tone: .warning)
                                     }
                                 }
                                 HStack(spacing: 4) {
-                                    Text("\(ap.band.uppercased()) · 信道 \(ap.channel) · \(ap.securityMode.title) ·")
+                                    Text(L10n.Internet.Repeater.channel(ap.band.uppercased(), ap.channel, ap.securityMode.title))
                                     Text(ap.bssid)
                                         .monospaced()
                                 }
@@ -411,11 +411,11 @@ private struct RepeaterScanSheet: View {
                                 .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text("\(ap.signal) dBm")
+                            Text(L10n.verbatim("\(ap.signal) dBm"))
                                 .font(.caption)
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
-                            Button("选择") {
+                            Button(L10n.Common.select) {
                                 onSelectAP(ap)
                             }
                             .buttonStyle(.borderedProminent)
@@ -456,95 +456,95 @@ private struct RepeaterConnectSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("连接 Wi-Fi 中继")
+            Text(L10n.Internet.Repeater.connectToWifiRepeater)
                 .font(.headline)
 
             Form {
-                TextField("SSID", text: $viewModel.connectSSID)
+                TextField(L10n.verbatim("SSID"), text: $viewModel.connectSSID)
 
                 if securityMode == .enterpriseEAP {
                     if supportsEAP {
-                        TextField("802.1X 身份 (Identity)", text: $viewModel.connectIdentity)
-                        LabeledContent("密码") {
-                            RevealableSecureField("密码", text: $viewModel.connectKey, roundedBorder: false)
+                        TextField(L10n.Internet.Repeater.n8021xIdentity, text: $viewModel.connectIdentity)
+                        LabeledContent(L10n.Common.password) {
+                            RevealableSecureField(L10n.Common.password, text: $viewModel.connectKey, roundedBorder: false)
                                 .labelsHidden()
                         }
                     } else {
-                        Text("当前路由器固件不支持 802.1X 企业认证 (EAP) Wi-Fi 中继，无法连接此网络。")
+                        Text(L10n.Internet.Repeater.currentFirmwareDoesNotSupport8021x)
                             .font(.callout)
                             .foregroundStyle(.red)
                     }
                 } else if securityMode != .open {
-                    LabeledContent("Wi-Fi 密码") {
-                        RevealableSecureField("Wi-Fi 密码", text: $viewModel.connectKey, roundedBorder: false)
+                    LabeledContent(L10n.Common.wifiPassword) {
+                        RevealableSecureField(L10n.Common.wifiPassword, text: $viewModel.connectKey, roundedBorder: false)
                             .labelsHidden()
                     }
                 }
 
-                Toggle("记住此网络", isOn: $viewModel.connectRemember)
-                Toggle("锁定 BSSID (\(viewModel.connectBSSID))", isOn: $viewModel.connectLockBSSID)
+                Toggle(L10n.Internet.Repeater.rememberThisNetwork, isOn: $viewModel.connectRemember)
+                Toggle(L10n.Internet.Repeater.lockBssid(viewModel.connectBSSID), isOn: $viewModel.connectLockBSSID)
                     .disabled(viewModel.connectBSSID.isEmpty)
-                Toggle("使用伪装模式 (Disguise)", isOn: $viewModel.connectDisguise)
-                Toggle("自动处理 Portal 门户", isOn: $viewModel.connectAutoPortal)
+                Toggle(L10n.Internet.Repeater.useDisguiseMode, isOn: $viewModel.connectDisguise)
+                Toggle(L10n.Internet.Repeater.autoHandleCaptivePortal, isOn: $viewModel.connectAutoPortal)
 
-                Picker("协议", selection: $viewModel.connectProtocol) {
-                    Text("DHCP").tag(CableProtocol.dhcp)
-                    Text("静态 IP").tag(CableProtocol.staticIP)
+                Picker(L10n.Common.protocolLabel, selection: $viewModel.connectProtocol) {
+                    Text(L10n.verbatim("DHCP")).tag(CableProtocol.dhcp)
+                    Text(L10n.Common.staticIp).tag(CableProtocol.staticIP)
                 }
                 .pickerStyle(.segmented)
 
                 if viewModel.connectProtocol == .staticIP {
-                    TextField("IP 地址", text: $viewModel.connectStaticIP)
-                    TextField("子网掩码", text: $viewModel.connectStaticNetmask)
-                    TextField("默认网关", text: $viewModel.connectStaticGateway)
-                    TextField("DNS 1", text: $viewModel.connectStaticDNS1)
-                    TextField("DNS 2", text: $viewModel.connectStaticDNS2)
+                    TextField(L10n.Common.ipAddress, text: $viewModel.connectStaticIP)
+                    TextField(L10n.Common.subnetMask, text: $viewModel.connectStaticNetmask)
+                    TextField(L10n.Common.defaultGateway, text: $viewModel.connectStaticGateway)
+                    TextField(L10n.verbatim("DNS 1"), text: $viewModel.connectStaticDNS1)
+                    TextField(L10n.verbatim("DNS 2"), text: $viewModel.connectStaticDNS2)
                 }
 
                 if !viewModel.connectDisguise {
-                    Picker("MAC 地址模式", selection: $viewModel.connectMacMode) {
-                        Text("出厂默认").tag("default")
-                        Text("克隆 MAC").tag("clone")
-                        Text("随机 MAC").tag("random")
+                    Picker(L10n.Internet.Repeater.macAddressMode, selection: $viewModel.connectMacMode) {
+                        Text(L10n.Internet.Repeater.factoryDefault).tag("default")
+                        Text(L10n.Internet.Repeater.cloneMac).tag("clone")
+                        Text(L10n.Common.randomMac).tag("random")
                     }
                     if viewModel.connectMacMode == "clone" {
-                        TextField("MAC 地址", text: $viewModel.connectManualMac)
+                        TextField(L10n.Common.macAddress, text: $viewModel.connectManualMac)
                     } else if viewModel.connectMacMode == "random" {
-                        LabeledContent("随机 MAC 地址") {
+                        LabeledContent(L10n.Internet.Repeater.randomMacAddress) {
                             HStack(spacing: 8) {
                                 Text(viewModel.connectRandomMac)
                                     .font(.callout.monospaced())
                                     .textSelection(.enabled)
-                                Button("随机生成") {
+                                Button(L10n.Internet.Repeater.generateRandom) {
                                     viewModel.regenerateConnectRandomMac()
                                 }
                                 .buttonStyle(.bordered)
                             }
                         }
-                        Picker("轮换频率", selection: $viewModel.connectRandomUpdate) {
-                            Text("仅本次").tag("none")
-                            Text("每次重启").tag("reboot")
-                            Text("按天轮换").tag("time")
+                        Picker(L10n.Internet.Repeater.rotationFrequency, selection: $viewModel.connectRandomUpdate) {
+                            Text(L10n.Internet.Repeater.thisTimeOnly).tag("none")
+                            Text(L10n.Internet.Repeater.everyReboot).tag("reboot")
+                            Text(L10n.Internet.Repeater.rotateDaily).tag("time")
                         }
                         if viewModel.connectRandomUpdate == "time" {
-                            Stepper("轮换天数: \(viewModel.connectRandomPeriodDays) 天", value: $viewModel.connectRandomPeriodDays, in: 1...30)
+                            Stepper(L10n.Internet.Repeater.rotationIntervalDays(viewModel.connectRandomPeriodDays), value: $viewModel.connectRandomPeriodDays, in: 1...30)
                         }
                     }
                 }
 
-                TextField("TTL (可选 1–255)", text: $viewModel.connectTTL)
-                TextField("IPv6 HL (可选 1–255)", text: $viewModel.connectTTLIPv6)
-                TextField("MTU (可选 576–9200)", text: $viewModel.connectMTU)
+                TextField(L10n.Internet.Repeater.ttlOptional1255, text: $viewModel.connectTTL)
+                TextField(L10n.Internet.Repeater.ipv6HlOptional1255, text: $viewModel.connectTTLIPv6)
+                TextField(L10n.Internet.Repeater.mtuOptional5769200, text: $viewModel.connectMTU)
             }
             .formStyle(.grouped)
 
             HStack {
                 Spacer()
-                Button("取消") { isPresented = false }
+                Button(L10n.Common.cancel) { isPresented = false }
                     .keyboardShortcut(.cancelAction)
                 SaveActionButton(
-                    title: "连接",
-                    savingTitle: "连接中...",
+                    title: L10n.Common.connect,
+                    savingTitle: L10n.Internet.connecting,
                     isSaving: viewModel.isConnectingRepeater,
                     isDisabled: isFormInvalid
                 ) {

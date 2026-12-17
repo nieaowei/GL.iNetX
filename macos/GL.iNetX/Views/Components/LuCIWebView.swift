@@ -18,11 +18,11 @@ enum LuCIInstallStatus: Int, Codable, Equatable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .notInstalled: return "未安装"
-        case .installing: return "安装中..."
-        case .installed: return "已安装"
-        case .uninstalling: return "卸载中..."
-        case .downloadFailed: return "下载/安装失败"
+        case .notInstalled: return L10n.Common.notInstalled
+        case .installing: return L10n.Connection.LuCI.installing
+        case .installed: return L10n.Common.installed
+        case .uninstalling: return L10n.Connection.LuCI.uninstalling
+        case .downloadFailed: return L10n.Connection.LuCI.downloadInstallationFailed
         }
     }
 
@@ -673,9 +673,9 @@ struct LuCIWebView: NSViewRepresentable {
         ) {
             let alert = NSAlert()
             alert.alertStyle = .informational
-            alert.messageText = "LuCI 提示"
+            alert.messageText = L10n.Connection.LuCI.luciNotice
             alert.informativeText = message
-            alert.addButton(withTitle: "确定")
+            alert.addButton(withTitle: L10n.Common.ok)
             if let window = webView.window {
                 alert.beginSheetModal(for: window) { _ in
                     Task { @MainActor in completionHandler() }
@@ -694,10 +694,10 @@ struct LuCIWebView: NSViewRepresentable {
         ) {
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "LuCI 确认"
+            alert.messageText = L10n.Connection.LuCI.luciConfirmation
             alert.informativeText = message
-            alert.addButton(withTitle: "确定")
-            alert.addButton(withTitle: "取消")
+            alert.addButton(withTitle: L10n.Common.ok)
+            alert.addButton(withTitle: L10n.Common.cancel)
             if let window = webView.window {
                 alert.beginSheetModal(for: window) { response in
                     Task { @MainActor in completionHandler(response == .alertFirstButtonReturn) }
@@ -717,13 +717,13 @@ struct LuCIWebView: NSViewRepresentable {
         ) {
             let alert = NSAlert()
             alert.alertStyle = .informational
-            alert.messageText = "LuCI 输入"
+            alert.messageText = L10n.Connection.LuCI.luciInput
             alert.informativeText = prompt
             let inputField = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
             inputField.stringValue = defaultText ?? ""
             alert.accessoryView = inputField
-            alert.addButton(withTitle: "确定")
-            alert.addButton(withTitle: "取消")
+            alert.addButton(withTitle: L10n.Common.ok)
+            alert.addButton(withTitle: L10n.Common.cancel)
             if let window = webView.window {
                 alert.beginSheetModal(for: window) { response in
                     Task { @MainActor in
@@ -1002,14 +1002,14 @@ final class LuCIPortalViewModel {
         do {
             try await rpcClient.callVoid(module: "luci", method: "install_luci")
             status = .installing
-            toastManager.showInfo("已开始安装 LuCI，请稍候...")
+            toastManager.showInfo(L10n.Connection.LuCI.installingLuciPleaseWait)
             startPolling(initialDelay: timing.initialInstallPollDelay)
             return true
         } catch {
             if let code = Self.errorCode(from: error), code == 20002501 {
-                toastManager.showError("路由器可用空间不足，无法安装 LuCI (20002501)。")
+                toastManager.showError(L10n.Connection.LuCI.insufficientRouterStorageSpaceInstall)
             } else {
-                toastManager.showError("安装 LuCI 失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Connection.LuCI.failedToInstallLuci(error.localizedDescription))
             }
             return false
         }
@@ -1031,11 +1031,11 @@ final class LuCIPortalViewModel {
             authErrorMessage = nil
             LuCISharedWebDataStore.reset()
             status = .uninstalling
-            toastManager.showInfo("正在卸载 LuCI 及其依赖...")
+            toastManager.showInfo(L10n.Connection.LuCI.uninstallingLuciAndItsDependencies)
             startPolling()
             return true
         } catch {
-            toastManager.showError("卸载 LuCI 失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Connection.LuCI.failedToUninstallLuci(error.localizedDescription))
             return false
         }
     }
@@ -1135,7 +1135,7 @@ struct LuCIContainerView: View {
 
     init(
         appViewModel: RouterAppViewModel,
-        title: String = "LuCI 高级管理界面",
+        title: String = L10n.Connection.LuCI.luciAdvancedSettings,
         subpath: String? = nil,
         onClose: (() -> Void)? = nil
     ) {
@@ -1165,7 +1165,7 @@ struct LuCIContainerView: View {
         LoadingStateView(
             isLoading: portalViewModel.isLoadingStatus && !portalViewModel.hasLoadedStatus,
             errorMessage: portalViewModel.hasLoadedStatus ? nil : portalViewModel.statusErrorMessage,
-            loadingMessage: "正在检查 LuCI 安装状态...",
+            loadingMessage: L10n.Connection.LuCI.checkingLuciInstallationStatus,
             retryAction: {
                 await portalViewModel.loadStatusAndPortal(forceReauth: true)
             }
@@ -1186,25 +1186,25 @@ struct LuCIContainerView: View {
                     Button {
                         webController.goBack()
                     } label: {
-                        Label("后退", systemImage: "chevron.left")
+                        Label(L10n.Connection.LuCI.back, systemImage: "chevron.left")
                     }
                     .disabled(!webController.canGoBack)
-                    .help("后退")
+                    .help(L10n.Connection.LuCI.back)
 
                     Button {
                         webController.goForward()
                     } label: {
-                        Label("前进", systemImage: "chevron.right")
+                        Label(L10n.Connection.LuCI.forward, systemImage: "chevron.right")
                     }
                     .disabled(!webController.canGoForward)
-                    .help("前进")
+                    .help(L10n.Connection.LuCI.forward)
 
                     Button {
                         webController.reloadPage()
                     } label: {
-                        Label("刷新", systemImage: "arrow.clockwise")
+                        Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
                     }
-                    .help("刷新页面")
+                    .help(L10n.Connection.LuCI.reloadPage)
 
                     if portalViewModel.isWebViewLoading || portalViewModel.isAuthenticating {
                         ProgressView()
@@ -1216,25 +1216,25 @@ struct LuCIContainerView: View {
                     Button {
                         Task { await portalViewModel.loadStatusAndPortal(forceReauth: true) }
                     } label: {
-                        Label("重新注入 Cookie", systemImage: "key.radiowaves.forward")
+                        Label(L10n.Connection.LuCI.reInjectCookie, systemImage: "key.radiowaves.forward")
                     }
-                    .help("重新登录并注入会话 Cookie")
+                    .help(L10n.Connection.LuCI.signAgainInjectSessionCookie)
 
                     if let url = portalViewModel.targetURL {
                         Button {
                             NSWorkspace.shared.open(url)
                         } label: {
-                            Label("在浏览器中打开", systemImage: "safari")
+                            Label(L10n.Common.openInBrowser, systemImage: "safari")
                         }
-                        .help("在外部浏览器中打开 LuCI")
+                        .help(L10n.Connection.LuCI.openLuciInExternalBrowser)
                     }
 
                     Button(role: .destructive) {
                         showUninstallConfirm = true
                     } label: {
-                        Label("卸载 LuCI", systemImage: "trash")
+                        Label(L10n.Connection.LuCI.uninstallLuci, systemImage: "trash")
                     }
-                    .help("卸载 LuCI 及其依赖组件")
+                    .help(L10n.Connection.LuCI.uninstallLuciAndItsDependencies)
                 }
             }
         }
@@ -1259,16 +1259,16 @@ struct LuCIContainerView: View {
             }
         }
         .confirmationDialog(
-            "确认卸载 LuCI？",
+            L10n.Connection.LuCI.uninstallLuciQuestion,
             isPresented: $showUninstallConfirm,
             titleVisibility: .visible
         ) {
-            Button("卸载 LuCI", role: .destructive) {
+            Button(L10n.Connection.LuCI.uninstallLuci, role: .destructive) {
                 Task { await portalViewModel.uninstallLuCI() }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("此操作将移除 LuCI 及其所有相关依赖项，卸载后可随时重新安装。")
+            Text(L10n.Connection.LuCI.willRemoveLuciAllRelated)
         }
     }
 
@@ -1283,18 +1283,18 @@ struct LuCIContainerView: View {
             if portalViewModel.isAuthenticating && portalViewModel.targetURL == nil {
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text("正在登录 LuCI 并注入会话 Cookie...")
+                    Text(L10n.Connection.LuCI.signingLuciInjectingSessionCookie)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let authErr = portalViewModel.authErrorMessage, portalViewModel.targetURL == nil {
                 ContentUnavailableView {
-                    Label("LuCI 会话登录失败", systemImage: "exclamationmark.lock")
+                    Label(L10n.Connection.LuCI.luciSessionLoginFailed, systemImage: "exclamationmark.lock")
                 } description: {
                     Text(authErr)
                 } actions: {
-                    Button("重新获取会话") {
+                    Button(L10n.Connection.LuCI.refreshSession) {
                         Task { await portalViewModel.loadStatusAndPortal(forceReauth: true) }
                     }
                     .buttonStyle(.borderedProminent)
@@ -1305,10 +1305,10 @@ struct LuCIContainerView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
-                        Text("页面加载异常：\(navErr)")
+                        Text(L10n.Connection.LuCI.pageLoadError(navErr))
                             .font(.callout)
                         Spacer()
-                        Button("重试") {
+                        Button(L10n.Common.retry) {
                             Task { await portalViewModel.loadStatusAndPortal(forceReauth: true) }
                         }
                         .buttonStyle(.bordered)
@@ -1359,8 +1359,8 @@ struct LuCIContainerView: View {
                 Image(systemName: "chevron.left")
             }
             .disabled(!webController.canGoBack)
-            .help("后退")
-            .accessibilityLabel("后退")
+            .help(L10n.Connection.LuCI.back)
+            .accessibilityLabel(L10n.Connection.LuCI.back)
 
             Button {
                 webController.goForward()
@@ -1368,16 +1368,16 @@ struct LuCIContainerView: View {
                 Image(systemName: "chevron.right")
             }
             .disabled(!webController.canGoForward)
-            .help("前进")
-            .accessibilityLabel("前进")
+            .help(L10n.Connection.LuCI.forward)
+            .accessibilityLabel(L10n.Connection.LuCI.forward)
 
             Button {
                 webController.reloadPage()
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
-            .help("刷新页面")
-            .accessibilityLabel("刷新页面")
+            .help(L10n.Connection.LuCI.reloadPage)
+            .accessibilityLabel(L10n.Connection.LuCI.reloadPage)
 
             if portalViewModel.isWebViewLoading || portalViewModel.isAuthenticating {
                 ProgressView()
@@ -1400,25 +1400,25 @@ struct LuCIContainerView: View {
 
             Spacer()
 
-            Button("重新注入 Cookie") {
+            Button(L10n.Connection.LuCI.reInjectCookie) {
                 Task { await portalViewModel.loadStatusAndPortal(forceReauth: true) }
             }
             .buttonStyle(.bordered)
 
             if let url = portalViewModel.targetURL {
                 Link(destination: url) {
-                    Label("在浏览器中打开", systemImage: "safari")
+                    Label(L10n.Common.openInBrowser, systemImage: "safari")
                 }
                 .buttonStyle(.bordered)
             }
 
-            Button("卸载 LuCI", role: .destructive) {
+            Button(L10n.Connection.LuCI.uninstallLuci, role: .destructive) {
                 showUninstallConfirm = true
             }
             .buttonStyle(.bordered)
 
             if let onClose {
-                Button("关闭") {
+                Button(L10n.Common.close) {
                     onClose()
                 }
                 .buttonStyle(.borderedProminent)
@@ -1433,9 +1433,9 @@ struct LuCIContainerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 SectionCardView(
-                    title: "OpenWrt LuCI 高级界面",
+                    title: L10n.Connection.LuCI.openwrtLuciAdvancedUi,
                     systemImage: "globe",
-                    subtitle: "使用 OpenWrt 官方维护的 LuCI 界面管理高级设置与第三方 luci-app-* 插件"
+                    subtitle: L10n.Connection.LuCI.useOfficialOpenwrtLuciInterface
                 ) {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
@@ -1445,7 +1445,7 @@ struct LuCIContainerView: View {
                             )
                             Spacer()
                             if let onClose {
-                                Button("关闭") {
+                                Button(L10n.Common.close) {
                                     onClose()
                                 }
                                 .buttonStyle(.bordered)
@@ -1458,35 +1458,35 @@ struct LuCIContainerView: View {
                         case .installing:
                             HStack(spacing: 12) {
                                 ProgressView()
-                                Text("正在下载并安装 LuCI，请保持路由器网络连接...")
+                                Text(L10n.Connection.LuCI.downloadingInstallingLuciKeepRouter)
                                     .font(.callout)
                             }
                         case .uninstalling:
                             HStack(spacing: 12) {
                                 ProgressView()
-                                Text("正在卸载 LuCI 及其依赖组件...")
+                                Text(L10n.Connection.LuCI.uninstallingLuciAndItsDependenciesMessage)
                                     .font(.callout)
                             }
                         case .downloadFailed:
-                            Text("LuCI 下载或安装失败，请检查路由器网络连接与可用存储空间后重试。")
+                            Text(L10n.Connection.LuCI.failedDownloadInstallLuciCheck)
                                 .font(.callout)
                                 .foregroundStyle(.red)
-                            Button("重新安装 LuCI") {
+                            Button(L10n.Connection.LuCI.reinstallLuci) {
                                 Task { await portalViewModel.installLuCI() }
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(portalViewModel.isMutatingInstall)
                         case .notInstalled:
                             if portalViewModel.showUninstallDone {
-                                Text("LuCI 已卸载完成，您可以随时重新安装。")
+                                Text(L10n.Connection.LuCI.luciHasBeenUninstalledYou)
                                     .font(.callout)
                                     .foregroundStyle(.green)
                             } else {
-                                Text("当前路由器尚未安装 LuCI。安装后可自动注入管理员会话 Cookie 并在原生窗口内访问第三方 LuCI 插件页面。")
+                                Text(L10n.Connection.LuCI.luciNotInstalledRouterOnce)
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                             }
-                            Button("立即安装 LuCI") {
+                            Button(L10n.Connection.LuCI.installLuciNow) {
                                 Task { await portalViewModel.installLuCI() }
                             }
                             .buttonStyle(.borderedProminent)

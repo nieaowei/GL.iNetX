@@ -208,7 +208,7 @@ final class WirelessViewModel {
 
     func saveBandRadioSettings(band: WifiBandConfig) async -> Bool {
         guard let mainIface = band.mainIface else {
-            toastManager.showError("未找到 \(band.displayBandTitle) 主网络接口。")
+            toastManager.showError(L10n.Wireless.primaryNetworkInterfaceNotFound(band.displayBandTitle))
             return false
         }
 
@@ -241,7 +241,7 @@ final class WirelessViewModel {
             )
             await sleepPostSaveDelay()
             await reloadWirelessAfterSave()
-            toastManager.showSuccess("已保存 \(band.displayBandTitle) 射频设置")
+            toastManager.showSuccess(L10n.Wireless.savedRadioSettings(band.displayBandTitle))
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -262,7 +262,7 @@ final class WirelessViewModel {
                 timeoutInterval: 20
             )
             await reloadWirelessAfterSave()
-            toastManager.showSuccess("已更新发射功率")
+            toastManager.showSuccess(L10n.Wireless.transmitPowerUpdated)
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -289,7 +289,7 @@ final class WirelessViewModel {
             )
             await sleepPostSaveDelay()
             await reloadWirelessAfterSave()
-            toastManager.showSuccess(enabled ? "已启用 \(iface.ssid)" : "已关闭 \(iface.ssid)")
+            toastManager.showSuccess(enabled ? L10n.Wireless.enabled(iface.ssid) : L10n.Wireless.turnedOff(iface.ssid))
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -338,7 +338,7 @@ final class WirelessViewModel {
             )
             await sleepPostSaveDelay()
             await reloadWirelessAfterSave()
-            toastManager.showSuccess("已保存 \(ssid) 配置")
+            toastManager.showSuccess(L10n.Wireless.savedConfiguration(ssid))
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -348,7 +348,7 @@ final class WirelessViewModel {
 
     func deleteGuestOrIoTIface(iface: WifiIfaceConfig) async -> Bool {
         guard iface.guest || iface.iot else {
-            toastManager.showError("主网络接口不支持删除。")
+            toastManager.showError(L10n.Wireless.mainNetworkInterfaceCannotDeleted)
             return false
         }
 
@@ -370,7 +370,7 @@ final class WirelessViewModel {
             )
             await sleepPostSaveDelay()
             await reloadWirelessAfterSave()
-            toastManager.showSuccess("已重置 \(iface.role.title)")
+            toastManager.showSuccess(L10n.Wireless.resetFormatted(iface.role.title))
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -391,7 +391,7 @@ final class WirelessViewModel {
         let sortedBands = WifiMLOResult.sortedBands(Array(Set(filteredSelection)))
 
         if mloDraft.mloEnable && sortedBands.count < 2 {
-            toastManager.showError("启用 Wi-Fi 7 MLO 至少需要选择 2 个频段。")
+            toastManager.showError(L10n.Wireless.selectLeast2BandsEnableWifi7Mlo)
             return false
         }
         if let ssidError = WifiValidation.validateSSID(mloDraft.ssid) {
@@ -428,7 +428,7 @@ final class WirelessViewModel {
             )
             await sleepPostSaveDelay()
             await refreshMLOConfig()
-            toastManager.showSuccess("已保存 Wi-Fi 7 MLO 设置")
+            toastManager.showSuccess(L10n.Wireless.savedWifi7MloSettings)
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -463,7 +463,7 @@ final class WirelessViewModel {
             )
             await sleepPostSaveDelay()
             await refreshMLOConfig()
-            toastManager.showSuccess(enabled ? "已启用 Wi-Fi 7 MLO" : "已关闭 Wi-Fi 7 MLO")
+            toastManager.showSuccess(enabled ? L10n.Wireless.wifi7MloEnabled : L10n.Wireless.wifi7MloTurnedOff)
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -491,7 +491,7 @@ final class WirelessViewModel {
             )
             await sleepPostSaveDelay()
             await refreshMLOConfig()
-            toastManager.showSuccess("已重置 Wi-Fi 7 MLO 配置")
+            toastManager.showSuccess(L10n.Wireless.resetWifi7MloConfiguration)
             return true
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -515,7 +515,7 @@ final class WirelessViewModel {
             if normalized == 1 {
                 await reloadWirelessAfterSave()
             }
-            toastManager.showSuccess(normalized == 1 ? "已切换为室内模式 (Indoor)" : "已切换为室外模式 (Outdoor)")
+            toastManager.showSuccess(normalized == 1 ? L10n.Wireless.switchedToIndoorMode : L10n.Wireless.switchedToOutdoorMode)
             return true
         } catch {
             if !error.isCancellationError {
@@ -858,21 +858,21 @@ final class WirelessViewModel {
             selectedMeshMode = mode
 
             if enabled {
-                toastManager.showSuccess("已启用 EasyMesh（\(mode.title)）")
+                toastManager.showSuccess(L10n.Wireless.easymeshEnabled(mode.title))
                 await loadEasyMesh()
             } else {
                 meshConnectionStatus = nil
                 meshTopologyRoot = nil
                 meshFirmwareVersions = [:]
                 if let ip = response.ip, !ip.isEmpty {
-                    toastManager.showSuccess("已关闭 EasyMesh，管理 IP：\(ip)")
+                    toastManager.showSuccess(L10n.Wireless.easymeshTurnedOffManagementIp(ip))
                 } else {
-                    toastManager.showSuccess("已关闭 EasyMesh")
+                    toastManager.showSuccess(L10n.Wireless.easymeshTurnedOff)
                 }
             }
             return response
         } catch let error where Self.isMeshOperationInProgressError(error) {
-            toastManager.showInfo("当前 EasyMesh 操作尚未完成，请稍后再试。")
+            toastManager.showInfo(L10n.Wireless.currentEasymeshOperationStillProgress)
             return nil
         } catch {
             toastManager.showError(error.localizedDescription)
@@ -890,15 +890,15 @@ final class WirelessViewModel {
                 module: "mesh",
                 method: "start_topology_optimization"
             )
-            toastManager.showSuccess("已触发 EasyMesh 拓扑优化")
+            toastManager.showSuccess(L10n.Wireless.easymeshTopologyOptimizationTriggered)
             await refreshEnabledMeshDetails()
             return true
         } catch let error where Self.isMeshOperationInProgressError(error) {
-            toastManager.showInfo("当前 EasyMesh 操作尚未完成，请稍后再试。")
+            toastManager.showInfo(L10n.Wireless.currentEasymeshOperationStillProgress)
             return false
         } catch let error where Self.isMeshDisabledError(error) {
             meshDisabledErrorObserved = true
-            toastManager.showInfo("EasyMesh 当前未启用，无法执行拓扑优化。")
+            toastManager.showInfo(L10n.Wireless.easymeshDisabledTopologyOptimizationCannot)
             return false
         } catch {
             if !error.isCancellationError {
@@ -978,7 +978,7 @@ final class WirelessViewModel {
             let normalized = status.status.lowercased()
             if normalized == "succ" || normalized == "failed" {
                 if normalized == "failed" && status.nodes.isEmpty {
-                    onboardingErrorMessage = "未发现可用的 Mesh 子节点。"
+                    onboardingErrorMessage = L10n.Wireless.noAvailableMeshSubNodes
                 }
                 return false
             }
@@ -997,7 +997,7 @@ final class WirelessViewModel {
         if ContinuousClock.now >= deadline {
             guard generation == onboardingScanGeneration, !Task.isCancelled else { return false }
             onboardingScanStatus = "timeout"
-            onboardingErrorMessage = "扫描附近节点超时，请重试。"
+            onboardingErrorMessage = L10n.Wireless.scanningNearbyNodesTimedOut
             return false
         }
         return true
@@ -1064,7 +1064,7 @@ final class WirelessViewModel {
                 let normalized = status.status.lowercased()
                 if normalized == "succ" || normalized == "failed" {
                     if normalized == "failed" && status.nodes.isEmpty {
-                        onboardingErrorMessage = "未发现可用的 Mesh 子节点。"
+                        onboardingErrorMessage = L10n.Wireless.noAvailableMeshSubNodes
                     }
                     return
                 }
@@ -1083,7 +1083,7 @@ final class WirelessViewModel {
             if ContinuousClock.now >= deadline {
                 guard generation == onboardingScanGeneration, !Task.isCancelled else { return }
                 onboardingScanStatus = "timeout"
-                onboardingErrorMessage = "扫描附近节点超时，请重试。"
+                onboardingErrorMessage = L10n.Wireless.scanningNearbyNodesTimedOut
                 return
             }
 
@@ -1094,7 +1094,7 @@ final class WirelessViewModel {
     func addNodes(macs: [String]) async -> Bool {
         let cleaned = macs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard !cleaned.isEmpty else {
-            toastManager.showError("请选择至少一个待添加节点。")
+            toastManager.showError(L10n.Wireless.selectLeastOneNodeAdd)
             return false
         }
 
@@ -1108,7 +1108,7 @@ final class WirelessViewModel {
                 params: MeshMacListParams(maclist: cleaned),
                 timeoutInterval: 180
             )
-            toastManager.showSuccess("已添加 \(cleaned.count) 个 Mesh 节点")
+            toastManager.showSuccess(L10n.Wireless.addedMeshNodes(cleaned.count))
             await loadEasyMesh()
             return true
         } catch {
@@ -1132,7 +1132,7 @@ final class WirelessViewModel {
                 params: MeshMacListParams(maclist: cleaned),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已移除选中节点")
+            toastManager.showSuccess(L10n.Wireless.selectedNodeRemoved)
             await loadEasyMesh()
             return true
         } catch {
@@ -1155,7 +1155,7 @@ final class WirelessViewModel {
                 method: "reboot_nodes",
                 params: MeshMacListParams(maclist: cleaned)
             )
-            toastManager.showSuccess("已向节点发送重启指令")
+            toastManager.showSuccess(L10n.Wireless.rebootCommandSentToNode)
             await refreshEnabledMeshDetails()
             return true
         } catch {
@@ -1185,7 +1185,7 @@ final class WirelessViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess(enabled ? "已开启节点 LED" : "已关闭节点 LED")
+            toastManager.showSuccess(enabled ? L10n.Wireless.nodeLedTurnedOn : L10n.Wireless.nodeLedTurnedOff)
             await refreshEnabledMeshDetails()
             return true
         } catch {
@@ -1198,7 +1198,7 @@ final class WirelessViewModel {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let byteCount = trimmed.utf8.count
         guard (1...32).contains(byteCount) else {
-            toastManager.showError("节点名称长度需为 1 到 32 个字节（当前 \(byteCount) 字节）。")
+            toastManager.showError(L10n.Wireless.nodeNameMust132(byteCount))
             return false
         }
 
@@ -1212,7 +1212,7 @@ final class WirelessViewModel {
                 method: "set_node_name",
                 params: MeshSetNodeNameParams(mac: mac, nodeName: trimmed)
             )
-            toastManager.showSuccess("已更新节点名称")
+            toastManager.showSuccess(L10n.Wireless.nodeNameUpdated)
             await refreshEnabledMeshDetails()
             return true
         } catch {
@@ -1251,7 +1251,7 @@ final class WirelessViewModel {
                 method: "upgrade_start_req",
                 params: MeshUpgradeStartParams(mac: mac)
             )
-            toastManager.showSuccess("已启动节点固件升级")
+            toastManager.showSuccess(L10n.Wireless.nodeFirmwareUpgradeStarted)
             await refreshEnabledMeshDetails()
             return true
         } catch {

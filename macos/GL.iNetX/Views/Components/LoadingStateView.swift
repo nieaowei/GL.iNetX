@@ -16,31 +16,8 @@ struct LoadingStateView<Content: View>: View {
         isLoading: Bool,
         errorMessage: String?,
         isEmpty: Bool = false,
-        loadingMessage: LocalizedStringResource = "正在加载...",
-        emptyTitle: LocalizedStringResource = "暂无数据",
-        emptySystemImage: String = "tray",
-        emptyDescription: LocalizedStringResource? = nil,
-        retryAction: (@MainActor () async -> Void)? = nil,
-        @ViewBuilder content: @escaping () -> Content
-    ) {
-        self.isLoading = isLoading
-        self.errorMessage = errorMessage
-        self.isEmpty = isEmpty
-        self.loadingMessage = String(localized: loadingMessage)
-        self.emptyTitle = String(localized: emptyTitle)
-        self.emptySystemImage = emptySystemImage
-        self.emptyDescription = emptyDescription.map { String(localized: $0) }
-        self.retryAction = retryAction
-        self.content = content
-    }
-
-    @_disfavoredOverload
-    init(
-        isLoading: Bool,
-        errorMessage: String?,
-        isEmpty: Bool = false,
-        loadingMessage: String = "正在加载...",
-        emptyTitle: String = "暂无数据",
+        loadingMessage: String = L10n.Common.loading,
+        emptyTitle: String = L10n.Common.noData,
         emptySystemImage: String = "tray",
         emptyDescription: String? = nil,
         retryAction: (@MainActor () async -> Void)? = nil,
@@ -49,10 +26,10 @@ struct LoadingStateView<Content: View>: View {
         self.isLoading = isLoading
         self.errorMessage = errorMessage
         self.isEmpty = isEmpty
-        self.loadingMessage = localizedDisplayString(loadingMessage)
-        self.emptyTitle = localizedDisplayString(emptyTitle)
+        self.loadingMessage = loadingMessage
+        self.emptyTitle = emptyTitle
         self.emptySystemImage = emptySystemImage
-        self.emptyDescription = emptyDescription.map(localizedDisplayString)
+        self.emptyDescription = emptyDescription
         self.retryAction = retryAction
         self.content = content
     }
@@ -69,12 +46,12 @@ struct LoadingStateView<Content: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let errorMessage, !errorMessage.isEmpty {
                 ContentUnavailableView {
-                    Label("加载失败", systemImage: "exclamationmark.triangle")
+                    Label(L10n.Common.loadFailed, systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(errorMessage)
                 } actions: {
                     if let retryAction {
-                        Button("重试") {
+                        Button(L10n.Common.retry) {
                             Task {
                                 await retryAction()
                             }
@@ -92,7 +69,7 @@ struct LoadingStateView<Content: View>: View {
                     }
                 } actions: {
                     if let retryAction {
-                        Button("刷新") {
+                        Button(L10n.Common.refresh) {
                             Task {
                                 await retryAction()
                             }
@@ -119,24 +96,24 @@ struct DisconnectedGateView: View {
             case .connecting:
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text("正在连接路由器 \(appViewModel.host)...")
+                    Text(L10n.Common.connectingToRouter(appViewModel.host))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .error(let message):
                 ContentUnavailableView {
-                    Label("无法加载“\(destinationTitle)”", systemImage: "wifi.exclamationmark")
+                    Label(L10n.Common.failedToLoad(destinationTitle), systemImage: "wifi.exclamationmark")
                 } description: {
                     Text(message)
                 } actions: {
-                    Button("前往连接设置") {
+                    Button(L10n.Common.goToConnectionSettings) {
                         appViewModel.requestNavigation(to: .connectionSettings)
                     }
                     .buttonStyle(.borderedProminent)
 
                     if appViewModel.hasSavedCredentials {
-                        Button("重试连接") {
+                        Button(L10n.Common.retryConnection) {
                             Task {
                                 await appViewModel.connectAndSave(persistToKeychain: false)
                             }
@@ -147,17 +124,17 @@ struct DisconnectedGateView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             default:
                 ContentUnavailableView {
-                    Label("尚未连接路由器", systemImage: "wifi.router")
+                    Label(L10n.Common.notConnectedToRouter, systemImage: "wifi.router")
                 } description: {
-                    Text("请先在“连接设置”中连接 GL.iNet 路由器，以管理“\(destinationTitle)”。")
+                    Text(L10n.Common.connectGlInetRouterConnection(destinationTitle))
                 } actions: {
-                    Button("前往连接设置") {
+                    Button(L10n.Common.goToConnectionSettings) {
                         appViewModel.requestNavigation(to: .connectionSettings)
                     }
                     .buttonStyle(.borderedProminent)
 
                     if appViewModel.hasSavedCredentials {
-                        Button("立即连接") {
+                        Button(L10n.Common.connectNow) {
                             Task {
                                 await appViewModel.connectAndSave(persistToKeychain: false)
                             }

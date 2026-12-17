@@ -25,7 +25,7 @@ struct VPNDashboardView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingDashboard && !viewModel.hasLoadedDashboard,
             errorMessage: viewModel.hasLoadedDashboard ? nil : viewModel.dashboardErrorMessage,
-            loadingMessage: "正在加载 VPN 策略与连接...",
+            loadingMessage: L10n.VPN.Dashboard.loadingVpnPoliciesConnections,
             retryAction: {
                 await viewModel.loadDashboardData()
             }
@@ -36,13 +36,13 @@ struct VPNDashboardView: View {
                 defaultFallbackCard
             }
         }
-        .navigationTitle("策略与连接")
+        .navigationTitle(L10n.Common.policiesConnections)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     showAddSheet = true
                 } label: {
-                    Label("添加策略隧道", systemImage: "plus")
+                    Label(L10n.VPN.Dashboard.addPolicyTunnel, systemImage: "plus")
                 }
                 .disabled(!viewModel.canAddTunnel)
 
@@ -86,9 +86,9 @@ struct VPNDashboardView: View {
         }
         .sheet(isPresented: $showLogSheet) {
             VPNLogViewerSheet(
-                title: "VPN 客户端运行日志",
+                title: L10n.VPN.Dashboard.vpnClientLogs,
                 logModule: $logModule,
-                availableModules: [("wgclient", "WireGuard 客户端"), ("ovpnclient", "OpenVPN 客户端")],
+                availableModules: [("wgclient", L10n.Common.wireguardClient), ("ovpnclient", L10n.Common.openvpnClient)],
                 logText: viewModel.systemLogText,
                 isLoading: viewModel.isLoadingLog,
                 toastManager: viewModel.toastManager,
@@ -98,7 +98,7 @@ struct VPNDashboardView: View {
             )
         }
         .confirmationDialog(
-            "确认删除策略隧道？",
+            L10n.VPN.Dashboard.deletePolicyTunnel,
             isPresented: Binding(
                 get: { deletingTunnel != nil },
                 set: { if !$0 { deletingTunnel = nil } }
@@ -106,16 +106,16 @@ struct VPNDashboardView: View {
             titleVisibility: .visible,
             presenting: deletingTunnel
         ) { tunnel in
-            Button("删除「\(tunnel.name)」", role: .destructive) {
+            Button(L10n.Common.deleteFormatted(tunnel.name), role: .destructive) {
                 deletingTunnel = nil
                 Task { await viewModel.removeTunnel(tunnel) }
             }
-            Button("取消", role: .cancel) { deletingTunnel = nil }
+            Button(L10n.Common.cancel, role: .cancel) { deletingTunnel = nil }
         } message: { tunnel in
-            Text("删除策略隧道「\(tunnel.name)」后，匹配的流量将回退到默认路由策略。")
+            Text(L10n.VPN.Dashboard.afterDeletingPolicyTunnelMatching(tunnel.name))
         }
         .confirmationDialog(
-            "确认停止 VPN 隧道？",
+            L10n.VPN.Dashboard.stopVpnTunnel,
             isPresented: Binding(
                 get: { stoppingTunnel != nil },
                 set: { if !$0 { stoppingTunnel = nil } }
@@ -123,43 +123,43 @@ struct VPNDashboardView: View {
             titleVisibility: .visible,
             presenting: stoppingTunnel
         ) { tunnel in
-            Button("停止「\(tunnel.name)」", role: .destructive) {
+            Button(L10n.VPN.Dashboard.stop(tunnel.name), role: .destructive) {
                 stoppingTunnel = nil
                 Task { await viewModel.stopTunnel(tunnelID: tunnel.tunnelID) }
             }
-            Button("取消", role: .cancel) { stoppingTunnel = nil }
+            Button(L10n.Common.cancel, role: .cancel) { stoppingTunnel = nil }
         } message: { tunnel in
-            Text("停止策略隧道「\(tunnel.name)」将立即中断经由该隧道转发的客户端流量。")
+            Text(L10n.VPN.Dashboard.stoppingPolicyTunnelWillImmediately(tunnel.name))
         }
         .confirmationDialog(
-            "确认启用全局拦截（Kill Switch）？",
+            L10n.VPN.Dashboard.enableKillSwitch,
             isPresented: $showConfirmKillSwitch,
             titleVisibility: .visible
         ) {
-            Button("拦截非 VPN 流量", role: .destructive) {
+            Button(L10n.VPN.Dashboard.blockNonVpnTraffic, role: .destructive) {
                 Task { await viewModel.setDefaultTunnelFallback(enabled: false) }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("开启后，未命中上方任何 VPN 策略隧道的网络流量将被全部丢弃，直连设备将无法访问互联网。")
+            Text(L10n.VPN.Dashboard.whenEnabledAllTrafficNot)
         }
     }
 
     private var overviewCard: some View {
         SectionCardView(
-            title: "VPN 全局状态",
+            title: L10n.VPN.Dashboard.globalVpnStatus,
             systemImage: "shield.lefthalf.filled",
-            subtitle: "多隧道策略路由总览（最多支持 \(viewModel.tunnelResponse.maxTunnels) 条并发隧道）"
+            subtitle: L10n.VPN.Dashboard.multiTunnelPolicyRoutingOverview(viewModel.tunnelResponse.maxTunnels)
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 FlowLayout(spacing: 10, lineSpacing: 8) {
                     StatusBadgeView(
-                        text: viewModel.tunnelResponse.globalEnabled ? "全局 VPN 已激活" : "当前无活跃策略隧道",
+                        text: viewModel.tunnelResponse.globalEnabled ? L10n.VPN.Dashboard.globalVpnActive : L10n.VPN.Dashboard.noActivePolicyTunnels,
                         tone: viewModel.tunnelResponse.globalEnabled ? .positive : .neutral,
                         systemImage: viewModel.tunnelResponse.globalEnabled ? "checkmark.shield.fill" : "shield"
                     )
                     StatusBadgeView(
-                        text: "隧道数 \(viewModel.tunnelResponse.tunnels.count)/\(viewModel.tunnelResponse.maxTunnels)",
+                        text: L10n.VPN.Dashboard.tunnels(viewModel.tunnelResponse.tunnels.count, viewModel.tunnelResponse.maxTunnels),
                         tone: .accent
                     )
                 }
@@ -167,18 +167,18 @@ struct VPNDashboardView: View {
                 Divider()
 
                 KeyValueRow(
-                    label: "可用 WireGuard 配置分组",
-                    value: "\(viewModel.allConfigs.wireguard.count) 组",
+                    label: L10n.VPN.Dashboard.availableWireguardGroups,
+                    value: L10n.VPN.Dashboard.groups(viewModel.allConfigs.wireguard.count),
                     monospaced: true
                 )
                 KeyValueRow(
-                    label: "可用 OpenVPN 配置分组",
-                    value: "\(viewModel.allConfigs.openvpn.count) 组",
+                    label: L10n.VPN.Dashboard.availableOpenvpnGroups,
+                    value: L10n.VPN.Dashboard.groups(viewModel.allConfigs.openvpn.count),
                     monospaced: true
                 )
                 KeyValueRow(
-                    label: "可选源接口数量",
-                    value: "\(viewModel.connectionMethods.connectionMethods.count) 个",
+                    label: L10n.VPN.Dashboard.availableSourceInterfaces,
+                    value: L10n.VPN.Dashboard.text(viewModel.connectionMethods.connectionMethods.count),
                     monospaced: true
                 )
             }
@@ -187,15 +187,15 @@ struct VPNDashboardView: View {
 
     private var tunnelsCard: some View {
         SectionCardView(
-            title: "策略隧道列表",
+            title: L10n.VPN.Dashboard.policyTunnelList,
             systemImage: "point.3.connected.trianglepath.dotted",
-            subtitle: "流量按隧道从上到下依次匹配；可使用右侧“优先级”调整顺序",
+            subtitle: L10n.VPN.Dashboard.trafficMatchesTunnelsTopBottom,
             headerAccessory: {
                 HStack(spacing: 8) {
                     Button {
                         showPrioritySheet = true
                     } label: {
-                        Label("优先级", systemImage: "arrow.up.arrow.down")
+                        Label(L10n.Common.priority, systemImage: "arrow.up.arrow.down")
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -205,31 +205,31 @@ struct VPNDashboardView: View {
                         showLogSheet = true
                         Task { await viewModel.fetchSystemLog(module: logModule, lines: 20) }
                     } label: {
-                        Label("查看日志", systemImage: "doc.text.magnifyingglass")
+                        Label(L10n.VPN.viewLogs, systemImage: "doc.text.magnifyingglass")
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .help("查看 VPN 客户端运行日志")
+                    .help(L10n.VPN.Dashboard.viewVpnClientLogs)
                 }
             }
         ) {
             if viewModel.tunnelResponse.tunnels.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("尚未配置任何 VPN 策略隧道。")
+                    Text(L10n.VPN.Dashboard.noVpnPolicyTunnelsConfigured)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 10) {
-                        Button("创建策略隧道") {
+                        Button(L10n.VPN.Dashboard.createPolicyTunnel) {
                             showAddSheet = true
                         }
                         .buttonStyle(.borderedProminent)
 
-                        Button("前往配置 WireGuard") {
+                        Button(L10n.VPN.Dashboard.configureWireguard) {
                             appViewModel.requestNavigation(to: .wireGuardClient)
                         }
                         .buttonStyle(.bordered)
 
-                        Button("前往配置 OpenVPN") {
+                        Button(L10n.VPN.Dashboard.configureOpenvpn) {
                             appViewModel.requestNavigation(to: .openVPNClient)
                         }
                         .buttonStyle(.bordered)
@@ -251,7 +251,7 @@ struct VPNDashboardView: View {
     private func tunnelRow(_ tunnel: VPNDashboardTunnel, priorityIndex: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 10) {
-                Text("#\(priorityIndex)")
+                Text(L10n.verbatim("#\(priorityIndex)"))
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
                     .padding(.horizontal, 7)
@@ -270,14 +270,14 @@ struct VPNDashboardView: View {
                             StatusBadgeView(text: "Kill Switch", tone: .warning)
                         }
                     }
-                    Text("规则：\(describeFrom(tunnel.from))  →  \(describeTo(tunnel.to))")
+                    Text(L10n.VPN.Dashboard.rule(describeFrom(tunnel.from), describeTo(tunnel.to)))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
-                Toggle("启用", isOn: Binding(
+                Toggle(L10n.Common.enable, isOn: Binding(
                     get: { tunnel.enabled },
                     set: { newValue in
                         Task { await viewModel.toggleTunnel(tunnel, enabled: newValue) }
@@ -291,11 +291,11 @@ struct VPNDashboardView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
-                    Text("此隧道尚未绑定 WireGuard / OpenVPN 配置，请先编辑隧道或前往 VPN 客户端导入配置。")
+                    Text(L10n.VPN.Dashboard.tunnelNotBoundWireguardOpenvpn)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("前往客户端") {
+                    Button(L10n.VPN.Dashboard.goToClients) {
                         appViewModel.requestNavigation(
                             to: tunnel.via.policyType == .openvpn ? .openVPNClient : .wireGuardClient
                         )
@@ -308,18 +308,18 @@ struct VPNDashboardView: View {
             }
 
             HStack(spacing: 8) {
-                Button("编辑规则") {
+                Button(L10n.VPN.Dashboard.editRule) {
                     editingTunnel = tunnel
                 }
                 .buttonStyle(.bordered)
 
-                Button("高级选项") {
+                Button(L10n.VPN.Dashboard.advancedOptions) {
                     optionsTunnel = tunnel
                 }
                 .buttonStyle(.bordered)
 
                 if tunnel.enabled {
-                    Button("停止连接") {
+                    Button(L10n.VPN.Dashboard.disconnect) {
                         stoppingTunnel = tunnel
                     }
                     .buttonStyle(.bordered)
@@ -328,7 +328,7 @@ struct VPNDashboardView: View {
 
                 Spacer()
 
-                Button("删除", role: .destructive) {
+                Button(L10n.Common.delete, role: .destructive) {
                     deletingTunnel = tunnel
                 }
                 .buttonStyle(.bordered)
@@ -342,18 +342,18 @@ struct VPNDashboardView: View {
         let defaultTunnel = viewModel.tunnelResponse.defaultTunnels.first
         let allowFallback = defaultTunnel?.enabled ?? true
         return SectionCardView(
-            title: "其他未匹配流量（默认兜底策略）",
+            title: L10n.VPN.Dashboard.otherUnmatchedTrafficDefaultFallback,
             systemImage: "arrow.triangle.branch",
             subtitle: defaultTunnel?.name ?? "last sort default policy"
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(allowFallback ? "允许使用非 VPN 网络（直连）" : "拦截所有非 VPN 流量（全局 Kill Switch）")
+                        Text(allowFallback ? L10n.VPN.Dashboard.allowNonVpnTrafficDirect : L10n.VPN.Dashboard.blockAllNonVpnTraffic)
                             .font(.subheadline.weight(.medium))
                         Text(allowFallback
-                             ? "未命中上方策略隧道的设备或目标将直接通过 WAN 出口访问。"
-                             : "未命中上方策略隧道的所有流量将被丢弃，防止明文泄漏。")
+                             ? L10n.VPN.Dashboard.devicesTargetsNotMatchingPolicy
+                             : L10n.VPN.Dashboard.allTrafficNotMatchingPolicy)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -365,13 +365,13 @@ struct VPNDashboardView: View {
                 }
 
                 FlowLayout(spacing: 10, lineSpacing: 8) {
-                    Button("允许非 VPN 流量") {
+                    Button(L10n.VPN.Dashboard.allowNonVpnTraffic) {
                         Task { await viewModel.setDefaultTunnelFallback(enabled: true) }
                     }
                     .buttonStyle(.bordered)
                     .disabled(allowFallback || viewModel.isSavingTunnel)
 
-                    Button("拦截非 VPN 流量") {
+                    Button(L10n.VPN.Dashboard.blockNonVpnTraffic) {
                         showConfirmKillSwitch = true
                     }
                     .buttonStyle(.borderedProminent)
@@ -389,33 +389,33 @@ struct VPNDashboardView: View {
     private func describeFrom(_ from: VPNDashboardPolicyFrom) -> String {
         switch from.policyType {
         case .default:
-            return "所有客户端"
+            return L10n.VPN.allClients
         case .interface:
             let list = from.interfaceList ?? []
-            return list.isEmpty ? "接口（未选择）" : "接口：\(list.joined(separator: ", "))"
+            return list.isEmpty ? L10n.VPN.Dashboard.interfaceNoneSelected : L10n.Common.interface(list.joined(separator: ", "))
         case .mac:
             let count = from.macList?.count ?? 0
-            return "指定 \(count) 台设备"
+            return L10n.VPN.Dashboard.specifiedDevices(count)
         case .excludeMAC:
             let count = from.macList?.count ?? 0
-            return "排除 \(count) 台设备"
+            return L10n.VPN.Dashboard.excludedDevices(count)
         }
     }
 
     private func describeTo(_ to: VPNDashboardPolicyTo) -> String {
         switch to.policyType {
         case .default:
-            return "所有目标"
+            return L10n.VPN.Dashboard.allTargets
         case .domain:
             if to.manual == false {
-                return "指定订阅域名"
+                return L10n.VPN.Dashboard.specifiedSubscriptionDomains
             }
-            return "指定域名/IP（\(to.domainListLen ?? 0) 条）"
+            return L10n.VPN.Dashboard.specifiedDomainsIps(to.domainListLen ?? 0)
         case .excludeDomain:
             if to.manual == false {
-                return "排除订阅域名"
+                return L10n.VPN.Dashboard.excludeSubscriptionDomains
             }
-            return "排除域名/IP（\(to.domainListLen ?? 0) 条）"
+            return L10n.VPN.Dashboard.excludedDomainsIps(to.domainListLen ?? 0)
         }
     }
 }
@@ -498,14 +498,14 @@ private struct TunnelPolicyEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("基本信息") {
-                    TextField("隧道名称（留空则自动生成）", text: $name)
+                Section(L10n.Common.basicInfo) {
+                    TextField(L10n.VPN.Dashboard.tunnelNameAutoGeneratedIf, text: $name)
                 }
 
-                Section("1. 出口链路 (Via)") {
-                    Picker("VPN 类型", selection: $viaType) {
+                Section(L10n.VPN.Dashboard.n1EgressLinkVia) {
+                    Picker(L10n.VPN.Dashboard.vpnType, selection: $viaType) {
                         ForEach(VPNPolicyViaType.allCases) { item in
-                            Text(localizedDisplayString(item.title)).tag(item)
+                            Text(item.title).tag(item)
                         }
                     }
                     .onChange(of: viaType) { _, _ in
@@ -515,11 +515,11 @@ private struct TunnelPolicyEditorSheet: View {
 
                     if viaType != .novpn {
                         if availableGroups.isEmpty {
-                            Text("当前没有可用的 \(viaType.title) 配置，请先在 VPN 客户端页面添加配置。")
+                            Text(L10n.VPN.Dashboard.noProfilesAvailableAddProfile(viaType.title))
                                 .font(.caption)
                                 .foregroundStyle(.orange)
                         } else {
-                            Picker("配置分组", selection: Binding(
+                            Picker(L10n.VPN.Dashboard.profileGroup, selection: Binding(
                                 get: { activeGroup?.groupID ?? 0 },
                                 set: { newGroupID in
                                     selectedGroupID = newGroupID
@@ -546,7 +546,7 @@ private struct TunnelPolicyEditorSheet: View {
                                     ))
                                 }
                             } else {
-                                Text("所选分组内暂无节点配置。")
+                                Text(L10n.VPN.Dashboard.noServerProfilesSelectedGroup)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -554,23 +554,23 @@ private struct TunnelPolicyEditorSheet: View {
                     }
                 }
 
-                Section("2. 源设备匹配 (From)") {
-                    Picker("匹配模式", selection: $fromType) {
+                Section(L10n.VPN.Dashboard.n2SourceDeviceFrom) {
+                    Picker(L10n.VPN.Dashboard.matchMode, selection: $fromType) {
                         ForEach(VPNPolicyFromType.allCases) { mode in
-                            Text(localizedDisplayString(mode.title)).tag(mode)
+                            Text(mode.title).tag(mode)
                         }
                     }
 
                     if fromType == .interface {
                         let methods = viewModel.connectionMethods.connectionMethods
                         if methods.isEmpty {
-                            Text("暂无可选接口。")
+                            Text(L10n.VPN.Dashboard.noInterfacesAvailable)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
                             ForEach(methods, id: \.self) { method in
                                 let label = viewModel.connectionMethods.connectionVLANInfos[method]?.name ?? method
-                                Toggle("\(label) (\(method))", isOn: Binding(
+                                Toggle(L10n.verbatim("\(label) (\(method))"), isOn: Binding(
                                     get: { selectedInterfaces.contains(method) },
                                     set: { isOn in
                                         if isOn { selectedInterfaces.insert(method) } else { selectedInterfaces.remove(method) }
@@ -580,13 +580,13 @@ private struct TunnelPolicyEditorSheet: View {
                         }
                     } else if fromType == .mac || fromType == .excludeMAC {
                         Text(fromType == .excludeMAC
-                             ? "选中的设备将不走此 VPN 策略（提交时统一编码为 mac_list）。"
-                             : "仅选中的设备流量会走此 VPN 策略。")
+                             ? L10n.VPN.Dashboard.selectedDevicesWillBypassVpn
+                             : L10n.VPN.Dashboard.onlyTrafficSelectedDevicesWill)
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
                         if !viewModel.availableClients.isEmpty {
-                            TextField("筛选已有设备名称或 MAC...", text: $clientSearchQuery)
+                            TextField(L10n.Common.filterExistingDeviceNameMac, text: $clientSearchQuery)
                         }
 
                         let cq = clientSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -599,7 +599,7 @@ private struct TunnelPolicyEditorSheet: View {
 
                         ForEach(matchingClients) { client in
                             let normalized = VPNValidation.normalizeMAC(client.mac) ?? client.mac.uppercased()
-                            Toggle("\(client.displayName) (\(normalized))", isOn: Binding(
+                            Toggle(L10n.verbatim("\(client.displayName) (\(normalized))"), isOn: Binding(
                                 get: { selectedMACs.contains(normalized) },
                                 set: { isOn in
                                     if isOn { selectedMACs.insert(normalized) } else { selectedMACs.remove(normalized) }
@@ -608,14 +608,14 @@ private struct TunnelPolicyEditorSheet: View {
                         }
 
                         HStack {
-                            TextField("手动添加 MAC（AA:BB:CC:DD:EE:FF）", text: $manualMACInput)
+                            TextField(L10n.VPN.Dashboard.addMacManuallyAaBb, text: $manualMACInput)
                                 .font(.system(.body, design: .monospaced))
-                            Button("添加") {
+                            Button(L10n.Common.add) {
                                 if let normalized = VPNValidation.normalizeMAC(manualMACInput) {
                                     selectedMACs.insert(normalized)
                                     manualMACInput = ""
                                 } else {
-                                    viewModel.toastManager.showError("MAC 地址格式无效。")
+                                    viewModel.toastManager.showError(L10n.Common.invalidMacAddressFormat)
                                 }
                             }
                             .buttonStyle(.bordered)
@@ -624,7 +624,7 @@ private struct TunnelPolicyEditorSheet: View {
 
                         if !selectedMACs.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("已选 MAC (\(selectedMACs.count))，点击 × 移除")
+                                Text(L10n.VPN.Dashboard.selectedMacsClickToRemove(selectedMACs.count))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 FlowLayout(spacing: 6, lineSpacing: 6) {
@@ -640,8 +640,8 @@ private struct TunnelPolicyEditorSheet: View {
                                                     .foregroundStyle(.secondary)
                                             }
                                             .buttonStyle(.plain)
-                                            .help("移除 \(mac)")
-                                            .accessibilityLabel("移除 \(mac)")
+                                            .help(L10n.VPN.Dashboard.remove(mac))
+                                            .accessibilityLabel(L10n.VPN.Dashboard.remove(mac))
                                         }
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 3)
@@ -653,17 +653,17 @@ private struct TunnelPolicyEditorSheet: View {
                     }
                 }
 
-                Section("3. 目标域名 / IP (To)") {
-                    Picker("目标过滤", selection: $toType) {
+                Section(L10n.VPN.Dashboard.n3DestinationDomainIpTo) {
+                    Picker(L10n.VPN.Dashboard.destinationFilter, selection: $toType) {
                         ForEach(VPNPolicyToType.allCases) { mode in
-                            Text(localizedDisplayString(mode.title)).tag(mode)
+                            Text(mode.title).tag(mode)
                         }
                     }
 
                     if toType != .default {
-                        Picker("来源方式", selection: $domainManual) {
-                            Text("手动输入").tag(true)
-                            Text("在线规则 URL").tag(false)
+                        Picker(L10n.VPN.Dashboard.source, selection: $domainManual) {
+                            Text(L10n.VPN.Dashboard.manualEntry).tag(true)
+                            Text(L10n.VPN.Dashboard.onlineRuleUrl).tag(false)
                         }
                         .pickerStyle(.segmented)
 
@@ -671,12 +671,12 @@ private struct TunnelPolicyEditorSheet: View {
                             TextEditor(text: $domainList)
                                 .font(.system(.body, design: .monospaced))
                                 .frame(minHeight: 90)
-                            Text("每行或以逗号分隔输入域名、IP 或 CIDR（如 google.com, 192.168.10.0/24）。")
+                            Text(L10n.VPN.Dashboard.enterDomainsIpsCidrsSeparated)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
                             HStack {
-                                TextField("规则 URL（https://...）", text: $domainURL)
+                                TextField(L10n.VPN.Dashboard.ruleUrlHttps, text: $domainURL)
                                     .font(.system(.body, design: .monospaced))
                                 Button {
                                     Task { await viewModel.checkDomainOnline(url: domainURL) }
@@ -685,13 +685,13 @@ private struct TunnelPolicyEditorSheet: View {
                                         if viewModel.isCheckingDomain {
                                             ProgressView().controlSize(.small)
                                         }
-                                        Text(viewModel.isCheckingDomain ? "检查中..." : "检查有效性")
+                                        Text(viewModel.isCheckingDomain ? L10n.Common.checking : L10n.VPN.Dashboard.checkValidity)
                                     }
                                 }
                                 .disabled(viewModel.isCheckingDomain || domainURL.isEmpty)
                             }
                             if let check = viewModel.domainCheckResult {
-                                Text("检查结果：有效 \(check.success) 条，失败 \(check.failed) 条")
+                                Text(L10n.VPN.Dashboard.checkResultValidFailed(check.success, check.failed))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -700,15 +700,15 @@ private struct TunnelPolicyEditorSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(tunnel == nil ? "添加策略隧道" : "编辑策略隧道")
+            .navigationTitle(tunnel == nil ? L10n.VPN.Dashboard.addPolicyTunnel : L10n.VPN.Dashboard.editPolicyTunnel)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(L10n.Common.cancel) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SaveActionButton(
-                        title: tunnel == nil ? "创建" : "保存",
+                        title: tunnel == nil ? L10n.Common.create : L10n.Common.save,
                         isSaving: viewModel.isSavingTunnel
                     ) {
                         await submit()
@@ -787,9 +787,9 @@ private struct TunnelOptionsSheet: View {
     private var mtuValidationError: String? {
         let trimmed = mtuText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        guard let val = Int(trimmed) else { return "MTU 必须为整数。" }
+        guard let val = Int(trimmed) else { return L10n.VPN.Dashboard.mtuMustBeAnInteger }
         if val != 0 && !(68...65535).contains(val) {
-            return "MTU 必须为 0（自动）或 68–65535。"
+            return L10n.VPN.Dashboard.mtuMust0Auto68
         }
         return nil
     }
@@ -797,25 +797,25 @@ private struct TunnelOptionsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("隧道高级选项 — \(tunnel.name)") {
-                    TextField("MTU（留空或 0 表示自动，范围 68–65535）", text: $mtuText)
+                Section(L10n.VPN.Dashboard.advancedTunnelOptionsFormatted(tunnel.name)) {
+                    TextField(L10n.VPN.Dashboard.mtuBlank0AutoRange, text: $mtuText)
                         .monospacedDigit()
                     if let mtuValidationError {
                         Text(mtuValidationError)
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
-                    Toggle("Kill Switch（断线阻断非 VPN 流量）", isOn: $killswitch)
-                    Toggle("IP 伪装 (Masquerading)", isOn: $masq)
-                    Toggle("允许访问路由器本地网络", isOn: $localAccess)
-                    Toggle("路由服务策略 (Service Policy)", isOn: $servicePolicy)
+                    Toggle(L10n.VPN.Dashboard.killSwitchBlockNonVpn, isOn: $killswitch)
+                    Toggle(L10n.VPN.ipMasquerading, isOn: $masq)
+                    Toggle(L10n.VPN.Dashboard.allowAccessRouterLocalNetwork, isOn: $localAccess)
+                    Toggle(L10n.VPN.Dashboard.servicePolicy, isOn: $servicePolicy)
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("隧道高级选项")
+            .navigationTitle(L10n.VPN.Dashboard.advancedTunnelOptions)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(L10n.Common.cancel) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -863,7 +863,7 @@ private struct TunnelPrioritySheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
-                Text("拖拽行或使用右侧箭头按钮调整隧道匹配优先级，越靠前优先级越高。")
+                Text(L10n.VPN.Dashboard.dragRowsUseRightArrow)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 16)
@@ -874,7 +874,7 @@ private struct TunnelPrioritySheet: View {
                         HStack {
                             Image(systemName: "line.3.horizontal")
                                 .foregroundStyle(.secondary)
-                            Text("#\(index + 1)")
+                            Text(L10n.verbatim("#\(index + 1)"))
                                 .font(.caption.weight(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
@@ -898,8 +898,8 @@ private struct TunnelPrioritySheet: View {
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .disabled(index == 0)
-                            .help("上移")
-                            .accessibilityLabel("上移隧道优先级")
+                            .help(L10n.Common.moveUp)
+                            .accessibilityLabel(L10n.VPN.Dashboard.moveTunnelPriorityUp)
 
                             Button {
                                 ordered.swapAt(index, index + 1)
@@ -909,8 +909,8 @@ private struct TunnelPrioritySheet: View {
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .disabled(index == ordered.count - 1)
-                            .help("下移")
-                            .accessibilityLabel("下移隧道优先级")
+                            .help(L10n.Common.moveDown)
+                            .accessibilityLabel(L10n.VPN.Dashboard.moveTunnelPriorityDown)
                         }
                     }
                     .onMove { fromOffsets, toOffset in
@@ -918,10 +918,10 @@ private struct TunnelPrioritySheet: View {
                     }
                 }
             }
-            .navigationTitle("调整策略优先级")
+            .navigationTitle(L10n.VPN.Dashboard.adjustPolicyPriority)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(L10n.Common.cancel) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -968,7 +968,7 @@ struct VPNLogViewerSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     if availableModules.count > 1 {
-                        Picker("日志模块", selection: $logModule) {
+                        Picker(L10n.VPN.Dashboard.logModule, selection: $logModule) {
                             ForEach(availableModules, id: \.0) { mod in
                                 Text(mod.1).tag(mod.0)
                             }
@@ -981,22 +981,22 @@ struct VPNLogViewerSheet: View {
                         }
                     }
 
-                    TextField("过滤日志关键字...", text: $filterText)
+                    TextField(L10n.VPN.Dashboard.filterLogKeywords, text: $filterText)
                         .textFieldStyle(.roundedBorder)
 
                     CopyIconButton(
                         text: filteredLog,
-                        help: "复制当前日志",
+                        help: L10n.Common.copyCurrentLogs,
                         toastManager: toastManager
                     )
                 }
 
                 if isLoading {
-                    ProgressView("正在读取日志...")
+                    ProgressView(L10n.VPN.Dashboard.readingLogs)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if filteredLog.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     ContentUnavailableView(
-                        filterText.isEmpty ? "暂无日志" : "未找到匹配的日志行",
+                        filterText.isEmpty ? L10n.Common.noLogs : L10n.VPN.Dashboard.noMatchingLogLinesFound,
                         systemImage: "doc.text"
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1014,7 +1014,7 @@ struct VPNLogViewerSheet: View {
             .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
+                    Button(L10n.Common.close) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .primaryAction) {

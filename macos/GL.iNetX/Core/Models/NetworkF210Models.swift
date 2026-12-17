@@ -100,9 +100,9 @@ enum NetworkEthernetMACMode: String, Codable, CaseIterable, Identifiable, Sendab
 
     var title: String {
         switch self {
-        case .default: return "出厂默认 MAC"
-        case .clone: return "克隆客户端 MAC"
-        case .random: return "随机 MAC"
+        case .default: return L10n.Network.Mode.factoryDefaultMac
+        case .clone: return L10n.Network.Mode.cloneClientMac
+        case .random: return L10n.Common.randomMac
         }
     }
 }
@@ -116,9 +116,9 @@ enum NetworkEthernetMACUpdateMode: String, Codable, CaseIterable, Identifiable, 
 
     var title: String {
         switch self {
-        case .none: return "不自动更新"
-        case .time: return "按周期定时更新"
-        case .reboot: return "每次重启更新"
+        case .none: return L10n.Network.doNotAutoUpdate
+        case .time: return L10n.Network.scheduledPeriodicUpdate
+        case .reboot: return L10n.Network.updateOnEveryReboot
         }
     }
 }
@@ -131,8 +131,8 @@ enum NetworkEthernetLANVLANMode: String, Codable, CaseIterable, Identifiable, Se
 
     var title: String {
         switch self {
-        case .standard: return "标准模式 (Standard)"
-        case .multipleVLANs: return "多 VLAN 模式 (Multiple VLANs)"
+        case .standard: return L10n.Network.Mode.standard
+        case .multipleVLANs: return L10n.Network.Mode.multipleVlans
         }
     }
 }
@@ -420,14 +420,14 @@ struct NetworkEthernetPortMerged: Equatable, Hashable, Identifiable, Sendable {
 
     var linkStatusText: String {
         if let sfpOnline, !sfpOnline {
-            return "未插入光模块"
+            return L10n.Network.Mode.noSfpModuleInserted
         }
-        return isLinkUp ? "已连接" : "未连接"
+        return isLinkUp ? L10n.Common.connected : L10n.Common.disconnected
     }
 
     var negotiatedRateText: String {
         if sfpOnline != nil && sfpDisplaySpeed == false {
-            return (speed ?? 0) > 0 ? "已连接" : "未连接"
+            return (speed ?? 0) > 0 ? L10n.Common.connected : L10n.Common.disconnected
         }
         let spd = speed ?? 0
         let dup = (duplex ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -435,10 +435,10 @@ struct NetworkEthernetPortMerged: Equatable, Hashable, Identifiable, Sendable {
             return "--"
         }
         if dup == "half" {
-            return "\(spd) Mbps 半双工"
+            return L10n.Network.Mode.mbpsHalfDuplex(spd)
         }
         if dup == "full" || (dup.isEmpty && isUSBPort) {
-            return "\(spd) Mbps 全双工"
+            return L10n.Network.Mode.mbpsFullDuplex(spd)
         }
         return spd > 0 ? "\(spd) Mbps" : "--"
     }
@@ -639,7 +639,7 @@ struct NetworkFirewallPortForwardItem: Decodable, Equatable, Hashable, Identifia
 
     var displayName: String {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? "未命名规则" : trimmed
+        return trimmed.isEmpty ? L10n.Network.untitledRule : trimmed
     }
 }
 
@@ -794,8 +794,8 @@ enum NetworkACLFamily: String, Codable, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .ipv4AndIPv6: return "IPv4 / IPv6"
-        case .ipv4: return "仅 IPv4"
-        case .ipv6: return "仅 IPv6"
+        case .ipv4: return L10n.Common.ipv4Only
+        case .ipv6: return L10n.Common.ipv6Only
         }
     }
 }
@@ -811,7 +811,7 @@ enum NetworkACLProtocol: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .any: return "全部协议 (Any)"
+        case .any: return L10n.Network.Mode.allProtocolsAny
         case .tcp: return "TCP"
         case .udp: return "UDP"
         case .tcpUDP: return "TCP + UDP"
@@ -835,8 +835,8 @@ enum NetworkACLTarget: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .accept: return "允许 (ACCEPT)"
-        case .drop: return "拒绝 (DROP)"
+        case .accept: return L10n.Network.Mode.allowAccept
+        case .drop: return L10n.Network.Mode.dropDrop
         }
     }
 }
@@ -1323,9 +1323,9 @@ struct NetworkFirewallOpenPortRule: Decodable, Equatable, Hashable, Identifiable
             return trimmed
         }
         if let glPrio, !glPrio.isEmpty {
-            return "系统内置规则 (优先级 \(glPrio))"
+            return L10n.Network.Mode.builtInSystemRulePriority(glPrio)
         }
-        return "系统规则"
+        return L10n.Network.systemRules
     }
 }
 
@@ -1403,10 +1403,10 @@ enum NetworkF210Validation {
         switch zone.lowercased() {
         case "lan": return "LAN"
         case "wan": return "WAN"
-        case "guest": return "访客网络 (Guest)"
-        case "iot": return "IoT 网络"
-        case "wgclient": return "WireGuard 客户端"
-        case "ovpnclient": return "OpenVPN 客户端"
+        case "guest": return L10n.Network.Mode.guestNetwork
+        case "iot": return L10n.Common.iotNetwork
+        case "wgclient": return L10n.Common.wireguardClient
+        case "ovpnclient": return L10n.Common.openvpnClient
         default: return zone.uppercased()
         }
     }
@@ -1459,7 +1459,7 @@ enum NetworkF210Validation {
         if targetMode == .wan {
             let currentWANCount = allPorts.filter { $0.name != port.name && $0.isWANMode }.count
             if currentWANCount >= 2 {
-                return "最多只能同时配置 2 个 WAN 端口。"
+                return L10n.Network.Mode.up2WanPortsCan
             }
             if !port.isUSBPort && port.macaddr != nil {
                 switch macMode {
@@ -1467,24 +1467,24 @@ enum NetworkF210Validation {
                     break
                 case .clone:
                     if !NetworkValidation.isValidUnicastDeviceMAC(cloneMAC) {
-                        return "克隆 MAC 地址格式无效或为组播/全零地址，请填写有效的单播 MAC（例如 AA:BB:CC:DD:EE:FF）。"
+                        return L10n.Network.Mode.invalidMulticastAllZeroMac
                     }
                 case .random:
                     if autoUpdateMAC && !(1...180).contains(updateDays) {
-                        return "随机 MAC 自动更新周期必须在 1 到 180 天之间。"
+                        return L10n.Network.Mode.randomMacAutoUpdateInterval
                     }
                 }
             }
         } else if supportsVLAN {
             if lanVLANMode == .standard && pvid == 0 {
-                return "仅在“多 VLAN 模式 (Multiple VLANs)”下允许将 PVID 设为 0（丢弃未标记数据包）。"
+                return L10n.Network.Mode.settingPvid0DropUntagged
             }
             if lanVLANMode == .multipleVLANs {
                 if trunkTags.isEmpty {
-                    return "多 VLAN 模式下请至少选择一个允许通过的 Trunk VLAN 标签。"
+                    return L10n.Network.Mode.selectLeastOneAllowedTrunk
                 }
                 if trunkTags.contains(pvid) {
-                    return "Trunk VLAN 标签列表中不能包含当前 PVID (\(pvid))。"
+                    return L10n.Network.Mode.trunkVlanTagListCannot(pvid)
                 }
             }
         }
@@ -1497,10 +1497,10 @@ enum NetworkF210Validation {
         guard enabled else { return nil }
         let trimmedIP = destIP.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidIPv4(trimmedIP, disallowSpecial: true) else {
-            return "请输入有效的 DMZ 主机 IPv4 地址。"
+            return L10n.Network.Mode.enterValidDmzHostIpv4
         }
         if let lanIP, !lanIP.isEmpty, trimmedIP == lanIP.trimmingCharacters(in: .whitespacesAndNewlines) {
-            return "DMZ 主机 IP 不能与路由器 LAN IP (\(lanIP)) 相同。"
+            return L10n.Network.Mode.dmzHostIpCannotSame(lanIP)
         }
         return nil
     }
@@ -1508,16 +1508,16 @@ enum NetworkF210Validation {
     static func validateFirewallRuleName(_ name: String, required: Bool = false) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if required && trimmed.isEmpty {
-            return "请输入规则名称。"
+            return L10n.Network.Mode.pleaseEnterARuleName
         }
         if trimmed.count > 32 {
-            return "规则名称不能超过 32 个字符。"
+            return L10n.Network.Mode.ruleNameCannotExceed32
         }
         if trimmed == "DMZ" {
-            return "规则名称不能为保留名称 \"DMZ\"。"
+            return L10n.Network.Mode.ruleNameCannotReservedName
         }
         if NetworkValidation.containsDisallowedCommonChar(trimmed) {
-            return "规则名称不能包含特殊字符 % < > = ' ; # * / ~ $。"
+            return L10n.Network.Mode.ruleNameCannotContainSpecial
         }
         return nil
     }
@@ -1535,30 +1535,30 @@ enum NetworkF210Validation {
         }
         if srcZone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
             destZone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return "请选择外部区域与内部区域。"
+            return L10n.Network.Mode.selectExternalInternalZones
         }
         guard let parsedSrc = parsePortOrRange(srcDport) else {
-            return "外部端口格式无效，请输入 1~65535 的端口或起始-结束端口范围（例如 80 或 8000-8010）。"
+            return L10n.Network.Mode.invalidExternalPortFormatEnter
         }
         if parsedSrc.isRange && (parsedSrc.end - parsedSrc.start) > 99 {
-            return "外部端口范围跨度不能超过 99（最多包含 100 个端口）。"
+            return L10n.Network.Mode.externalPortRangeSpanCannot
         }
         let trimmedDestIP = destIP.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidIPv4(trimmedDestIP, disallowSpecial: true) else {
-            return "请输入有效的内部主机 IPv4 地址。"
+            return L10n.Network.Mode.enterValidInternalHostIpv4
         }
         guard let parsedDest = parsePortOrRange(destPort) else {
-            return "内部端口格式无效，请输入 1~65535 的端口或端口范围。"
+            return L10n.Network.Mode.invalidInternalPortFormatEnter
         }
         if parsedDest.isRange && (parsedDest.end - parsedDest.start) > 99 {
-            return "内部端口范围跨度不能超过 99（最多包含 100 个端口）。"
+            return L10n.Network.Mode.internalPortRangeSpanCannot
         }
         if !parsedSrc.isRange && parsedDest.isRange {
-            return "外部为单个端口时，内部端口不能设置为端口范围。"
+            return L10n.Network.Mode.internalPortCannotRangeWhen
         }
         if parsedSrc.isRange && parsedDest.isRange &&
             (parsedSrc.end - parsedSrc.start) != (parsedDest.end - parsedDest.start) {
-            return "外部端口范围与内部端口范围的跨度必须一致。"
+            return L10n.Network.Mode.externalInternalPortRangesMust
         }
         return nil
     }
@@ -1611,11 +1611,11 @@ enum NetworkF210Validation {
     ) -> String? {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmedName.isEmpty {
-            return "请输入 ACL 规则名称。"
+            return L10n.Network.Mode.enterAclRuleName
         }
         let byteCount = trimmedName.utf8.count
         if byteCount < 1 || byteCount > 32 {
-            return "ACL 规则名称长度必须在 1 到 32 字节之间（当前 \(byteCount) 字节）。"
+            return L10n.Network.Mode.aclRuleNameMustBetween(byteCount)
         }
         let duplicate = existingRules.contains { rule in
             if let editingRuleID, rule.id == editingRuleID {
@@ -1624,41 +1624,41 @@ enum NetworkF210Validation {
             return rule.name.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedName
         }
         if duplicate {
-            return "ACL 规则名称 \"\(trimmedName)\" 已存在，请使用唯一名称。"
+            return L10n.Network.Mode.aclRuleNameAlreadyExists(trimmedName)
         }
         if srcZone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
             destZone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return "请选择源区域与目标区域。"
+            return L10n.Network.Mode.selectSourceDestinationZones
         }
 
         let sanitizedSrc = sanitizeACLIPList(srcIPs)
         if sanitizedSrc.count > 129 {
-            return "源 IP 地址数量不能超过 129 条。"
+            return L10n.Network.Mode.sourceIpAddressesCannotExceed
         }
         for ip in sanitizedSrc where !ip.isEmpty {
             if !isValidACLAddress(ip, family: family) {
-                return "源地址 \"\(ip)\" 与所选协议族 (\(family.title)) 不匹配或格式无效。"
+                return L10n.Network.Mode.sourceAddressDoesNotMatch(ip, family.title)
             }
         }
 
         let sanitizedDest = sanitizeACLIPList(destIPs)
         if sanitizedDest.count > 129 {
-            return "目标 IP 地址数量不能超过 129 条。"
+            return L10n.Network.Mode.destinationIpAddressesCannotExceed
         }
         for ip in sanitizedDest where !ip.isEmpty {
             if !isValidACLAddress(ip, family: family) {
-                return "目标地址 \"\(ip)\" 与所选协议族 (\(family.title)) 不匹配或格式无效。"
+                return L10n.Network.Mode.destinationAddressDoesNotMatch(ip, family.title)
             }
         }
 
         if proto.supportsPorts {
             let trimmedSrcPort = srcPort.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedSrcPort.isEmpty && parsePortOrRange(trimmedSrcPort) == nil {
-                return "源端口格式无效，请留空表示任意端口，或输入 1~65535 的端口/范围。"
+                return L10n.Network.Mode.invalidSourcePortFormatLeave
             }
             let trimmedDestPort = destPort.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedDestPort.isEmpty && parsePortOrRange(trimmedDestPort) == nil {
-                return "目标端口格式无效，请留空表示任意端口，或输入 1~65535 的端口/范围。"
+                return L10n.Network.Mode.invalidDestinationPortFormatLeave
             }
         }
         return nil
@@ -1677,22 +1677,22 @@ enum NetworkF210Validation {
     ) -> String? {
         let httpPorts: [(String, Int)] = isLuCIInstalled
             ? [
-                ("管理后台 HTTP 端口", httpPort),
-                ("管理后台 HTTPS 端口", httpsPort),
-                ("LuCI HTTP 端口", luciHTTPPort),
-                ("LuCI HTTPS 端口", luciHTTPSPort)
+                (L10n.Network.adminHttpPort, httpPort),
+                (L10n.Network.adminHttpsPort, httpsPort),
+                (L10n.Network.luciHttpPort, luciHTTPPort),
+                (L10n.Network.luciHttpsPort, luciHTTPSPort)
             ]
             : [
-                ("管理后台 HTTP 端口", httpPort),
-                ("管理后台 HTTPS 端口", httpsPort)
+                (L10n.Network.adminHttpPort, httpPort),
+                (L10n.Network.adminHttpsPort, httpsPort)
             ]
 
         for (label, port) in httpPorts {
             guard NetworkValidation.isValidPort(port) else {
-                return "\(label)必须在 1 到 65535 之间。"
+                return L10n.Network.Mode.mustBetween165535(label)
             }
             if browserRestrictedPorts.contains(port) {
-                return "\(label) (\(port)) 为浏览器安全限制端口，请更换其他端口。"
+                return L10n.Network.Mode.browserRestrictedPortChooseAnother(label, port)
             }
         }
 
@@ -1700,21 +1700,21 @@ enum NetworkF210Validation {
             guard NetworkValidation.isValidPort(luciHTTPPort),
                   NetworkValidation.isValidPort(luciHTTPSPort)
             else {
-                return "LuCI 端口必须在 1 到 65535 之间。"
+                return L10n.Network.Mode.luciPortMustBetween1
             }
         }
 
         guard NetworkValidation.isValidPort(sshPort) else {
-            return "SSH 端口必须在 1 到 65535 之间。"
+            return L10n.Network.Mode.sshPortMustBetween1
         }
 
         let allFivePorts = [httpPort, httpsPort, luciHTTPPort, luciHTTPSPort, sshPort]
         if Set(allFivePorts).count != allFivePorts.count {
-            return "管理后台 HTTP/HTTPS、LuCI HTTP/HTTPS 与 SSH 的 5 个端口必须互不相同。"
+            return L10n.Network.Mode.n5PortsAdminHttpHttps
         }
 
         guard (1...180).contains(sessionTimeoutMinutes) else {
-            return "会话超时时间必须在 1 到 180 分钟之间。"
+            return L10n.Network.Mode.sessionTimeoutMustBetween1
         }
         return nil
     }
@@ -1724,10 +1724,10 @@ enum NetworkF210Validation {
         guard NetworkValidation.isValidIPv4(trimmedIP, disallowSpecial: true) ||
                 NetworkValidation.isValidIPv6(trimmedIP)
         else {
-            return "请输入有效的 IPv4 或 IPv6 地址。"
+            return L10n.Network.Mode.enterValidIpv4Ipv6Address
         }
         if name.trimmingCharacters(in: .whitespacesAndNewlines).count > 64 {
-            return "白名单备注名称不能超过 64 个字符。"
+            return L10n.Network.Mode.allowlistNoteCannotExceed64
         }
         return nil
     }
@@ -1737,7 +1737,7 @@ enum NetworkF210Validation {
             return nameError
         }
         guard NetworkValidation.isValidPort(destPort) else {
-            return "开放端口必须为 1 到 65535 之间的单个端口号。"
+            return L10n.Network.Mode.openPortMustSinglePort
         }
         return nil
     }
@@ -1759,29 +1759,29 @@ enum NetworkF210ErrorMapper {
         }
         switch code {
         case -3:
-            return "从 WAN 切换为 LAN 模式前，请先拔出网线 (-3)。"
+            return L10n.Network.Mode.unplugEthernetCableBeforeSwitching
         case -4:
-            return "当前设备不支持此操作或该端口受限 (-4)。"
+            return L10n.Network.Mode.deviceDoesNotSupportOperation
         case 20015003:
-            return "不支持的端口或无效的端口名称 (20015003)。"
+            return L10n.Network.Mode.unsupportedPortInvalidPortName
         case 20015004:
-            return "该端口不支持所选工作模式 (20015004)。"
+            return L10n.Network.Mode.portDoesNotSupportSelected
         case 20015005...20015012:
-            return "VLAN 参数校验失败，请检查 VLAN 模式、PVID 与允许通过的 VLAN 标签 (\(code))。"
+            return L10n.Network.Mode.vlanParameterValidationFailedCheck(code)
         case 20015013:
-            return "WAN VLAN 配置与双 WAN 模式冲突 (20015013)。"
+            return L10n.Network.Mode.wanVlanConfigurationConflictsDual
         case 20015014:
-            return "已达到最大 WAN 端口数量限制（最多 2 个）(20015014)。"
+            return L10n.Network.Mode.maximumWanPortLimitReached
         case 20015015:
-            return "该端口不允许切换为 WAN 模式 (20015015)。"
+            return L10n.Network.Mode.portCannotSwitchedWanMode
         case 20015016:
-            return "切换为 LAN 模式前，请先拔出该端口网线 (20015016)。"
+            return L10n.Network.Mode.unplugEthernetCablePortBefore
         case 20015017:
-            return "无效的 MAC 地址模式 (20015017)。"
+            return L10n.Network.Mode.invalidMacAddressMode20015017
         case 20015018:
-            return "secondwan 端口已存在，无法重复配置为 secondwan (20015018)。"
+            return L10n.Network.Mode.secondwanPortAlreadyExistsCannot
         case 20014007:
-            return "当前已开启 TAP-S2S 模式，端口配置不可修改 (20014007)。"
+            return L10n.Network.Mode.tapS2sModeEnabledPort
         default:
             return error.localizedDescription
         }
@@ -1794,19 +1794,19 @@ enum NetworkF210ErrorMapper {
         let lowered = message.lowercased()
         switch code {
         case -1:
-            return "管理后台 HTTP 端口已被占用，请更换其他端口 (-1)。"
+            return L10n.Network.Mode.adminHttpPortAlreadyUse
         case -2:
-            return "管理后台 HTTPS 端口已被占用，请更换其他端口 (-2)。"
+            return L10n.Network.Mode.adminHttpsPortAlreadyUse
         case -3:
             if lowered.contains("ssh") {
-                return "SSH 端口已被占用，请更换其他端口 (-3)。"
+                return L10n.Network.Mode.sshPortAlreadyUseChoose
             }
             if lowered.contains("https") {
-                return "LuCI HTTPS 端口已被占用，请更换其他端口 (-3)。"
+                return L10n.Network.Mode.luciHttpsPortAlreadyUse
             }
-            return "LuCI HTTP 端口已被占用，请更换其他端口 (-3)。"
+            return L10n.Network.Mode.luciHttpPortAlreadyUse
         case -4:
-            return "启用 SSH 需要使用强密码，请先在系统设置中修改弱密码 (-4)。"
+            return L10n.Network.Mode.sshRequiresStrongPasswordChange
         default:
             return error.localizedDescription
         }

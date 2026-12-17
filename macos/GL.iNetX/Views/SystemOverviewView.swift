@@ -136,14 +136,14 @@ struct SystemOverviewView: View {
                 emptyStateView
             }
         }
-        .navigationTitle("系统概览")
+        .navigationTitle(L10n.Common.systemOverview)
         .toolbar {
             if viewModel.connectionState.isConnected {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Toggle(isOn: $viewModel.isAutoRefreshEnabled) {
-                        Label("自动刷新", systemImage: "clock.arrow.circlepath")
+                        Label(L10n.Overview.autoRefresh, systemImage: "clock.arrow.circlepath")
                     }
-                    .help("每 5 秒自动刷新系统状态")
+                    .help(L10n.Overview.autoRefreshSystemStatusEvery)
 
                     ToolbarRefreshControls(isRefreshing: viewModel.isRefreshing || dashboardViewModel.isLoadingDashboard) {
                         await refreshAllFull()
@@ -246,23 +246,23 @@ struct SystemOverviewView: View {
         case .connecting:
             VStack(spacing: 12) {
                 ProgressView()
-                Text("正在连接路由器 \(viewModel.host)...")
+                Text(L10n.Common.connectingToRouter(viewModel.host))
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .error(let message):
             ContentUnavailableView {
-                Label("无法获取系统概览", systemImage: "wifi.exclamationmark")
+                Label(L10n.Overview.failedToLoadSystemOverview, systemImage: "wifi.exclamationmark")
             } description: {
                 Text(message)
             } actions: {
-                Button("前往连接设置") {
+                Button(L10n.Common.goToConnectionSettings) {
                     viewModel.requestNavigation(to: .connectionSettings)
                 }
                 .buttonStyle(.borderedProminent)
 
                 if viewModel.hasSavedCredentials {
-                    Button("重试连接") {
+                    Button(L10n.Common.retryConnection) {
                         Task {
                             await viewModel.connectAndSave(persistToKeychain: false)
                         }
@@ -272,11 +272,11 @@ struct SystemOverviewView: View {
             }
         default:
             ContentUnavailableView {
-                Label("尚未连接路由器", systemImage: "wifi.router")
+                Label(L10n.Common.notConnectedToRouter, systemImage: "wifi.router")
             } description: {
-                Text("请在“连接设置”中输入 GL.iNet 路由器 IP 与管理员密码。")
+                Text(L10n.Overview.enterGlInetRouterIp)
             } actions: {
-                Button("前往连接设置") {
+                Button(L10n.Common.goToConnectionSettings) {
                     viewModel.requestNavigation(to: .connectionSettings)
                 }
                 .buttonStyle(.borderedProminent)
@@ -288,55 +288,55 @@ struct SystemOverviewView: View {
         overview: SystemOverviewSnapshot,
         visibleDestinations: Set<SidebarDestination>
     ) -> some View {
-        SectionCardView(title: "设备与系统档案", systemImage: "info.circle", compact: true) {
+        SectionCardView(title: L10n.Overview.deviceSystemProfile, systemImage: "info.circle", compact: true) {
             HStack(spacing: 6) {
                 if visibleDestinations.contains(.switchButton) {
-                    OverviewDestinationLinkButton("硬件与外设") {
+                    OverviewDestinationLinkButton(L10n.Common.hardwarePeripherals) {
                         navigate(to: .switchButton)
                     }
                 }
                 if visibleDestinations.contains(.logView) {
-                    OverviewDestinationLinkButton("系统日志") {
+                    OverviewDestinationLinkButton(L10n.Common.systemLog) {
                         navigate(to: .logView)
                     }
                 }
                 if visibleDestinations.contains(.reset) {
-                    OverviewDestinationLinkButton("重启与重置") {
+                    OverviewDestinationLinkButton(L10n.Common.rebootReset) {
                         navigate(to: .reset)
                     }
                 }
             }
         } content: {
             LazyVGrid(columns: deviceInfoColumns, alignment: .leading, spacing: 4) {
-                KeyValueRow(label: "路由器型号", value: overview.modelName, compact: true)
-                KeyValueRow(label: "主机名", value: overview.hostname, compact: true)
-                KeyValueRow(label: "固件版本", value: overview.firmwareVersion, compact: true)
+                KeyValueRow(label: L10n.Overview.routerModel, value: overview.modelName, compact: true)
+                KeyValueRow(label: L10n.Overview.hostname, value: overview.hostname, compact: true)
+                KeyValueRow(label: L10n.Common.firmwareVersion, value: overview.firmwareVersion, compact: true)
                 if let date = overview.firmwareDate {
-                    KeyValueRow(label: "编译日期", value: date, monospaced: true, compact: true)
+                    KeyValueRow(label: L10n.Common.buildDate, value: date, monospaced: true, compact: true)
                 }
                 if let arch = overview.architecture {
-                    KeyValueRow(label: "硬件架构", value: arch, compact: true)
+                    KeyValueRow(label: L10n.Overview.hardwareArchitecture, value: arch, compact: true)
                 }
                 if let openwrt = overview.openwrtVersion {
                     KeyValueRow(label: "OpenWrt", value: openwrt, compact: true)
                 }
                 if let kernel = overview.kernelVersion {
-                    KeyValueRow(label: "内核版本", value: kernel, compact: true)
+                    KeyValueRow(label: L10n.Overview.kernelVersion, value: kernel, compact: true)
                 }
                 if let lanIP = overview.lanIP, !lanIP.isEmpty {
-                    KeyValueRow(label: "LAN 地址", value: lanIP, monospaced: true, copyable: true, compact: true)
+                    KeyValueRow(label: L10n.Overview.lanAddress, value: lanIP, monospaced: true, copyable: true, compact: true)
                 }
                 if let guestIP = overview.guestIP, !guestIP.isEmpty {
-                    KeyValueRow(label: "访客网段", value: guestIP, monospaced: true, copyable: true, compact: true)
+                    KeyValueRow(label: L10n.Overview.guestSubnet, value: guestIP, monospaced: true, copyable: true, compact: true)
                 }
                 if let mac = overview.macAddress {
-                    KeyValueRow(label: "MAC 地址", value: mac, monospaced: true, copyable: true, compact: true)
+                    KeyValueRow(label: L10n.Common.macAddress, value: mac, monospaced: true, copyable: true, compact: true)
                 }
                 if let sn = overview.serialNumber {
-                    KeyValueRow(label: "序列号", value: sn, monospaced: true, copyable: true, compact: true)
+                    KeyValueRow(label: L10n.Overview.serialNumber, value: sn, monospaced: true, copyable: true, compact: true)
                 }
                 if let ddns = overview.ddnsDomain, !ddns.isEmpty {
-                    KeyValueRow(label: "DDNS 域名", value: ddns, monospaced: true, copyable: true, compact: true)
+                    KeyValueRow(label: L10n.Common.ddnsDomain, value: ddns, monospaced: true, copyable: true, compact: true)
                 }
             }
         }

@@ -290,7 +290,7 @@ final class NetworkF211ViewModel {
             let message = error.localizedDescription
             self.upnpErrorMessage = message
             if isBackgroundRefresh || hasLoadedUPnP {
-                toastManager.showError("加载 UPnP 配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadUpnpConfiguration(message))
             }
         }
     }
@@ -320,11 +320,11 @@ final class NetworkF211ViewModel {
                 self.upnpMappings = []
                 upnpPollBox.cancel()
             }
-            toastManager.showSuccess(enabled ? "已开启 UPnP" : "已关闭 UPnP")
+            toastManager.showSuccess(enabled ? L10n.Network.Mode.upnpTurnedOn : L10n.Network.Mode.upnpTurnedOff)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 UPnP 设置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToSaveUpnpSettings(error.localizedDescription))
             }
             return false
         }
@@ -346,12 +346,12 @@ final class NetworkF211ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已删除 UPnP 映射 (\(mapping.protocolName) \(mapping.externalPort))")
+            toastManager.showSuccess(L10n.Network.Mode.deletedUpnpMapping(mapping.protocolName, mapping.externalPort))
             await refreshUPnPMappingsOnce()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除 UPnP 映射失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToDeleteUpnpMapping(error.localizedDescription))
             }
             return false
         }
@@ -448,7 +448,7 @@ final class NetworkF211ViewModel {
             let message = error.localizedDescription
             self.ipv6ErrorMessage = message
             if isBackgroundRefresh || hasLoadedIPv6 {
-                toastManager.showError("加载 IPv6 配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadIpv6Configuration(message))
             }
         }
     }
@@ -479,7 +479,7 @@ final class NetworkF211ViewModel {
             )
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 IPv6 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToSaveIpv6Settings(error.localizedDescription))
             }
             return false
         }
@@ -510,7 +510,7 @@ final class NetworkF211ViewModel {
             self.ipv6Config = refreshed
         }
         _ = await refreshSystemStatusSilently()
-        toastManager.showSuccess("IPv6 设置已应用")
+        toastManager.showSuccess(L10n.Network.Mode.ipv6SettingsApplied)
         return true
     }
 
@@ -557,7 +557,7 @@ final class NetworkF211ViewModel {
             let message = error.localizedDescription
             self.igmpErrorMessage = message
             if isBackgroundRefresh || hasLoadedIGMP {
-                toastManager.showError("加载 IGMP 配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadIgmpConfiguration(message))
             }
         }
     }
@@ -578,7 +578,7 @@ final class NetworkF211ViewModel {
             )
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 IGMP 设置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToSaveIgmpSettings(error.localizedDescription))
             }
             return false
         }
@@ -597,7 +597,7 @@ final class NetworkF211ViewModel {
         } else {
             self.igmpConfig = NetworkIGMPConfig(enable: enable, version: clampedVersion)
         }
-        toastManager.showSuccess("IGMP Snooping 设置已应用")
+        toastManager.showSuccess(L10n.Network.Mode.igmpSnoopingSettingsApplied)
         return true
     }
 
@@ -660,7 +660,7 @@ final class NetworkF211ViewModel {
             let message = error.localizedDescription
             self.edgeRouterErrorMessage = message
             if isBackgroundRefresh || hasLoadedEdgeRouter {
-                toastManager.showError("加载旁路由配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedLoadDropinGatewaySettings(message))
             }
         }
     }
@@ -694,12 +694,12 @@ final class NetworkF211ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess(params.enable ? "旁路由配置已保存" : "已关闭旁路由模式")
+            toastManager.showSuccess(params.enable ? L10n.Network.Mode.dropinGatewaySettingsSaved : L10n.Network.Mode.dropinGatewayModeTurnedOff)
             await loadEdgeRouterData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存旁路由配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedSaveBypassRouterSettings(error.localizedDescription))
             }
             return false
         }
@@ -784,7 +784,7 @@ final class NetworkF211ViewModel {
             let message = error.localizedDescription
             self.netNATErrorMessage = message
             if isBackgroundRefresh || hasLoadedNetNAT {
-                toastManager.showError("加载网络加速配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedLoadNetworkAccelerationSettings(message))
             }
         }
     }
@@ -792,8 +792,8 @@ final class NetworkF211ViewModel {
     @discardableResult
     func saveNetNATConfig(enable: Bool, actype: Int, wifiReload: Bool) async -> Bool {
         if enable && netNATConfig.hasAnyConflictingFeatureEnabled(systemStatus: systemStatus) {
-            let conflicts = netNATConfig.activeConflictDescriptions(systemStatus: systemStatus).joined(separator: "、")
-            toastManager.showError("当前存在互斥功能（\(conflicts)），请先关闭后再启用网络加速。")
+            let conflicts = netNATConfig.activeConflictDescriptions(systemStatus: systemStatus).joined(separator: L10n.Common.listSeparator)
+            toastManager.showError(L10n.Network.Mode.conflictingFeatureActiveDisableBefore(conflicts))
             return false
         }
 
@@ -812,7 +812,7 @@ final class NetworkF211ViewModel {
                 ),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("网络加速设置已应用")
+            toastManager.showSuccess(L10n.Network.Mode.networkAccelerationSettingsApplied)
             await loadNetNATData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
@@ -866,7 +866,7 @@ final class NetworkF211ViewModel {
             let message = error.localizedDescription
             self.netAdvancedErrorMessage = message
             if isBackgroundRefresh || hasLoadedNetAdvanced {
-                toastManager.showError("加载 NAT / SIP ALG 配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedLoadNatSipAlg(message))
             }
         }
     }
@@ -889,7 +889,7 @@ final class NetworkF211ViewModel {
             )
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 NAT 设置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToSaveNatSettings(error.localizedDescription))
             }
             return false
         }
@@ -911,7 +911,7 @@ final class NetworkF211ViewModel {
                 sipEnable: sipEnable ? 1 : 0
             )
         }
-        toastManager.showSuccess("NAT 与 SIP ALG 设置已应用")
+        toastManager.showSuccess(L10n.Network.Mode.natSipAlgSettingsApplied)
         return true
     }
 
@@ -994,7 +994,7 @@ final class NetworkF211ViewModel {
             let message = error.localizedDescription
             self.qosErrorMessage = message
             if isBackgroundRefresh || hasLoadedQoS {
-                toastManager.showError("加载 QoS 配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadQosConfiguration(message))
             }
         }
     }
@@ -1019,12 +1019,12 @@ final class NetworkF211ViewModel {
                 toastManager.showError(NetworkF211ErrorMapper.mapDPIEnableStatus(response.status.value))
                 return false
             }
-            toastManager.showSuccess("DPI 基础服务已启用")
+            toastManager.showSuccess(L10n.Network.Mode.dpiBaseServiceEnabled)
             await loadQoSData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("启用 DPI 基础服务失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Common.failedEnableDpiBaseService(error.localizedDescription))
             }
             return false
         }
@@ -1054,12 +1054,12 @@ final class NetworkF211ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("QoS 配置已保存")
+            toastManager.showSuccess(L10n.Network.Mode.qosSettingsSaved)
             await loadQoSData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 QoS 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToSaveQosSettings(error.localizedDescription))
             }
             return false
         }
@@ -1089,7 +1089,7 @@ final class NetworkF211ViewModel {
             )
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("启动测速失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToStartSpeedTest(error.localizedDescription))
             }
             return nil
         }
@@ -1118,13 +1118,13 @@ final class NetworkF211ViewModel {
                     let up = max(0, Int(floor(status.upload?.average ?? 0)))
                     let down = max(0, Int(floor(status.download?.average ?? 0)))
                     if up < 1 || down < 1 {
-                        toastManager.showInfo("测速完成，但检测到的带宽低于 1 Mbps，请手动填写上下行带宽。")
+                        toastManager.showInfo(L10n.Network.Mode.speedTestCompletedButDetected)
                     } else {
-                        toastManager.showSuccess("测速完成：上行 \(up) Mbps，下行 \(down) Mbps")
+                        toastManager.showSuccess(L10n.Network.Mode.speedTestCompletedUploadMbps(up, down))
                     }
                     return (uploadMbps: up, downloadMbps: down)
                 case "failed":
-                    toastManager.showError("带宽测速失败，请检查网络连接或手动输入带宽。")
+                    toastManager.showError(L10n.Network.Mode.bandwidthSpeedTestFailedCheck)
                     return nil
                 default:
                     continue
@@ -1136,7 +1136,7 @@ final class NetworkF211ViewModel {
             }
         }
 
-        toastManager.showError("带宽测速超时，请稍后重试或手动输入带宽。")
+        toastManager.showError(L10n.Network.Mode.bandwidthSpeedTestTimedOut)
         return nil
     }
 
@@ -1198,7 +1198,7 @@ final class NetworkF211ViewModel {
             let message = error.localizedDescription
             self.sqmErrorMessage = message
             if isBackgroundRefresh || hasLoadedSQM {
-                toastManager.showError("加载 SQM 配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadSqmConfiguration(message))
             }
         }
     }
@@ -1233,12 +1233,12 @@ final class NetworkF211ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("SQM 配置已保存")
+            toastManager.showSuccess(L10n.Network.Mode.sqmSettingsSaved)
             await loadSQMData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 SQM 配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToSaveSqmSettings(error.localizedDescription))
             }
             return false
         }
@@ -1255,12 +1255,12 @@ final class NetworkF211ViewModel {
                 method: "reset_config",
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("SQM 高级探测参数已恢复默认")
+            toastManager.showSuccess(L10n.Network.Mode.sqmAdvancedProbeSettingsReset)
             await loadSQMData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("重置 SQM 参数失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToResetSqmSettings(error.localizedDescription))
             }
             return false
         }
@@ -1393,7 +1393,7 @@ final class NetworkF211ViewModel {
             let message = error.localizedDescription
             self.networkQualityErrorMessage = message
             if isBackgroundRefresh || hasLoadedNetworkQuality {
-                toastManager.showError("加载网络质量监测配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedLoadNetworkQualityMonitoring(message))
             }
         }
     }
@@ -1424,7 +1424,7 @@ final class NetworkF211ViewModel {
                 try? await Task.sleep(for: timing.networkQualityEnableDelay)
                 if Task.isCancelled { return false }
             }
-            toastManager.showSuccess("网络质量监测配置已应用")
+            toastManager.showSuccess(L10n.Network.Mode.networkQualityMonitorSettingsApplied)
             await loadNetworkQualityData(
                 systemInfo: nil,
                 isBackgroundRefresh: true,
@@ -1436,7 +1436,7 @@ final class NetworkF211ViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存网络质量监测配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedSaveNetworkQualityMonitor(error.localizedDescription))
             }
             return false
         }
@@ -1457,14 +1457,14 @@ final class NetworkF211ViewModel {
             if networkQualityConfig.enabled && (isNetworkQualityViewActive || isNetworkQualitySubscribed) {
                 startNetworkQualitySubscription(forceRestart: true)
             }
-            toastManager.showSuccess(enable ? "已发起网络质量缓冲区膨胀测速" : "已停止缓冲区膨胀测速")
+            toastManager.showSuccess(enable ? L10n.Network.Mode.bufferbloatNetworkQualityTestStarted : L10n.Network.Mode.bufferbloatSpeedTestStopped)
             return true
         } catch {
             if !error.isCancellationError {
                 if networkQualityConfig.enabled && (isNetworkQualityViewActive || isNetworkQualitySubscribed) {
                     startNetworkQualitySubscription(forceRestart: true)
                 }
-                toastManager.showError("测速控制失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.speedTestControlFailed(error.localizedDescription))
             }
             return false
         }

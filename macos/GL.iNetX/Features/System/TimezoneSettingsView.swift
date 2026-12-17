@@ -8,7 +8,7 @@ struct TimezoneSettingsView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingTimezone && !viewModel.hasLoadedTimezone,
             errorMessage: viewModel.hasLoadedTimezone ? nil : viewModel.timezoneErrorMessage,
-            loadingMessage: "正在加载路由器时区设置...",
+            loadingMessage: L10n.System.Time.loadingRouterTimeZoneSettings,
             retryAction: { await viewModel.loadTimezone() }
         ) {
             PageScrollContainer(maxWidth: .compact, spacing: 18) {
@@ -16,7 +16,7 @@ struct TimezoneSettingsView: View {
                 TimezoneSelectionCardView(viewModel: viewModel)
             }
         }
-        .navigationTitle("时区设置")
+        .navigationTitle(L10n.Common.timeZoneSettings)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isLoadingTimezone) {
@@ -40,26 +40,26 @@ struct TimezoneSettingsView: View {
 
     private var currentStatusCard: some View {
         SectionCardView(
-            title: "当前路由器时间与时区",
+            title: L10n.System.Time.currentRouterTimeTimeZone,
             systemImage: "clock.badge.checkmark"
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 if let cfg = viewModel.timezoneConfig {
-                    KeyValueRow(label: "当前时区名称", value: cfg.zonename, monospaced: true)
-                    KeyValueRow(label: "POSIX 规则", value: cfg.timezone, monospaced: true)
+                    KeyValueRow(label: L10n.System.Time.currentTimeZoneName, value: cfg.zonename, monospaced: true)
+                    KeyValueRow(label: L10n.System.Time.posixRule, value: cfg.timezone, monospaced: true)
                     if let offset = cfg.tzoffset, !offset.isEmpty {
-                        KeyValueRow(label: "UTC 偏移", value: offset, monospaced: true)
+                        KeyValueRow(label: L10n.System.Time.utcOffset, value: offset, monospaced: true)
                     }
                     if let timestamp = cfg.timestamp {
                         let formatted = Date(timeIntervalSince1970: TimeInterval(timestamp))
                             .formatted(date: .abbreviated, time: .standard)
-                        KeyValueRow(label: "路由器当前时间", value: formatted, monospaced: true)
+                        KeyValueRow(label: L10n.System.Time.routerCurrentTime, value: formatted, monospaced: true)
                     }
                     if let autoTZ = cfg.autotimezoneEnabled {
-                        KeyValueRow(label: "自动时区检测", value: autoTZ ? "已开启" : "未开启")
+                        KeyValueRow(label: L10n.System.Time.autoTimeZoneDetection, value: autoTZ ? L10n.Common.on : L10n.System.Time.off)
                     }
                 } else {
-                    Text("尚未获取路由器时区信息。")
+                    Text(L10n.System.Time.routerTimeZoneInfoNot)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -105,15 +105,15 @@ private struct TimezoneSelectionCardView: View {
         let items = viewModel.timezoneList.isEmpty ? [] : computePickerTimezones()
 
         SectionCardView(
-            title: "时区配置",
+            title: L10n.System.Time.timeZoneSettings,
             systemImage: "globe",
-            subtitle: "选择目标时区，或一键同步当前 Mac 的系统时间与时区"
+            subtitle: L10n.System.Time.chooseTargetTimeZoneSync
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
-                    TextField("筛选时区（如 Asia/Shanghai、America/New_York）", text: $searchQuery)
+                    TextField(L10n.System.Time.filterTimeZonesEG, text: $searchQuery)
                         .textFieldStyle(.plain)
                     if !searchQuery.isEmpty {
                         Button {
@@ -123,7 +123,7 @@ private struct TimezoneSelectionCardView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("清除搜索")
+                        .accessibilityLabel(L10n.Common.clearSearch)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -132,32 +132,32 @@ private struct TimezoneSelectionCardView: View {
 
                 if viewModel.timezoneList.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("时区名称 (zonename)")
+                        Text(L10n.System.Time.timeZoneNameZonename)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        TextField("例如 Asia/Shanghai", text: $viewModel.selectedZonenameDraft)
+                        TextField(L10n.System.Time.eGAsiaShanghai, text: $viewModel.selectedZonenameDraft)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("POSIX 时区 (timezone)")
+                        Text(L10n.System.Time.posixTimezone)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        TextField("例如 CST-8", text: $viewModel.selectedTimezoneDraft)
+                        TextField(L10n.System.Time.eGCst8, text: $viewModel.selectedTimezoneDraft)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
                     }
                 } else if items.isEmpty {
                     EmptyInlineStateView(
-                        title: "未找到匹配的时区",
+                        title: L10n.System.Time.noMatchingTimeZoneFound,
                         systemImage: "magnifyingglass",
-                        description: "请尝试其他城市或区域名称。"
+                        description: L10n.System.Time.tryAnotherCityRegionName
                     )
                 } else {
-                    Picker("目标时区", selection: $viewModel.selectedZonenameDraft) {
+                    Picker(L10n.System.Time.targetTimeZone, selection: $viewModel.selectedZonenameDraft) {
                         ForEach(items) { item in
-                            Text("\(item.zonename) (\(item.timezone))")
+                            Text(L10n.verbatim("\(item.zonename) (\(item.timezone))"))
                                 .tag(item.zonename)
                         }
                     }
@@ -188,10 +188,10 @@ private struct TimezoneSelectionCardView: View {
                             HStack(spacing: 6) {
                                 ProgressView()
                                     .controlSize(.small)
-                                Text("正在同步...")
+                                Text(L10n.Common.syncing)
                             }
                         } else {
-                            Label("同步本机时间", systemImage: "laptopcomputer")
+                            Label(L10n.System.Time.syncWithThisMac, systemImage: "laptopcomputer")
                         }
                     }
                     .buttonStyle(.bordered)
@@ -200,7 +200,7 @@ private struct TimezoneSelectionCardView: View {
                     Spacer()
 
                     SaveActionButton(
-                        title: "应用时区",
+                        title: L10n.System.Time.applyTimeZone,
                         isSaving: viewModel.isSavingTimezone && activeSaveAction == "apply",
                         isDisabled: viewModel.isSavingTimezone
                             || viewModel.selectedZonenameDraft.isEmpty

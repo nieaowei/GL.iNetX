@@ -37,14 +37,14 @@ struct NetworkQualityView: View {
             PageScrollContainer(maxWidth: .wide, spacing: 16) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "网络质量监测",
+                    featureName: L10n.Network.Quality.networkQualityMonitor,
                     checkTapS2s: false
                 )
 
                 monitoringConfigCard
 
                 if let streamError = viewModel.networkQualityStreamErrorMessage, !streamError.isEmpty {
-                    InlineBannerView(tone: .warning, title: "", message: "实时通道异常：\(streamError)")
+                    InlineBannerView(tone: .warning, title: "", message: L10n.Network.Quality.realTimeStreamError(streamError))
                 }
 
                 if let status = viewModel.networkQualityStatus, viewModel.networkQualityConfig.enabled {
@@ -86,7 +86,7 @@ struct NetworkQualityView: View {
                 )
             }
         }
-        .navigationTitle("网络质量")
+        .navigationTitle(L10n.Common.networkQuality)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingNetworkQuality {
@@ -98,7 +98,7 @@ struct NetworkQualityView: View {
                         await viewModel.loadNetworkQualityData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
                     }
                 } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingNetworkQuality || viewModel.isRefreshingNetworkQuality)
             }
@@ -124,14 +124,14 @@ struct NetworkQualityView: View {
 
     private var monitoringConfigCard: some View {
         SectionCardView(
-            title: "持续网络质量监测设置",
+            title: L10n.Network.Quality.continuousNetworkQualityMonitoringSettings,
             systemImage: "antenna.radiowaves.left.and.right",
-            subtitle: "配置外网连通性探测目标与 DNS 解析探针域名。",
+            subtitle: L10n.Network.Quality.configureWanConnectivityProbeTargets,
             showsContent: draftEnabled,
             headerAccessory: {
                 HStack(spacing: 8) {
                     StatusBadgeView(
-                        text: viewModel.networkQualityConfig.enabled ? "监测运行中" : "监测已关闭",
+                        text: viewModel.networkQualityConfig.enabled ? L10n.Network.Quality.monitoringActive : L10n.Network.Quality.monitoringOff,
                         tone: viewModel.networkQualityConfig.enabled ? .positive : .neutral
                     )
                     if viewModel.isSavingNetworkQuality {
@@ -139,7 +139,7 @@ struct NetworkQualityView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用网络质量持续监测",
+                        L10n.Network.Quality.enableContinuousNetworkMonitoring,
                         isOn: Binding(
                             get: { draftEnabled },
                             set: { newValue in
@@ -176,13 +176,13 @@ struct NetworkQualityView: View {
                 ) {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("连通性探测地址 (Ping Target)")
+                            Text(L10n.Network.Quality.pingTarget)
                                 .font(.callout.weight(.medium))
                             Spacer()
                             if !viewModel.networkQualityConfig.presetTargets.isEmpty {
-                                Menu("预设目标") {
+                                Menu(L10n.Network.Quality.presetTargets) {
                                     ForEach(viewModel.networkQualityConfig.presetTargets) { target in
-                                        Button("\(target.name) (\(target.value))") {
+                                        Button(L10n.verbatim("\(target.name) (\(target.value))")) {
                                             draftPingAddress = target.value
                                         }
                                     }
@@ -190,7 +190,7 @@ struct NetworkQualityView: View {
                                 .controlSize(.small)
                             }
                         }
-                        TextField("例如 baidu.com 或 cloudflare.com", text: $draftPingAddress)
+                        TextField(L10n.Network.Quality.eGBaiduComCloudflare, text: $draftPingAddress)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
                             .disabled(isOperationLocked)
@@ -198,13 +198,13 @@ struct NetworkQualityView: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("DNS 探测域名")
+                            Text(L10n.Network.Quality.dnsProbeDomain)
                                 .font(.callout.weight(.medium))
                             Spacer()
                             if !viewModel.networkQualityConfig.presetTargets.isEmpty {
-                                Menu("预设域名") {
+                                Menu(L10n.Network.Quality.presetDomains) {
                                     ForEach(viewModel.networkQualityConfig.presetTargets) { target in
-                                        Button("\(target.name) (\(target.value))") {
+                                        Button(L10n.verbatim("\(target.name) (\(target.value))")) {
                                             draftDNSProbeDomain = target.value
                                         }
                                     }
@@ -212,7 +212,7 @@ struct NetworkQualityView: View {
                                 .controlSize(.small)
                             }
                         }
-                        TextField("例如 baidu.com 或 google.com", text: $draftDNSProbeDomain)
+                        TextField(L10n.Network.Quality.eGBaiduComGoogle, text: $draftDNSProbeDomain)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
                             .disabled(isOperationLocked)
@@ -227,14 +227,14 @@ struct NetworkQualityView: View {
 
                 HStack {
                     if draftEnabled && !viewModel.networkQualityConfig.enabled {
-                        Label("请点击右侧「应用」以启动持续监测", systemImage: "info.circle")
+                        Label(L10n.Network.Quality.clickApplyRightStartContinuous, systemImage: "info.circle")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
                     SaveActionButton(
-                        title: "应用",
-                        savingTitle: "正在保存...",
+                        title: L10n.Common.apply,
+                        savingTitle: L10n.Common.saving,
                         isSaving: viewModel.isSavingNetworkQuality,
                         isDisabled: isOperationLocked
                     ) {
@@ -249,13 +249,13 @@ struct NetworkQualityView: View {
 
     private var telemetryStatePlaceholderCard: some View {
         SectionCardView(
-            title: "实时质量指标",
+            title: L10n.Network.Quality.realTimeQualityMetrics,
             systemImage: "waveform.path.ecg.rectangle",
-            subtitle: "展示综合评分、响应延迟、可靠性丢包历史与实时吞吐曲线。",
+            subtitle: L10n.Network.Quality.displaysOverallScoreResponseLatency,
             headerAccessory: {
                 if viewModel.networkQualityConfig.enabled {
                     StatusBadgeView(
-                        text: viewModel.isNetworkQualitySubscribed ? "实时通道已连接" : "实时通道未连接",
+                        text: viewModel.isNetworkQualitySubscribed ? L10n.Common.liveChannelConnected : L10n.Common.liveChannelDisconnected,
                         tone: viewModel.isNetworkQualitySubscribed ? .positive : .neutral
                     )
                 }
@@ -267,9 +267,9 @@ struct NetworkQualityView: View {
                         ProgressView()
                             .controlSize(.small)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("正在接收实时质量指标...")
+                            Text(L10n.Network.Quality.receivingRealTimeQualityMetrics)
                                 .font(.callout.weight(.medium))
-                            Text("路由器每秒推送一次延迟、丢包率与实时速率数据，请稍候。")
+                            Text(L10n.Network.Quality.routerPushesLatencyPacketLoss)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -279,25 +279,25 @@ struct NetworkQualityView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
                         EmptyInlineStateView(
-                            title: "实时监测通道未连接",
+                            title: L10n.Network.Quality.realTimeMonitorStreamDisconnected,
                             systemImage: "waveform.path.ecg",
-                            description: "点击下方按钮重新订阅路由器实时质量推送通道。"
+                            description: L10n.Network.Quality.clickBelowResubscribeRouterS
                         )
                         Button {
                             viewModel.startNetworkQualitySubscription(forceRestart: true)
                         } label: {
-                            Label("重新连接", systemImage: "arrow.triangle.2.circlepath")
+                            Label(L10n.Network.Quality.reconnect, systemImage: "arrow.triangle.2.circlepath")
                         }
                         .buttonStyle(.bordered)
                     }
                 }
             } else {
                 EmptyInlineStateView(
-                    title: "暂未收到实时质量指标",
+                    title: L10n.Network.Quality.noRealTimeQualityMetrics,
                     systemImage: "waveform.path.ecg",
                     description: draftEnabled
-                        ? "请点击上方「应用」启动持续监测，启用后系统将实时刷新质量评分、响应延迟、丢包历史与吞吐曲线。"
-                        : "开启上方“网络质量持续监测”并应用后，系统将实时刷新质量评分、响应延迟、丢包历史与吞吐曲线。"
+                        ? L10n.Network.Quality.clickApplyAboveStartContinuous
+                        : L10n.Network.Quality.enableApplyContinuousNetworkQuality
                 )
             }
         }
@@ -388,11 +388,11 @@ private struct NetworkQualityOverviewHeroCard: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 8) {
-                    Text("网络质量综合评分")
+                    Text(L10n.Network.Quality.networkQualityScore)
                         .font(.headline)
                     StatusBadgeView(text: status.scoreGradeLabel, tone: scoreTone)
                     StatusBadgeView(
-                        text: isSubscribed ? "实时更新中" : "实时通道未连接",
+                        text: isSubscribed ? L10n.Network.Quality.live : L10n.Common.liveChannelDisconnected,
                         tone: isSubscribed ? .positive : .neutral,
                         systemImage: isSubscribed ? "dot.radiowaves.left.and.right" : "wifi.slash"
                     )
@@ -400,14 +400,14 @@ private struct NetworkQualityOverviewHeroCard: View {
 
                 FlowLayout(spacing: 14, lineSpacing: 4) {
                     Label(
-                        "外网探测：\(config.ethernetPingAddress.isEmpty ? "--" : config.ethernetPingAddress)",
+                        L10n.Network.Quality.internetTarget(config.ethernetPingAddress.isEmpty ? "--" : config.ethernetPingAddress),
                         systemImage: "network"
                     )
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
 
                     Label(
-                        "DNS 探针：\(config.dnsProbeDomain.isEmpty ? "--" : config.dnsProbeDomain)",
+                        L10n.Network.Quality.dnsProbe(config.dnsProbeDomain.isEmpty ? "--" : config.dnsProbeDomain),
                         systemImage: "magnifyingglass.circle"
                     )
                     .font(.caption.monospaced())
@@ -424,17 +424,17 @@ private struct NetworkQualityOverviewHeroCard: View {
             let totalRate = status.rate?.effectiveTotalCurrent
 
             kpiTile(
-                label: "响应性",
+                label: L10n.Network.Quality.responsiveness,
                 value: respScore.map { String(format: "%.0f", $0) } ?? "--",
                 tint: respScore.map { NetworkQualityPalette.metricScoreColor($0) } ?? .secondary
             )
             kpiTile(
-                label: "可靠性",
+                label: L10n.Network.Quality.reliability,
                 value: relScore.map { String(format: "%.0f", $0) } ?? "--",
                 tint: relScore.map { NetworkQualityPalette.metricScoreColor($0) } ?? .secondary
             )
             kpiTile(
-                label: "实时总速率",
+                label: L10n.Network.Quality.realTimeTotalRate,
                 value: NetworkQualityFormatters.rateString(totalRate, useBits: useBitUnit),
                 tint: .primary
             )
@@ -495,14 +495,14 @@ private struct NetworkQualityScoreRing: View, Equatable {
                     .font(.system(size: 26, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(color)
-                Text("/ 100")
+                Text(L10n.verbatim("/ 100"))
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
         }
         .frame(width: 78, height: 78)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("综合评分 \(Int(score.rounded())) 分")
+        .accessibilityLabel(L10n.Network.Quality.overallScore(Int(score.rounded())))
     }
 }
 
@@ -517,9 +517,9 @@ private struct NetworkQualityResponsivenessCard: View {
 
     var body: some View {
         SectionCardView(
-            title: "响应性",
+            title: L10n.Network.Quality.responsiveness,
             systemImage: "bolt.horizontal.circle",
-            subtitle: "网关、外网与 DNS 解析延迟分布",
+            subtitle: L10n.Network.Quality.gatewayInternetDnsLookupLatency,
             minHeight: 236,
             headerAccessory: {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
@@ -527,7 +527,7 @@ private struct NetworkQualityResponsivenessCard: View {
                         .font(.system(size: 22, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(NetworkQualityPalette.metricScoreColor(score))
-                    Text("/ 100")
+                    Text(L10n.verbatim("/ 100"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -536,19 +536,19 @@ private struct NetworkQualityResponsivenessCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 9) {
                     latencyBarRow(
-                        label: "WAN 网关延迟",
+                        label: L10n.Network.Quality.wanGatewayLatency,
                         value: responsiveness?.wanGatewayLatency,
                         warning: 15,
                         danger: 50
                     )
                     latencyBarRow(
-                        label: "互联网延迟",
+                        label: L10n.Network.Quality.internetLatency,
                         value: responsiveness?.internetLatency,
                         warning: 80,
                         danger: 200
                     )
                     latencyBarRow(
-                        label: "DNS 解析延迟",
+                        label: L10n.Network.Quality.dnsResolutionLatency,
                         value: responsiveness?.dnsLookupLatency,
                         warning: 60,
                         danger: 150
@@ -559,19 +559,19 @@ private struct NetworkQualityResponsivenessCard: View {
 
                 HStack(spacing: 8) {
                     summaryPill(
-                        label: "典型延迟",
+                        label: L10n.Network.Quality.typicalLatency,
                         value: responsiveness?.typicalLatency,
                         warning: 100,
                         danger: 200
                     )
                     summaryPill(
-                        label: "最差延迟",
+                        label: L10n.Network.Quality.worstLatency,
                         value: responsiveness?.worstLatency,
                         warning: 80,
                         danger: 200
                     )
                     summaryPill(
-                        label: "抖动",
+                        label: L10n.Network.Quality.jitter,
                         value: responsiveness?.jitterLatency,
                         warning: 30,
                         danger: 60
@@ -684,9 +684,9 @@ private struct NetworkQualityReliabilityCard: View {
 
     var body: some View {
         SectionCardView(
-            title: "可靠性",
+            title: L10n.Network.Quality.reliability,
             systemImage: "checkmark.shield",
-            subtitle: "近 30 分钟连接稳定性与丢包时间线",
+            subtitle: L10n.Network.Quality.connectionStabilityPacketLossTimeline,
             minHeight: 236,
             headerAccessory: {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
@@ -694,7 +694,7 @@ private struct NetworkQualityReliabilityCard: View {
                         .font(.system(size: 22, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(NetworkQualityPalette.metricScoreColor(score))
-                    Text("/ 100")
+                    Text(L10n.verbatim("/ 100"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -703,7 +703,7 @@ private struct NetworkQualityReliabilityCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
-                        Text("连接状态")
+                        Text(L10n.Network.Quality.connectionStatus)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -714,14 +714,14 @@ private struct NetworkQualityReliabilityCard: View {
 
                     NetworkQualityHistorySegmentsBar(
                         segments: normalizedSlots(reliability?.status),
-                        metricTitle: "连接状态"
+                        metricTitle: L10n.Network.Quality.connectionStatus
                     )
                     .equatable()
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
-                        Text("丢包率")
+                        Text(L10n.Network.Quality.packetLoss)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -732,25 +732,25 @@ private struct NetworkQualityReliabilityCard: View {
 
                     NetworkQualityHistorySegmentsBar(
                         segments: normalizedSlots(reliability?.packetLoss),
-                        metricTitle: "丢包率"
+                        metricTitle: L10n.Network.Quality.packetLoss
                     )
                     .equatable()
                 }
 
                 VStack(spacing: 6) {
                     HStack {
-                        Text("30 分钟前")
+                        Text(L10n.Network.Quality.n30MinAgo)
                         Spacer()
-                        Text("现在")
+                        Text(L10n.Network.Quality.nowV2)
                     }
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
 
                     HStack(spacing: 10) {
-                        legendDot(color: .green, label: "正常")
-                        legendDot(color: .orange, label: "波动")
-                        legendDot(color: .red, label: "异常")
-                        legendDot(color: Color.primary.opacity(0.16), label: "无数据")
+                        legendDot(color: .green, label: L10n.Network.Quality.normal)
+                        legendDot(color: .orange, label: L10n.Network.Quality.fluctuating)
+                        legendDot(color: .red, label: L10n.Common.abnormal)
+                        legendDot(color: Color.primary.opacity(0.16), label: L10n.Network.Quality.noData)
                         Spacer()
                     }
                 }
@@ -795,7 +795,7 @@ private struct NetworkQualityHistorySegmentsBar: View, Equatable {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(metricTitle)历史记录，共 \(segments.count) 个时间段")
+        .accessibilityLabel(L10n.Network.Quality.historyIntervals(metricTitle, segments.count))
     }
 
     private func segmentColor(for state: Int) -> Color {
@@ -809,13 +809,13 @@ private struct NetworkQualityHistorySegmentsBar: View, Equatable {
 
     private func segmentTooltip(index: Int, state: Int) -> String {
         let minutesAgo = max(0, segments.count - 1 - index)
-        let timeText = minutesAgo == 0 ? "当前" : "\(minutesAgo) 分钟前"
+        let timeText = minutesAgo == 0 ? L10n.Network.Quality.now : L10n.Network.Quality.mAgo(minutesAgo)
         let stateText: String = {
             switch state {
-            case 0: return "正常"
-            case 1: return "轻微波动"
-            case 2: return "异常"
-            default: return "无采样数据"
+            case 0: return L10n.Network.Quality.normal
+            case 1: return L10n.Network.Quality.slightJitter
+            case 2: return L10n.Common.abnormal
+            default: return L10n.Network.Quality.noSampleData
             }
         }()
         return "\(metricTitle)（\(timeText)）：\(stateText)"
@@ -851,15 +851,15 @@ private struct NetworkQualityRateCard: View {
 
     var body: some View {
         SectionCardView(
-            title: "实时速率",
+            title: L10n.Network.Quality.realTimeRate,
             systemImage: "arrow.up.arrow.down.circle",
-            subtitle: "最近 30 秒实时上下行吞吐趋势",
+            subtitle: L10n.Network.Quality.realTimeUploadDownloadThroughput,
             minHeight: 236,
             headerAccessory: {
                 Button {
                     useBitUnit.toggle()
                 } label: {
-                    Text(useBitUnit ? "bps" : "B/s")
+                    Text(useBitUnit ? L10n.verbatim("bps") : L10n.verbatim("B/s"))
                         .font(.caption2.weight(.semibold).monospaced())
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 7)
@@ -867,7 +867,7 @@ private struct NetworkQualityRateCard: View {
                         .background(Color.primary.opacity(0.06), in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .help("点击切换速率单位（B/s / bps）")
+                .help(L10n.Network.Quality.clickSwitchRateUnitB)
             }
         ) {
             VStack(alignment: .leading, spacing: 10) {
@@ -876,7 +876,7 @@ private struct NetworkQualityRateCard: View {
                         Text(NetworkQualityFormatters.rateString(totalCurrent, useBits: useBitUnit))
                             .font(.system(size: 20, weight: .bold, design: .rounded))
                             .monospacedDigit()
-                        Text("总吞吐速率")
+                        Text(L10n.Network.Quality.totalThroughput)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -908,7 +908,7 @@ private struct NetworkQualityRateCard: View {
                     HStack(spacing: 5) {
                         Image(systemName: "bolt.horizontal")
                             .font(.caption2)
-                        Text("已开启 NetNAT 硬件加速，硬件直通流量可能不计入实时速率。")
+                        Text(L10n.Network.Quality.netnatHardwareAccelerationEnabledOffloaded)
                             .font(.caption2)
                             .lineLimit(2)
                     }
@@ -923,7 +923,7 @@ private struct NetworkQualityRateCard: View {
             Circle()
                 .fill(color)
                 .frame(width: 6, height: 6)
-            Text("\(arrow) \(value)")
+            Text(L10n.verbatim("\(arrow) \(value)"))
                 .font(.caption.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -952,9 +952,9 @@ private struct NetworkQualityRateChartView: View, Equatable {
             Chart {
                 ForEach(Array(downloadList.enumerated()), id: \.offset) { idx, val in
                     AreaMark(
-                        x: .value("时间", idx),
-                        y: .value("下行", val),
-                        series: .value("方向", "下行")
+                        x: .value(L10n.Common.time, idx),
+                        y: .value(L10n.Common.downlink, val),
+                        series: .value(L10n.Common.direction, L10n.Common.downlink)
                     )
                     .foregroundStyle(
                         LinearGradient(
@@ -966,9 +966,9 @@ private struct NetworkQualityRateChartView: View, Equatable {
                     .interpolationMethod(.catmullRom)
 
                     LineMark(
-                        x: .value("时间", idx),
-                        y: .value("下行", val),
-                        series: .value("方向", "下行")
+                        x: .value(L10n.Common.time, idx),
+                        y: .value(L10n.Common.downlink, val),
+                        series: .value(L10n.Common.direction, L10n.Common.downlink)
                     )
                     .foregroundStyle(.blue)
                     .lineStyle(StrokeStyle(lineWidth: 1.8))
@@ -977,9 +977,9 @@ private struct NetworkQualityRateChartView: View, Equatable {
 
                 ForEach(Array(uploadList.enumerated()), id: \.offset) { idx, val in
                     AreaMark(
-                        x: .value("时间", idx),
-                        y: .value("上行", val),
-                        series: .value("方向", "上行")
+                        x: .value(L10n.Common.time, idx),
+                        y: .value(L10n.Common.uplink, val),
+                        series: .value(L10n.Common.direction, L10n.Common.uplink)
                     )
                     .foregroundStyle(
                         LinearGradient(
@@ -991,9 +991,9 @@ private struct NetworkQualityRateChartView: View, Equatable {
                     .interpolationMethod(.catmullRom)
 
                     LineMark(
-                        x: .value("时间", idx),
-                        y: .value("上行", val),
-                        series: .value("方向", "上行")
+                        x: .value(L10n.Common.time, idx),
+                        y: .value(L10n.Common.uplink, val),
+                        series: .value(L10n.Common.direction, L10n.Common.uplink)
                     )
                     .foregroundStyle(.green)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
@@ -1022,7 +1022,7 @@ private struct NetworkQualityRateChartView: View, Equatable {
             HStack(spacing: 6) {
                 ProgressView()
                     .controlSize(.mini)
-                Text("正在采样实时吞吐曲线...")
+                Text(L10n.Common.samplingRealTimeThroughputGraph)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -1072,9 +1072,9 @@ private struct NetworkQualitySpeedtestCard: View {
 
     var body: some View {
         SectionCardView(
-            title: "缓冲膨胀测速 (Bufferbloat Speedtest)",
+            title: L10n.Network.Quality.bufferbloatSpeedtest,
             systemImage: "gauge.with.dots.needle.33percent",
-            subtitle: "测量满载上下行带宽、测速延迟及缓冲膨胀等级（单次测速超时约 60 秒）。",
+            subtitle: L10n.Network.Quality.measuresLoadedDownloadUploadBandwidth,
             headerAccessory: {
                 HStack(spacing: 8) {
                     if let speedtest {
@@ -1086,10 +1086,10 @@ private struct NetworkQualitySpeedtestCard: View {
                             if isTriggering {
                                 HStack(spacing: 6) {
                                     ProgressView().controlSize(.small)
-                                    Text("正在停止...")
+                                    Text(L10n.Network.Quality.stopping)
                                 }
                             } else {
-                                Label("停止测速", systemImage: "stop.circle.fill")
+                                Label(L10n.Network.Quality.stopSpeedTest, systemImage: "stop.circle.fill")
                             }
                         }
                         .buttonStyle(.bordered)
@@ -1099,10 +1099,10 @@ private struct NetworkQualitySpeedtestCard: View {
                             if isTriggering {
                                 HStack(spacing: 6) {
                                     ProgressView().controlSize(.small)
-                                    Text("正在发起测速...")
+                                    Text(L10n.Network.Quality.startingSpeedTest)
                                 }
                             } else {
-                                Label("开始网络质量测速", systemImage: "play.circle.fill")
+                                Label(L10n.Network.Quality.startNetworkSpeedTest, systemImage: "play.circle.fill")
                             }
                         }
                         .buttonStyle(.borderedProminent)
@@ -1113,7 +1113,7 @@ private struct NetworkQualitySpeedtestCard: View {
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 if !isMonitoringEnabled {
-                    Text("请先开启并保存上方的“网络质量持续监测”后再运行缓冲膨胀测速。")
+                    Text(L10n.Network.Quality.enableSaveContinuousNetworkQuality)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1124,7 +1124,7 @@ private struct NetworkQualitySpeedtestCard: View {
                     spacing: 14
                 ) {
                     NetworkQualitySpeedtestMetricTile(
-                        title: "测速下行",
+                        title: L10n.Network.Quality.downloadSpeed,
                         value: speedtest?.download,
                         samples: validDownloadPoints,
                         tint: .blue,
@@ -1133,7 +1133,7 @@ private struct NetworkQualitySpeedtestCard: View {
                     .equatable()
 
                     NetworkQualitySpeedtestMetricTile(
-                        title: "测速上行",
+                        title: L10n.Network.Quality.uploadSpeed,
                         value: speedtest?.upload,
                         samples: validUploadPoints,
                         tint: .green,
@@ -1147,7 +1147,7 @@ private struct NetworkQualitySpeedtestCard: View {
                         Image(systemName: "timer")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text("测速延迟")
+                        Text(L10n.Network.Quality.speedtestPing)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(NetworkQualityFormatters.msString(speedtest?.ping))
@@ -1161,13 +1161,13 @@ private struct NetworkQualitySpeedtestCard: View {
                         Image(systemName: "waveform.path.ecg")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text("缓冲膨胀等级")
+                        Text(L10n.Network.Quality.bufferbloatGrade)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if let grade = speedtest?.displayBufferbloat {
                             StatusBadgeView(text: grade, tone: bufferbloatTone)
                         } else {
-                            Text("--")
+                            Text(L10n.verbatim("--"))
                                 .font(.callout.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
@@ -1176,7 +1176,7 @@ private struct NetworkQualitySpeedtestCard: View {
                     Spacer()
 
                     if !isRunning {
-                        Button("停止测速", action: onStop)
+                        Button(L10n.Network.Quality.stopSpeedTest, action: onStop)
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .disabled(isOperationLocked || !isMonitoringEnabled || isTriggering)
@@ -1213,7 +1213,7 @@ private struct NetworkQualitySpeedtestMetricTile: View, Equatable {
                         .font(.system(size: 24, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(value != nil ? .primary : .secondary)
-                    Text("Mbps")
+                    Text(L10n.verbatim("Mbps"))
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
                 }
@@ -1224,8 +1224,8 @@ private struct NetworkQualitySpeedtestMetricTile: View, Equatable {
                 Chart {
                     ForEach(Array(samples.enumerated()), id: \.offset) { idx, mbps in
                         AreaMark(
-                            x: .value("采样", idx),
-                            y: .value("速率", mbps)
+                            x: .value(L10n.Network.Quality.sample, idx),
+                            y: .value(L10n.Network.Quality.rate, mbps)
                         )
                         .foregroundStyle(
                             LinearGradient(
@@ -1237,8 +1237,8 @@ private struct NetworkQualitySpeedtestMetricTile: View, Equatable {
                         .interpolationMethod(.catmullRom)
 
                         LineMark(
-                            x: .value("采样", idx),
-                            y: .value("速率", mbps)
+                            x: .value(L10n.Network.Quality.sample, idx),
+                            y: .value(L10n.Network.Quality.rate, mbps)
                         )
                         .foregroundStyle(tint)
                         .lineStyle(StrokeStyle(lineWidth: 2))
@@ -1264,7 +1264,7 @@ private struct NetworkQualitySpeedtestMetricTile: View, Equatable {
                 .animation(nil, value: samples)
             } else {
                 HStack {
-                    Text("暂无测速曲线数据")
+                    Text(L10n.Network.Quality.noSpeedtestCurveDataYet)
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }

@@ -77,9 +77,9 @@ enum AppsValidation {
         return port
     }
 
-    static func validatePort(_ text: String, fieldName: String = "端口") -> String? {
+    static func validatePort(_ text: String, fieldName: String = L10n.Common.port) -> String? {
         guard parsePort(text) != nil else {
-            return "\(fieldName)必须为 1–65535 之间的有效整数。"
+            return L10n.Apps.mustValidIntegerBetween1(fieldName)
         }
         return nil
     }
@@ -87,7 +87,7 @@ enum AppsValidation {
     static func validateWebDAVPort(_ port: Int, enabled: Bool) -> String? {
         guard enabled else { return nil }
         if webDAVBrowserBlockedPorts.contains(port) {
-            return "WebDAV 端口 \(port) 属于浏览器默认屏蔽端口，请更换其他端口。"
+            return L10n.Apps.webdavPortBlockedBrowsersDefault(port)
         }
         return nil
     }
@@ -98,7 +98,7 @@ enum AppsValidation {
         guard trimmed.count == 16,
               trimmed.allSatisfy({ $0.isASCII && ($0.isHexDigit) })
         else {
-            return "启用 ZeroTier 时，Network ID 必须为 16 位十六进制字符（0–9、a–f）。"
+            return L10n.Apps.whenZerotierEnabledNetworkId
         }
         return nil
     }
@@ -113,16 +113,16 @@ enum AppsValidation {
             $0.isASCII && ($0.isLetter || $0.isNumber)
         }
         if !name.isEmpty && !isAlphaNum {
-            return "用户名只能包含英文字母和数字。"
+            return L10n.Apps.usernameCanOnlyContainLetters
         }
         if name.count < 4 || name.count > 64 {
-            return "用户名长度必须为 4–64 个字符。"
+            return L10n.Apps.usernameMust464Characters
         }
         if !adminUsername.isEmpty && name.lowercased() == adminUsername.lowercased() {
-            return "不能使用路由器管理员用户名 \"\(name)\"。"
+            return L10n.Apps.cannotUseRouterAdministratorUsername(name)
         }
         if !isEditing && existingUsers.contains(where: { $0.name == name }) {
-            return "用户名 \"\(name)\" 已存在。"
+            return L10n.Apps.usernameAlreadyExists(name)
         }
         return nil
     }
@@ -150,13 +150,13 @@ enum AppsValidation {
 
     static func validateNASPassword(_ password: String) -> String? {
         guard meetsNASPasswordLength(password) else {
-            return "密码长度必须为 10–64 个字符。"
+            return L10n.Apps.passwordMust1064Characters
         }
         guard meetsNASPasswordAllowedChars(password) else {
-            return "密码只能包含数字、大小写字母或特殊字符 !@#$%^&*()_+。"
+            return L10n.Apps.passwordMayOnlyContainNumbers
         }
         guard meetsNASPasswordComplexity(password) else {
-            return "密码必须至少包含数字、小写字母、大写字母、特殊符号中的两种。"
+            return L10n.Apps.passwordMustContainLeastTwo
         }
         return nil
     }
@@ -172,18 +172,18 @@ enum AppsValidation {
         }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            return "请输入共享名称。"
+            return L10n.Apps.pleaseEnterAShareName
         }
         if trimmed.utf8.count > 80 {
-            return "共享名称不能超过 80 个字节。"
+            return L10n.Apps.shareNameCannotExceed80
         }
         let forbiddenLeading = Set(".\\/:*?\"'<>|")
         if let first = trimmed.first, forbiddenLeading.contains(first) {
-            return "共享名称不能以 . \\ / : * ? \" ' < > | 开头。"
+            return L10n.Apps.shareNameCannotStartWith
         }
         let forbiddenInner = Set("\\/:*?\"'<>|]")
         if trimmed.contains(where: { forbiddenInner.contains($0) }) {
-            return "共享名称不能包含 \\ / : * ? \" ' < > | ] 字符。"
+            return L10n.Apps.shareNameCannotContainCharacters
         }
         let duplicate = existingShares.contains { item in
             if let currentShareID, item.shareID == currentShareID {
@@ -192,7 +192,7 @@ enum AppsValidation {
             return item.proto == proto && item.shareName == trimmed
         }
         if duplicate {
-            return "该协议下已存在名为 \"\(trimmed)\" 的共享。"
+            return L10n.Apps.shareNamedAlreadyExistsUnder(trimmed)
         }
         return nil
     }
@@ -516,17 +516,17 @@ enum TailscaleConnectionState: Equatable, Sendable {
     var label: String {
         switch self {
         case .stopped:
-            return "未启动"
+            return L10n.Apps.notStarted
         case .needAuth:
-            return "需要登录授权"
+            return L10n.Apps.loginAuthorizationRequired
         case .needApproval:
-            return "等待管理员批准"
+            return L10n.Apps.awaitingAdminApproval
         case .connected:
-            return "已连接"
+            return L10n.Common.connected
         case .connecting:
-            return "正在连接..."
+            return L10n.Common.connectingEllipsis
         case .unknown(let code):
-            return "状态 (\(code))"
+            return L10n.Apps.status(code)
         }
     }
 
@@ -717,17 +717,17 @@ enum ZeroTierConnectionState: Equatable, Sendable {
     var label: String {
         switch self {
         case .stopped:
-            return "未启动"
+            return L10n.Apps.notStarted
         case .online:
-            return "已接入网络"
+            return L10n.Apps.connectedToNetwork
         case .connecting:
-            return "正在连接..."
+            return L10n.Common.connectingEllipsis
         case .unauthorized:
-            return "等待网络授权"
+            return L10n.Apps.awaitingNetworkAuthorization
         case .notFound:
-            return "未找到该网络"
+            return L10n.Apps.networkNotFound
         case .unknown(let code):
-            return "状态 (\(code))"
+            return L10n.Apps.status(code)
         }
     }
 
@@ -1531,7 +1531,7 @@ enum NASShareSelectionLogic {
                 ("Dav", "dav://\(urlHost)\(portSuffix)\(item.file)")
             ]
         default:
-            return [("路径", item.file)]
+            return [(L10n.Apps.path, item.file)]
         }
     }
 }

@@ -42,17 +42,17 @@ struct NetworkModeView: View {
             PageScrollContainer(maxWidth: .standard) {
                 if let lanip = viewModel.lastRouterLANIP, !lanip.isEmpty {
                     SectionCardView(
-                        title: "路由模式管理地址已更新",
+                        title: L10n.Internet.routerModeManagementAddressUpdated,
                         systemImage: "network"
                     ) {
                         HStack {
-                            Text("当前路由器管理地址：\(lanip)")
+                            Text(L10n.Internet.currentRouterAdminAddress(lanip))
                                 .font(.callout)
                                 .textSelection(.enabled)
                             Spacer()
-                            Button("更新连接地址") {
+                            Button(L10n.Internet.updateConnectionAddress) {
                                 appViewModel.host = lanip
-                                appViewModel.toastManager.showInfo("已更新连接地址为 \(lanip)")
+                                appViewModel.toastManager.showInfo(L10n.Internet.updatedConnectionAddressTo(lanip))
                             }
                             .buttonStyle(.borderedProminent)
                         }
@@ -62,13 +62,13 @@ struct NetworkModeView: View {
                 InlineBannerView(
                     tone: .warning,
                     title: "",
-                    message: "更改网络模式会重置部分网络设置，并需要重新连接设备。切换到非路由模式后将无法通过当前地址直接访问管理界面。"
+                    message: L10n.Internet.changingNetworkModeWillReset
                 )
 
                 SectionCardView(
-                    title: "网络模式",
+                    title: L10n.Common.networkMode,
                     systemImage: "point.3.connected.trianglepath.dotted",
-                    subtitle: "选择路由器在当前网络拓扑中的工作角色",
+                    subtitle: L10n.Internet.selectRouterSOperatingRole,
                     headerAccessory: {
                         StatusBadgeView(text: viewModel.currentNetworkMode.title, tone: .accent)
                     }
@@ -107,15 +107,15 @@ struct NetworkModeView: View {
                                         if isValidatingPreconditions {
                                             ProgressView().controlSize(.small)
                                         }
-                                        Text(isValidatingPreconditions ? "校验前置条件..." : "下一步：选择上级 Wi-Fi")
+                                        Text(isValidatingPreconditions ? L10n.Internet.checkingPrerequisites : L10n.Internet.nextSelectUpstreamWifi)
                                     }
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .disabled(viewModel.netmodeIsSaving || isValidatingPreconditions)
                             } else {
                                 SaveActionButton(
-                                    title: "应用",
-                                    savingTitle: "正在切换...",
+                                    title: L10n.Common.apply,
+                                    savingTitle: L10n.Internet.switching,
                                     isSaving: viewModel.netmodeIsSaving,
                                     isDisabled: viewModel.selectedNetworkMode == viewModel.currentNetworkMode
                                 ) {
@@ -133,7 +133,7 @@ struct NetworkModeView: View {
                 )
             }
         }
-        .navigationTitle("工作模式")
+        .navigationTitle(L10n.Common.operatingMode)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: isRefreshingAny) {
@@ -148,9 +148,9 @@ struct NetworkModeView: View {
         .onDisappear {
             edgeRouterViewModel.stopEdgeRouterStatusPolling()
         }
-        .alert("确认切换网络模式", isPresented: $showApplyConfirmation) {
-            Button("取消", role: .cancel) {}
-            Button("确认切换") {
+        .alert(L10n.Internet.switchNetworkMode, isPresented: $showApplyConfirmation) {
+            Button(L10n.Common.cancel, role: .cancel) {}
+            Button(L10n.Common.switchLabel) {
                 let targetMode = viewModel.selectedNetworkMode
                 Task {
                     let success = await viewModel.applyNetworkMode(
@@ -163,16 +163,16 @@ struct NetworkModeView: View {
                 }
             }
         } message: {
-            Text("确定要将路由器切换至「\(viewModel.selectedNetworkMode.title)」吗？切换期间网络连接将短暂中断。")
+            Text(L10n.Internet.switchRouterNetworkConnectivityWill(viewModel.selectedNetworkMode.title))
         }
         .alert(
-            "网络模式已切换",
+            L10n.Internet.networkModeSwitched,
             isPresented: Binding(
                 get: { viewModel.postBridgeAccessGuidance != nil },
                 set: { if !$0 { viewModel.postBridgeAccessGuidance = nil } }
             )
         ) {
-            Button("知道了") {
+            Button(L10n.Internet.ok) {
                 viewModel.postBridgeAccessGuidance = nil
             }
         } message: {
@@ -259,7 +259,7 @@ private struct BridgeWiFiPickerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("\(targetMode.title) — 选择上级 Wi-Fi")
+                Text(L10n.Internet.selectUpstreamWifi(targetMode.title))
                     .font(.headline)
                 Spacer()
                 if viewModel.bridgeIsScanning {
@@ -268,7 +268,7 @@ private struct BridgeWiFiPickerSheet: View {
                 Button {
                     Task { await viewModel.scanWiFiForBridgeMode(refresh: true) }
                 } label: {
-                    Label("重新扫描", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.rescan, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.bridgeIsScanning)
             }
@@ -278,7 +278,7 @@ private struct BridgeWiFiPickerSheet: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("搜索 SSID、BSSID 或频段...", text: $searchQuery)
+                TextField(L10n.Internet.searchSsidBssidOrBand, text: $searchQuery)
                     .textFieldStyle(.roundedBorder)
                 if !searchQuery.isEmpty {
                     Button {
@@ -288,7 +288,7 @@ private struct BridgeWiFiPickerSheet: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("清除搜索")
+                    .accessibilityLabel(L10n.Common.clearSearch)
                 }
             }
 
@@ -296,8 +296,8 @@ private struct BridgeWiFiPickerSheet: View {
                 isLoading: viewModel.bridgeIsScanning && viewModel.bridgeScanAPs.isEmpty,
                 errorMessage: viewModel.bridgeScanError,
                 isEmpty: viewModel.bridgeScanAPs.isEmpty,
-                loadingMessage: "正在扫描上级 Wi-Fi 网络...",
-                emptyTitle: "未找到可用 Wi-Fi",
+                loadingMessage: L10n.Internet.scanningUpstreamWifiNetworks,
+                emptyTitle: L10n.Internet.noAvailableWifiFound,
                 emptySystemImage: "wifi.slash",
                 retryAction: {
                     await viewModel.scanWiFiForBridgeMode(refresh: true)
@@ -306,9 +306,9 @@ private struct BridgeWiFiPickerSheet: View {
                 let aps = filteredAPs
                 if aps.isEmpty {
                     EmptyInlineStateView(
-                        title: "未找到匹配的 Wi-Fi",
+                        title: L10n.Internet.noMatchingWifiFound,
                         systemImage: "magnifyingglass",
-                        description: "没有符合“\(searchQuery)”的扫描结果。"
+                        description: L10n.Internet.noScanResultsMatching(searchQuery)
                     )
                     .frame(maxHeight: .infinity)
                 } else {
@@ -322,14 +322,14 @@ private struct BridgeWiFiPickerSheet: View {
                                 Image(systemName: ap.securityMode == .open ? "wifi" : "lock.fill")
                                     .foregroundStyle(selectedAP?.id == ap.id ? Color.accentColor : Color.secondary)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(ap.ssid.isEmpty ? "(隐藏网络)" : ap.ssid)
+                                    Text(ap.ssid.isEmpty ? L10n.Internet.hiddenNetwork : ap.ssid)
                                         .font(.callout.weight(.medium))
-                                    Text("\(ap.band.uppercased()) · 信道 \(ap.channel) · \(ap.securityMode.title)")
+                                    Text(L10n.Internet.channel(ap.band.uppercased(), ap.channel, ap.securityMode.title))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text("\(ap.signal) dBm")
+                                Text(L10n.verbatim("\(ap.signal) dBm"))
                                     .font(.caption)
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
@@ -348,31 +348,31 @@ private struct BridgeWiFiPickerSheet: View {
             if let ap = selectedAP {
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("目标网络：\(ap.ssid) (\(ap.securityMode.title))")
+                    Text(L10n.Internet.targetNetwork(ap.ssid, ap.securityMode.title))
                         .font(.callout.weight(.medium))
                     if ap.securityMode == .enterpriseEAP {
                         if supportsEAP {
-                            TextField("802.1X 用户名 (Identity)", text: $identityInput)
+                            TextField(L10n.Internet.n8021xIdentityUsername, text: $identityInput)
                                 .textFieldStyle(.roundedBorder)
-                            RevealableSecureField("密码", text: $keyInput, prompt: "密码")
+                            RevealableSecureField(L10n.Common.password, text: $keyInput, prompt: L10n.Common.password)
                         } else {
-                            Text("当前路由器固件不支持 802.1X 企业认证 (EAP) 桥接。")
+                            Text(L10n.Internet.currentFirmwareDoesNotSupport)
                                 .font(.callout)
                                 .foregroundStyle(.red)
                         }
                     } else if ap.securityMode == .psk {
-                        RevealableSecureField("Wi-Fi 密码", text: $keyInput, prompt: "Wi-Fi 密码")
+                        RevealableSecureField(L10n.Common.wifiPassword, text: $keyInput, prompt: L10n.Common.wifiPassword)
                     }
                 }
             }
 
             HStack {
                 Spacer()
-                Button("取消") { isPresented = false }
+                Button(L10n.Common.cancel) { isPresented = false }
                     .keyboardShortcut(.cancelAction)
                 SaveActionButton(
-                    title: "切换并连接",
-                    savingTitle: "正在切换...",
+                    title: L10n.Internet.switchConnect,
+                    savingTitle: L10n.Internet.switching,
                     isSaving: viewModel.netmodeIsSaving,
                     isDisabled: isSubmitDisabled
                 ) {
@@ -411,10 +411,10 @@ private struct NetworkModeOptionRow: View {
                     .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(localizedDisplayString(mode.title))
+                    Text(mode.title)
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(.primary)
-                    Text(localizedDisplayString(mode.description))
+                    Text(mode.description)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)

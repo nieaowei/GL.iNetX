@@ -27,7 +27,7 @@ struct MultiWANView: View {
             isLoading: viewModel.multiWANIsLoading && viewModel.multiWANConfig == nil,
             errorMessage: viewModel.multiWANErrorMessage,
             isEmpty: visible.isEmpty && viewModel.multiWANPriorityOrder.isEmpty,
-            emptyTitle: "暂无多线接口配置",
+            emptyTitle: L10n.Internet.MultiWAN.noMultiWanInterfaceConfigs,
             emptySystemImage: "arrow.triangle.branch",
             retryAction: {
                 await viewModel.loadMultiWAN(hiddenFeatures: hiddenFeatures)
@@ -35,14 +35,14 @@ struct MultiWANView: View {
         ) {
             PageScrollContainer(maxWidth: .standard) {
                 SectionCardView(
-                        title: "多线负载策略",
+                        title: L10n.Internet.MultiWAN.multiwanLoadBalancing,
                         systemImage: "arrow.triangle.branch",
-                        subtitle: "配置多路互联网出口的故障转移优先级或负载均衡权重"
+                        subtitle: L10n.Internet.MultiWAN.configureFailoverPriorityLoadBalancing
                     ) {
                         VStack(alignment: .leading, spacing: 14) {
-                            Picker("工作模式", selection: $viewModel.multiWANMode) {
+                            Picker(L10n.Common.operatingMode, selection: $viewModel.multiWANMode) {
                                 ForEach(MultiWANMode.allCases) { mode in
-                                    Text(localizedDisplayString(mode.title)).tag(mode)
+                                    Text(mode.title).tag(mode)
                                 }
                             }
                             .pickerStyle(.segmented)
@@ -55,7 +55,7 @@ struct MultiWANView: View {
 
                             if viewModel.multiWANMode == .failover {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text("优先级顺序（数字越小优先级越高）")
+                                    Text(L10n.Internet.MultiWAN.priorityOrderLowerNumberHigher)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
 
@@ -63,7 +63,7 @@ struct MultiWANView: View {
                                         let cfg = configMap[iface]
                                         let health = cfg.map { viewModel.multiWANHealthTone(for: $0) }
                                         HStack(spacing: 12) {
-                                            Text("#\(index + 1)")
+                                            Text(L10n.verbatim("#\(index + 1)"))
                                                 .font(.callout.weight(.semibold))
                                                 .monospacedDigit()
                                                 .frame(width: 30, alignment: .leading)
@@ -85,8 +85,8 @@ struct MultiWANView: View {
                                                 }
                                                 .buttonStyle(.bordered)
                                                 .disabled(index == 0)
-                                                .help("上移优先级")
-                                                .accessibilityLabel("上移优先级")
+                                                .help(L10n.Internet.MultiWAN.movePriorityUp)
+                                                .accessibilityLabel(L10n.Internet.MultiWAN.movePriorityUp)
 
                                                 Button {
                                                     viewModel.moveMultiWANInterface(interface: iface, delta: 1)
@@ -95,8 +95,8 @@ struct MultiWANView: View {
                                                 }
                                                 .buttonStyle(.bordered)
                                                 .disabled(index == viewModel.multiWANPriorityOrder.count - 1)
-                                                .help("下移优先级")
-                                                .accessibilityLabel("下移优先级")
+                                                .help(L10n.Internet.MultiWAN.movePriorityDown)
+                                                .accessibilityLabel(L10n.Internet.MultiWAN.movePriorityDown)
                                             }
                                         }
                                         .padding(.horizontal, 10)
@@ -106,7 +106,7 @@ struct MultiWANView: View {
                                 }
                             } else {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text("负载比例（0 表示不参与负载均衡，建议至少配置 2 个非零接口）")
+                                    Text(L10n.Internet.MultiWAN.loadWeight0ExcludesLoad)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
 
@@ -116,14 +116,14 @@ struct MultiWANView: View {
                                                 .font(.callout.weight(.medium))
                                             Spacer()
                                             Picker(
-                                                "权重",
+                                                L10n.Internet.MultiWAN.weight,
                                                 selection: Binding(
                                                     get: { viewModel.multiWANWeights[iface] ?? 1 },
                                                     set: { viewModel.multiWANWeights[iface] = $0 }
                                                 )
                                             ) {
                                                 ForEach(0...10, id: \.self) { weight in
-                                                    Text(weight == 0 ? "0 (禁用)" : "\(weight)").tag(weight)
+                                                    Text(weight == 0 ? L10n.Internet.MultiWAN.n0Disabled : "\(weight)").tag(weight)
                                                 }
                                             }
                                             .labelsHidden()
@@ -138,7 +138,7 @@ struct MultiWANView: View {
 
                             HStack {
                                 Spacer()
-                                SaveActionButton(title: "应用", isSaving: viewModel.multiWANIsSaving) {
+                                SaveActionButton(title: L10n.Common.apply, isSaving: viewModel.multiWANIsSaving) {
                                     await viewModel.saveMultiWANConfig(hiddenFeatures: hiddenFeatures)
                                 }
                             }
@@ -146,20 +146,20 @@ struct MultiWANView: View {
                     }
 
                     SectionCardView(
-                        title: "接口状态跟踪",
+                        title: L10n.Internet.MultiWAN.interfaceStatusTracking,
                         systemImage: "waveform.path.ecg",
-                        subtitle: "自定义各接口的连通性检测方式与切换灵敏度"
+                        subtitle: L10n.Internet.MultiWAN.customizeConnectivityChecksFailover
                     ) {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
-                                Text("当前灵敏度：\(MultiWANSensitivityLevel(rawValue: viewModel.multiWANSensitivity.level)?.title ?? viewModel.multiWANSensitivity.level) (\(viewModel.multiWANSensitivity.val) 秒)")
+                                Text(L10n.Internet.MultiWAN.currentSensitivityS(MultiWANSensitivityLevel(rawValue: viewModel.multiWANSensitivity.level)?.title ?? viewModel.multiWANSensitivity.level, viewModel.multiWANSensitivity.val))
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                                 Spacer()
                                 Button {
                                     showSensitivitySheet = true
                                 } label: {
-                                    Label("灵敏度选项", systemImage: "slider.horizontal.3")
+                                    Label(L10n.Internet.MultiWAN.sensitivityOptions, systemImage: "slider.horizontal.3")
                                 }
                                 .buttonStyle(.bordered)
                             }
@@ -177,14 +177,14 @@ struct MultiWANView: View {
                                         }
 
                                         if !config.enableCheck {
-                                            Text("仅物理连接状态（未启用网络跟踪检测）")
+                                            Text(L10n.Internet.MultiWAN.physicalLinkOnlyInterfaceTracking)
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         } else {
-                                            let modeTitle = MultiWANTrackMode(rawValue: config.trackMode)?.title ?? "普通"
+                                            let modeTitle = MultiWANTrackMode(rawValue: config.trackMode)?.title ?? L10n.Internet.normal
                                             let methodTitle = MultiWANTrackMethod(rawValue: config.trackMethod)?.title ?? "Ping"
-                                            let protoTitle = MultiWANTrackProto(rawValue: config.trackProto)?.title ?? "同时"
-                                            Text("检测模式：\(modeTitle) · \(methodTitle) · \(protoTitle)")
+                                            let protoTitle = MultiWANTrackProto(rawValue: config.trackProto)?.title ?? L10n.Internet.MultiWAN.both
+                                            Text(L10n.Internet.MultiWAN.checkModeFormatted(modeTitle, methodTitle, protoTitle))
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
@@ -198,7 +198,7 @@ struct MultiWANView: View {
 
                                     Spacer()
 
-                                    Button("设置") {
+                                    Button(L10n.Common.settings) {
                                         viewModel.editingTrackConfig = config
                                     }
                                     .buttonStyle(.bordered)
@@ -211,7 +211,7 @@ struct MultiWANView: View {
                     }
             }
         }
-        .navigationTitle("多线负载")
+        .navigationTitle(L10n.Common.multiwan)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.multiWANIsLoading) {
@@ -223,9 +223,9 @@ struct MultiWANView: View {
             if case .connecting = appViewModel.connectionState { return }
             await viewModel.loadMultiWAN(hiddenFeatures: hiddenFeatures)
         }
-        .alert("负载均衡配置提示", isPresented: $viewModel.showWeightWarningConfirmation) {
-            Button("取消", role: .cancel) {}
-            Button("继续应用") {
+        .alert(L10n.Internet.MultiWAN.loadBalancingTip, isPresented: $viewModel.showWeightWarningConfirmation) {
+            Button(L10n.Common.cancel, role: .cancel) {}
+            Button(L10n.Common.continueApply) {
                 Task {
                     await viewModel.saveMultiWANConfig(
                         forceLowWeightCount: true,
@@ -234,7 +234,7 @@ struct MultiWANView: View {
                 }
             }
         } message: {
-            Text("至少需要配置两个负载比例不为零的接口才能发挥负载均衡效果。确定要继续应用当前配置吗？")
+            Text(L10n.Internet.MultiWAN.leastTwoInterfacesNonZero)
         }
         .sheet(item: $viewModel.editingTrackConfig) { config in
             MultiWANTrackingSheet(
@@ -288,49 +288,49 @@ private struct MultiWANTrackingSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("\(viewModel.multiWANDisplayName(for: interfaceName)) — 接口状态跟踪")
+            Text(L10n.Internet.MultiWAN.interfaceStatusTrackingFormatted(viewModel.multiWANDisplayName(for: interfaceName)))
                 .font(.headline)
 
             Form {
-                Toggle("启用接口状态跟踪", isOn: $enableCheck)
+                Toggle(L10n.Internet.MultiWAN.enableInterfaceTracking, isOn: $enableCheck)
 
                 if enableCheck {
-                    Picker("检测模式", selection: $trackMode) {
+                    Picker(L10n.Internet.MultiWAN.checkMode, selection: $trackMode) {
                         ForEach(MultiWANTrackMode.allCases) { mode in
-                            Text(localizedDisplayString(mode.title)).tag(mode.rawValue)
+                            Text(mode.title).tag(mode.rawValue)
                         }
                     }
 
-                    Picker("检测协议", selection: $trackProto) {
+                    Picker(L10n.Internet.MultiWAN.checkProtocol, selection: $trackProto) {
                         ForEach(MultiWANTrackProto.allCases) { proto in
-                            Text(localizedDisplayString(proto.title)).tag(proto.rawValue)
+                            Text(proto.title).tag(proto.rawValue)
                         }
                     }
 
-                    Picker("检测命令", selection: $trackMethod) {
+                    Picker(L10n.Internet.MultiWAN.checkCommand, selection: $trackMethod) {
                         ForEach(MultiWANTrackMethod.allCases) { method in
-                            Text(localizedDisplayString(method.title)).tag(method.rawValue)
+                            Text(method.title).tag(method.rawValue)
                         }
                     }
 
                     if trackMethod == MultiWANTrackMethod.http.rawValue {
-                        Toggle("启用 SSL (HTTPS)", isOn: $enableSSL)
+                        Toggle(L10n.Internet.MultiWAN.enableSslHttps, isOn: $enableSSL)
                     }
 
                     if trackProto == MultiWANTrackProto.ipv4.rawValue
                         || trackProto == MultiWANTrackProto.both.rawValue {
-                        Section("追踪 IPv4 地址（前 2 项必填）") {
+                        Section(L10n.Internet.MultiWAN.trackIpv4AddressesFirst2) {
                             ForEach(0..<4, id: \.self) { idx in
-                                TextField(idx < 2 ? "必填 IPv4 地址 \(idx + 1)" : "可选 IPv4 地址 \(idx + 1)", text: $ipv4Slots[idx])
+                                TextField(idx < 2 ? L10n.Internet.MultiWAN.requiredIpv4Address(idx + 1) : L10n.Internet.MultiWAN.optionalIpv4Address(idx + 1), text: $ipv4Slots[idx])
                             }
                         }
                     }
 
                     if trackProto == MultiWANTrackProto.ipv6.rawValue
                         || trackProto == MultiWANTrackProto.both.rawValue {
-                        Section("追踪 IPv6 地址（前 2 项必填）") {
+                        Section(L10n.Internet.MultiWAN.trackIpv6AddressesFirst2) {
                             ForEach(0..<4, id: \.self) { idx in
-                                TextField(idx < 2 ? "必填 IPv6 地址 \(idx + 1)" : "可选 IPv6 地址 \(idx + 1)", text: $ipv6Slots[idx])
+                                TextField(idx < 2 ? L10n.Internet.MultiWAN.requiredIpv6Address(idx + 1) : L10n.Internet.MultiWAN.optionalIpv6Address(idx + 1), text: $ipv6Slots[idx])
                             }
                         }
                     }
@@ -340,9 +340,9 @@ private struct MultiWANTrackingSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                SaveActionButton(title: "保存", isSaving: viewModel.multiWANIsSavingInterface) {
+                SaveActionButton(title: L10n.Common.save, isSaving: viewModel.multiWANIsSavingInterface) {
                     let draft = MultiWANInterfaceConfig(
                         interface: interfaceName,
                         enableCheck: enableCheck,
@@ -380,13 +380,13 @@ private struct MultiWANSensitivitySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("状态切换灵敏度选项")
+            Text(L10n.Internet.MultiWAN.failoverSensitivityOptions)
                 .font(.headline)
 
             Form {
-                Picker("灵敏度等级", selection: $level) {
+                Picker(L10n.Internet.MultiWAN.sensitivityLevel, selection: $level) {
                     ForEach(MultiWANSensitivityLevel.allCases) { item in
-                        Text(localizedDisplayString(item.title)).tag(item.rawValue)
+                        Text(item.title).tag(item.rawValue)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -394,9 +394,9 @@ private struct MultiWANSensitivitySheet: View {
                 if level == MultiWANSensitivityLevel.custom.rawValue {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("检测周期")
+                            Text(L10n.Internet.MultiWAN.checkInterval)
                             Spacer()
-                            Text("\(Int(val)) 秒")
+                            Text(L10n.Internet.MultiWAN.sec(Int(val)))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
@@ -408,9 +408,9 @@ private struct MultiWANSensitivitySheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { isPresented = false }
+                Button(L10n.Common.cancel) { isPresented = false }
                     .keyboardShortcut(.cancelAction)
-                SaveActionButton(title: "应用", isSaving: viewModel.multiWANIsSavingSensitivity) {
+                SaveActionButton(title: L10n.Common.apply, isSaving: viewModel.multiWANIsSavingSensitivity) {
                     let payload = MultiWANSensitivity(level: level, val: Int(val))
                     if await viewModel.saveMultiWANSensitivity(payload) {
                         isPresented = false

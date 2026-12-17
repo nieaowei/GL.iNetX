@@ -532,43 +532,43 @@ enum NetworkErrorMapper {
         switch operation {
         case .setStaticBind:
             switch code {
-            case -1: return "预留 IP 地址不在当前子网网段内 (-1)。"
-            case -23: return "预留 IP 地址与当前子网接口 IP 冲突 (-23)。"
+            case -1: return L10n.Network.Mode.reservedIpAddressOutsideCurrent
+            case -23: return L10n.Network.Mode.reservedIpAddressConflictsCurrent
             default: return error.localizedDescription
             }
         case .removeStaticBind:
             switch code {
-            case -1: return "参数非法，删除静态 IP 保留失败 (-1)。"
+            case -1: return L10n.Network.Mode.invalidParameterFailedDeleteStatic
             default: return error.localizedDescription
             }
         case .removeCustomSubnet:
             switch code {
-            case -1: return "参数非法，操作失败 (-1)。"
-            case -16: return "该子网仍存在端口或设备绑定，请先迁移绑定后再删除 (-16)。"
-            case -17: return "固定子网（主网络/访客/IoT）不可删除 (-17)。"
-            case -20: return "未找到指定的子网 (-20)。"
-            case 1005: return "该子网已绑定到以太网端口，无法删除，请先迁移端口绑定 (1005)。"
-            case 1006: return "默认子网不可删除 (1006)。"
-            case 1008: return "显示名称冲突或子网不存在 (1008)。"
-            case 20016008: return "当前已开启 TAP-S2S 模式，此操作不可用 (20016008)。"
+            case -1: return L10n.Network.Mode.invalidParameterOperationFailed1
+            case -16: return L10n.Network.Mode.subnetStillHasPortDevice
+            case -17: return L10n.Network.Mode.builtSubnetsMainGuestIot
+            case -20: return L10n.Network.Mode.specifiedSubnetNotFound20
+            case 1005: return L10n.Network.Mode.subnetBoundEthernetPortCannot
+            case 1006: return L10n.Network.Mode.defaultSubnetCannotDeleted1006
+            case 1008: return L10n.Network.Mode.displayNameConflictSubnetDoes
+            case 20016008: return L10n.Network.Mode.tapS2sModeEnabledAction
             default: return error.localizedDescription
             }
         case .setFixedSubnet, .addCustomSubnet, .updateCustomSubnet:
             switch code {
-            case -1: return "参数非法，操作失败 (-1)。"
-            case -7: return "子网地址与 WAN 网段冲突 (-7)。"
-            case -8: return "子网地址与主网络 (Main) 冲突 (-8)。"
-            case -9: return "子网地址与访客网络 (Guest) 冲突 (-9)。"
-            case -11: return "子网地址与 IoT 网络冲突 (-11)。"
-            case -12, 1001: return "VLAN ID 超出有效范围 (9~4000) (\(code))。"
-            case -13, 1002: return "VLAN ID 已被其他子网占用 (\(code))。"
-            case -14, 1003: return "子网地址网段冲突 (\(code))。"
-            case -15, 1004: return "DHCP 地址池、租约时间或网关/掩码参数无效 (\(code))。"
-            case -18, 1007: return "自定义子网数量已达上限 (\(code))。"
-            case -19: return "子网显示名称已存在冲突 (-19)。"
-            case -20: return "未找到指定的子网 (-20)。"
-            case 1008: return "显示名称冲突或子网不存在 (1008)。"
-            case 20016008: return "当前已开启 TAP-S2S 模式，此操作不可用 (20016008)。"
+            case -1: return L10n.Network.Mode.invalidParameterOperationFailed1
+            case -7: return L10n.Network.Mode.subnetAddressConflictsWanSubnet
+            case -8: return L10n.Network.Mode.subnetAddressConflictsMainNetwork
+            case -9: return L10n.Network.Mode.subnetAddressConflictsGuestNetwork
+            case -11: return L10n.Network.Mode.subnetAddressConflictsIotNetwork
+            case -12, 1001: return L10n.Network.Mode.vlanIdOutValidRange(code)
+            case -13, 1002: return L10n.Network.Mode.vlanIdAlreadyUseAnotherSubnet(code)
+            case -14, 1003: return L10n.Network.Mode.subnetAddressConflict(code)
+            case -15, 1004: return L10n.Network.Mode.invalidDhcpPoolLeaseTime(code)
+            case -18, 1007: return L10n.Network.Mode.maximumNumberCustomSubnetsReached(code)
+            case -19: return L10n.Network.Mode.subnetDisplayNameAlreadyExists
+            case -20: return L10n.Network.Mode.specifiedSubnetNotFound20
+            case 1008: return L10n.Network.Mode.displayNameConflictSubnetDoes
+            case 20016008: return L10n.Network.Mode.tapS2sModeEnabledAction
             default: return error.localizedDescription
             }
         }
@@ -580,9 +580,9 @@ enum NetworkErrorMapper {
         }
         switch code {
         case -4:
-            return "DNS 协议校验失败，所选协议与服务器不匹配 (-4)。"
+            return L10n.Network.Mode.dnsProtocolValidationFailedSelected
         case -5:
-            return "DNS 参数校验失败，请检查输入格式 (-5)。"
+            return L10n.Network.Mode.dnsParameterValidationFailedCheck
         default:
             return error.localizedDescription
         }

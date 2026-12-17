@@ -25,7 +25,7 @@ struct WirelessMLOSectionView: View {
             return nil
         }
         if viewModel.mloDraft.mloEnable && viewModel.mloDraft.selectedBands.count < 2 {
-            return "启用 MLO 至少需要选择 2 个频段。"
+            return L10n.Wireless.selectLeast2BandsEnable
         }
         if let ssidErr = WifiValidation.validateSSID(viewModel.mloDraft.ssid) {
             return ssidErr
@@ -38,25 +38,25 @@ struct WirelessMLOSectionView: View {
 
     var body: some View {
         SectionCardView(
-            title: "Wi-Fi 7 多链路操作 (MLO)",
+            title: L10n.Wireless.wifi7MultiLinkOperation,
             systemImage: "wifi.router",
-            subtitle: "合并多个射频频段提供更高吞吐量与更低时延 (mld0)",
+            subtitle: L10n.Wireless.combinesMultipleRadioBandsHigher,
             showsContent: viewModel.mloDraft.mloEnable,
             headerAccessory: {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: viewModel.mloDraft.mloEnable ? "MLO 已启用" : "MLO 未启用",
+                        text: viewModel.mloDraft.mloEnable ? L10n.Wireless.mloEnabled : L10n.Wireless.mloDisabled,
                         tone: viewModel.mloDraft.mloEnable ? .positive : .neutral
                     )
                     if viewModel.mloDraft.isInitialized {
-                        StatusBadgeView(text: "已初始化", tone: .accent)
+                        StatusBadgeView(text: L10n.Wireless.initialized, tone: .accent)
                     }
                     if viewModel.isSavingWireless {
                         ProgressView()
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 MLO",
+                        L10n.Wireless.enableMlo,
                         isOn: Binding(
                             get: { viewModel.mloDraft.mloEnable },
                             set: { newValue in
@@ -81,14 +81,14 @@ struct WirelessMLOSectionView: View {
             VStack(alignment: .leading, spacing: 14) {
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("聚合频段（至少选择 2 个）")
+                    Text(L10n.Wireless.aggregatedBandsSelectLeast2)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 12) {
                         ForEach(availableBands, id: \.self) { band in
                             let isSelected = viewModel.mloDraft.selectedBands.contains(band)
                             Toggle(
-                                band == "2g" ? "2.4 GHz" : "5 GHz",
+                                band == "2g" ? L10n.verbatim("2.4 GHz") : L10n.verbatim("5 GHz"),
                                 isOn: Binding(
                                     get: { isSelected },
                                     set: { checked in
@@ -107,19 +107,19 @@ struct WirelessMLOSectionView: View {
 
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                     GridRow {
-                        Text("Wi-Fi 名称 (SSID)")
+                        Text(L10n.Wireless.wifiNameSsid)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .frame(width: 140, alignment: .leading)
-                        TextField("输入 MLO SSID", text: $viewModel.mloDraft.ssid)
+                        TextField(L10n.Wireless.enterMloSsid, text: $viewModel.mloDraft.ssid)
                             .textFieldStyle(.roundedBorder)
                     }
 
                     GridRow {
-                        Text("加密方式")
+                        Text(L10n.Wireless.encryption)
                             .font(.callout)
                             .foregroundStyle(.secondary)
-                        Picker("加密方式", selection: $viewModel.mloDraft.encryption) {
+                        Picker(L10n.Wireless.encryption, selection: $viewModel.mloDraft.encryption) {
                             ForEach(encryptionOptions, id: \.self) { enc in
                                 Text(WifiValidation.encryptionTitle(enc)).tag(enc)
                             }
@@ -130,25 +130,25 @@ struct WirelessMLOSectionView: View {
 
                     if viewModel.mloDraft.encryption.lowercased() != "none" {
                         GridRow {
-                            Text("Wi-Fi 密码")
+                            Text(L10n.Common.wifiPassword)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                             RevealableSecureField(
-                                "8–63 位密码",
+                                L10n.Wireless.n863CharacterPassword,
                                 text: $viewModel.mloDraft.key,
-                                prompt: "8–63 位密码"
+                                prompt: L10n.Wireless.n863CharacterPassword
                             )
                         }
                     }
 
                     GridRow {
-                        Text("广播设置")
+                        Text(L10n.Wireless.broadcastSettings)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 8) {
-                            Toggle("隐藏 SSID 广播", isOn: $viewModel.mloDraft.hidden)
+                            Toggle(L10n.Wireless.hideSsid, isOn: $viewModel.mloDraft.hidden)
                                 .toggleStyle(.switch)
-                            Toggle("使用随机 BSSID", isOn: $viewModel.mloDraft.randomBssid)
+                            Toggle(L10n.Wireless.useRandomBssid, isOn: $viewModel.mloDraft.randomBssid)
                                 .toggleStyle(.switch)
                         }
                     }
@@ -160,7 +160,7 @@ struct WirelessMLOSectionView: View {
 
                 HStack {
                     if viewModel.mloDraft.isInitialized {
-                        Button("重置 MLO", role: .destructive) {
+                        Button(L10n.Wireless.resetMlo, role: .destructive) {
                             showDeleteConfirm = true
                         }
                         .buttonStyle(.bordered)
@@ -170,7 +170,7 @@ struct WirelessMLOSectionView: View {
                     Spacer()
 
                     SaveActionButton(
-                        title: "应用 MLO 设置",
+                        title: L10n.Wireless.applyMloSettings,
                         isSaving: viewModel.isSavingWireless,
                         isDisabled: validationError != nil
                     ) {
@@ -179,15 +179,15 @@ struct WirelessMLOSectionView: View {
                 }
             }
         }
-        .alert("确认重置 Wi-Fi 7 MLO？", isPresented: $showDeleteConfirm) {
-            Button("取消", role: .cancel) {}
-            Button("确认重置", role: .destructive) {
+        .alert(L10n.Wireless.resetWifi7Mlo, isPresented: $showDeleteConfirm) {
+            Button(L10n.Common.cancel, role: .cancel) {}
+            Button(L10n.Wireless.reset, role: .destructive) {
                 Task {
                     await viewModel.deleteMLOConfig()
                 }
             }
         } message: {
-            Text("重置后将关闭并清除 MLO (mld0) 接口配置。")
+            Text(L10n.Wireless.resettingWillDisableClearMlo)
         }
         .onAppear {
             if viewModel.mloDraft.selectedBands.isEmpty && !availableBands.isEmpty {

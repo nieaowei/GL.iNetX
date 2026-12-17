@@ -44,30 +44,30 @@ struct WirelessIfaceEditSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("\(band.displayBandTitle) · \(iface.role.title) (\(iface.name))")
+            Text(L10n.verbatim("\(band.displayBandTitle) · \(iface.role.title) (\(iface.name))"))
                 .font(.title3.weight(.semibold))
 
             ScrollView {
                 Form {
-                    Toggle("启用此 Wi-Fi 接口", isOn: $enabled)
+                    Toggle(L10n.Wireless.enableThisWifiInterface, isOn: $enabled)
 
-                    TextField("Wi-Fi 名称 (SSID)", text: $ssid)
+                    TextField(L10n.Wireless.wifiNameSsid, text: $ssid)
 
-                    Picker("加密方式", selection: $encryption) {
+                    Picker(L10n.Wireless.encryption, selection: $encryption) {
                         ForEach(encryptionOptions, id: \.self) { enc in
                             Text(WifiValidation.encryptionTitle(enc)).tag(enc)
                         }
                     }
 
                     if encryption.lowercased() != "none" {
-                        LabeledContent("Wi-Fi 密码") {
-                            RevealableSecureField("Wi-Fi 密码", text: $key, roundedBorder: false)
+                        LabeledContent(L10n.Common.wifiPassword) {
+                            RevealableSecureField(L10n.Common.wifiPassword, text: $key, roundedBorder: false)
                                 .labelsHidden()
                         }
                     }
 
-                    Toggle("隐藏 SSID 广播", isOn: $hidden)
-                    Toggle("随机 BSSID", isOn: $randomBssid)
+                    Toggle(L10n.Wireless.hideSsid, isOn: $hidden)
+                    Toggle(L10n.Wireless.randomBssid, isOn: $randomBssid)
                 }
                 .formStyle(.grouped)
                 .scrollDisabled(true)
@@ -79,14 +79,14 @@ struct WirelessIfaceEditSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") {
+                Button(L10n.Common.cancel) {
                     dismiss()
                 }
                 .buttonStyle(.bordered)
                 .keyboardShortcut(.cancelAction)
 
                 SaveActionButton(
-                    title: "保存",
+                    title: L10n.Common.save,
                     isSaving: viewModel.isSavingWireless,
                     isDisabled: validationError != nil
                 ) {

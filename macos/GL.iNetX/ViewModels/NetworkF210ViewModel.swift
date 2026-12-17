@@ -175,7 +175,7 @@ final class NetworkF210ViewModel {
             let message = NetworkF210ErrorMapper.mapEthernetPortError(error)
             self.ethernetErrorMessage = message
             if isBackgroundRefresh || hasLoadedEthernet {
-                toastManager.showError("加载物理网口失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadEthernetPorts(message))
             }
         }
     }
@@ -193,7 +193,7 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 60
             )
-            toastManager.showSuccess("端口配置已应用")
+            toastManager.showSuccess(L10n.Network.Mode.portSettingsApplied)
             await loadEthernetPortsData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
@@ -287,7 +287,7 @@ final class NetworkF210ViewModel {
             let message = error.localizedDescription
             self.firewallErrorMessage = message
             if isBackgroundRefresh || hasLoadedFirewall {
-                toastManager.showError("加载防火墙配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadFirewallSettings(message))
             }
         }
     }
@@ -316,7 +316,7 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("DMZ 设置已保存")
+            toastManager.showSuccess(L10n.Network.Mode.dmzSettingsSaved)
             if let refreshedDMZ: NetworkFirewallDMZConfig = try? await rpcClient.call(module: "firewall", method: "get_dmz") {
                 self.dmzConfig = refreshedDMZ
             }
@@ -326,7 +326,7 @@ final class NetworkF210ViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 DMZ 失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToSaveDmzSettings(error.localizedDescription))
             }
             return false
         }
@@ -357,12 +357,12 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已添加端口转发规则")
+            toastManager.showSuccess(L10n.Network.Mode.portForwardingRuleAdded)
             await refreshPortForwardListOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("添加端口转发失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedAddPortForwardingRule(error.localizedDescription))
             }
             return false
         }
@@ -393,12 +393,12 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("端口转发规则已更新")
+            toastManager.showSuccess(L10n.Network.Mode.portForwardingRulesUpdated)
             await refreshPortForwardListOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("更新端口转发失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToUpdatePortForwarding(error.localizedDescription))
             }
             return false
         }
@@ -425,12 +425,12 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess(removeAll ? "已清空所有端口转发规则" : "已删除端口转发规则")
+            toastManager.showSuccess(removeAll ? L10n.Network.Mode.clearedAllPortForwardingRules : L10n.Network.Mode.portForwardingRuleDeleted)
             await refreshPortForwardListOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除端口转发失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedDeletePortForwardingRule(error.localizedDescription))
             }
             return false
         }
@@ -449,12 +449,12 @@ final class NetworkF210ViewModel {
                 params: NetworkFirewallOrderParams(idList: idList),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("端口转发优先级已更新")
+            toastManager.showSuccess(L10n.Network.Mode.portForwardingPriorityUpdated)
             await refreshPortForwardListOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("调整优先级失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Common.failedToAdjustPriority(error.localizedDescription))
             }
             return false
         }
@@ -547,7 +547,7 @@ final class NetworkF210ViewModel {
             let message = error.localizedDescription
             self.aclErrorMessage = message
             if isBackgroundRefresh || hasLoadedACL {
-                toastManager.showError("加载 ACL 规则失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadAclRules(message))
             }
         }
     }
@@ -555,15 +555,15 @@ final class NetworkF210ViewModel {
     @discardableResult
     func addACLRule(_ params: NetworkACLAddRuleParams) async -> Bool {
         guard let family = NetworkACLFamily(rawValue: params.family) else {
-            toastManager.showError("无效的 ACL 协议族 (\(params.family))。")
+            toastManager.showError(L10n.Network.Mode.invalidAclAddressFamily(params.family))
             return false
         }
         guard let proto = NetworkACLProtocol(rawValue: params.proto) else {
-            toastManager.showError("无效的 ACL 协议 (\(params.proto))。")
+            toastManager.showError(L10n.Network.Mode.invalidAclProtocol(params.proto))
             return false
         }
         guard NetworkACLTarget(rawValue: params.target.uppercased()) != nil else {
-            toastManager.showError("无效的 ACL 动作 (\(params.target))。")
+            toastManager.showError(L10n.Network.Mode.invalidAclAction(params.target))
             return false
         }
         if let validationError = NetworkF210Validation.validateACLDraft(
@@ -594,12 +594,12 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已添加 ACL 规则 \(params.name)")
+            toastManager.showSuccess(L10n.Network.Mode.addedAclRule(params.name))
             await refreshACLListOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("添加 ACL 规则失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToAddAclRule(error.localizedDescription))
             }
             return false
         }
@@ -608,15 +608,15 @@ final class NetworkF210ViewModel {
     @discardableResult
     func editACLRule(_ params: NetworkACLEditRuleParams) async -> Bool {
         guard let family = NetworkACLFamily(rawValue: params.family) else {
-            toastManager.showError("无效的 ACL 协议族 (\(params.family))。")
+            toastManager.showError(L10n.Network.Mode.invalidAclAddressFamily(params.family))
             return false
         }
         guard let proto = NetworkACLProtocol(rawValue: params.proto) else {
-            toastManager.showError("无效的 ACL 协议 (\(params.proto))。")
+            toastManager.showError(L10n.Network.Mode.invalidAclProtocol(params.proto))
             return false
         }
         guard NetworkACLTarget(rawValue: params.target.uppercased()) != nil else {
-            toastManager.showError("无效的 ACL 动作 (\(params.target))。")
+            toastManager.showError(L10n.Network.Mode.invalidAclAction(params.target))
             return false
         }
         if let validationError = NetworkF210Validation.validateACLDraft(
@@ -647,12 +647,12 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("ACL 规则已更新")
+            toastManager.showSuccess(L10n.Network.Mode.aclRulesUpdated)
             await refreshACLListOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("更新 ACL 规则失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToUpdateAclRule(error.localizedDescription))
             }
             return false
         }
@@ -679,12 +679,12 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess(deleteAll ? "已清空所有 ACL 规则" : "已删除 ACL 规则")
+            toastManager.showSuccess(deleteAll ? L10n.Network.Mode.clearedAllAclRules : L10n.Network.Mode.aclRuleDeleted)
             await refreshACLListOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除 ACL 规则失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToDeleteAclRule(error.localizedDescription))
             }
             return false
         }
@@ -703,12 +703,12 @@ final class NetworkF210ViewModel {
                 params: NetworkFirewallOrderParams(idList: idList),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("ACL 规则优先级已更新")
+            toastManager.showSuccess(L10n.Network.Mode.aclRulePriorityUpdated)
             await refreshACLListOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("调整 ACL 优先级失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToAdjustAclPriority(error.localizedDescription))
             }
             return false
         }
@@ -799,7 +799,7 @@ final class NetworkF210ViewModel {
             let message = NetworkF210ErrorMapper.mapLocalAccessError(error)
             self.managementErrorMessage = message
             if isBackgroundRefresh || hasLoadedManagement {
-                toastManager.showError("加载管理员访问配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedLoadAdminAccessSettings(message))
             }
         }
     }
@@ -810,7 +810,7 @@ final class NetworkF210ViewModel {
               params.sessionTimeout % 60 == 0,
               (1...180).contains(params.sessionTimeout / 60)
         else {
-            toastManager.showError("会话超时时间必须为 60 秒的整数倍，且在 1 到 180 分钟（60~10800 秒）之间。")
+            toastManager.showError(L10n.Network.Mode.sessionTimeoutMustMultiple60)
             return false
         }
 
@@ -838,7 +838,7 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 60
             )
-            toastManager.showSuccess("本地管理访问配置已应用（若更改了管理端口或 HTTPS 策略，请确认连接端口）")
+            toastManager.showSuccess(L10n.Network.Mode.localAdminAccessSettingsApplied)
             if let refreshed: NetworkLocalAccessConfig = try? await rpcClient.call(module: "local-access", method: "get_config") {
                 self.localAccessConfig = refreshed
             }
@@ -864,7 +864,7 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("远程访问 (WAN) 设置已保存")
+            toastManager.showSuccess(L10n.Network.Mode.remoteAccessWanSettingsSaved)
             if let refreshedWAN: NetworkWANAccessConfig = try? await rpcClient.call(module: "firewall", method: "get_wan_access") {
                 self.wanAccessConfig = refreshedWAN
             }
@@ -872,7 +872,7 @@ final class NetworkF210ViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存远程访问配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedSaveRemoteAccessSettings(error.localizedDescription))
             }
             return false
         }
@@ -927,7 +927,7 @@ final class NetworkF210ViewModel {
             let message = error.localizedDescription
             self.openPortsErrorMessage = message
             if isBackgroundRefresh || hasLoadedOpenPorts {
-                toastManager.showError("加载路由器开放端口失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedLoadRouterOpenPorts(message))
             }
         }
     }
@@ -935,7 +935,7 @@ final class NetworkF210ViewModel {
     @discardableResult
     func addOpenPortRule(_ params: NetworkFirewallAddOpenPortParams) async -> Bool {
         if params.src.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            toastManager.showError("请选择源区域。")
+            toastManager.showError(L10n.Network.Mode.pleaseSelectASourceZone)
             return false
         }
         if let validationError = NetworkF210Validation.validateOpenPortDraft(
@@ -957,12 +957,12 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已添加路由器开放端口 \(params.destPort)")
+            toastManager.showSuccess(L10n.Network.Mode.addedRouterOpenPort(params.destPort))
             await refreshOpenPortRulesOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("添加开放端口失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToAddOpenPort(error.localizedDescription))
             }
             return false
         }
@@ -971,7 +971,7 @@ final class NetworkF210ViewModel {
     @discardableResult
     func setOpenPortRule(_ params: NetworkFirewallSetOpenPortParams) async -> Bool {
         if params.src.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            toastManager.showError("请选择源区域。")
+            toastManager.showError(L10n.Network.Mode.pleaseSelectASourceZone)
             return false
         }
         if let validationError = NetworkF210Validation.validateOpenPortDraft(
@@ -993,12 +993,12 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("开放端口规则已更新")
+            toastManager.showSuccess(L10n.Network.Mode.openPortRulesUpdated)
             await refreshOpenPortRulesOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("更新开放端口失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToUpdateOpenPort(error.localizedDescription))
             }
             return false
         }
@@ -1025,12 +1025,12 @@ final class NetworkF210ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess(removeAll ? "已清空自定义开放端口" : "已删除开放端口规则")
+            toastManager.showSuccess(removeAll ? L10n.Network.Mode.customOpenPortsCleared : L10n.Network.Mode.openPortRuleDeleted)
             await refreshOpenPortRulesOnly()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除开放端口失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToDeleteOpenPort(error.localizedDescription))
             }
             return false
         }

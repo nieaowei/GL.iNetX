@@ -197,7 +197,7 @@ final class NetworkF29ViewModel {
             let message = error.localizedDescription
             self.vlanErrorMessage = message
             if isBackgroundRefresh || hasLoadedVLAN {
-                toastManager.showError("刷新 VLAN 配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToRefreshVlanConfiguration(message))
             }
         }
     }
@@ -288,7 +288,7 @@ final class NetworkF29ViewModel {
             let message = error.localizedDescription
             self.staticBindErrorMessage = message
             if isBackgroundRefresh || hasLoadedStaticBind {
-                toastManager.showError("加载静态 IP 分配列表失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedLoadStaticIpLeases(message))
             }
         }
     }
@@ -304,7 +304,7 @@ final class NetworkF29ViewModel {
             return response.ip
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("获取推荐 IP 失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToFetchRecommendedIp(error.localizedDescription))
             }
             return nil
         }
@@ -324,9 +324,9 @@ final class NetworkF29ViewModel {
                 timeoutInterval: 60
             )
             if params.displayName == "main", let previousMainIP, previousMainIP != params.ip {
-                toastManager.showInfo("主网络 IP 已修改为 \(params.ip)，路由器网络正在重启，请确认管理地址。")
+                toastManager.showInfo(L10n.Network.Mode.mainNetworkIpChangedRouter(params.ip))
             } else {
-                toastManager.showSuccess("子网配置已应用")
+                toastManager.showSuccess(L10n.Network.Mode.subnetSettingsApplied)
             }
             await loadVLANData(systemInfo: nil, isBackgroundRefresh: true)
             return true
@@ -351,7 +351,7 @@ final class NetworkF29ViewModel {
                 params: params,
                 timeoutInterval: 60
             )
-            toastManager.showSuccess("已添加自定义子网 \(params.name)")
+            toastManager.showSuccess(L10n.Network.Mode.addedCustomSubnet(params.name))
             await loadVLANData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
@@ -375,7 +375,7 @@ final class NetworkF29ViewModel {
                 params: params,
                 timeoutInterval: 60
             )
-            toastManager.showSuccess("子网 \(params.displayName) 配置已更新")
+            toastManager.showSuccess(L10n.Network.Mode.subnetSettingsUpdated(params.displayName))
             await loadVLANData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
@@ -399,7 +399,7 @@ final class NetworkF29ViewModel {
                 params: NetworkRemoveCustomSubnetParams(name: name),
                 timeoutInterval: 60
             )
-            toastManager.showSuccess("已删除子网 \(name)")
+            toastManager.showSuccess(L10n.Network.Mode.deletedSubnet(name))
             await loadVLANData(systemInfo: nil, isBackgroundRefresh: true)
             return true
         } catch {
@@ -449,7 +449,7 @@ final class NetworkF29ViewModel {
                 return
             }
             self.staticBindErrorMessage = error.localizedDescription
-            toastManager.showError("加载静态 IP 分配列表失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Network.Mode.failedLoadStaticIpLeases(error.localizedDescription))
         }
     }
 
@@ -462,12 +462,12 @@ final class NetworkF29ViewModel {
         systemInfo: SystemInfoResponse? = nil
     ) async -> Bool {
         guard let normalizedMAC = NetworkValidation.normalizeMAC(mac) else {
-            toastManager.showError("MAC 地址格式无效。")
+            toastManager.showError(L10n.Common.invalidMacAddressFormat)
             return false
         }
         let trimmedIP = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidIPv4(trimmedIP) else {
-            toastManager.showError("请输入有效的 IPv4 地址。")
+            toastManager.showError(L10n.Common.enterValidIpv4Address)
             return false
         }
         let trimmedHostname = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -498,7 +498,7 @@ final class NetworkF29ViewModel {
                 method: "add_static_bind",
                 params: params
             )
-            toastManager.showSuccess("已添加静态 IP 分配 (\(trimmedIP))")
+            toastManager.showSuccess(L10n.Network.Mode.addedStaticIpAssignment(trimmedIP))
             await loadStaticBindList(systemInfo: systemInfo)
             return true
         } catch {
@@ -518,12 +518,12 @@ final class NetworkF29ViewModel {
         systemInfo: SystemInfoResponse? = nil
     ) async -> Bool {
         guard let normalizedMAC = NetworkValidation.normalizeMAC(mac) else {
-            toastManager.showError("MAC 地址格式无效。")
+            toastManager.showError(L10n.Common.invalidMacAddressFormat)
             return false
         }
         let trimmedIP = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidIPv4(trimmedIP) else {
-            toastManager.showError("请输入有效的 IPv4 地址。")
+            toastManager.showError(L10n.Common.enterValidIpv4Address)
             return false
         }
         let trimmedHostname = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -554,7 +554,7 @@ final class NetworkF29ViewModel {
                 method: "set_static_bind",
                 params: params
             )
-            toastManager.showSuccess("已更新静态 IP 分配 (\(trimmedIP))")
+            toastManager.showSuccess(L10n.Network.Mode.updatedStaticIpAssignment(trimmedIP))
             await loadStaticBindList(systemInfo: systemInfo)
             return true
         } catch {
@@ -569,17 +569,17 @@ final class NetworkF29ViewModel {
         guard !hostname.isEmpty else { return nil }
         let pattern = #"^(?!^\d+$)(?=.{2,63}$)[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$"#
         if hostname.range(of: pattern, options: .regularExpression) == nil {
-            return "主机名格式无效（2~63 位字母、数字或连字符，不能全为数字）。"
+            return L10n.Common.invalidHostname263Letters
         }
         return nil
     }
 
     private static func validateStaticBindName(_ name: String) -> String? {
         if name.count > 32 {
-            return "备注名称长度不能超过 32 个字符。"
+            return L10n.Network.Mode.remarkCannotExceed32Characters
         }
         if name.contains(",") || name.contains("\"") {
-            return "备注名称不能包含英文逗号 (,) 或双引号 (\")。"
+            return L10n.Network.Mode.remarkCannotContainCommasDouble
         }
         return nil
     }
@@ -595,7 +595,7 @@ final class NetworkF29ViewModel {
         let normalizedMAC: String?
         if mode == 0 {
             guard let rawMAC = mac, let validMAC = NetworkValidation.normalizeMAC(rawMAC) else {
-                toastManager.showError("MAC 地址格式无效。")
+                toastManager.showError(L10n.Common.invalidMacAddressFormat)
                 return false
             }
             normalizedMAC = validMAC
@@ -618,7 +618,7 @@ final class NetworkF29ViewModel {
                 method: "remove_static_bind",
                 params: params
             )
-            toastManager.showSuccess(mode == 1 ? "已清空所有静态 IP 分配" : "已移除静态 IP 分配")
+            toastManager.showSuccess(mode == 1 ? L10n.Network.Mode.clearedAllStaticIpAssignments : L10n.Network.Mode.staticIpAssignmentRemoved)
             await loadStaticBindList(systemInfo: systemInfo)
             return true
         } catch {
@@ -727,7 +727,7 @@ final class NetworkF29ViewModel {
             let message = NetworkErrorMapper.mapDNSError(error)
             self.dnsErrorMessage = message
             if isBackgroundRefresh || hasLoadedDNS {
-                toastManager.showError("加载 DNS 配置失败：\(message)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadDnsConfiguration(message))
             }
         }
     }
@@ -785,7 +785,7 @@ final class NetworkF29ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("DNS 选项已保存")
+            toastManager.showSuccess(L10n.Network.Mode.dnsOptionsSaved)
             await refreshDNSConfigOnly()
             return true
         } catch {
@@ -809,7 +809,7 @@ final class NetworkF29ViewModel {
                 params: NetworkDNSSetOverrideVPNParams(overrideVPN: overrideVPN),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("VPN DNS 覆盖策略已更新")
+            toastManager.showSuccess(L10n.Network.Mode.vpnDnsOverridePolicyUpdated)
             await refreshDNSConfigOnly()
             return true
         } catch {
@@ -838,7 +838,7 @@ final class NetworkF29ViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("DNS 设置已应用")
+            toastManager.showSuccess(L10n.Network.Mode.dnsSettingsApplied)
             await refreshDNSConfigOnly()
             return true
         } catch {
@@ -872,7 +872,7 @@ final class NetworkF29ViewModel {
             self.hostsContent = response.content
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("加载 Hosts 失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToLoadHosts(error.localizedDescription))
             }
         }
     }
@@ -882,7 +882,7 @@ final class NetworkF29ViewModel {
         let invalidLines = NetworkDNSValidation.invalidHostLineNumbers(in: content)
         if !invalidLines.isEmpty {
             let preview = invalidLines.prefix(5).map(String.init).joined(separator: ", ")
-            toastManager.showError("Hosts 第 \(preview) 行格式无效（格式应为：IP 地址 域名）。")
+            toastManager.showError(L10n.Network.Mode.invalidFormatHostsLineExpected(preview))
             return false
         }
 
@@ -897,11 +897,11 @@ final class NetworkF29ViewModel {
                 params: NetworkDNSSetHostParams(content: content)
             )
             self.hostsContent = content
-            toastManager.showSuccess("Hosts 文件已保存")
+            toastManager.showSuccess(L10n.Network.Mode.hostsFileSaved)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 Hosts 失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Network.Mode.failedToSaveHosts(error.localizedDescription))
             }
             return false
         }

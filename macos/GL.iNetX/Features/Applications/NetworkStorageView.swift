@@ -2,11 +2,19 @@ import AppKit
 import SwiftUI
 
 private enum NASSectionTab: String, CaseIterable, Identifiable {
-    case protocols = "文件服务"
-    case shares = "共享文件夹"
-    case users = "用户管理"
+    case protocols
+    case shares
+    case users
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .protocols: return L10n.Network.fileServices
+        case .shares: return L10n.Network.sharedFolders
+        case .users: return L10n.Network.userManagement
+        }
+    }
 }
 
 struct NetworkStorageView: View {
@@ -85,7 +93,7 @@ struct NetworkStorageView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingNAS && !viewModel.hasLoadedNAS,
             errorMessage: viewModel.hasLoadedNAS ? nil : viewModel.nasErrorMessage,
-            loadingMessage: "正在加载网络存储 (\(storageModule))...",
+            loadingMessage: L10n.Network.loadingNetworkStorage(storageModule),
             retryAction: { await viewModel.loadNAS(module: storageModule) }
         ) {
             PageScrollContainer(maxWidth: .wide, spacing: 18) {
@@ -98,15 +106,15 @@ struct NetworkStorageView: View {
                 }
             }
         }
-        .navigationTitle("网络存储")
+        .navigationTitle(L10n.Common.networkStorage)
         .toolbar {
             if viewModel.hasLoadedNAS && viewModel.nasServiceRunning {
                 ToolbarItem(placement: .principal) {
                     ToolbarSegmentedPicker(
-                        "管理模块",
+                        L10n.Network.managementSection,
                         selection: $selectedTab,
                         data: NASSectionTab.allCases,
-                        title: \.rawValue
+                        title: \.title
                     )
                 }
             }
@@ -117,14 +125,14 @@ struct NetworkStorageView: View {
                         Button {
                             shareSheetMode = .create
                         } label: {
-                            Label("添加共享", systemImage: "plus")
+                            Label(L10n.Network.addShare, systemImage: "plus")
                         }
                         .disabled(viewModel.nasUniqueSharedFolderCount >= 10 || viewModel.nasShareSupportingProtos.isEmpty)
                     } else if selectedTab == .users {
                         Button {
                             userSheetMode = .create
                         } label: {
-                            Label("添加用户", systemImage: "plus")
+                            Label(L10n.Common.addUser, systemImage: "plus")
                         }
                     }
                 }
@@ -151,12 +159,12 @@ struct NetworkStorageView: View {
         .onDisappear {
             viewModel.deactivateNASView()
         }
-        .alert("确认安全弹出磁盘", isPresented: Binding(
+        .alert(L10n.Network.ejectDiskSafely, isPresented: Binding(
             get: { diskToEject != nil },
             set: { if !$0 { diskToEject = nil } }
         )) {
-            Button("取消", role: .cancel) { diskToEject = nil }
-            Button("安全弹出", role: .destructive) {
+            Button(L10n.Common.cancel, role: .cancel) { diskToEject = nil }
+            Button(L10n.Network.safelyEject, role: .destructive) {
                 if let part = diskToEject {
                     diskToEject = nil
                     Task { await viewModel.ejectNASDisk(module: storageModule, devName: part.devName) }
@@ -164,15 +172,15 @@ struct NetworkStorageView: View {
             }
         } message: {
             if let part = diskToEject {
-                Text("确认安全弹出 \(part.label.isEmpty ? part.diskName : part.label) (\(part.devName))？请等待弹出完成后再拔出设备。")
+                Text(L10n.Network.safelyEjectWaitUntilEjection(part.label.isEmpty ? part.diskName : part.label, part.devName))
             }
         }
-        .alert("确认删除用户", isPresented: Binding(
+        .alert(L10n.Network.deleteUser, isPresented: Binding(
             get: { userToDelete != nil },
             set: { if !$0 { userToDelete = nil } }
         )) {
-            Button("取消", role: .cancel) { userToDelete = nil }
-            Button("删除", role: .destructive) {
+            Button(L10n.Common.cancel, role: .cancel) { userToDelete = nil }
+            Button(L10n.Common.delete, role: .destructive) {
                 if let user = userToDelete {
                     userToDelete = nil
                     Task { await viewModel.removeNASUser(module: storageModule, name: user.name) }
@@ -180,23 +188,23 @@ struct NetworkStorageView: View {
             }
         } message: {
             if let user = userToDelete {
-                Text("确定要删除存储用户 “\(user.name)” 吗？该用户的共享权限将被同步移除。")
+                Text(L10n.Network.deleteStorageUserTheirShare(user.name))
             }
         }
-        .alert("确认删除所有用户", isPresented: $showRemoveAllUsersAlert) {
-            Button("取消", role: .cancel) {}
-            Button("全部删除", role: .destructive) {
+        .alert(L10n.Network.deleteAllUsers, isPresented: $showRemoveAllUsersAlert) {
+            Button(L10n.Common.cancel, role: .cancel) {}
+            Button(L10n.Common.deleteAll, role: .destructive) {
                 Task { await viewModel.removeNASUser(module: storageModule, name: nil, removeAll: true) }
             }
         } message: {
-            Text("确定要删除全部存储用户吗？私有共享目录将无法被访问。")
+            Text(L10n.Network.deleteAllStorageUsersPrivate)
         }
-        .alert("确认移除共享文件夹", isPresented: Binding(
+        .alert(L10n.Network.removeSharedFolder, isPresented: Binding(
             get: { shareToDelete != nil },
             set: { if !$0 { shareToDelete = nil } }
         )) {
-            Button("取消", role: .cancel) { shareToDelete = nil }
-            Button("移除", role: .destructive) {
+            Button(L10n.Common.cancel, role: .cancel) { shareToDelete = nil }
+            Button(L10n.Common.remove, role: .destructive) {
                 if let share = shareToDelete {
                     shareToDelete = nil
                     Task {
@@ -210,16 +218,16 @@ struct NetworkStorageView: View {
             }
         } message: {
             if let share = shareToDelete {
-                Text("确认移除 \(share.displayProto) 共享 “\(share.shareName.isEmpty ? share.file : share.shareName)”？这不会删除磁盘中的原始文件。")
+                Text(L10n.Network.removeShareFilesDiskWill(share.displayProto, share.shareName.isEmpty ? share.file : share.shareName))
             }
         }
-        .alert("确认移除所有共享", isPresented: $showRemoveAllSharesAlert) {
-            Button("取消", role: .cancel) {}
-            Button("全部移除", role: .destructive) {
+        .alert(L10n.Network.removeAllShares, isPresented: $showRemoveAllSharesAlert) {
+            Button(L10n.Common.cancel, role: .cancel) {}
+            Button(L10n.Network.removeAll, role: .destructive) {
                 Task { await viewModel.removeNASShare(module: storageModule, removeAll: true) }
             }
         } message: {
-            Text("确定要移除全部网络共享条目吗？不会删除磁盘数据。")
+            Text(L10n.Network.removeAllNetworkSharesDisk)
         }
         .sheet(item: $userSheetMode) { mode in
             NASUserEditorSheet(
@@ -259,16 +267,16 @@ struct NetworkStorageView: View {
 
     private var diskCard: some View {
         SectionCardView(
-            title: "外部存储设备",
+            title: L10n.Network.externalStorage,
             systemImage: "externaldrive.connected.to.line.below",
-            subtitle: "后端模块：\(storageModule) · 已连接分区 \(viewModel.nasDisks.flatMap(\.part).count) 个"
+            subtitle: L10n.Network.backendPartitionSConnected(storageModule, viewModel.nasDisks.flatMap(\.part).count)
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if viewModel.nasDiskCount == 0 || viewModel.nasDisks.flatMap(\.part).isEmpty {
                     HStack(spacing: 10) {
                         Image(systemName: "externaldrive.badge.xmark")
                             .foregroundStyle(.secondary)
-                        Text("未检测到已挂载的 USB 存储设备或 SD 卡。")
+                        Text(L10n.Network.noMountedUsbStorageSd)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -287,7 +295,7 @@ struct NetworkStorageView: View {
                                         Text(part.label.isEmpty ? part.diskName : "\(part.label) (\(part.diskName))")
                                             .font(.callout.weight(.medium))
                                         StatusBadgeView(
-                                            text: disk.sdCard ? "SD 卡" : "USB 设备",
+                                            text: disk.sdCard ? L10n.Network.sdCard : L10n.Common.usbDevices,
                                             tone: .neutral
                                         )
                                         if !part.fsType.isEmpty {
@@ -299,19 +307,19 @@ struct NetworkStorageView: View {
                                     }
 
                                     HStack(spacing: 10) {
-                                        Text("可用 \(formatMB(part.freeSizeMB)) / 总计 \(formatMB(part.totalLenMB))")
+                                        Text(L10n.Network.availableTotal(formatMB(part.freeSizeMB), formatMB(part.totalLenMB)))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                             .monospacedDigit()
                                         if let mount = part.mountPath, !mount.isEmpty {
-                                            Text("挂载：\(mount)")
+                                            Text(L10n.Network.mount(mount))
                                                 .font(.caption.monospaced())
                                                 .foregroundStyle(.secondary)
                                         }
                                     }
 
                                     if part.isFAT32 {
-                                        Text("提示：FAT32 文件系统不支持单文件超过 4 GB。")
+                                        Text(L10n.Network.noteFat32DoesNotSupport)
                                             .font(.caption2)
                                             .foregroundStyle(.orange)
                                     }
@@ -319,7 +327,7 @@ struct NetworkStorageView: View {
 
                                 Spacer()
 
-                                Button("安全弹出") {
+                                Button(L10n.Network.safelyEject) {
                                     diskToEject = part
                                 }
                                 .buttonStyle(.bordered)
@@ -341,20 +349,20 @@ struct NetworkStorageView: View {
 
     private var stoppedServiceCard: some View {
         SectionCardView(
-            title: "网络存储服务未启动",
+            title: L10n.Network.networkStorageServiceNotRunning,
             systemImage: "power.circle",
-            subtitle: "当前 \(storageModule) 服务处于停止状态，协议、共享与用户接口暂不可读"
+            subtitle: L10n.Network.serviceCurrentlyStoppedProtocolShare(storageModule)
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("请点击下方“启动服务”初始化网络存储守护进程，启动后即可配置 Samba / WebDAV / DLNA 协议、共享文件夹与访问账户。")
+                Text(L10n.Network.clickStartServiceBelowInitialize)
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "启动服务",
-                        savingTitle: "正在启动...",
+                        title: L10n.Common.startService,
+                        savingTitle: L10n.Network.starting,
                         isSaving: viewModel.isStartingNAS
                     ) {
                         await viewModel.startNAS(module: storageModule)
@@ -382,12 +390,12 @@ struct NetworkStorageView: View {
 
     private var protocolsTab: some View {
         SectionCardView(
-            title: "文件服务协议",
+            title: L10n.Network.fileServiceProtocol,
             systemImage: "server.rack",
-            subtitle: "启用并配置 Samba、WebDAV、DLNA 等共享协议参数"
+            subtitle: L10n.Network.enableConfigureSambaWebdavDlna
         ) {
             if draftProtos.isEmpty {
-                Text("暂无可用的文件服务协议。")
+                Text(L10n.Network.noFileSharingProtocolsAvailable)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
@@ -398,17 +406,17 @@ struct NetworkStorageView: View {
                                 Text(proto.displayName)
                                     .font(.headline)
                                 StatusBadgeView(
-                                    text: proto.enable ? "已启用" : "未启用",
+                                    text: proto.enable ? L10n.Common.enabled : L10n.Common.disabledV2,
                                     tone: proto.enable ? .positive : .neutral
                                 )
                                 Spacer()
-                                Toggle("启用 \(proto.displayName)", isOn: $proto.enable)
+                                Toggle(L10n.Network.enable(proto.displayName), isOn: $proto.enable)
                                     .labelsHidden()
                             }
 
                             if proto.enable {
                                 if proto.wanAccess != nil {
-                                    Toggle("允许从广域网 (WAN) 访问 \(proto.displayName)", isOn: Binding(
+                                    Toggle(L10n.Network.allowAccessFromWan(proto.displayName), isOn: Binding(
                                         get: { proto.wanAccess ?? false },
                                         set: { proto.wanAccess = $0 }
                                     ))
@@ -416,21 +424,21 @@ struct NetworkStorageView: View {
 
                                 if proto.sslEnable != nil {
                                     HStack {
-                                        Text("\(proto.displayName) 传输协议")
+                                        Text(L10n.Network.transportProtocol(proto.displayName))
                                             .font(.callout)
                                         Spacer()
-                                        Picker("传输协议", selection: Binding(
+                                        Picker(L10n.Common.transportProtocol, selection: Binding(
                                             get: { (proto.sslEnable ?? false) ? 1 : 0 },
                                             set: { proto.sslEnable = ($0 != 0) }
                                         )) {
-                                            Text("HTTP").tag(0)
-                                            Text("HTTPS").tag(1)
+                                            Text(L10n.verbatim("HTTP")).tag(0)
+                                            Text(L10n.verbatim("HTTPS")).tag(1)
                                         }
                                         .labelsHidden()
                                         .frame(width: 140)
                                     }
                                     if proto.sslEnable == false {
-                                        Text("提示：HTTP 明文传输存在窃听风险，建议在公网或不可信网络下使用 HTTPS。")
+                                        Text(L10n.Network.notePlaintextHttpVulnerableEavesdropping)
                                             .font(.caption)
                                             .foregroundStyle(.orange)
                                     }
@@ -442,16 +450,16 @@ struct NetworkStorageView: View {
                                         set: { portTexts[proto.name] = $0 }
                                     )
                                     HStack {
-                                        Text("\(proto.displayName) 端口")
+                                        Text(L10n.Network.port(proto.displayName))
                                             .font(.callout)
                                         Spacer()
-                                        TextField("1–65535", text: portBinding)
+                                        TextField(L10n.verbatim("1–65535"), text: portBinding)
                                             .textFieldStyle(.roundedBorder)
                                             .font(.body.monospacedDigit())
                                             .frame(width: 140)
                                     }
 
-                                    if let err = AppsValidation.validatePort(portBinding.wrappedValue, fieldName: "\(proto.displayName) 端口") {
+                                    if let err = AppsValidation.validatePort(portBinding.wrappedValue, fieldName: L10n.Network.port(proto.displayName)) {
                                         Text(err)
                                             .font(.caption)
                                             .foregroundStyle(.red)
@@ -465,7 +473,7 @@ struct NetworkStorageView: View {
                                 }
 
                                 if proto.anonymous != nil {
-                                    Toggle("允许匿名访问", isOn: Binding(
+                                    Toggle(L10n.Network.allowAnonymousAccess, isOn: Binding(
                                         get: { proto.anonymous ?? false },
                                         set: { proto.anonymous = $0 }
                                     ))
@@ -473,15 +481,15 @@ struct NetworkStorageView: View {
 
                                 if proto.supportsMediaDirectory {
                                     HStack {
-                                        Text("媒体共享目录")
+                                        Text(L10n.Network.mediaShareDirectory)
                                             .font(.callout)
                                         Spacer()
-                                        Text((proto.mediaDir ?? "").isEmpty ? "未指定" : (proto.mediaDir ?? ""))
+                                        Text((proto.mediaDir ?? "").isEmpty ? L10n.Network.unspecified : (proto.mediaDir ?? ""))
                                             .font(.callout.monospaced())
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
                                             .truncationMode(.middle)
-                                        Button("选择目录") {
+                                        Button(L10n.Network.selectFolder) {
                                             mediaDirProtoRoute = MediaDirProtoRoute(
                                                 id: proto.id,
                                                 initialPath: proto.mediaDir ?? ""
@@ -500,8 +508,8 @@ struct NetworkStorageView: View {
                     HStack {
                         Spacer()
                         SaveActionButton(
-                            title: "应用",
-                            savingTitle: "正在应用...",
+                            title: L10n.Common.apply,
+                            savingTitle: L10n.Common.applying,
                             isSaving: viewModel.isSavingNASProtos,
                             isDisabled: !hasUnsavedProtoChanges || hasProtoValidationError
                         ) {
@@ -521,22 +529,22 @@ struct NetworkStorageView: View {
 
     private var sharesTab: some View {
         SectionCardView(
-            title: "共享文件夹",
+            title: L10n.Network.sharedFolders,
             systemImage: "folder.badge.person.crop",
-            subtitle: "已共享目录 \(viewModel.nasUniqueSharedFolderCount)/10 · 支持 Samba 与 WebDAV"
+            subtitle: L10n.Network.sharedFolders10SambaWebdav(viewModel.nasUniqueSharedFolderCount)
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Button {
                         shareSheetMode = .create
                     } label: {
-                        Label("添加共享", systemImage: "plus")
+                        Label(L10n.Network.addShare, systemImage: "plus")
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(viewModel.nasUniqueSharedFolderCount >= 10 || viewModel.nasShareSupportingProtos.isEmpty)
 
                     if viewModel.nasFlattenedShares.count >= 2 {
-                        Button("全部移除", role: .destructive) {
+                        Button(L10n.Network.removeAll, role: .destructive) {
                             showRemoveAllSharesAlert = true
                         }
                         .buttonStyle(.bordered)
@@ -546,7 +554,7 @@ struct NetworkStorageView: View {
                 }
 
                 if viewModel.nasUniqueSharedFolderCount >= 10 {
-                    Text("已达到共享文件夹数量上限（10 个）。")
+                    Text(L10n.Network.maximumNumberSharedFoldersReached)
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
@@ -554,7 +562,7 @@ struct NetworkStorageView: View {
                 let shares = viewModel.nasFlattenedShares
                 let lastShareID = shares.last?.id
                 if shares.isEmpty {
-                    Text("尚未创建共享文件夹，点击“添加共享”可选择存储设备中的目录。")
+                    Text(L10n.Network.noSharedFoldersYetClick)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
@@ -568,13 +576,13 @@ struct NetworkStorageView: View {
                                         Text(share.shareName.isEmpty ? share.file : share.shareName)
                                             .font(.callout.weight(.semibold))
                                         if !share.fileOk {
-                                            StatusBadgeView(text: "目录不可用", tone: .critical)
+                                            StatusBadgeView(text: L10n.Network.directoryUnavailable, tone: .critical)
                                         } else if !share.enable {
-                                            StatusBadgeView(text: "协议未启用", tone: .warning)
+                                            StatusBadgeView(text: L10n.Network.protocolDisabled, tone: .warning)
                                         }
                                     }
 
-                                    Text("路径：\(share.file)")
+                                    Text(L10n.Network.path(share.file))
                                         .font(.caption.monospaced())
                                         .foregroundStyle(.secondary)
 
@@ -585,20 +593,20 @@ struct NetworkStorageView: View {
 
                                 Spacer()
 
-                                Button("连接地址") {
+                                Button(L10n.Network.connectionAddress) {
                                     shareLinkItem = share
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
 
-                                Button("编辑") {
+                                Button(L10n.Common.edit) {
                                     shareSheetMode = .edit(share)
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                                 .disabled(viewModel.isMutatingNASShare)
 
-                                Button("移除", role: .destructive) {
+                                Button(L10n.Common.remove, role: .destructive) {
                                     shareToDelete = share
                                 }
                                 .buttonStyle(.bordered)
@@ -621,21 +629,21 @@ struct NetworkStorageView: View {
 
     private var usersTab: some View {
         SectionCardView(
-            title: "访问用户管理",
+            title: L10n.Network.userAccessManagement,
             systemImage: "person.2",
-            subtitle: "用于 Samba / WebDAV 私有共享文件夹的身份验证"
+            subtitle: L10n.Network.usedAuthenticationPrivateSambaWebdav
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Button {
                         userSheetMode = .create
                     } label: {
-                        Label("添加用户", systemImage: "plus")
+                        Label(L10n.Common.addUser, systemImage: "plus")
                     }
                     .buttonStyle(.borderedProminent)
 
                     if viewModel.nasUsers.count >= 2 {
-                        Button("全部删除", role: .destructive) {
+                        Button(L10n.Common.deleteAll, role: .destructive) {
                             showRemoveAllUsersAlert = true
                         }
                         .buttonStyle(.bordered)
@@ -645,7 +653,7 @@ struct NetworkStorageView: View {
                 }
 
                 if viewModel.nasUsers.isEmpty {
-                    EmptyInlineStateView(title: "尚未创建网络存储用户", systemImage: "person.2")
+                    EmptyInlineStateView(title: L10n.Network.noNetworkStorageUsersCreated, systemImage: "person.2")
                 } else {
                     ForEach(viewModel.nasUsers) { user in
                         NASUserRowView(
@@ -689,13 +697,13 @@ struct NetworkStorageView: View {
 
     private func sharePermissionSummary(_ share: NASShareFlatItem) -> String {
         if share.isPublic {
-            return share.isPublicReadonly ? "权限：公开（仅只读）" : "权限：公开（可读写）"
+            return share.isPublicReadonly ? L10n.Network.permissionsPublicReadOnly : L10n.Network.permissionsPublicReadWrite
         }
         if share.users.isEmpty {
-            return "权限：私有（未授权任何用户）"
+            return L10n.Network.permissionsPrivateNoUsersAuthorized
         }
-        let desc = share.users.map { "\($0.name)(\($0.isReadonly ? "只读" : "读写"))" }.joined(separator: "、")
-        return "权限：\(desc)"
+        let desc = share.users.map { "\($0.name)(\($0.isReadonly ? L10n.Network.readOnly : L10n.Network.readWrite))" }.joined(separator: L10n.Common.listSeparator)
+        return L10n.Network.permissions(desc)
     }
 }
 
@@ -715,7 +723,7 @@ private struct NASUserRowView: View {
                 HStack(spacing: 6) {
                     Text(user.name)
                         .font(.callout.weight(.semibold))
-                    CopyIconButton(text: user.name, help: "复制用户名")
+                    CopyIconButton(text: user.name, help: L10n.Network.copyUsername)
                 }
                 HStack(spacing: 6) {
                     if revealPassword {
@@ -724,7 +732,7 @@ private struct NASUserRowView: View {
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                     } else {
-                        Text("••••••••")
+                        Text(L10n.verbatim("••••••••"))
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
                     }
@@ -735,19 +743,19 @@ private struct NASUserRowView: View {
                             .font(.caption)
                     }
                     .buttonStyle(.plain)
-                    .help(revealPassword ? "隐藏密码" : "显示密码")
-                    .accessibilityLabel(revealPassword ? "隐藏密码" : "显示密码")
-                    CopyIconButton(text: user.password, help: "复制密码", isSensitive: true)
+                    .help(revealPassword ? L10n.Common.hidePassword : L10n.Common.showPassword)
+                    .accessibilityLabel(revealPassword ? L10n.Common.hidePassword : L10n.Common.showPassword)
+                    CopyIconButton(text: user.password, help: L10n.Network.copyPassword, isSensitive: true)
                 }
             }
 
             Spacer()
 
-            Button("修改密码", action: onEditPassword)
+            Button(L10n.Common.changePassword, action: onEditPassword)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .disabled(isMutating)
-            Button("删除", role: .destructive, action: onDelete)
+            Button(L10n.Common.delete, role: .destructive, action: onDelete)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .disabled(isMutating)
@@ -797,15 +805,15 @@ private struct NASUserEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(isEditing ? "修改存储用户密码" : "添加存储用户")
+            Text(isEditing ? L10n.Network.changeStorageUserPassword : L10n.Network.addStorageUser)
                 .font(.title3.weight(.semibold))
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("用户名（4–64 位英文字母或数字）")
+                        Text(L10n.Network.username464AlphanumericCharacters)
                             .font(.callout.weight(.medium))
-                        TextField("例如：mediauser", text: $username)
+                        TextField(L10n.Network.eGMediauser, text: $username)
                             .textFieldStyle(.roundedBorder)
                             .disabled(isEditing)
                         if !username.isEmpty, let usernameError {
@@ -816,14 +824,14 @@ private struct NASUserEditorSheet: View {
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("密码")
+                        Text(L10n.Common.password)
                             .font(.callout.weight(.medium))
-                        RevealableSecureField("请输入符合安全要求的密码", text: $password, prompt: "请输入符合安全要求的密码")
+                        RevealableSecureField(L10n.Network.enterPasswordMeetsSecurityRequirements, text: $password, prompt: L10n.Network.enterPasswordMeetsSecurityRequirements)
 
                         VStack(alignment: .leading, spacing: 4) {
-                            ruleRow("长度 10–64 个字符", satisfied: AppsValidation.meetsNASPasswordLength(password))
-                            ruleRow("仅限字母、数字及 !@#$%^&*()_+", satisfied: AppsValidation.meetsNASPasswordAllowedChars(password))
-                            ruleRow("至少包含数字、小写、大写、特殊字符中的两种", satisfied: AppsValidation.meetsNASPasswordComplexity(password))
+                            ruleRow(L10n.Network.n1064Characters, satisfied: AppsValidation.meetsNASPasswordLength(password))
+                            ruleRow(L10n.Network.onlyLettersDigitsAnd, satisfied: AppsValidation.meetsNASPasswordAllowedChars(password))
+                            ruleRow(L10n.Network.mustIncludeLeast2Digits, satisfied: AppsValidation.meetsNASPasswordComplexity(password))
                         }
                         .padding(.top, 4)
                     }
@@ -832,12 +840,12 @@ private struct NASUserEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
 
                 SaveActionButton(
-                    title: isEditing ? "保存密码" : "添加用户",
-                    savingTitle: "正在提交...",
+                    title: isEditing ? L10n.Network.savePassword : L10n.Common.addUser,
+                    savingTitle: L10n.Common.submitting,
                     isSaving: viewModel.isMutatingNASUser,
                     isDisabled: usernameError != nil || passwordError != nil
                 ) {
@@ -953,14 +961,14 @@ private struct NASShareEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(editingItem == nil ? "添加共享文件夹" : "编辑共享文件夹")
+            Text(editingItem == nil ? L10n.Network.addSharedFolder : L10n.Network.editSharedFolder)
                 .font(.title3.weight(.semibold))
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if editingItem == nil {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("选择文件夹路径")
+                            Text(L10n.Network.selectFolderPath)
                                 .font(.callout.weight(.medium))
                             NASDirectoryBrowserView(
                                 storageModule: storageModule,
@@ -970,19 +978,19 @@ private struct NASShareEditorSheet: View {
                             .frame(minHeight: 160, maxHeight: 220)
                         }
                     } else {
-                        KeyValueRow(label: "文件夹路径", value: selectedPath, monospaced: true)
+                        KeyValueRow(label: L10n.Network.folderPath, value: selectedPath, monospaced: true)
                     }
 
                     HStack {
-                        Text("共享协议")
+                        Text(L10n.Network.sharingProtocol)
                             .font(.callout.weight(.medium))
                         Spacer()
                         if editingItem == nil, !selectedPath.isEmpty, availableProtocols.isEmpty {
-                            Text("该目录已在所有支持协议下创建共享")
+                            Text(L10n.Network.folderAlreadySharedAcrossAll)
                                 .font(.caption)
                                 .foregroundStyle(.orange)
                         } else {
-                            Picker("共享协议", selection: $selectedProto) {
+                            Picker(L10n.Network.sharingProtocol, selection: $selectedProto) {
                                 ForEach(availableProtocols) { proto in
                                     Text(proto.displayName).tag(proto.name)
                                 }
@@ -996,9 +1004,9 @@ private struct NASShareEditorSheet: View {
                     if selectedProto.lowercased() == "samba",
                        editingItem != nil || selectedPath.isEmpty || !availableProtocols.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("共享名称（Samba）")
+                            Text(L10n.Network.shareNameSamba)
                                 .font(.callout.weight(.medium))
-                            TextField("例如：MediaShare", text: $shareName)
+                            TextField(L10n.Network.eGMediashare, text: $shareName)
                                 .textFieldStyle(.roundedBorder)
                             if let err = shareNameValidationError {
                                 Text(err)
@@ -1010,20 +1018,20 @@ private struct NASShareEditorSheet: View {
 
                     Divider()
 
-                    Toggle("允许匿名公开访问", isOn: $isPublic)
+                    Toggle(L10n.Network.allowPublicAnonymousAccess, isOn: $isPublic)
 
                     if isPublic {
-                        Picker("公开访问权限", selection: $publicReadonly) {
-                            Text("仅只读").tag(true)
-                            Text("可读写").tag(false)
+                        Picker(L10n.Network.publicAccess, selection: $publicReadonly) {
+                            Text(L10n.Network.readOnlyV2).tag(true)
+                            Text(L10n.Network.readWriteV2).tag(false)
                         }
                         .pickerStyle(.segmented)
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("授权用户权限（至少选择一位用户）")
+                            Text(L10n.Network.authorizedUsersSelectLeastOne)
                                 .font(.callout.weight(.medium))
                             if viewModel.nasUsers.isEmpty {
-                                Text("暂无存储用户，请先在“用户管理”中添加用户或开启匿名公开访问。")
+                                Text(L10n.Network.noStorageUsersAddUser)
                                     .font(.caption)
                                     .foregroundStyle(.orange)
                             } else {
@@ -1033,10 +1041,10 @@ private struct NASShareEditorSheet: View {
                                             Text(user.name)
                                                 .font(.callout)
                                             Spacer()
-                                            Picker("", selection: permissionBinding(for: user.name)) {
-                                                Text("无权限").tag(0)
-                                                Text("只读").tag(1)
-                                                Text("读写").tag(2)
+                                            Picker(L10n.verbatim(""), selection: permissionBinding(for: user.name)) {
+                                                Text(L10n.Network.noPermission).tag(0)
+                                                Text(L10n.Network.readOnly).tag(1)
+                                                Text(L10n.Network.readWrite).tag(2)
                                             }
                                             .pickerStyle(.segmented)
                                             .frame(width: 210)
@@ -1051,12 +1059,12 @@ private struct NASShareEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
 
                 SaveActionButton(
-                    title: editingItem == nil ? "添加共享" : "保存设置",
-                    savingTitle: "正在提交...",
+                    title: editingItem == nil ? L10n.Network.addShare : L10n.Network.saveSettings,
+                    savingTitle: L10n.Common.submitting,
                     isSaving: viewModel.isMutatingNASShare,
                     isDisabled: !canSubmit
                 ) {
@@ -1180,7 +1188,7 @@ private struct NASMediaDirectoryPickerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("选择媒体共享目录")
+            Text(L10n.Network.selectMediaShareFolder)
                 .font(.title3.weight(.semibold))
 
             NASDirectoryBrowserView(
@@ -1192,9 +1200,9 @@ private struct NASMediaDirectoryPickerSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("确认选择") {
+                Button(L10n.Network.confirm) {
                     onSelect(selectedPath)
                     dismiss()
                 }
@@ -1226,17 +1234,17 @@ private struct NASDirectoryBrowserView: View {
             if viewModel.nasLoadingDirectories.contains("") && rootEntries.isEmpty {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text("正在读取存储目录...")
+                    Text(L10n.Network.readingStorageDirectory)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if rootEntries.isEmpty {
                 VStack(spacing: 8) {
-                    Text("未找到可浏览的目录（请确认磁盘已挂载）")
+                    Text(L10n.Network.noBrowsableDirectoriesFoundVerify)
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Button("重新加载目录") {
+                    Button(L10n.Network.reloadFolder) {
                         Task { _ = await viewModel.loadNASDirectory(module: storageModule, path: "") }
                     }
                     .buttonStyle(.bordered)
@@ -1333,7 +1341,7 @@ private struct NASDirectoryNodeRow: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("选择目录 \(entry.displayName)")
+                .accessibilityLabel(L10n.Network.selectFolderFormatted(entry.displayName))
             }
             .padding(.leading, CGFloat(depth * 16))
             .padding(.horizontal, 8)
@@ -1387,7 +1395,7 @@ private struct NASShareLinkSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("共享访问地址 (\(item.displayProto))")
+            Text(L10n.Network.shareAccessAddress(item.displayProto))
                 .font(.title3.weight(.semibold))
 
             ScrollView {
@@ -1395,7 +1403,7 @@ private struct NASShareLinkSheet: View {
                     ForEach(linkRows, id: \.label) { row in
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(localizedDisplayString(row.label))
+                                Text(row.label)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Text(row.url)
@@ -1403,7 +1411,7 @@ private struct NASShareLinkSheet: View {
                                     .textSelection(.enabled)
                             }
                             Spacer()
-                            CopyIconButton(text: row.url, help: "复制 \(row.label)")
+                            CopyIconButton(text: row.url, help: L10n.Common.copyFormatted(row.label))
                         }
                         .padding(10)
                         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
@@ -1413,7 +1421,7 @@ private struct NASShareLinkSheet: View {
 
             HStack {
                 Spacer()
-                Button("关闭") { dismiss() }
+                Button(L10n.Common.close) { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.cancelAction)
             }

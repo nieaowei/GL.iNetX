@@ -101,16 +101,16 @@ struct VPNClientView: View {
                 openVPNBody
             }
         }
-        .navigationTitle(protocolType == .wireguard ? "WireGuard 客户端" : "OpenVPN 客户端")
+        .navigationTitle(protocolType == .wireguard ? L10n.Common.wireguardClient : L10n.Common.openvpnClient)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     newGroupName = ""
                     showAddGroupSheet = true
                 } label: {
-                    Label("新建分组", systemImage: "plus")
+                    Label(L10n.Common.newGroup, systemImage: "plus")
                 }
-                .help(protocolType == .wireguard ? "新建自定义分组" : "新建分组")
+                .help(protocolType == .wireguard ? L10n.VPN.Client.newCustomGroup : L10n.Common.newGroup)
 
                 ToolbarRefreshControls(
                     isRefreshing: protocolType == .wireguard ? viewModel.isRefreshingWGClient : viewModel.isRefreshingOVPNClient
@@ -145,7 +145,7 @@ struct VPNClientView: View {
         }
         .sheet(isPresented: $showAddGroupSheet) {
             groupNameSheet(
-                title: protocolType == .wireguard ? "新建 WireGuard 分组" : "新建 OpenVPN 分组",
+                title: protocolType == .wireguard ? L10n.VPN.Client.newWireguardGroup : L10n.VPN.Client.newOpenvpnGroup,
                 name: $newGroupName,
                 isSaving: protocolType == .wireguard ? viewModel.isSavingWGClient : viewModel.isSavingOVPNClient
             ) {
@@ -167,7 +167,7 @@ struct VPNClientView: View {
         )) {
             if let target = renameGroupTarget {
                 groupNameSheet(
-                    title: "重命名分组",
+                    title: L10n.VPN.Client.renameGroup,
                     name: $renameGroupText,
                     isSaving: target.isWG ? viewModel.isSavingWGClient : viewModel.isSavingOVPNClient
                 ) {
@@ -193,7 +193,7 @@ struct VPNClientView: View {
         }
         .sheet(item: $renameOVPNTarget) { item in
             groupNameSheet(
-                title: "重命名 OpenVPN 配置",
+                title: L10n.VPN.Client.renameOpenvpnConfig,
                 name: $renameOVPNText,
                 isSaving: viewModel.isSavingOVPNClient
             ) {
@@ -219,104 +219,104 @@ struct VPNClientView: View {
             }
         }
         .confirmationDialog(
-            "确认删除 WireGuard 分组？",
+            L10n.VPN.Client.deleteWireguardGroup,
             isPresented: Binding(get: { confirmDeleteWGGroup != nil }, set: { if !$0 { confirmDeleteWGGroup = nil } }),
             titleVisibility: .visible,
             presenting: confirmDeleteWGGroup
         ) { group in
-            Button("删除「\(group.groupName)」", role: .destructive) {
+            Button(L10n.Common.deleteFormatted(group.groupName), role: .destructive) {
                 confirmDeleteWGGroup = nil
                 Task { await viewModel.removeWGGroup(groupID: group.groupID) }
             }
-            Button("取消", role: .cancel) { confirmDeleteWGGroup = nil }
+            Button(L10n.Common.cancel, role: .cancel) { confirmDeleteWGGroup = nil }
         } message: { group in
-            Text("将永久删除该分组及其内部的所有节点配置。")
+            Text(L10n.VPN.Client.permanentlyDeletesGroupAllNode)
         }
         .confirmationDialog(
-            "确认退出服务商账号？",
+            L10n.VPN.Client.signOutOfProviderAccount,
             isPresented: Binding(get: { confirmLogoutWGGroup != nil }, set: { if !$0 { confirmLogoutWGGroup = nil } }),
             titleVisibility: .visible,
             presenting: confirmLogoutWGGroup
         ) { group in
-            Button("退出账号", role: .destructive) {
+            Button(L10n.VPN.Client.signOut, role: .destructive) {
                 confirmLogoutWGGroup = nil
                 Task { await viewModel.clearWGUserPass(groupID: group.groupID) }
             }
-            Button("取消", role: .cancel) { confirmLogoutWGGroup = nil }
+            Button(L10n.Common.cancel, role: .cancel) { confirmLogoutWGGroup = nil }
         }
         .confirmationDialog(
-            "确认清空分组内所有节点？",
+            L10n.VPN.Client.clearAllPeersGroup,
             isPresented: Binding(get: { confirmClearAllWGGroup != nil }, set: { if !$0 { confirmClearAllWGGroup = nil } }),
             titleVisibility: .visible,
             presenting: confirmClearAllWGGroup
         ) { group in
-            Button("清空全部", role: .destructive) {
+            Button(L10n.Common.clearAll, role: .destructive) {
                 confirmClearAllWGGroup = nil
                 Task { await viewModel.deleteWGPeers(groupID: group.groupID, clearAll: true) }
             }
-            Button("取消", role: .cancel) { confirmClearAllWGGroup = nil }
+            Button(L10n.Common.cancel, role: .cancel) { confirmClearAllWGGroup = nil }
         }
         .confirmationDialog(
-            "确认删除节点？",
+            L10n.VPN.Client.deletePeer,
             isPresented: Binding(get: { confirmDeleteWGPeer != nil }, set: { if !$0 { confirmDeleteWGPeer = nil } }),
             titleVisibility: .visible
         ) {
             if let target = confirmDeleteWGPeer {
-                Button("删除「\(target.peer.name)」", role: .destructive) {
+                Button(L10n.Common.deleteFormatted(target.peer.name), role: .destructive) {
                     confirmDeleteWGPeer = nil
                     Task { await viewModel.deleteWGPeers(groupID: target.groupID, peerID: target.peer.peerID, clearAll: false) }
                 }
             }
-            Button("取消", role: .cancel) { confirmDeleteWGPeer = nil }
+            Button(L10n.Common.cancel, role: .cancel) { confirmDeleteWGPeer = nil }
         }
         .confirmationDialog(
-            "确认删除 OpenVPN 分组？",
+            L10n.VPN.Client.deleteOpenvpnGroup,
             isPresented: Binding(get: { confirmDeleteOVPNGroup != nil }, set: { if !$0 { confirmDeleteOVPNGroup = nil } }),
             titleVisibility: .visible,
             presenting: confirmDeleteOVPNGroup
         ) { group in
-            Button("删除「\(group.groupName)」", role: .destructive) {
+            Button(L10n.Common.deleteFormatted(group.groupName), role: .destructive) {
                 confirmDeleteOVPNGroup = nil
                 Task { await viewModel.removeOVPNGroup(groupID: group.groupID) }
             }
-            Button("取消", role: .cancel) { confirmDeleteOVPNGroup = nil }
+            Button(L10n.Common.cancel, role: .cancel) { confirmDeleteOVPNGroup = nil }
         }
         .confirmationDialog(
-            "确认清除认证凭据？",
+            L10n.VPN.Client.clearAuthenticationCredentials,
             isPresented: Binding(get: { confirmClearOVPNCredsGroup != nil }, set: { if !$0 { confirmClearOVPNCredsGroup = nil } }),
             titleVisibility: .visible,
             presenting: confirmClearOVPNCredsGroup
         ) { group in
-            Button("清除凭据", role: .destructive) {
+            Button(L10n.Common.clearCredentials, role: .destructive) {
                 confirmClearOVPNCredsGroup = nil
                 Task { await viewModel.clearOVPNUserPass(groupID: group.groupID) }
             }
-            Button("取消", role: .cancel) { confirmClearOVPNCredsGroup = nil }
+            Button(L10n.Common.cancel, role: .cancel) { confirmClearOVPNCredsGroup = nil }
         }
         .confirmationDialog(
-            "确认清空分组内所有 OpenVPN 配置？",
+            L10n.VPN.Client.clearAllOpenvpnProfilesGroup,
             isPresented: Binding(get: { confirmClearAllOVPNGroup != nil }, set: { if !$0 { confirmClearAllOVPNGroup = nil } }),
             titleVisibility: .visible,
             presenting: confirmClearAllOVPNGroup
         ) { group in
-            Button("清空全部", role: .destructive) {
+            Button(L10n.Common.clearAll, role: .destructive) {
                 confirmClearAllOVPNGroup = nil
                 Task { await viewModel.deleteOVPNConfigs(groupID: group.groupID, clearAll: true) }
             }
-            Button("取消", role: .cancel) { confirmClearAllOVPNGroup = nil }
+            Button(L10n.Common.cancel, role: .cancel) { confirmClearAllOVPNGroup = nil }
         }
         .confirmationDialog(
-            "确认删除 OpenVPN 配置？",
+            L10n.VPN.Client.deleteOpenvpnProfile,
             isPresented: Binding(get: { confirmDeleteOVPNConfig != nil }, set: { if !$0 { confirmDeleteOVPNConfig = nil } }),
             titleVisibility: .visible
         ) {
             if let target = confirmDeleteOVPNConfig {
-                Button("删除「\(target.item.name)」", role: .destructive) {
+                Button(L10n.Common.deleteFormatted(target.item.name), role: .destructive) {
                     confirmDeleteOVPNConfig = nil
                     Task { await viewModel.deleteOVPNConfigs(groupID: target.groupID, clientID: target.item.clientID, clearAll: false) }
                 }
             }
-            Button("取消", role: .cancel) { confirmDeleteOVPNConfig = nil }
+            Button(L10n.Common.cancel, role: .cancel) { confirmDeleteOVPNConfig = nil }
         }
     }
 
@@ -326,7 +326,7 @@ struct VPNClientView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingWGClient && !viewModel.hasLoadedWGClient,
             errorMessage: viewModel.hasLoadedWGClient ? nil : viewModel.wgClientErrorMessage,
-            loadingMessage: "正在加载 WireGuard 客户端配置...",
+            loadingMessage: L10n.VPN.Client.loadingWireguardClientSettings,
             retryAction: { await viewModel.loadWGClientData() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
@@ -343,9 +343,9 @@ struct VPNClientView: View {
 
     private var wgGroupsCard: some View {
         SectionCardView(
-            title: "WireGuard 配置分组",
+            title: L10n.VPN.Client.wireguardProfileGroups,
             systemImage: "folder",
-            subtitle: "当前剩余可用服务器节点/配置容量：\(viewModel.wgMaxClient)"
+            subtitle: L10n.VPN.Client.remainingAvailableServerNodeConfig(viewModel.wgMaxClient)
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -353,20 +353,20 @@ struct VPNClientView: View {
                         newGroupName = ""
                         showAddGroupSheet = true
                     } label: {
-                        Label("新建自定义分组", systemImage: "plus")
+                        Label(L10n.VPN.Client.newCustomGroup, systemImage: "plus")
                     }
                     .buttonStyle(.borderedProminent)
 
                     Spacer()
 
                     if let group = viewModel.selectedWGGroup, group.isCustom {
-                        Button("重命名") {
+                        Button(L10n.Common.rename) {
                             renameGroupText = group.groupName
                             renameGroupTarget = (group.groupID, group.groupName, true)
                         }
                         .buttonStyle(.bordered)
 
-                        Button("删除分组", role: .destructive) {
+                        Button(L10n.Common.deleteGroup, role: .destructive) {
                             confirmDeleteWGGroup = group
                         }
                         .buttonStyle(.bordered)
@@ -375,7 +375,7 @@ struct VPNClientView: View {
                 }
 
                 if viewModel.wgGroups.isEmpty {
-                    Text("暂无 WireGuard 分组，请先创建一个分组。")
+                    Text(L10n.VPN.Client.noWireguardGroupsCreateGroup)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
@@ -388,7 +388,7 @@ struct VPNClientView: View {
                                 } label: {
                                     HStack(spacing: 6) {
                                         Text(group.groupName)
-                                        Text("(\(group.peerCount))")
+                                        Text(L10n.verbatim("(\(group.peerCount))"))
                                             .foregroundStyle(.secondary)
                                     }
                                     .padding(.horizontal, 12)
@@ -409,13 +409,13 @@ struct VPNClientView: View {
 
     private func wgProviderCard(_ group: WGClientGroupItem) -> some View {
         SectionCardView(
-            title: "\(group.groupName) 服务商账号",
+            title: L10n.VPN.Client.providerAccount(group.groupName),
             systemImage: "person.badge.key",
-            subtitle: group.isThirdPartyAzireOrMullvad ? "使用 wg-client 第三方接口拉取配置" : "使用 wg_client 服务商接口同步节点"
+            subtitle: group.isThirdPartyAzireOrMullvad ? L10n.VPN.Client.fetchConfigurationUsingThirdParty : L10n.VPN.Client.syncNodesUsingWgClient
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 if let user = group.username, !user.isEmpty {
-                    KeyValueRow(label: "已绑定账号", value: user)
+                    KeyValueRow(label: L10n.VPN.Client.accountBound, value: user)
                     HStack(spacing: 10) {
                         Button {
                             Task { await viewModel.updateWGProviderConfig(group: group) }
@@ -424,13 +424,13 @@ struct VPNClientView: View {
                                 if viewModel.isSavingWGClient {
                                     ProgressView().controlSize(.small)
                                 }
-                                Text(viewModel.isSavingWGClient ? "正在同步..." : "同步节点配置")
+                                Text(viewModel.isSavingWGClient ? L10n.Common.syncing : L10n.VPN.Client.syncNodeSettings)
                             }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(viewModel.isSavingWGClient)
 
-                        Button("退出账号", role: .destructive) {
+                        Button(L10n.VPN.Client.signOut, role: .destructive) {
                             confirmLogoutWGGroup = group
                         }
                         .buttonStyle(.bordered)
@@ -438,13 +438,13 @@ struct VPNClientView: View {
                     }
                 } else {
                     FlowLayout(spacing: 10, lineSpacing: 8) {
-                        RevealableSecureField("账号 / Token", text: $providerUsername, prompt: "账号 / Token")
+                        RevealableSecureField(L10n.VPN.Client.accountToken, text: $providerUsername, prompt: L10n.VPN.Client.accountToken)
                             .frame(minWidth: 160, maxWidth: 260)
-                        RevealableSecureField("密码（如需要）", text: $providerPassword, prompt: "密码（如需要）")
+                        RevealableSecureField(L10n.VPN.Client.passwordIfRequired, text: $providerPassword, prompt: L10n.VPN.Client.passwordIfRequired)
                             .frame(minWidth: 160, maxWidth: 260)
                         SaveActionButton(
-                            title: "绑定",
-                            savingTitle: "绑定中...",
+                            title: L10n.Common.bind,
+                            savingTitle: L10n.VPN.Client.binding,
                             isSaving: viewModel.isSavingWGClient,
                             isDisabled: providerUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         ) {
@@ -466,9 +466,9 @@ struct VPNClientView: View {
 
     private func wgPeersCard(_ group: WGClientGroupItem) -> some View {
         SectionCardView(
-            title: "节点列表 — \(group.groupName)",
+            title: L10n.VPN.Client.nodeList(group.groupName),
             systemImage: "network.badge.shield.half.filled",
-            subtitle: "支持导入 .conf / .zip / .tar / .gz / .txt 文件或手动填写 INI 配置"
+            subtitle: L10n.VPN.Client.supportsImportingConfZipTar
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -476,7 +476,7 @@ struct VPNClientView: View {
                         Button {
                             activeFileImportTarget = .wireguard
                         } label: {
-                            Label(viewModel.isUploadingWGConfig ? "正在上传校验..." : "上传配置文件", systemImage: "square.and.arrow.up")
+                            Label(viewModel.isUploadingWGConfig ? L10n.VPN.Client.uploadingAndVerifying : L10n.VPN.Client.uploadConfigFile, systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(viewModel.isUploadingWGConfig)
@@ -484,7 +484,7 @@ struct VPNClientView: View {
                         Button {
                             wgPeerEditorRoute = WGPeerEditorRoute(groupID: group.groupID, peer: nil)
                         } label: {
-                            Label("手动添加节点", systemImage: "plus")
+                            Label(L10n.VPN.Client.addNodeManually, systemImage: "plus")
                         }
                         .buttonStyle(.bordered)
                     }
@@ -492,7 +492,7 @@ struct VPNClientView: View {
                     Spacer()
 
                     if !viewModel.wgConfigList.peers.isEmpty && group.isCustom {
-                        Button("清空全部", role: .destructive) {
+                        Button(L10n.Common.clearAll, role: .destructive) {
                             confirmClearAllWGGroup = group
                         }
                         .buttonStyle(.bordered)
@@ -512,7 +512,7 @@ struct VPNClientView: View {
                 }
 
                 if !viewModel.wgConfigList.peers.isEmpty {
-                    TextField("搜索节点名称、Endpoint 或地址...", text: $wgPeerSearch)
+                    TextField(L10n.VPN.Client.searchNodeNameEndpointAddress, text: $wgPeerSearch)
                         .textFieldStyle(.roundedBorder)
                 }
 
@@ -526,9 +526,9 @@ struct VPNClientView: View {
                     }
 
                 if viewModel.wgConfigList.peers.isEmpty {
-                    EmptyInlineStateView(title: "当前分组暂无节点配置", systemImage: "network.slash")
+                    EmptyInlineStateView(title: L10n.VPN.Client.noNodeConfigsGroup, systemImage: "network.slash")
                 } else if filteredPeers.isEmpty {
-                    EmptyInlineStateView(title: "未找到匹配的节点", systemImage: "magnifyingglass")
+                    EmptyInlineStateView(title: L10n.VPN.Client.noMatchingNodesFound, systemImage: "magnifyingglass")
                 } else {
                     let lastPeerID = filteredPeers.last?.id
                     LazyVStack(alignment: .leading, spacing: 6) {
@@ -540,18 +540,18 @@ struct VPNClientView: View {
                                             .font(.headline)
                                             .lineLimit(1)
                                         HStack(spacing: 6) {
-                                            Text("Endpoint: \(peer.endPoint.isEmpty ? "—" : peer.endPoint) · Address: \(peer.addressV4)")
+                                            Text(L10n.verbatim("Endpoint: \(peer.endPoint.isEmpty ? "—" : peer.endPoint) · Address: \(peer.addressV4)"))
                                                 .font(.caption.monospaced())
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(1)
                                                 .truncationMode(.middle)
                                             if !peer.endPoint.isEmpty {
-                                                CopyIconButton(text: peer.endPoint, help: "复制 Endpoint", toastManager: viewModel.toastManager)
+                                                CopyIconButton(text: peer.endPoint, help: L10n.VPN.Client.copyEndpoint, toastManager: viewModel.toastManager)
                                             }
                                         }
                                     }
                                     Spacer()
-                                    Button("连接") {
+                                    Button(L10n.Common.connect) {
                                         Task {
                                             await viewModel.quickConnectProfile(
                                                 viaType: .wireguard,
@@ -565,14 +565,14 @@ struct VPNClientView: View {
                                     .disabled(viewModel.isSavingWGClient)
 
                                     if group.isCustom {
-                                        Button("编辑") {
+                                        Button(L10n.Common.edit) {
                                             wgPeerEditorRoute = WGPeerEditorRoute(groupID: group.groupID, peer: peer)
                                         }
                                         .buttonStyle(.bordered)
                                         .controlSize(.small)
                                         .disabled(viewModel.isSavingWGClient)
 
-                                        Button("删除", role: .destructive) {
+                                        Button(L10n.Common.delete, role: .destructive) {
                                             confirmDeleteWGPeer = (group.groupID, peer)
                                         }
                                         .buttonStyle(.bordered)
@@ -598,7 +598,7 @@ struct VPNClientView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingOVPNClient && !viewModel.hasLoadedOVPNClient,
             errorMessage: viewModel.hasLoadedOVPNClient ? nil : viewModel.ovpnClientErrorMessage,
-            loadingMessage: "正在加载 OpenVPN 客户端配置...",
+            loadingMessage: L10n.VPN.Client.loadingOpenvpnClientSettings,
             retryAction: { await viewModel.loadOVPNClientData() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
@@ -612,9 +612,9 @@ struct VPNClientView: View {
 
     private var ovpnGroupsCard: some View {
         SectionCardView(
-            title: "OpenVPN 配置分组",
+            title: L10n.VPN.Client.openvpnProfileGroups,
             systemImage: "folder",
-            subtitle: "支持导入 .ovpn / .conf / 压缩包，并自动处理私钥密码 (needinfo) 与账号认证 (needauth)"
+            subtitle: L10n.VPN.Client.supportsImportingOvpnConfArchives
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -622,7 +622,7 @@ struct VPNClientView: View {
                         newGroupName = ""
                         showAddGroupSheet = true
                     } label: {
-                        Label("新建分组", systemImage: "plus")
+                        Label(L10n.Common.newGroup, systemImage: "plus")
                     }
                     .buttonStyle(.borderedProminent)
 
@@ -630,13 +630,13 @@ struct VPNClientView: View {
 
                     if let group = viewModel.selectedOVPNGroup {
                         if !group.isProvider {
-                            Button("重命名") {
+                            Button(L10n.Common.rename) {
                                 renameGroupText = group.groupName
                                 renameGroupTarget = (group.groupID, group.groupName, false)
                             }
                             .buttonStyle(.bordered)
 
-                            Button("删除分组", role: .destructive) {
+                            Button(L10n.Common.deleteGroup, role: .destructive) {
                                 confirmDeleteOVPNGroup = group
                             }
                             .buttonStyle(.bordered)
@@ -646,7 +646,7 @@ struct VPNClientView: View {
                 }
 
                 if viewModel.ovpnGroups.isEmpty {
-                    Text("暂无 OpenVPN 分组。")
+                    Text(L10n.VPN.Client.noOpenvpnGroups)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
@@ -659,7 +659,7 @@ struct VPNClientView: View {
                                 } label: {
                                     HStack(spacing: 6) {
                                         Text(group.groupName)
-                                        Text("(\(group.clientCount))")
+                                        Text(L10n.verbatim("(\(group.clientCount))"))
                                             .foregroundStyle(.secondary)
                                     }
                                     .padding(.horizontal, 12)
@@ -680,9 +680,9 @@ struct VPNClientView: View {
 
     private func ovpnConfigsCard(_ group: OVPNClientGroupItem) -> some View {
         SectionCardView(
-            title: "配置文件列表 — \(group.groupName)",
+            title: L10n.VPN.Client.configFiles(group.groupName),
             systemImage: "doc.badge.gearshape",
-            subtitle: group.workMode.isEmpty ? nil : "工作模式：\(group.workMode)"
+            subtitle: group.workMode.isEmpty ? nil : L10n.VPN.Client.operatingMode(group.workMode)
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -690,14 +690,14 @@ struct VPNClientView: View {
                         Button {
                             activeFileImportTarget = .openvpn
                         } label: {
-                            Label(viewModel.isUploadingOVPNConfig ? "正在上传校验..." : "上传 .ovpn / 压缩包", systemImage: "square.and.arrow.up")
+                            Label(viewModel.isUploadingOVPNConfig ? L10n.VPN.Client.uploadingAndVerifying : L10n.VPN.Client.uploadOvpnArchive, systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(viewModel.isUploadingOVPNConfig)
                     }
 
                     if group.hasAuthPrompt {
-                        Button("修改认证凭据") {
+                        Button(L10n.VPN.Client.editCredentials) {
                             ovpnAskpassInput = group.askpass
                             ovpnUsernameInput = group.username
                             ovpnPasswordInput = group.password
@@ -705,7 +705,7 @@ struct VPNClientView: View {
                         }
                         .buttonStyle(.bordered)
 
-                        Button("清除凭据", role: .destructive) {
+                        Button(L10n.Common.clearCredentials, role: .destructive) {
                             confirmClearOVPNCredsGroup = group
                         }
                         .buttonStyle(.bordered)
@@ -715,7 +715,7 @@ struct VPNClientView: View {
                     Spacer()
 
                     if !viewModel.ovpnConfigList.clients.isEmpty && !group.isProvider {
-                        Button("清空全部", role: .destructive) {
+                        Button(L10n.Common.clearAll, role: .destructive) {
                             confirmClearAllOVPNGroup = group
                         }
                         .buttonStyle(.bordered)
@@ -728,7 +728,7 @@ struct VPNClientView: View {
                         passed: check.passed,
                         unpassed: check.unpassed,
                         conflict: check.conflict,
-                        extraNote: (check.requiresAskpass || check.requiresAuth) ? "检测到需要填写认证凭据，请补充后确认导入。" : nil,
+                        extraNote: (check.requiresAskpass || check.requiresAuth) ? L10n.VPN.Client.authenticationCredentialsRequiredEnterThem : nil,
                         isSubmitting: viewModel.isUploadingOVPNConfig
                     ) {
                         if check.requiresAskpass || check.requiresAuth {
@@ -743,7 +743,7 @@ struct VPNClientView: View {
                 }
 
                 if !viewModel.ovpnConfigList.clients.isEmpty {
-                    TextField("搜索配置文件名称或服务器地址...", text: $ovpnConfigSearch)
+                    TextField(L10n.VPN.Client.searchProfileNameServerAddress, text: $ovpnConfigSearch)
                         .textFieldStyle(.roundedBorder)
                 }
 
@@ -756,9 +756,9 @@ struct VPNClientView: View {
                     }
 
                 if viewModel.ovpnConfigList.clients.isEmpty {
-                    EmptyInlineStateView(title: "当前分组暂无 OpenVPN 配置文件", systemImage: "doc")
+                    EmptyInlineStateView(title: L10n.VPN.Client.noOpenvpnConfigFilesGroup, systemImage: "doc")
                 } else if filteredClients.isEmpty {
-                    EmptyInlineStateView(title: "未找到匹配的配置文件", systemImage: "magnifyingglass")
+                    EmptyInlineStateView(title: L10n.VPN.Client.noMatchingConfigFilesFound, systemImage: "magnifyingglass")
                 } else {
                     let lastClientID = filteredClients.last?.id
                     LazyVStack(alignment: .leading, spacing: 6) {
@@ -775,18 +775,18 @@ struct VPNClientView: View {
                                     }
                                     if let host = client.host, !host.isEmpty {
                                         HStack(spacing: 6) {
-                                            Text("\(client.proto?.uppercased() ?? "OVPN") · \(host)\(client.port.map { ":\($0)" } ?? "")")
+                                            Text(L10n.verbatim("\(client.proto?.uppercased() ?? "OVPN") · \(host)\(client.port.map { ":\($0)" } ?? "")"))
                                                 .font(.caption.monospaced())
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(1)
                                                 .truncationMode(.middle)
-                                            CopyIconButton(text: host, help: "复制服务器地址", toastManager: viewModel.toastManager)
+                                            CopyIconButton(text: host, help: L10n.VPN.Client.copyServerAddress, toastManager: viewModel.toastManager)
                                         }
                                     }
                                 }
                                 Spacer()
 
-                                Button("连接") {
+                                Button(L10n.Common.connect) {
                                     Task {
                                         await viewModel.quickConnectProfile(
                                             viaType: .openvpn,
@@ -799,7 +799,7 @@ struct VPNClientView: View {
                                 .controlSize(.small)
                                 .disabled(viewModel.isSavingOVPNClient)
 
-                                Button("重命名") {
+                                Button(L10n.Common.rename) {
                                     renameOVPNText = client.name
                                     renameOVPNTarget = client
                                 }
@@ -808,7 +808,7 @@ struct VPNClientView: View {
                                 .disabled(viewModel.isSavingOVPNClient)
 
                                 if !group.isProvider {
-                                    Button("删除", role: .destructive) {
+                                    Button(L10n.Common.delete, role: .destructive) {
                                         confirmDeleteOVPNConfig = (group.groupID, client)
                                     }
                                     .buttonStyle(.bordered)
@@ -838,10 +838,10 @@ struct VPNClientView: View {
         onConfirm: @escaping () -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("文件校验结果：通过 \(passed.count) 个，未通过 \(unpassed.count) 个")
+            Text(L10n.VPN.Client.fileVerificationPassedFailed(passed.count, unpassed.count))
                 .font(.subheadline.weight(.medium))
             if conflict {
-                Text("存在同名配置冲突，确认导入将覆盖或跳过冲突项。")
+                Text(L10n.VPN.Client.conflictingProfileNamesDetectedImporting)
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
@@ -851,7 +851,7 @@ struct VPNClientView: View {
                     .foregroundStyle(.secondary)
             }
             if !unpassed.isEmpty {
-                Text("未通过：\(unpassed.joined(separator: ", "))")
+                Text(L10n.VPN.Client.failed(unpassed.joined(separator: ", ")))
                     .font(.caption)
                     .foregroundStyle(.red)
             }
@@ -860,7 +860,7 @@ struct VPNClientView: View {
             } label: {
                 HStack(spacing: 6) {
                     if isSubmitting { ProgressView().controlSize(.small) }
-                    Text(isSubmitting ? "正在导入..." : "确认导入")
+                    Text(isSubmitting ? L10n.VPN.Client.importing : L10n.VPN.Client.importLabel)
                 }
             }
             .buttonStyle(.borderedProminent)
@@ -882,34 +882,34 @@ struct VPNClientView: View {
         case .pendingUpload(_, _, let check):
             showAskpass = check.requiresAskpass
             showAuth = check.requiresAuth
-            actionTitle = "确认导入"
+            actionTitle = L10n.VPN.Client.importLabel
             isSaving = viewModel.isUploadingOVPNConfig
         case .editGroup(let group):
             showAskpass = group.askpassExist
             showAuth = group.authType != 0
-            actionTitle = "保存"
+            actionTitle = L10n.Common.save
             isSaving = viewModel.isSavingOVPNClient
         }
 
         return NavigationStack {
             Form {
                 if showAskpass {
-                    Section("私钥保护密码 (Askpass)") {
-                        SecureField("Private Key Passphrase", text: $ovpnAskpassInput)
+                    Section(L10n.VPN.Client.privateKeyPassphraseAskpass) {
+                        SecureField(L10n.verbatim("Private Key Passphrase"), text: $ovpnAskpassInput)
                     }
                 }
                 if showAuth {
-                    Section("账号认证 (Username / Password)") {
-                        TextField("用户名", text: $ovpnUsernameInput)
-                        SecureField("密码", text: $ovpnPasswordInput)
+                    Section(L10n.VPN.Client.accountAuthUsernamePassword) {
+                        TextField(L10n.Common.username, text: $ovpnUsernameInput)
+                        SecureField(L10n.Common.password, text: $ovpnPasswordInput)
                     }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("OpenVPN 认证信息")
+            .navigationTitle(L10n.VPN.Client.openvpnCredentials)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") {
+                    Button(L10n.Common.cancel) {
                         if case .pendingUpload = mode {
                             viewModel.clearPendingOVPNUpload()
                         }
@@ -977,7 +977,7 @@ struct VPNClientView: View {
     private func handleFileImport(result: Result<[URL], Error>, isWireGuard: Bool) {
         switch result {
         case .failure(let error):
-            viewModel.toastManager.showError("选择文件失败：\(error.localizedDescription)")
+            viewModel.toastManager.showError(L10n.VPN.Client.failedToSelectFile(error.localizedDescription))
         case .success(let urls):
             guard let url = urls.first else { return }
             let accessing = url.startAccessingSecurityScopedResource()
@@ -1004,7 +1004,7 @@ struct VPNClientView: View {
                     }
                 }
             } catch {
-                viewModel.toastManager.showError("读取本地文件失败：\(error.localizedDescription)")
+                viewModel.toastManager.showError(L10n.Common.failedToReadLocalFile(error.localizedDescription))
             }
         }
     }
@@ -1040,8 +1040,8 @@ private struct WGClientPeerEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("节点名称与快速 INI 解析") {
-                    TextField("节点名称", text: $name)
+                Section(L10n.VPN.Client.peerNameQuickIniParser) {
+                    TextField(L10n.VPN.Client.peerName, text: $name)
                     TextEditor(text: $rawINIText)
                         .font(.system(.caption, design: .monospaced))
                         .frame(minHeight: 80)
@@ -1050,7 +1050,7 @@ private struct WGClientPeerEditorSheet: View {
                                 .stroke(Color.primary.opacity(0.14), lineWidth: 1)
                         )
                     HStack {
-                        Button("从上方 INI 文本解析填充") {
+                        Button(L10n.VPN.Client.parseFillFromIniAbove) {
                             applyParsedINI()
                         }
                         .buttonStyle(.bordered)
@@ -1069,7 +1069,7 @@ private struct WGClientPeerEditorSheet: View {
                         } label: {
                             HStack(spacing: 6) {
                                 if isGeneratingKeypair { ProgressView().controlSize(.small) }
-                                Text(isGeneratingKeypair ? "生成中..." : "生成密钥对")
+                                Text(isGeneratingKeypair ? L10n.VPN.Client.generating : L10n.VPN.Client.generateKeyPair)
                             }
                         }
                         .buttonStyle(.bordered)
@@ -1077,42 +1077,42 @@ private struct WGClientPeerEditorSheet: View {
                     }
                 }
 
-                Section("[Interface] 接口配置") {
-                    TextField("Address (IPv4 CIDR)", text: $addressV4)
+                Section(L10n.VPN.Client.interfaceConfiguration) {
+                    TextField(L10n.verbatim("Address (IPv4 CIDR)"), text: $addressV4)
                         .font(.system(.body, design: .monospaced))
-                    TextField("Address (IPv6 CIDR，可选)", text: $addressV6)
+                    TextField(L10n.VPN.Client.addressIpv6CidrOptional, text: $addressV6)
                         .font(.system(.body, design: .monospaced))
-                    RevealableSecureField("PrivateKey (44 位 Base64)", text: $privateKey, prompt: "44 位 Base64 私钥")
+                    RevealableSecureField(L10n.VPN.Client.privatekey44CharBase64, text: $privateKey, prompt: L10n.VPN.n44CharacterBase64PrivateKey)
                         .font(.system(.body, design: .monospaced))
                     if !derivedPublicKey.isEmpty {
-                        KeyValueRow(label: "本机公钥", value: derivedPublicKey, monospaced: true)
+                        KeyValueRow(label: L10n.VPN.Client.localPublicKey, value: derivedPublicKey, monospaced: true)
                     }
-                    TextField("DNS（可选，逗号分隔）", text: $dns)
+                    TextField(L10n.VPN.Client.dnsOptionalCommaSeparated, text: $dns)
                         .font(.system(.body, design: .monospaced))
-                    TextField("ListenPort（可选，1–65535）", text: $listenPortText)
+                    TextField(L10n.VPN.Client.listenportOptional165535, text: $listenPortText)
                         .monospacedDigit()
-                    TextField("MTU（可选，68–65535）", text: $mtuText)
+                    TextField(L10n.VPN.mtuOptional6865535, text: $mtuText)
                         .monospacedDigit()
                 }
 
-                Section("[Peer] 对端配置") {
-                    TextField("PublicKey (对端公钥，44 位 Base64)", text: $peerPublicKey)
+                Section(L10n.VPN.Client.peerConfiguration) {
+                    TextField(L10n.VPN.Client.publickeyPeerPublicKey44, text: $peerPublicKey)
                         .font(.system(.body, design: .monospaced))
-                    TextField("Endpoint (host:port)", text: $endPoint)
+                    TextField(L10n.verbatim("Endpoint (host:port)"), text: $endPoint)
                         .font(.system(.body, design: .monospaced))
-                    TextField("AllowedIPs", text: $allowedIPs)
+                    TextField(L10n.verbatim("AllowedIPs"), text: $allowedIPs)
                         .font(.system(.body, design: .monospaced))
-                    TextField("PersistentKeepalive（秒，可选）", text: $keepaliveText)
+                    TextField(L10n.VPN.persistentkeepaliveSecOptional, text: $keepaliveText)
                         .monospacedDigit()
-                    Toggle("启用 PresharedKey", isOn: $presharedKeyEnable)
+                    Toggle(L10n.VPN.enablePresharedkey, isOn: $presharedKeyEnable)
                     if presharedKeyEnable {
-                        RevealableSecureField("PresharedKey", text: $presharedKey, prompt: "44 位 Base64 预共享密钥")
+                        RevealableSecureField("PresharedKey", text: $presharedKey, prompt: L10n.VPN.Client.n44CharacterBase64PresharedKey)
                             .font(.system(.body, design: .monospaced))
                     }
                 }
 
                 if supportsObfuscation {
-                    Section("AmneziaWG 混淆参数（可选）") {
+                    Section(L10n.VPN.Client.amneziawgObfuscationParametersOptional) {
                         TextEditor(text: $amnezia)
                             .font(.system(.caption, design: .monospaced))
                             .frame(minHeight: 70)
@@ -1124,10 +1124,10 @@ private struct WGClientPeerEditorSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(peer == nil ? "添加 WireGuard 节点" : "编辑 WireGuard 节点")
+            .navigationTitle(peer == nil ? L10n.VPN.Client.addWireguardPeer : L10n.VPN.Client.editWireguardPeer)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(L10n.Common.cancel) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -1228,18 +1228,18 @@ private struct VPNGroupNameSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("名称", text: $name)
+                TextField(L10n.Common.name, text: $name)
             }
             .formStyle(.grouped)
             .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(L10n.Common.cancel) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     SaveActionButton(
-                        title: "确定",
+                        title: L10n.Common.ok,
                         isSaving: isSaving,
                         isDisabled: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ) {

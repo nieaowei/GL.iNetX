@@ -170,7 +170,7 @@ final class VPNServerViewModel {
             let message = VPNErrorHelper.mapMessage(error)
             self.wgServerErrorMessage = message
             if isBackgroundRefresh || hasLoadedWGServer {
-                toastManager.showError("加载 WireGuard 服务器失败：\(message)")
+                toastManager.showError(L10n.VPN.Server.failedToLoadWireguardServer(message))
             }
         }
     }
@@ -207,12 +207,12 @@ final class VPNServerViewModel {
 
         do {
             try await rpcClient.callVoid(module: "wg-server", method: "generate_key")
-            toastManager.showSuccess("已初始化 WireGuard 服务器密钥")
+            toastManager.showSuccess(L10n.VPN.Server.wireguardServerKeysInitialized)
             await loadWGServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("初始化服务器密钥失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToInitializeServerKey(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -221,7 +221,7 @@ final class VPNServerViewModel {
     func generateWGServerPublicKey(privateKey: String) async -> String? {
         let trimmed = privateKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard VPNValidation.isValidBase64Key(trimmed) else {
-            toastManager.showError("请输入有效的 44 位 Base64 私钥。")
+            toastManager.showError(L10n.VPN.Server.enterValid44CharacterBase64)
             return nil
         }
         do {
@@ -233,7 +233,7 @@ final class VPNServerViewModel {
             return resp.publicKey
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("推导公钥失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToDerivePublicKey(VPNErrorHelper.mapMessage(error)))
             }
             return nil
         }
@@ -251,11 +251,11 @@ final class VPNServerViewModel {
     ) async -> Bool {
         let trimmedV4 = addressV4.trimmingCharacters(in: .whitespacesAndNewlines)
         guard VPNValidation.isValidIPv4CIDR(trimmedV4) else {
-            toastManager.showError("IPv4 地址段格式无效（示例：10.0.0.1/24）。")
+            toastManager.showError(L10n.VPN.Server.invalidIpv4CidrFormatE)
             return false
         }
         if let slash = trimmedV4.split(separator: "/").last, let prefix = Int(slash), prefix >= 31 {
-            toastManager.showError("IPv4 子网掩码前缀必须小于 /31。")
+            toastManager.showError(L10n.VPN.Server.ipv4SubnetPrefixLengthMust)
             return false
         }
         let trimmedV6 = addressV6.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -264,17 +264,17 @@ final class VPNServerViewModel {
                   trimmedV6.lowercased().hasPrefix("fd"),
                   trimmedV6.hasSuffix("/64")
             else {
-                toastManager.showError("IPv6 地址段必须是 fd00–fdff 开头的 /64 网段（或留空）。")
+                toastManager.showError(L10n.VPN.Server.ipv6PrefixMust64Block)
                 return false
             }
         }
         guard VPNValidation.isValidPort(port) else {
-            toastManager.showError("端口必须介于 1...65535。")
+            toastManager.showError(L10n.VPN.Server.portMustBetween165535)
             return false
         }
         let trimmedKey = privateKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard VPNValidation.isValidBase64Key(trimmedKey) else {
-            toastManager.showError("服务器私钥格式无效（错误码 20001024）。")
+            toastManager.showError(L10n.VPN.Server.invalidServerPrivateKeyFormat)
             return false
         }
         if supportsObfuscation && obfuscationEnabled, let err = VPNValidation.validateAmnezia(amnezia) {
@@ -298,7 +298,7 @@ final class VPNServerViewModel {
 
         do {
             try await rpcClient.callVoid(module: "wg-server", method: "set_config", params: params)
-            toastManager.showSuccess("WireGuard 服务器配置已保存")
+            toastManager.showSuccess(L10n.VPN.Server.wireguardServerSettingsSaved)
             await loadWGServerData(isBackgroundRefresh: true)
             return true
         } catch {
@@ -316,12 +316,12 @@ final class VPNServerViewModel {
 
         do {
             try await rpcClient.callVoid(module: "wg-server", method: "start")
-            toastManager.showSuccess("WireGuard 服务器已启动")
+            toastManager.showSuccess(L10n.VPN.Server.wireguardServerStarted)
             await loadWGServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("启动 WireGuard 服务器失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToStartWireguardServer(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -334,12 +334,12 @@ final class VPNServerViewModel {
 
         do {
             try await rpcClient.callVoid(module: "wg-server", method: "stop")
-            toastManager.showSuccess("WireGuard 服务器已停止")
+            toastManager.showSuccess(L10n.VPN.Server.wireguardServerStopped)
             await loadWGServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("停止 WireGuard 服务器失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToStopWireguardServer(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -363,7 +363,7 @@ final class VPNServerViewModel {
             return false
         }
         if let ka = persistentKeepalive, !(1...65535).contains(ka) {
-            toastManager.showError("PersistentKeepalive 必须介于 1...65535。")
+            toastManager.showError(L10n.VPN.persistentkeepaliveMustBetween165535)
             return false
         }
         if let err = VPNValidation.validateMTU(mtu, allowZero: false, min: 68, max: 65535) {
@@ -393,7 +393,7 @@ final class VPNServerViewModel {
                     deprecated: nil
                 )
                 try await rpcClient.callVoid(module: "wg-server", method: "set_peer", params: params)
-                toastManager.showSuccess("客户端节点“\(trimmedName)”已更新")
+                toastManager.showSuccess(L10n.VPN.Server.clientPeerUpdated(trimmedName))
                 await loadWGServerData(isBackgroundRefresh: true)
                 _ = await generateWGServerPeerConfig(peerID: peerID, peerName: trimmedName)
             } else {
@@ -411,7 +411,7 @@ final class VPNServerViewModel {
                     method: "add_peer",
                     params: params
                 )
-                toastManager.showSuccess("已添加客户端节点“\(trimmedName)”")
+                toastManager.showSuccess(L10n.VPN.Server.addedClientNode(trimmedName))
                 await loadWGServerData(isBackgroundRefresh: true)
                 if let newID = addResp.peerID {
                     _ = await generateWGServerPeerConfig(peerID: newID, peerName: trimmedName)
@@ -420,7 +420,7 @@ final class VPNServerViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存客户端节点失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToSaveClientNode(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -437,12 +437,12 @@ final class VPNServerViewModel {
                 method: "remove_peer",
                 params: WGServerRemovePeerParams(peerID: removeAll ? nil : peerID, all: removeAll ? true : nil)
             )
-            toastManager.showSuccess(removeAll ? "已删除全部客户端节点" : "已删除客户端节点")
+            toastManager.showSuccess(removeAll ? L10n.VPN.Server.deletedAllClientNodes : L10n.VPN.Server.clientNodeDeleted)
             await loadWGServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除客户端节点失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToDeleteClientPeer(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -461,7 +461,7 @@ final class VPNServerViewModel {
             return generated
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("生成客户端配置文件失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedGenerateClientConfigFile(VPNErrorHelper.mapMessage(error)))
             }
             return nil
         }
@@ -484,12 +484,12 @@ final class VPNServerViewModel {
                 params: WGServerSetting(mtu: mtu, localAccess: localAccess, masq: masq, clientToClient: clientToClient),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("WireGuard 服务器高级选项已保存")
+            toastManager.showSuccess(L10n.VPN.Server.wireguardServerAdvancedOptionsSaved)
             await loadWGServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存服务器选项失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToSaveServerOptions(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -508,12 +508,12 @@ final class VPNServerViewModel {
                 method: params.ruleID == nil ? "add_route" : "set_route",
                 params: params
             )
-            toastManager.showSuccess("静态路由规则已保存")
+            toastManager.showSuccess(L10n.VPN.Server.staticRouteRuleSaved)
             await loadWGServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存路由规则失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToSaveRoutingRule(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -530,12 +530,12 @@ final class VPNServerViewModel {
                 method: "remove_route",
                 params: VPNServerRemoveRouteParams(ruleID: ruleID, routeFlag: routeFlag)
             )
-            toastManager.showSuccess("静态路由规则已删除")
+            toastManager.showSuccess(L10n.VPN.Server.staticRouteRuleDeleted)
             await loadWGServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除路由规则失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToDeleteRoutingRule(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -607,7 +607,7 @@ final class VPNServerViewModel {
             let message = VPNErrorHelper.mapMessage(error)
             self.ovpnServerErrorMessage = message
             if isBackgroundRefresh || hasLoadedOVPNServer {
-                toastManager.showError("加载 OpenVPN 服务器失败：\(message)")
+                toastManager.showError(L10n.VPN.Server.failedToLoadOpenvpnServer(message))
             }
         }
     }
@@ -655,12 +655,12 @@ final class VPNServerViewModel {
                 ),
                 timeoutInterval: 180
             )
-            toastManager.showSuccess("OpenVPN 服务器证书已生成")
+            toastManager.showSuccess(L10n.VPN.Server.openvpnServerCertificatesGenerated)
             await loadOVPNServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("生成 OpenVPN 证书失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToGenerateOpenvpnCertificate(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -691,7 +691,7 @@ final class VPNServerViewModel {
         verb: String
     ) async -> Bool {
         guard VPNValidation.isValidPort(port) else {
-            toastManager.showError("端口必须介于 1...65535。")
+            toastManager.showError(L10n.VPN.Server.portMustBetween165535)
             return false
         }
 
@@ -713,7 +713,7 @@ final class VPNServerViewModel {
                   VPNValidation.isValidIPv4(trimmedStart),
                   VPNValidation.isValidIPv4(trimmedEnd)
             else {
-                toastManager.showError("TAP 模式下的地址、子网掩码和 DHCP 起始/结束 IP 格式无效。")
+                toastManager.showError(L10n.VPN.Server.invalidAddressSubnetMaskDhcp)
                 return false
             }
             resolvedTapAddress = trimmedTapAddr
@@ -727,7 +727,7 @@ final class VPNServerViewModel {
                   let prefix = Int(parts[1]),
                   let maskStr = VPNValidation.cidrPrefixToNetmask(prefix)
             else {
-                toastManager.showError("IPv4 子网 CIDR 格式无效（示例：10.8.0.0/24）。")
+                toastManager.showError(L10n.VPN.Server.invalidIpv4SubnetCidrFormat)
                 return false
             }
             resolvedSubnetV4 = String(parts[0])
@@ -775,12 +775,12 @@ final class VPNServerViewModel {
                 params: params,
                 timeoutInterval: 300
             )
-            toastManager.showSuccess("OpenVPN 服务器配置已应用")
+            toastManager.showSuccess(L10n.VPN.Server.openvpnServerConfigurationApplied)
             await loadOVPNServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 OpenVPN 服务器配置失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedSaveOpenvpnServerSettings(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -789,7 +789,7 @@ final class VPNServerViewModel {
     func exportAndDownloadOVPNConfig(addresses: [String]) async -> Data? {
         let filtered = addresses.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard !filtered.isEmpty else {
-            toastManager.showError("请至少选择或输入一个导出服务器地址。")
+            toastManager.showError(L10n.VPN.Server.selectEnterLeastOneExport)
             return nil
         }
 
@@ -808,11 +808,11 @@ final class VPNServerViewModel {
                 deleteAfter: false
             )
             self.exportedOVPNData = data
-            toastManager.showSuccess("OpenVPN 客户端配置已导出，可保存为 client.ovpn")
+            toastManager.showSuccess(L10n.VPN.Server.openvpnClientConfigExportedSave)
             return data
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("导出 .ovpn 配置失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToExportOvpnConfiguration(VPNErrorHelper.mapMessage(error)))
             }
             return nil
         }
@@ -822,11 +822,11 @@ final class VPNServerViewModel {
     func addOVPNServerUser(username: String, password: String) async -> Bool {
         let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !user.isEmpty, !password.isEmpty else {
-            toastManager.showError("用户名和密码不能为空。")
+            toastManager.showError(L10n.VPN.Server.usernamePasswordCannotEmpty)
             return false
         }
         if ovpnUsers.contains(where: { $0.username == user }) {
-            toastManager.showError("用户“\(user)”已存在。")
+            toastManager.showError(L10n.VPN.Server.userAlreadyExists(user))
             return false
         }
 
@@ -839,12 +839,12 @@ final class VPNServerViewModel {
                 method: "add_user",
                 params: OVPNServerUserItem(username: user, password: password)
             )
-            toastManager.showSuccess("已添加 OpenVPN 用户“\(user)”")
+            toastManager.showSuccess(L10n.VPN.Server.addedOpenvpnUser(user))
             await loadOVPNServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("添加用户失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.Common.failedToAddUser(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -865,12 +865,12 @@ final class VPNServerViewModel {
                     all: removeAll ? true : nil
                 )
             )
-            toastManager.showSuccess(removeAll ? "已删除全部 OpenVPN 用户" : "已删除 OpenVPN 用户")
+            toastManager.showSuccess(removeAll ? L10n.VPN.Server.deletedAllOpenvpnUsers : L10n.VPN.Server.openvpnUserDeleted)
             await loadOVPNServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除用户失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.Common.failedToDeleteUser(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -883,12 +883,12 @@ final class VPNServerViewModel {
 
         do {
             try await rpcClient.callVoid(module: "ovpn-server", method: "start")
-            toastManager.showSuccess("OpenVPN 服务器已启动")
+            toastManager.showSuccess(L10n.VPN.Server.openvpnServerStarted)
             await loadOVPNServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("启动 OpenVPN 服务器失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToStartOpenvpnServer(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -901,12 +901,12 @@ final class VPNServerViewModel {
 
         do {
             try await rpcClient.callVoid(module: "ovpn-server", method: "stop")
-            toastManager.showSuccess("OpenVPN 服务器已停止")
+            toastManager.showSuccess(L10n.VPN.Server.openvpnServerStopped)
             await loadOVPNServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("停止 OpenVPN 服务器失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToStopOpenvpnServer(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -929,12 +929,12 @@ final class VPNServerViewModel {
                 params: OVPNServerSetting(mtu: mtu, localAccess: localAccess, masq: masq),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("OpenVPN 服务器高级选项已保存")
+            toastManager.showSuccess(L10n.VPN.Server.openvpnServerAdvancedOptionsSaved)
             await loadOVPNServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存服务器选项失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToSaveServerOptions(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -953,12 +953,12 @@ final class VPNServerViewModel {
                 method: params.ruleID == nil ? "add_route" : "set_route",
                 params: params
             )
-            toastManager.showSuccess("静态路由规则已保存")
+            toastManager.showSuccess(L10n.VPN.Server.staticRouteRuleSaved)
             await loadOVPNServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存路由规则失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToSaveRoutingRule(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -975,12 +975,12 @@ final class VPNServerViewModel {
                 method: "remove_route",
                 params: VPNServerRemoveRouteParams(ruleID: ruleID, routeFlag: routeFlag)
             )
-            toastManager.showSuccess("静态路由规则已删除")
+            toastManager.showSuccess(L10n.VPN.Server.staticRouteRuleDeleted)
             await loadOVPNServerData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("删除路由规则失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToDeleteRoutingRule(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }
@@ -990,7 +990,7 @@ final class VPNServerViewModel {
 
     private func validateRouteParams(_ params: VPNServerSaveRouteParams) -> Bool {
         if params.metric < 0 {
-            toastManager.showError("Metric 不能为负数。")
+            toastManager.showError(L10n.VPN.Server.metricCannotBeNegative)
             return false
         }
         if let err = VPNValidation.validateMTU(params.mtu, allowZero: true, min: 68, max: 65535) {
@@ -998,7 +998,7 @@ final class VPNServerViewModel {
             return false
         }
         if params.dest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            toastManager.showError("目标网段不能为空。")
+            toastManager.showError(L10n.VPN.Server.destinationSubnetCannotBeEmpty)
             return false
         }
         return true
@@ -1019,7 +1019,7 @@ final class VPNServerViewModel {
             toastManager.showInfo(res.summaryText)
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("连通性检测失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.connectivityCheckFailed(VPNErrorHelper.mapMessage(error)))
             }
         }
     }
@@ -1037,7 +1037,7 @@ final class VPNServerViewModel {
             self.serverLogText = resp.log
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("读取服务器日志失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToReadServerLogs(VPNErrorHelper.mapMessage(error)))
             }
         }
     }
@@ -1084,7 +1084,7 @@ final class VPNServerViewModel {
             let message = VPNErrorHelper.mapMessage(error)
             self.torErrorMessage = message
             if isBackgroundRefresh || hasLoadedTor {
-                toastManager.showError("加载 Tor 配置失败：\(message)")
+                toastManager.showError(L10n.VPN.Server.failedToLoadTorConfiguration(message))
             }
         }
     }
@@ -1117,7 +1117,7 @@ final class VPNServerViewModel {
     @discardableResult
     func saveTorConfig(enable: Bool, manual: Bool, countries: [String]) async -> Bool {
         if enable && manual && countries.isEmpty {
-            toastManager.showError("手动选择出口节点时，请至少选择一个国家/地区。")
+            toastManager.showError(L10n.VPN.Server.selectLeastOneCountryRegion)
             return false
         }
 
@@ -1136,12 +1136,12 @@ final class VPNServerViewModel {
                 params: params,
                 timeoutInterval: 30
             )
-            toastManager.showSuccess(enable ? "Tor 设置已应用" : "Tor 已关闭")
+            toastManager.showSuccess(enable ? L10n.VPN.Server.torSettingsApplied : L10n.VPN.Server.torDisabled)
             await loadTorData(isBackgroundRefresh: true)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 Tor 设置失败：\(VPNErrorHelper.mapMessage(error))")
+                toastManager.showError(L10n.VPN.Server.failedToSaveTorSettings(VPNErrorHelper.mapMessage(error)))
             }
             return false
         }

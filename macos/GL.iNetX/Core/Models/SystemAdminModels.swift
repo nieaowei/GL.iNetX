@@ -295,15 +295,15 @@ struct OnlineUpgradeStatusResponse: Codable, Equatable, Sendable {
         switch status {
         case 1:
             if let percent {
-                return "正在下载固件（\(percent)%）..."
+                return L10n.System.Admin.downloadingFirmwareFormatted(percent)
             }
-            return "正在下载固件..."
+            return L10n.System.Admin.downloadingFirmware
         case 4, 6:
-            return "固件下载校验完成，正在准备安装..."
+            return L10n.System.Admin.firmwareDownloadVerificationComplete
         case 2, 5, 7, 9:
-            return "在线升级已结束或失败（状态码 \(status)）"
+            return L10n.System.Admin.onlineUpgradeEndedFailedStatus(status)
         default:
-            return "状态码：\(status)"
+            return L10n.System.Admin.statusCode(status)
         }
     }
 }
@@ -354,29 +354,29 @@ enum LocalFirmwareCheckStatus: Int, CaseIterable, Equatable, Sendable {
     var message: String {
         switch self {
         case .pass:
-            return "固件校验通过，可以安装。"
+            return L10n.System.Admin.firmwareVerifiedReadyInstall
         case .oldVersion:
-            return "当前上传的是旧版本固件，建议取消“保留配置”后再安装。"
+            return L10n.System.Admin.uploadedFirmwareOlderVersionUnchecking
         case .advisedNotKeepSetting:
-            return "该固件与当前版本差异较大，不建议保留现有配置。"
+            return L10n.System.Admin.firmwareDiffersSignificantlyCurrentVersion
         case .unknownVersion:
-            return "无法识别的固件版本，建议谨慎操作并取消“保留配置”。"
+            return L10n.System.Admin.unrecognizedFirmwareVersionProceedCaution
         case .firmwareLarge:
-            return "固件文件体积超出设备允许上限，无法安装。"
+            return L10n.System.Admin.firmwareFileSizeExceedsDevice
         case .noFirmware:
-            return "未检测到有效的固件文件，请重新上传。"
+            return L10n.System.Admin.noValidFirmwareFileDetected
         case .sysupgradeTestFailed:
-            return "固件 sysupgrade 预检失败，禁止安装。"
+            return L10n.System.Admin.firmwareSysupgradePreCheckFailed
         case .notSupported:
-            return "当前路由器不支持此固件。"
+            return L10n.System.Admin.firmwareNotSupportedRouter
         case .platformUnpass:
-            return "硬件平台校验未通过，固件与本机型号不匹配。"
+            return L10n.System.Admin.hardwarePlatformCheckFailedFirmware
         case .notGL:
-            return "检测到非 GL.iNet 官方固件，建议取消“保留配置”。"
+            return L10n.System.Admin.nonOfficialGlInetFirmware
         case .unknownError:
-            return "固件校验出现未知错误，禁止安装。"
+            return L10n.System.Admin.unknownErrorDuringFirmwareVerification
         case .versionTooOld:
-            return "固件版本过低，不允许降级安装。"
+            return L10n.System.Admin.firmwareVersionTooOldDowngrades
         }
     }
 }
@@ -583,22 +583,22 @@ enum SystemAdminValidation {
         confirmPassword: String
     ) -> String? {
         if oldPassword.isEmpty {
-            return "请输入当前管理员密码。"
+            return L10n.System.Admin.pleaseEnterYourCurrentAdminPassword
         }
         if newPassword.count < 10 || newPassword.count > 63 {
-            return "新密码长度必须为 10 至 63 个字符。"
+            return L10n.System.Admin.newPasswordMust1063
         }
         if !matchesAllowCharacterReg(newPassword) {
-            return "新密码包含不支持的字符（仅支持大小写字母、数字及常见 ASCII 符号）。"
+            return L10n.System.Admin.newPasswordContainsUnsupportedCharacters
         }
         if !matchesPasswordSecurityReg(newPassword) {
-            return "新密码至少需包含大写字母、小写字母、数字和特殊字符中的两种。"
+            return L10n.System.Admin.newPasswordMustContainLeast
         }
         if newPassword == oldPassword {
-            return "新密码不能与当前密码相同。"
+            return L10n.System.Admin.newPasswordCannotSameCurrentPassword
         }
         if confirmPassword != newPassword {
-            return "两次输入的新密码不一致。"
+            return L10n.System.Admin.newPasswordsDoNotMatchMessage
         }
         return nil
     }
@@ -864,8 +864,8 @@ enum WiFiTimerFunc: String, Codable, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .turnOnOff: return "定时开关"
-        case .powerSwitch: return "定时调节发射功率"
+        case .turnOnOff: return L10n.Common.timerSwitch
+        case .powerSwitch: return L10n.System.Admin.scheduledTxPower
         }
     }
 }
@@ -1012,10 +1012,10 @@ struct WiFiTimerItem: Codable, Equatable, Identifiable, Sendable {
 
     var bandDisplayName: String {
         switch band.uppercased() {
-        case "2G": return guest == 1 ? "2.4G 访客 Wi-Fi" : "2.4G 主 Wi-Fi"
-        case "5G": return guest == 1 ? "5G 访客 Wi-Fi" : "5G 主 Wi-Fi"
-        case "MLD": return guest == 1 ? "MLO 访客 Wi-Fi (MLD)" : "MLO Wi-Fi (MLD)"
-        default: return guest == 1 ? "\(band) 访客 Wi-Fi" : "\(band) Wi-Fi"
+        case "2G": return guest == 1 ? L10n.System.Admin.n2g4GuestWifi : L10n.System.Admin.n2g4MainWifi
+        case "5G": return guest == 1 ? L10n.System.Admin.n5gGuestWifi : L10n.System.Admin.n5gMainWifi
+        case "MLD": return guest == 1 ? L10n.System.Admin.mloGuestWifiMld : "MLO Wi-Fi (MLD)"
+        default: return guest == 1 ? L10n.System.Admin.guestWifi(band) : "\(band) Wi-Fi"
         }
     }
 
@@ -1541,20 +1541,20 @@ enum SystemLogTab: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .system: return "系统日志"
-        case .kernel: return "内核日志"
-        case .crash: return "崩溃日志"
-        case .cloud: return "云端日志"
-        case .nginx: return "Nginx 错误日志"
+        case .system: return L10n.Common.systemLog
+        case .kernel: return L10n.Common.kernelLog
+        case .crash: return L10n.Common.crashLogs
+        case .cloud: return L10n.System.Admin.cloudLogs
+        case .nginx: return L10n.System.Admin.nginxErrorLog
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .system: return "系统"
-        case .kernel: return "内核"
-        case .crash: return "崩溃"
-        case .cloud: return "云端"
+        case .system: return L10n.Common.system
+        case .kernel: return L10n.System.Admin.kernel
+        case .crash: return L10n.System.Admin.crashed
+        case .cloud: return L10n.System.Admin.cloud
         case .nginx: return "Nginx"
         }
     }
@@ -1576,9 +1576,9 @@ enum SystemLogLevel: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .all: return "全部级别"
-        case .info: return "信息 (Info)"
-        case .error: return "错误 (Error)"
+        case .all: return L10n.System.Admin.allLevels
+        case .info: return L10n.System.Admin.info
+        case .error: return L10n.System.Admin.error
         }
     }
 }
@@ -1742,16 +1742,16 @@ extension SystemAdminValidation {
 
     static func localizedLogModuleName(_ module: String) -> String {
         switch module {
-        case "all": return "全部模块"
-        case "modem": return "蜂窝网络"
-        case "repeater": return "无线中继"
-        case "wifi": return "无线"
+        case "all": return L10n.System.allModules
+        case "modem": return L10n.Common.cellular
+        case "repeater": return L10n.Common.repeater
+        case "wifi": return L10n.System.Admin.wireless
         case "vpn": return "VPN"
         case "cloud": return "GoodCloud"
-        case "ddns": return "动态 DNS"
-        case "tethering": return "USB 网络共享"
+        case "ddns": return L10n.Common.dynamicDns
+        case "tethering": return L10n.Common.usbTethering
         case "ipv6": return "IPv6"
-        case "upgrade": return "固件升级"
+        case "upgrade": return L10n.Common.firmwareUpgrade
         default: return module
         }
     }
@@ -1849,12 +1849,12 @@ enum SecurityScanItemStatus: String, Equatable, Sendable {
 
     var label: String {
         switch self {
-        case .scanning: return "扫描中..."
-        case .fixing: return "修复中..."
-        case .safe: return "安全"
-        case .suggestion: return "建议优化"
-        case .danger: return "高风险"
-        case .unknown: return "待检测"
+        case .scanning: return L10n.System.scanning
+        case .fixing: return L10n.System.Admin.fixing
+        case .safe: return L10n.System.Admin.security
+        case .suggestion: return L10n.System.Admin.recommendedOptimization
+        case .danger: return L10n.System.Admin.highRisk
+        case .unknown: return L10n.System.Admin.pendingCheck
         }
     }
 }
@@ -1886,9 +1886,9 @@ enum SecurityScanLevel: String, Equatable, Sendable {
 
     var label: String {
         switch self {
-        case .safe: return "安全"
-        case .suggestion: return "存在建议项"
-        case .danger: return "存在安全风险"
+        case .safe: return L10n.System.Admin.security
+        case .suggestion: return L10n.System.Admin.recommendations
+        case .danger: return L10n.System.Admin.securityRisk
         }
     }
 }
@@ -1901,10 +1901,10 @@ enum SecurityScanCategory: String, CaseIterable, Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .wireless: return "无线安全"
-        case .accessControl: return "访问控制"
-        case .appSecurity: return "应用安全"
-        case .system: return "系统安全"
+        case .wireless: return L10n.System.Admin.wirelessSecurity
+        case .accessControl: return L10n.Common.accessControl
+        case .appSecurity: return L10n.System.Admin.appSecurity
+        case .system: return L10n.System.Admin.systemSecurity
         }
     }
 }
@@ -1924,190 +1924,190 @@ enum SecurityScanCatalog {
     static let allItems: [SecurityScanItemMetadata] = [
         SecurityScanItemMetadata(
             id: "wifi_main",
-            title: "主 Wi-Fi 安全加密",
-            description: "当前主 Wi-Fi 未设置密码或加密方式较弱，建议前往无线设置开启 WPA2/WPA3 加密。",
+            title: L10n.System.Admin.mainWifiSecurity,
+            description: L10n.System.Admin.primaryWifiHasNoPassword,
             safeTitle: nil,
-            fixButtonTitle: "前往设置",
+            fixButtonTitle: L10n.System.Admin.goToSettings,
             category: .wireless,
             confirmable: false,
             jumpDestination: .wireless
         ),
         SecurityScanItemMetadata(
             id: "dmz",
-            title: "DMZ 主机暴露",
-            description: "开启 DMZ 会将内网指定主机直接暴露到公网，存在较大入侵风险。",
+            title: L10n.System.Admin.dmzHostExposure,
+            description: L10n.System.Admin.enablingDmzExposesSpecifiedLan,
             safeTitle: nil,
-            fixButtonTitle: "关闭 DMZ",
+            fixButtonTitle: L10n.System.Admin.disableDmz,
             category: .accessControl,
             confirmable: true,
             jumpDestination: .firewall
         ),
         SecurityScanItemMetadata(
             id: "wan_ssh",
-            title: "WAN 口 SSH 远程访问",
-            description: "允许从广域网访问路由器 SSH 服务可能招致暴力破解攻击。",
+            title: L10n.System.Admin.wanSshRemoteAccess,
+            description: L10n.System.Admin.allowingSshAccessWanMay,
             safeTitle: nil,
-            fixButtonTitle: "禁用 WAN SSH",
+            fixButtonTitle: L10n.System.Admin.disableWanSsh,
             category: .accessControl,
             confirmable: true,
             jumpDestination: .managementControl
         ),
         SecurityScanItemMetadata(
             id: "wan_https",
-            title: "WAN 口 HTTPS 远程管理",
-            description: "已开放从广域网访问路由器后台 HTTPS 管理页面，建议在无需远程管理时关闭。",
+            title: L10n.System.Admin.wanHttpsRemoteManagement,
+            description: L10n.System.Admin.wanHttpsAccessRouterAdmin,
             safeTitle: nil,
-            fixButtonTitle: "禁用远程 HTTPS",
+            fixButtonTitle: L10n.System.Admin.disableRemoteHttps,
             category: .accessControl,
             confirmable: true,
             jumpDestination: .managementControl
         ),
         SecurityScanItemMetadata(
             id: "wan_ping",
-            title: "WAN 口响应 Ping",
-            description: "允许外部网络 Ping 路由器 WAN 口会增加设备在公网被扫描发现的概率。",
+            title: L10n.System.Admin.respondToPingOnWan,
+            description: L10n.System.Admin.allowingWanPingResponsesIncreases,
             safeTitle: nil,
-            fixButtonTitle: "禁用 WAN Ping",
+            fixButtonTitle: L10n.System.Admin.disableWanPing,
             category: .accessControl,
             confirmable: true,
             jumpDestination: .managementControl
         ),
         SecurityScanItemMetadata(
             id: "port_forward",
-            title: "端口转发规则",
-            description: "存在将公网端口映射到内网设备的端口转发规则，请确认均为必要且可信的服务。",
+            title: L10n.Common.portForwardingRules,
+            description: L10n.System.Admin.portForwardingRulesExposePublic,
             safeTitle: nil,
-            fixButtonTitle: "前往设置",
+            fixButtonTitle: L10n.System.Admin.goToSettings,
             category: .accessControl,
             confirmable: false,
             jumpDestination: .firewall
         ),
         SecurityScanItemMetadata(
             id: "acl_wan",
-            title: "ACL 广域网入站规则",
-            description: "检测到宽松或放行的 ACL 入站规则，建议检查访问控制策略。",
+            title: L10n.System.Admin.aclWanInboundRules,
+            description: L10n.System.Admin.permissiveInboundAclRulesDetected,
             safeTitle: nil,
-            fixButtonTitle: "前往设置",
+            fixButtonTitle: L10n.System.Admin.goToSettings,
             category: .accessControl,
             confirmable: false,
             jumpDestination: .acl
         ),
         SecurityScanItemMetadata(
             id: "wan_open_ports",
-            title: "路由器开放端口",
-            description: "路由器当前向外部网络开放了自定义监听端口，建议关闭非必要开放端口。",
+            title: L10n.Common.routerOpenPorts,
+            description: L10n.System.Admin.routerCurrentlyExposesCustomListening,
             safeTitle: nil,
-            fixButtonTitle: "关闭开放端口",
+            fixButtonTitle: L10n.System.Admin.closeOpenPorts,
             category: .accessControl,
             confirmable: false,
             jumpDestination: .openPorts
         ),
         SecurityScanItemMetadata(
             id: "upnp",
-            title: "UPnP 自动端口映射",
-            description: "开启 UPnP 允许局域网应用自动申请开放公网端口，建议按需关闭。",
+            title: L10n.System.Admin.upnpAutoPortMapping,
+            description: L10n.System.Admin.enablingUpnpAllowsLanApps,
             safeTitle: nil,
-            fixButtonTitle: "关闭 UPnP",
+            fixButtonTitle: L10n.System.Admin.disableUpnp,
             category: .accessControl,
             confirmable: true,
             jumpDestination: .natAndUPnP
         ),
         SecurityScanItemMetadata(
             id: "samba_wan",
-            title: "Samba 公网共享访问",
-            description: "检测到允许从广域网访问 Samba 文件共享，存在极高的数据泄露风险。",
+            title: L10n.System.Admin.sambaPublicShareAccess,
+            description: L10n.System.Admin.sambaFileSharingAccessibleWan,
             safeTitle: nil,
-            fixButtonTitle: "禁用 Samba WAN 访问",
+            fixButtonTitle: L10n.System.Admin.disableSambaWanAccess,
             category: .appSecurity,
             confirmable: true,
             jumpDestination: .networkStorage
         ),
         SecurityScanItemMetadata(
             id: "webdav_wan",
-            title: "WebDAV 公网共享访问",
-            description: "检测到允许从广域网访问 WebDAV 文件共享，建议仅限局域网使用。",
+            title: L10n.System.Admin.webdavPublicAccess,
+            description: L10n.System.Admin.webdavFileSharingAccessibleWan,
             safeTitle: nil,
-            fixButtonTitle: "禁用 WebDAV WAN 访问",
+            fixButtonTitle: L10n.System.Admin.disableWebdavWanAccess,
             category: .appSecurity,
             confirmable: true,
             jumpDestination: .networkStorage
         ),
         SecurityScanItemMetadata(
             id: "dpi",
-            title: "DPI 内容保护",
-            description: "尚未开启 DPI 恶意网站与内容安全防护，建议开启以提升上网安全性。",
+            title: L10n.System.Admin.dpiContentProtection,
+            description: L10n.System.Admin.dpiMaliciousWebsiteContentProtection,
             safeTitle: nil,
-            fixButtonTitle: "前往设置",
+            fixButtonTitle: L10n.System.Admin.goToSettings,
             category: .appSecurity,
             confirmable: false,
             jumpDestination: .contentProtection
         ),
         SecurityScanItemMetadata(
             id: "ddns",
-            title: "动态 DNS (DDNS)",
-            description: "开启 DDNS 会将设备域名绑定至公网 IP，如无需外网回连建议关闭。",
+            title: L10n.System.Admin.dynamicDnsDdns,
+            description: L10n.System.Admin.enablingDdnsBindsDeviceHostname,
             safeTitle: nil,
-            fixButtonTitle: "关闭 DDNS",
+            fixButtonTitle: L10n.System.Admin.disableDdns,
             category: .appSecurity,
             confirmable: true,
             jumpDestination: .dynamicDNS
         ),
         SecurityScanItemMetadata(
             id: "vpn_killswitch",
-            title: "VPN 全局阻断开关 (Kill Switch)",
-            description: "未开启 VPN 全局阻断开关时，VPN 意外断开可能导致真实流量泄漏。",
+            title: L10n.System.Admin.globalVpnKillSwitch,
+            description: L10n.System.Admin.withoutVpnKillSwitchEnabled,
             safeTitle: nil,
-            fixButtonTitle: "前往设置",
+            fixButtonTitle: L10n.System.Admin.goToSettings,
             category: .appSecurity,
             confirmable: false,
             jumpDestination: .vpnDashboard
         ),
         SecurityScanItemMetadata(
             id: "firmware_upgrade",
-            title: "发现可用固件更新",
-            description: "检测到新版本路由器固件，建议及时升级以获取最新安全补丁。",
-            safeTitle: "固件已是最新版本",
-            fixButtonTitle: "立即升级",
+            title: L10n.System.Admin.firmwareUpdateAvailable,
+            description: L10n.System.Admin.newRouterFirmwareAvailableUpgrading,
+            safeTitle: L10n.System.Admin.firmwareIsUpToDate,
+            fixButtonTitle: L10n.System.Admin.upgradeNow,
             category: .system,
             confirmable: false,
             jumpDestination: .upgrade
         ),
         SecurityScanItemMetadata(
             id: "latest_version",
-            title: "固件版本检查",
-            description: "建议定期检查并安装官方发布的最新固件版本。",
+            title: L10n.System.Admin.firmwareVersionCheck,
+            description: L10n.System.Admin.regularlyCheckingInstallingLatestOfficial,
             safeTitle: nil,
-            fixButtonTitle: "前往升级",
+            fixButtonTitle: L10n.System.Admin.goToUpgrade,
             category: .system,
             confirmable: false,
             jumpDestination: .upgrade
         ),
         SecurityScanItemMetadata(
             id: "admin_password",
-            title: "管理员密码强度",
-            description: "管理员密码过弱或为默认弱口令，建议立即修改为高强度密码。",
+            title: L10n.System.Admin.adminPasswordStrength,
+            description: L10n.System.Admin.adminPasswordWeakStillSet,
             safeTitle: nil,
-            fixButtonTitle: "前往修改",
+            fixButtonTitle: L10n.System.Admin.goToEdit,
             category: .system,
             confirmable: false,
             jumpDestination: .adminPassword
         ),
         SecurityScanItemMetadata(
             id: "tailscale",
-            title: "Tailscale 远程访问",
-            description: "Tailscale 远程组网服务正在运行，请确认仅授权可信设备接入。",
+            title: L10n.System.Admin.tailscaleRemoteAccess,
+            description: L10n.System.Admin.tailscaleRunningEnsureOnlyTrusted,
             safeTitle: nil,
-            fixButtonTitle: "关闭 Tailscale",
+            fixButtonTitle: L10n.System.Admin.disableTailscale,
             category: .appSecurity,
             confirmable: true,
             jumpDestination: .tailscale
         ),
         SecurityScanItemMetadata(
             id: "zerotier",
-            title: "ZeroTier 远程访问",
-            description: "ZeroTier 虚拟局域网服务正在运行，请确认网络成员访问权限。",
+            title: L10n.System.Admin.zerotierRemoteAccess,
+            description: L10n.System.Admin.zerotierVirtualLanServiceRunning,
             safeTitle: nil,
-            fixButtonTitle: "关闭 ZeroTier",
+            fixButtonTitle: L10n.System.Admin.disableZerotier,
             category: .appSecurity,
             confirmable: true,
             jumpDestination: .zeroTier
@@ -2195,7 +2195,7 @@ struct SecurityScanItem: Codable, Identifiable, Equatable, Sendable {
             return isJump.value
         }
         guard let meta = metadata else { return false }
-        return (!meta.confirmable && meta.fixButtonTitle == "前往设置")
+        return (!meta.confirmable && meta.fixButtonTitle == L10n.System.Admin.goToSettings)
             || id == "wifi_main"
             || id == "port_forward"
             || id == "acl_wan"
@@ -2208,15 +2208,15 @@ struct SecurityScanItem: Codable, Identifiable, Equatable, Sendable {
 
     var actionButtonTitle: String {
         if resolvedStatus == .fixing {
-            return "修复中..."
+            return L10n.System.Admin.fixing
         }
         if isJumpAction {
             if isJump?.value == true {
-                return "前往设置"
+                return L10n.System.Admin.goToSettings
             }
-            return metadata?.fixButtonTitle ?? "前往设置"
+            return metadata?.fixButtonTitle ?? L10n.System.Admin.goToSettings
         }
-        return metadata?.fixButtonTitle ?? "修复"
+        return metadata?.fixButtonTitle ?? L10n.System.Admin.fix
     }
 
     var displayTitle: String {
@@ -2232,7 +2232,7 @@ struct SecurityScanItem: Codable, Identifiable, Equatable, Sendable {
     var displayDescription: String {
         var base = metadata?.description ?? ""
         if let nowVersion, !nowVersion.isEmpty, let newVersion, !newVersion.isEmpty {
-            base += "（当前版本：\(nowVersion)，最新版本：\(newVersion)）"
+            base += L10n.System.Admin.currentLatest(nowVersion, newVersion)
         }
         return base
     }

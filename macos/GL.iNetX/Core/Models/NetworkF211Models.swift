@@ -155,7 +155,7 @@ struct NetworkUPnPMappingItem: Decodable, Equatable, Hashable, Identifiable, Sen
 
     var displayDescription: String {
         let trimmed = description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? "未知应用" : trimmed
+        return trimmed.isEmpty ? L10n.Network.Mode.unknownApp : trimmed
     }
 
     var internalTargetDisplay: String {
@@ -219,19 +219,19 @@ enum NetworkIPv6LANMode: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .native: return "原生 (Native)"
-        case .relay: return "中继透传 (Passthrough)"
+        case .native: return L10n.Network.Mode.native
+        case .relay: return L10n.Network.Mode.passthrough
         case .nat6: return "NAT6"
-        case .staticMode: return "静态 IPv6 (Static)"
+        case .staticMode: return L10n.Network.Mode.staticIpv6
         }
     }
 
     var description: String {
         switch self {
-        case .native: return "直接通过上级路由器分发前缀 (PD) 为局域网设备分配 IPv6 地址。"
-        case .relay: return "将 WAN 侧 IPv6 邻居发现/DHCPv6 透传至 LAN（强制使用自动 DNS）。"
-        case .nat6: return "对内网设备使用私有 IPv6 前缀并通过 NAT6 转发至外网。"
-        case .staticMode: return "手动指定局域网 IPv6 前缀与网关地址（前缀范围 /48 ~ /64）。"
+        case .native: return L10n.Network.Mode.assignIpv6AddressesLanDevices
+        case .relay: return L10n.Network.Mode.passthroughWanIpv6NeighborDiscovery
+        case .nat6: return L10n.Network.Mode.assignPrivateIpv6PrefixLan
+        case .staticMode: return L10n.Network.Mode.manuallySpecifyLanIpv6Prefix
         }
     }
 }
@@ -375,11 +375,11 @@ enum NetworkEdgeRouterDetectedState: Int, Sendable {
 
     var title: String {
         switch self {
-        case .loading: return "正在检测上级网络环境..."
-        case .upstreamDHCPClosed: return "上级路由器 DHCP 已关闭"
-        case .upstreamPointsToEdgeRouter: return "上级 DHCP 网关已指向本旁路由"
-        case .upstreamDHCPActive: return "检测到上级路由器 DHCP 正在运行"
-        case .cableDisconnected: return "WAN 网线未连接"
+        case .loading: return L10n.Network.Mode.detectingUpstreamNetworkEnvironment
+        case .upstreamDHCPClosed: return L10n.Network.Mode.upstreamRouterDhcpIsDisabled
+        case .upstreamPointsToEdgeRouter: return L10n.Network.Mode.upstreamDhcpGatewayPointsBypass
+        case .upstreamDHCPActive: return L10n.Network.Mode.upstreamRouterDhcpServerDetected
+        case .cableDisconnected: return L10n.Network.Mode.wanCableDisconnected
         }
     }
 }
@@ -526,9 +526,9 @@ enum NetworkNetNATType: Int, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .auto: return "自动 (Auto)"
-        case .hardware: return "硬件 NAT (Hardware NAT)"
-        case .software: return "软件 NAT (Software NAT)"
+        case .auto: return L10n.Common.autoV2
+        case .hardware: return L10n.Network.Mode.hardwareNat
+        case .software: return L10n.Network.Mode.softwareNat
         }
     }
 }
@@ -601,22 +601,22 @@ struct NetworkNetNATConfig: Decodable, Equatable, Sendable {
     func activeConflictDescriptions(systemStatus: NetworkSystemStatusResponse?) -> [String] {
         var reasons: [String] = []
         if qosEnabled || (systemStatus?.speedLimitEnabled ?? false) {
-            reasons.append("客户端限速")
+            reasons.append(L10n.Network.Mode.clientSpeedLimit)
         }
         if systemStatus?.isParentalControlRunning == true {
-            reasons.append("家长控制")
+            reasons.append(L10n.Common.parentalControl)
         }
         if systemStatus?.system?.contentProtectionEnabled == true {
-            reasons.append("内容过滤")
+            reasons.append(L10n.Common.contentFiltering)
         }
         if systemStatus?.system?.flowStatisticsEnabled == true {
-            reasons.append("流量统计")
+            reasons.append(L10n.Common.trafficStatistics)
         }
         if systemStatus?.qosEnable == true {
-            reasons.append("QoS 优先级")
+            reasons.append(L10n.Network.Mode.qosPriority)
         }
         if systemStatus?.sqmEnabled == true {
-            reasons.append("SQM 队列管理")
+            reasons.append(L10n.Common.sqmQueueManagement)
         }
         return reasons
     }
@@ -693,9 +693,9 @@ enum NetworkQoSActiveMode: String, Codable, CaseIterable, Identifiable, Sendable
 
     var title: String {
         switch self {
-        case .device: return "设备优先级 (Device)"
-        case .app: return "应用优先级 (Application)"
-        case .advanced: return "高级规则 (Advanced)"
+        case .device: return L10n.Network.Mode.devicePriority
+        case .app: return L10n.Network.Mode.appPriorityApplication
+        case .advanced: return L10n.Network.Mode.advancedRules
         }
     }
 }
@@ -711,21 +711,21 @@ enum NetworkQoSAppPresetMode: String, Codable, CaseIterable, Identifiable, Senda
 
     var title: String {
         switch self {
-        case .meeting: return "视频会议优先"
-        case .gaming: return "游戏娱乐优先"
-        case .web: return "网页浏览优先"
-        case .video: return "流媒体视频优先"
-        case .custom: return "自定义优先级"
+        case .meeting: return L10n.Network.Mode.videoConferencingPriority
+        case .gaming: return L10n.Network.Mode.gamingPriority
+        case .web: return L10n.Network.Mode.webBrowsingPriority
+        case .video: return L10n.Network.Mode.streamingVideoPriority
+        case .custom: return L10n.Network.Mode.customPriority
         }
     }
 
     var subtitle: String {
         switch self {
-        case .meeting: return "优先保障在线会议与远程办公流量"
-        case .gaming: return "优先保障在线游戏低延迟数据包"
-        case .web: return "优先保障网页访问与日常浏览响应"
-        case .video: return "优先保障高清流媒体与影音播放"
-        case .custom: return "手动将 10 个应用分类分配至高/中/低优先级"
+        case .meeting: return L10n.Network.Mode.prioritizeOnlineMeetingsRemoteWork
+        case .gaming: return L10n.Network.Mode.prioritizeLowLatencyPacketsOnline
+        case .web: return L10n.Network.Mode.prioritizeWebBrowsingResponsiveness
+        case .video: return L10n.Network.Mode.prioritizeHdStreamingMediaPlayback
+        case .custom: return L10n.Network.Mode.manuallyAssign10AppCategories
         }
     }
 }
@@ -746,16 +746,16 @@ enum NetworkQoSAppCategory: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .dangerousWebsite: return "高风险网站"
-        case .education: return "在线教育"
-        case .meeting: return "视频会议"
-        case .work: return "办公协作"
-        case .webpage: return "网页浏览"
-        case .game: return "游戏娱乐"
-        case .socialEntertainment: return "社交与影音"
-        case .shopping: return "网上购物"
-        case .advertisement: return "广告追踪"
-        case .other: return "其他应用"
+        case .dangerousWebsite: return L10n.Network.Mode.highRiskWebsites
+        case .education: return L10n.Network.Mode.onlineEducation
+        case .meeting: return L10n.Network.Mode.videoConferencing
+        case .work: return L10n.Common.officeCollaboration
+        case .webpage: return L10n.Common.webBrowsing
+        case .game: return L10n.Common.gamingEntertainment
+        case .socialEntertainment: return L10n.Common.socialMedia
+        case .shopping: return L10n.Common.onlineShopping
+        case .advertisement: return L10n.Common.adTracking
+        case .other: return L10n.Common.otherApps
         }
     }
 }
@@ -769,9 +769,9 @@ enum NetworkQoSPriorityBucket: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .high: return "高优先级"
-        case .middle: return "中优先级"
-        case .low: return "低优先级"
+        case .high: return L10n.Network.Mode.highPriority
+        case .middle: return L10n.Network.Mode.mediumPriority
+        case .low: return L10n.Network.Mode.lowPriority
         }
     }
 }
@@ -1024,15 +1024,15 @@ enum NetworkSQMQdisc: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .cake: return "CAKE (推荐)"
+        case .cake: return L10n.Network.Mode.cakeRecommended
         case .fqCodel: return "FQ_CoDel"
         }
     }
 
     var description: String {
         switch self {
-        case .cake: return "支持流隔离、ACK 过滤与动态速率自适应 (Autorate)，适合大多数家庭宽带。"
-        case .fqCodel: return "经典轻量级公平队列算法，适合固定带宽链路并降低 CPU 开销。"
+        case .cake: return L10n.Network.Mode.supportsFlowIsolationAckFiltering
+        case .fqCodel: return L10n.Network.Mode.classicLightweightFairQueuingAlgorithm
         }
     }
 }
@@ -1246,15 +1246,15 @@ struct NetworkQualityReliability: Codable, Equatable, Sendable {
         }
         switch raw.lowercased() {
         case "responsive":
-            return "响应迅速 (Responsive)"
+            return L10n.Network.Mode.responsive
         case "stable":
-            return "稳定 (Stable)"
+            return L10n.Network.Mode.stable
         case "variable":
-            return "波动 (Variable)"
+            return L10n.Network.Mode.variable
         case "unstable":
-            return "不稳定 (Unstable)"
+            return L10n.Network.Mode.unstable
         case "failing":
-            return "异常 (Failing)"
+            return L10n.Network.Mode.failing
         default:
             return raw
         }
@@ -1413,15 +1413,15 @@ struct NetworkQualitySpeedtestMetrics: Codable, Equatable, Sendable {
     var localizedStateLabel: String {
         switch (state ?? "idle").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "running":
-            return "测速中"
+            return L10n.Network.Mode.testing
         case "success":
-            return "已完成"
+            return L10n.Network.Mode.completed
         case "failed":
-            return "测速失败"
+            return L10n.Network.Mode.testFailed
         case "idle", "":
-            return "空闲"
+            return L10n.Network.Mode.idle
         default:
-            return state ?? "空闲"
+            return state ?? L10n.Network.Mode.idle
         }
     }
 
@@ -1448,12 +1448,12 @@ struct NetworkQualityStatusPayload: Codable, Equatable, Sendable {
     let speedtest: NetworkQualitySpeedtestMetrics?
 
     var scoreGradeLabel: String {
-        guard let score else { return "等待测量" }
-        if score >= 90 { return "极佳 (Rock Solid)" }
-        if score >= 80 { return "健康 (Healthy)" }
-        if score >= 65 { return "波动 (Fluctuating)" }
-        if score >= 45 { return "降级 (Degraded)" }
-        return "严重异常 (Critical)"
+        guard let score else { return L10n.Network.Mode.waitingToMeasure }
+        if score >= 90 { return L10n.Network.Mode.rockSolid }
+        if score >= 80 { return L10n.Network.Mode.healthy }
+        if score >= 65 { return L10n.Network.Mode.fluctuating }
+        if score >= 45 { return L10n.Network.Mode.degraded }
+        return L10n.Network.Mode.critical
     }
 
     /// Decodes either a direct `NetworkQualityStatusPayload` JSON or a WebSocket envelope `{"name":"network_quality.status","data":{...}}`.
@@ -1499,21 +1499,21 @@ enum NetworkF211Validation {
         if lanMode == .staticMode {
             let trimmedIP = lanIP.trimmingCharacters(in: .whitespacesAndNewlines)
             guard NetworkValidation.isValidIPv6CIDR(trimmedIP) else {
-                return "静态 LAN IPv6 必须为有效的 IPv6 CIDR 格式（例如 fd05:0e25:8607::1/64）。"
+                return L10n.Network.Mode.staticLanIpv6MustValid
             }
             let parts = trimmedIP.split(separator: "/")
             guard parts.count == 2, let prefix = Int(parts[1]), (48...64).contains(prefix) else {
-                return "静态 LAN IPv6 前缀长度必须在 /48 到 /64 之间。"
+                return L10n.Network.Mode.staticLanIpv6PrefixLength
             }
         }
         if lanMode != .relay && !lanDNSMode {
             let trimmedDNS1 = lanDNS1.trimmingCharacters(in: .whitespacesAndNewlines)
             guard NetworkValidation.isValidIPv6(trimmedDNS1) else {
-                return "手动 IPv6 DNS 1 为必填项且须为有效的 IPv6 地址。"
+                return L10n.Network.Mode.manualIpv6Dns1Required
             }
             let trimmedDNS2 = lanDNS2.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedDNS2.isEmpty && !NetworkValidation.isValidIPv6(trimmedDNS2) {
-                return "手动 IPv6 DNS 2 必须为有效的 IPv6 地址。"
+                return L10n.Network.Mode.manualIpv6Dns2Must
             }
         }
         return nil
@@ -1530,23 +1530,23 @@ enum NetworkF211Validation {
         guard enable else { return nil }
         let trimmedIP = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidIPv4(trimmedIP, disallowSpecial: true) else {
-            return "请输入有效的旁路由静态 IPv4 地址。"
+            return L10n.Network.Mode.enterValidBypassRouterStatic
         }
         let trimmedMask = netmask.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let cidr = NetworkValidation.cidrPrefix(fromNetmask: trimmedMask), cidr <= 30 else {
-            return "子网掩码无效或前缀长度大于 /30（需预留主机地址）。"
+            return L10n.Network.Mode.invalidSubnetMaskPrefixLength
         }
         let trimmedGW = gateway.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidIPv4(trimmedGW, disallowSpecial: true) else {
-            return "请输入有效的上级网关 IPv4 地址。"
+            return L10n.Network.Mode.enterValidUpstreamGatewayIpv4
         }
         let trimmedDNS1 = dns1.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidIPv4(trimmedDNS1, disallowSpecial: true) else {
-            return "DNS 1 为必填项且须为有效的 IPv4 地址。"
+            return L10n.Network.Mode.dns1RequiredMustValid
         }
         let trimmedDNS2 = dns2.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedDNS2.isEmpty && !NetworkValidation.isValidIPv4(trimmedDNS2, disallowSpecial: true) {
-            return "DNS 2 必须为有效的 IPv4 地址。"
+            return L10n.Network.Mode.dns2MustValidIpv4
         }
         return nil
     }
@@ -1562,17 +1562,17 @@ enum NetworkF211Validation {
         let trimmedDown = downloadRaw.trimmingCharacters(in: .whitespacesAndNewlines)
         if enable || !trimmedUp.isEmpty || !trimmedDown.isEmpty {
             guard let upVal = Int(trimmedUp), (1...10_000).contains(upVal) else {
-                return "上传带宽必须在 1 到 10000 Mbps 之间。"
+                return L10n.Network.Mode.uploadBandwidthMustBetween1
             }
             guard let downVal = Int(trimmedDown), (1...10_000).contains(downVal) else {
-                return "下载带宽必须在 1 到 10000 Mbps 之间。"
+                return L10n.Network.Mode.downloadBandwidthMustBetween1
             }
         }
         if macs.count > 10 {
-            return "高优先级设备最多支持 10 台（当前 \(macs.count) 台）。"
+            return L10n.Network.Mode.up10HighPriorityDevices(macs.count)
         }
         if advancedRules.count > 10 {
-            return "QoS 高级规则最多支持 10 条（当前 \(advancedRules.count) 条）。"
+            return L10n.Network.Mode.up10AdvancedQosRules(advancedRules.count)
         }
         return nil
     }
@@ -1587,30 +1587,30 @@ enum NetworkF211Validation {
     ) -> String? {
         let trimmedName = ruleName.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmedName.isEmpty {
-            return "请输入规则名称。"
+            return L10n.Network.Mode.pleaseEnterARuleName
         }
         if trimmedName.utf8.count > 64 {
-            return "规则名称长度不能超过 64 字节（当前 \(trimmedName.utf8.count) 字节）。"
+            return L10n.Network.Mode.ruleNameCannotExceed64(trimmedName.utf8.count)
         }
         for (idx, rule) in existingRules.enumerated() {
             if let editingIndex, idx == editingIndex { continue }
             if rule.ruleName.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedName {
-                return "规则名称 \"\(trimmedName)\" 已存在。"
+                return L10n.Network.Mode.ruleNameAlreadyExists(trimmedName)
             }
         }
         guard ["tcp", "udp", "tcp udp"].contains(proto) else {
-            return "协议类型无效，仅支持 TCP、UDP 或 TCP+UDP。"
+            return L10n.Network.Mode.invalidProtocolOnlyTcpUdp
         }
         let trimmedSrc = srcIP.trimmingCharacters(in: .whitespacesAndNewlines)
         let validSrc = trimmedSrc == "0.0.0.0/0"
             || NetworkValidation.isValidIPv4(trimmedSrc, disallowSpecial: true)
             || NetworkValidation.isValidIPv4CIDR(trimmedSrc, disallowSpecial: true)
         guard validSrc else {
-            return "源地址无效，请选择任意 (0.0.0.0/0)、子网 CIDR 或有效设备 IPv4 地址。"
+            return L10n.Network.Mode.invalidSourceAddressSelectAny
         }
         let trimmedPort = destPort.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedPort.isEmpty && NetworkF210Validation.parsePortOrRange(trimmedPort) == nil {
-            return "目标端口格式无效，请留空表示任意端口，或输入 1~65535 的端口/范围。"
+            return L10n.Network.Mode.invalidDestinationPortFormatLeave
         }
         return nil
     }
@@ -1635,10 +1635,10 @@ enum NetworkF211Validation {
 
         if enable || !trimmedUp.isEmpty || !trimmedDown.isEmpty {
             guard let upVal = Int(trimmedUp), (1...10_000).contains(upVal) else {
-                return "SQM 上传带宽必须在 1 到 10000 Mbps 之间。"
+                return L10n.Network.Mode.sqmUploadBandwidthMustBetween
             }
             guard let downVal = Int(trimmedDown), (1...10_000).contains(downVal) else {
-                return "SQM 下载带宽必须在 1 到 10000 Mbps 之间。"
+                return L10n.Network.Mode.sqmDownloadBandwidthMustBetween
             }
             parsedUpload = upVal
             parsedDownload = downVal
@@ -1650,24 +1650,24 @@ enum NetworkF211Validation {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             guard (1...9).contains(reflectorList.count) else {
-                return "探测目标 IP (Reflectors) 数量必须在 1 到 9 个之间。"
+                return L10n.Network.Mode.numberProbeTargetIpsReflectors
             }
             for ip in reflectorList {
                 guard NetworkValidation.isValidIPv4(ip, disallowSpecial: true) else {
-                    return "探测目标 IP \"\(ip)\" 格式无效。"
+                    return L10n.Network.Mode.invalidProbeTargetIpFormat(ip)
                 }
             }
             guard let pingInterval = Double(pingIntervalRaw.trimmingCharacters(in: .whitespacesAndNewlines)),
                   pingInterval.isFinite,
                   pingInterval > 0
             else {
-                return "探测间隔 (Ping Interval) 必须大于 0。"
+                return L10n.Network.Mode.pingIntervalMustGreaterThan
             }
             guard let noPingers = Int(noPingersRaw.trimmingCharacters(in: .whitespacesAndNewlines)),
                   (1...9).contains(noPingers),
                   noPingers <= reflectorList.count
             else {
-                return "并发探测器数量必须在 1 到 9 之间且不能超过 Reflectors 数量 (\(reflectorList.count))。"
+                return L10n.Network.Mode.concurrentProbesMustBetween1(reflectorList.count)
             }
             let minBandwidth = min(parsedUpload ?? 0, parsedDownload ?? 0)
             let maxActiveThr = 250 * minBandwidth
@@ -1675,13 +1675,13 @@ enum NetworkF211Validation {
                   let activeThr = Int(activeThrRaw.trimmingCharacters(in: .whitespacesAndNewlines)),
                   (1...maxActiveThr).contains(activeThr)
             else {
-                return "空闲检测阈值 (Active Threshold) 必须为 1 到 \(max(1, maxActiveThr)) 之间的整数（250 × 最小上下行带宽）。"
+                return L10n.Network.Mode.activeThresholdMustIntegerBetween(max(1, maxActiveThr))
             }
             guard let dlDelay = Int(dlDelayThrRaw.trimmingCharacters(in: .whitespacesAndNewlines)), dlDelay >= 1 else {
-                return "下行延迟阈值须为正整数 (ms)。"
+                return L10n.Network.Mode.downlinkLatencyThresholdMustPositive
             }
             guard let ulDelay = Int(ulDelayThrRaw.trimmingCharacters(in: .whitespacesAndNewlines)), ulDelay >= 1 else {
-                return "上行延迟阈值须为正整数 (ms)。"
+                return L10n.Network.Mode.uplinkLatencyThresholdMustPositive
             }
         }
         return nil
@@ -1695,11 +1695,11 @@ enum NetworkF211Validation {
         guard enabled else { return nil }
         let trimmedPing = ethernetPingAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidProbeDomain(trimmedPing) else {
-            return "连通性探测域名格式无效（需为 4~253 字符的有效域名，如 baidu.com）。"
+            return L10n.Network.Mode.invalidConnectivityProbeDomainMust
         }
         let trimmedDNS = dnsProbeDomain.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidProbeDomain(trimmedDNS) else {
-            return "DNS 探测域名格式无效（需为 4~253 字符的有效域名，如 baidu.com）。"
+            return L10n.Network.Mode.invalidDnsProbeDomainMust
         }
         return nil
     }
@@ -1714,7 +1714,7 @@ enum NetworkF211ErrorMapper {
         }
         switch code {
         case -1:
-            return "在更改网络加速设置前，请先关闭家长控制、QoS 或 DPI 相关功能 (-1)。"
+            return L10n.Network.Mode.disableParentalControlsQosDpi
         default:
             return error.localizedDescription
         }
@@ -1723,23 +1723,23 @@ enum NetworkF211ErrorMapper {
     static func mapDPIEnableStatus(_ status: Int) -> String {
         switch status {
         case 0:
-            return "DPI 基础服务已激活"
+            return L10n.Network.Mode.dpiBaseServiceActivated
         case -1, -2, -7:
-            return "激活 DPI 基础服务请求失败 (\(status))。"
+            return L10n.Network.Mode.dpiBaseServiceActivationRequest(status)
         case -3:
-            return "激活 DPI 服务失败：HTTP 未返回有效数据 (-3)。"
+            return L10n.Network.Mode.failedActivateDpiServiceHttp
         case -4:
-            return "激活 DPI 服务失败：响应 JSON 解析失败 (-4)。"
+            return L10n.Network.Mode.failedActivateDpiServiceFailed
         case -5:
-            return "激活 DPI 服务失败：缺少有效授权许可 (-5)。"
+            return L10n.Network.Mode.failedActivateDpiServiceMissingValid
         case -8:
-            return "激活 DPI 服务失败：缺少配置文件 (-8)。"
+            return L10n.Network.Mode.failedActivateDpiServiceMissing
         case -9:
-            return "激活 DPI 服务失败：响应缺少服务信息字段 (-9)。"
+            return L10n.Network.Mode.failedActivateDpiServiceResponse
         case -10:
-            return "激活 DPI 服务失败：网络请求超时 (-10)。"
+            return L10n.Network.Mode.failedActivateDpiServiceNetwork
         default:
-            return "激活 DPI 服务失败，返回状态码 \(status)。"
+            return L10n.Network.Mode.failedActivateDpiServiceStatus(status)
         }
     }
 }

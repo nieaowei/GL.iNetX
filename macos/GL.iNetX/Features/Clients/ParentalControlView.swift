@@ -32,7 +32,7 @@ struct ParentalControlView: View {
                 groupsSectionCard
             }
         }
-        .navigationTitle("家长控制")
+        .navigationTitle(L10n.Common.parentalControl)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isLoadingParentalControl) {
@@ -59,14 +59,14 @@ struct ParentalControlView: View {
             )
         }
         .confirmationDialog(
-            "确认删除家长控制分组？",
+            L10n.Clients.Parental.deleteParentalControlGroup,
             isPresented: Binding(
                 get: { deletingGroup != nil },
                 set: { if !$0 { deletingGroup = nil } }
             ),
             presenting: deletingGroup
         ) { group in
-            Button("删除「\(group.name)」", role: .destructive) {
+            Button(L10n.Common.deleteFormatted(group.name), role: .destructive) {
                 Task {
                     await viewModel.removeParentalControlGroup(
                         id: group.groupID,
@@ -75,7 +75,7 @@ struct ParentalControlView: View {
                     deletingGroup = nil
                 }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 deletingGroup = nil
             }
         }
@@ -84,13 +84,13 @@ struct ParentalControlView: View {
     private var masterControlCard: some View {
         let netnatEnabled = viewModel.systemStatus?.netnatEnabled == true
         return SectionCardView(
-            title: "家长控制总开关",
+            title: L10n.Clients.Parental.parentalControlsMasterSwitch,
             systemImage: "figure.2.and.child.holdinghands",
-            subtitle: "按设备分组设置上网时段、应用拦截与域名规则（最多 \(ClientsValidation.maxParentalGroups) 个分组）",
+            subtitle: L10n.Clients.Parental.setInternetSchedulesAppBlocking(ClientsValidation.maxParentalGroups),
             showsContent: netnatEnabled,
             headerAccessory: {
                 Toggle(
-                    "启用家长控制",
+                    L10n.Clients.Parental.enableParentalControl,
                     isOn: Binding(
                         get: { viewModel.parentalControlConfig.enable },
                         set: { newVal in
@@ -111,8 +111,8 @@ struct ParentalControlView: View {
             InlineBannerView(
                 tone: .warning,
                 title: "",
-                message: "路由器当前启用了网络加速 (NetNat)，无法开启家长控制。请先前往「\(SidebarDestination.natAcceleration.breadcrumbPath)」关闭 NetNat。",
-                actionTitle: "前往网络加速"
+                message: L10n.Clients.Parental.networkAccelerationNetnatCurrentlyEnabled(SidebarDestination.natAcceleration.breadcrumbPath),
+                actionTitle: L10n.Clients.goToNetworkAcceleration
             ) {
                 appViewModel.requestNavigation(to: .natAcceleration)
             }
@@ -121,14 +121,14 @@ struct ParentalControlView: View {
 
     private var groupsSectionCard: some View {
         SectionCardView(
-            title: "控制分组列表 (\(viewModel.parentalControlConfig.groups.count)/\(ClientsValidation.maxParentalGroups))",
+            title: L10n.Clients.Parental.controlGroups(viewModel.parentalControlConfig.groups.count, ClientsValidation.maxParentalGroups),
             systemImage: "person.3",
-            subtitle: "每个分组支持 1 ~ \(ClientsValidation.maxParentalGroupMACs) 台设备",
+            subtitle: L10n.Clients.Parental.eachGroupSupports1Devices(ClientsValidation.maxParentalGroupMACs),
             headerAccessory: {
                 Button {
                     isAddingGroup = true
                 } label: {
-                    Label("新建分组", systemImage: "plus")
+                    Label(L10n.Common.newGroup, systemImage: "plus")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
@@ -137,9 +137,9 @@ struct ParentalControlView: View {
         ) {
             if viewModel.parentalControlConfig.groups.isEmpty {
                 EmptyInlineStateView(
-                    title: "暂未创建任何家长控制分组",
+                    title: L10n.Clients.Parental.noParentalControlGroupsCreated,
                     systemImage: "person.3",
-                    description: "点击右上角「新建分组」开始配置设备上网规则。"
+                    description: L10n.Clients.Parental.clickNewGroupTopRight
                 )
             } else {
                 let groups = viewModel.parentalControlConfig.groups
@@ -187,7 +187,7 @@ private struct ParentalControlGroupRow: View {
                     Text(group.name)
                         .font(.headline)
                     StatusBadgeView(
-                        text: group.enabled ? "已启用" : "已停用",
+                        text: group.enabled ? L10n.Common.enabled : L10n.Common.stopped,
                         tone: group.enabled ? .positive : .neutral
                     )
                     if group.schedulesEnabled {
@@ -200,14 +200,14 @@ private struct ParentalControlGroupRow: View {
                 }
 
                 Text(
-                    "设备数：\(group.macs.count) · 拦截分类：\(group.category.count) · 拦截应用：\(group.apps.count) · 黑名单规则：\(group.blacklist.count)"
+                    L10n.Clients.Parental.devicesBlockedCategoriesBlockedApps(group.macs.count, group.category.count, group.apps.count, group.blacklist.count)
                 )
                 .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
 
                 if !group.macs.isEmpty {
-                    Text("设备 MAC：\(group.macs.prefix(4).joined(separator: ", "))\(group.macs.count > 4 ? " 等" : "")")
+                    Text(L10n.Clients.Parental.deviceMac(group.macs.prefix(4).joined(separator: ", "), group.macs.count > 4 ? L10n.Clients.Parental.etc : ""))
                         .font(.caption)
                         .monospaced()
                         .foregroundStyle(.secondary)
@@ -218,7 +218,7 @@ private struct ParentalControlGroupRow: View {
 
             HStack(spacing: 8) {
                 Toggle(
-                    "启用",
+                    L10n.Common.enable,
                     isOn: Binding(
                         get: { group.enabled },
                         set: { onToggleEnabled($0) }
@@ -228,11 +228,11 @@ private struct ParentalControlGroupRow: View {
                 .toggleStyle(.switch)
                 .disabled(isSaving)
 
-                Button("编辑", action: onEdit)
+                Button(L10n.Common.edit, action: onEdit)
                     .buttonStyle(.bordered)
                     .controlSize(.small)
 
-                Button("删除", role: .destructive, action: onDelete)
+                Button(L10n.Common.delete, role: .destructive, action: onDelete)
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(isSaving)
@@ -249,8 +249,8 @@ private struct ParentalControlGroupRow: View {
             }
         }
         .contextMenu {
-            Button("编辑分组", action: onEdit)
-            Button("删除分组", role: .destructive, action: onDelete)
+            Button(L10n.Clients.Parental.editGroup, action: onEdit)
+            Button(L10n.Common.deleteGroup, role: .destructive, action: onDelete)
         }
     }
 }
@@ -288,7 +288,7 @@ struct ParentalGroupEditorSheet: View {
     private var macCountError: String? {
         let count = draft.selectedMACs.count
         if count < ClientsValidation.minParentalGroupMACs || count > ClientsValidation.maxParentalGroupMACs {
-            return "请选择 1 ~ 128 台设备（当前 \(count) 台）。"
+            return L10n.Clients.Parental.select1128DevicesCurrently(count)
         }
         return nil
     }
@@ -318,7 +318,7 @@ struct ParentalGroupEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(existingGroup == nil ? "新建家长控制分组" : "编辑家长控制分组")
+            Text(existingGroup == nil ? L10n.Clients.Parental.newParentalControlGroup : L10n.Clients.Parental.editParentalControlGroup)
                 .font(.title3.bold())
 
             ScrollView {
@@ -335,10 +335,10 @@ struct ParentalGroupEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 SaveActionButton(
-                    title: existingGroup == nil ? "创建分组" : "保存修改",
+                    title: existingGroup == nil ? L10n.Clients.Parental.createGroup : L10n.Common.saveChanges,
                     isSaving: viewModel.isSavingParentalControl,
                     isDisabled: nameError != nil || macCountError != nil || blacklistError != nil || scheduleError != nil
                 ) {
@@ -365,31 +365,31 @@ struct ParentalGroupEditorSheet: View {
     }
 
     private var basicInfoSection: some View {
-        SectionCardView(title: "基本信息", systemImage: "tag") {
+        SectionCardView(title: L10n.Common.basicInfo, systemImage: "tag") {
             VStack(alignment: .leading, spacing: 8) {
-                TextField("分组名称（1~64 字节）", text: $draft.name)
+                TextField(L10n.Clients.Parental.groupName164Bytes, text: $draft.name)
                     .textFieldStyle(.roundedBorder)
                 if let nameError {
                     Text(nameError)
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
-                Toggle("启用此分组", isOn: $draft.enabled)
+                Toggle(L10n.Clients.Parental.enableThisGroup, isOn: $draft.enabled)
             }
         }
     }
 
     private var devicesSection: some View {
         SectionCardView(
-            title: "受控设备 (已选 \(draft.selectedMACs.count)/\(ClientsValidation.maxParentalGroupMACs))",
+            title: L10n.Clients.Parental.managedDevicesSelected(draft.selectedMACs.count, ClientsValidation.maxParentalGroupMACs),
             systemImage: "laptopcomputer.and.iphone"
         ) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    TextField("手动添加 MAC 地址 (如 AA:BB:CC:DD:EE:FF)", text: $manualMACInput)
+                    TextField(L10n.Clients.Parental.addMacAddressManuallyE, text: $manualMACInput)
                         .textFieldStyle(.roundedBorder)
                         .monospaced()
-                    Button("添加 MAC") {
+                    Button(L10n.Clients.Parental.addMac) {
                         if let normalized = ClientsValidation.normalizeMAC(manualMACInput) {
                             draft.selectedMACs.insert(normalized)
                             manualMACInput = ""
@@ -400,7 +400,7 @@ struct ParentalGroupEditorSheet: View {
                 }
 
                 if !viewModel.visibleClients.isEmpty {
-                    TextField("筛选已有设备名称或 MAC...", text: $deviceSearchQuery)
+                    TextField(L10n.Common.filterExistingDeviceNameMac, text: $deviceSearchQuery)
                         .textFieldStyle(.roundedBorder)
 
                     let dq = deviceSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -443,7 +443,7 @@ struct ParentalGroupEditorSheet: View {
                     HStack {
                         Text(mac).monospaced().font(.caption)
                         Spacer()
-                        Button("移除") {
+                        Button(L10n.Common.remove) {
                             draft.selectedMACs.remove(mac)
                         }
                         .buttonStyle(.bordered)
@@ -462,11 +462,11 @@ struct ParentalGroupEditorSheet: View {
 
     private var categoriesAndAppsSection: some View {
         SectionCardView(
-            title: "内容分类与特定应用拦截",
+            title: L10n.Clients.Parental.contentCategoriesAppBlocking,
             systemImage: "square.grid.2x2"
         ) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("敏感网站分类")
+                Text(L10n.Clients.Parental.sensitiveWebsiteCategories)
                     .font(.subheadline.weight(.medium))
                 ForEach(standaloneCategories) { cat in
                     Toggle(
@@ -487,10 +487,10 @@ struct ParentalGroupEditorSheet: View {
                 if !populatedCategories.isEmpty {
                     Divider()
                     HStack {
-                        Text("特定应用 (已选 \(draft.selectedApps.count))")
+                        Text(L10n.Clients.Parental.specificAppsSelected(draft.selectedApps.count))
                             .font(.subheadline.weight(.medium))
                         Spacer()
-                        TextField("搜索应用...", text: $appSearchQuery)
+                        TextField(L10n.Clients.searchApps, text: $appSearchQuery)
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 180)
                     }
@@ -503,7 +503,7 @@ struct ParentalGroupEditorSheet: View {
                     }
 
                     if matchingApps.isEmpty {
-                        EmptyInlineStateView(title: "未找到匹配的应用", systemImage: "magnifyingglass")
+                        EmptyInlineStateView(title: L10n.Clients.noMatchingAppsFound, systemImage: "magnifyingglass")
                     } else {
                         LazyVStack(alignment: .leading, spacing: 4) {
                             ForEach(Array(matchingApps.prefix(80)), id: \.1.name) { pair in
@@ -530,7 +530,7 @@ struct ParentalGroupEditorSheet: View {
                             }
                         }
                         if matchingApps.count > 80 {
-                            Text("共匹配 \(matchingApps.count) 项，当前展示前 80 项；请输入关键字缩小范围。")
+                            Text(L10n.Clients.Parental.matchedItemsShowingFirst80(matchingApps.count))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -542,9 +542,9 @@ struct ParentalGroupEditorSheet: View {
 
     private var blacklistSection: some View {
         SectionCardView(
-            title: "域名与协议黑名单",
+            title: L10n.Clients.Parental.domainProtocolBlocklist,
             systemImage: "list.bullet.rectangle",
-            subtitle: "仅支持域名或 [proto;;port;keyword;;]（禁止填写 IP/CIDR）"
+            subtitle: L10n.Clients.Parental.onlyDomainsProtoPortKeyword
         ) {
             VStack(alignment: .leading, spacing: 8) {
                 TextEditor(text: $draft.blacklistText)
@@ -565,27 +565,27 @@ struct ParentalGroupEditorSheet: View {
 
     private var scheduleSection: some View {
         SectionCardView(
-            title: "休息/断网时段限制",
+            title: L10n.Clients.Parental.bedtimeOfflineSchedule,
             systemImage: "clock.badge.xmark",
             showsContent: draft.schedulesEnabled,
             headerAccessory: {
-                Toggle("启用定时断网", isOn: $draft.schedulesEnabled)
+                Toggle(L10n.Clients.Parental.enableScheduledDisconnect, isOn: $draft.schedulesEnabled)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 if draft.schedulesEnabled {
-                    Picker("重复模式", selection: $draft.scheduleMode) {
+                    Picker(L10n.Clients.Parental.repeatMode, selection: $draft.scheduleMode) {
                         ForEach(ParentalScheduleMode.allCases) { mode in
-                            Text(localizedDisplayString(mode.title)).tag(mode)
+                            Text(mode.title).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
 
                     if draft.scheduleMode == .everyday {
                         scheduleRow(
-                            title: "每天",
+                            title: L10n.Clients.daily,
                             entry: $draft.everydaySchedule,
                             showToggle: false
                         )
@@ -604,7 +604,7 @@ struct ParentalGroupEditorSheet: View {
                             .font(.caption)
                             .foregroundStyle(.red)
                     } else {
-                        Text("使用 24 小时制 HH:mm（例如 22:00 至 07:00，结束时间早于或等于开始时间表示次日）。")
+                        Text(L10n.Clients.Parental.use24HourHhMm)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -627,23 +627,23 @@ struct ParentalGroupEditorSheet: View {
                     .frame(width: 80, alignment: .leading)
             }
 
-            TextField("开始 HH:mm", text: entry.begin)
+            TextField(L10n.Clients.Parental.startHhMm, text: entry.begin)
                 .textFieldStyle(.roundedBorder)
                 .monospacedDigit()
                 .frame(width: 85)
                 .disabled(showToggle && !entry.wrappedValue.enabled)
 
-            Text("至")
+            Text(L10n.Clients.Parental.to)
                 .foregroundStyle(.secondary)
 
-            TextField("结束 HH:mm", text: entry.end)
+            TextField(L10n.Clients.Parental.endHhMm, text: entry.end)
                 .textFieldStyle(.roundedBorder)
                 .monospacedDigit()
                 .frame(width: 85)
                 .disabled(showToggle && !entry.wrappedValue.enabled)
 
             if entry.wrappedValue.isOvernight {
-                StatusBadgeView(text: "次日", tone: .accent)
+                StatusBadgeView(text: L10n.Clients.Parental.nextDay, tone: .accent)
             }
             Spacer()
         }

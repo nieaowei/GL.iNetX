@@ -35,7 +35,7 @@ struct TorView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingTor && !viewModel.hasLoadedTor,
             errorMessage: viewModel.hasLoadedTor ? nil : viewModel.torErrorMessage,
-            loadingMessage: "正在加载 Tor 配置...",
+            loadingMessage: L10n.VPN.Tor.loadingTorSettings,
             retryAction: { await viewModel.loadTorData() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
@@ -46,7 +46,7 @@ struct TorView: View {
                 }
             }
         }
-        .navigationTitle("Tor 匿名网络")
+        .navigationTitle(L10n.Common.torNetwork)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingTor) {
@@ -78,25 +78,25 @@ struct TorView: View {
         let statusTone: StatusBadgeView.StatusTone
         switch statusVal {
         case 1:
-            statusText = "已连接"
+            statusText = L10n.Common.connected
             statusTone = .positive
         case 2:
-            statusText = "正在引导连接..."
+            statusText = L10n.VPN.Tor.establishingConnection
             statusTone = .warning
         default:
-            statusText = "未运行"
+            statusText = L10n.Common.notRunning
             statusTone = .neutral
         }
 
         return SectionCardView(
-            title: "Tor 服务状态",
+            title: L10n.VPN.Tor.torServiceStatus,
             systemImage: "eye.slash",
-            subtitle: "通过 Tor 洋葱路由匿名转发路由器所有客户端流量"
+            subtitle: L10n.VPN.Tor.anonymizeRouteAllClientTraffic
         ) {
             HStack(spacing: 12) {
                 StatusBadgeView(text: statusText, tone: statusTone)
                 Spacer()
-                Text(viewModel.torConfig.manual ? "指定出口国家 (\(viewModel.torConfig.countries.count))" : "自动选择出口节点")
+                Text(viewModel.torConfig.manual ? L10n.VPN.Tor.exitCountries(viewModel.torConfig.countries.count) : L10n.VPN.Tor.autoSelectExitNode)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -105,9 +105,9 @@ struct TorView: View {
 
     private var configCard: some View {
         SectionCardView(
-            title: "Tor 配置",
+            title: L10n.VPN.Tor.torConfiguration,
             systemImage: "globe",
-            subtitle: "启用后请注意 VPN 策略与 Tor 的互斥提示，修改后点击“应用”",
+            subtitle: L10n.VPN.Tor.noteMutualExclusionNoticeBetween,
             showsContent: enable,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -116,7 +116,7 @@ struct TorView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 Tor 洋葱网络",
+                        L10n.VPN.Tor.enableTor,
                         isOn: Binding(
                             get: { enable },
                             set: { newValue in
@@ -143,19 +143,19 @@ struct TorView: View {
             }
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                Picker("出口节点模式", selection: $manual) {
-                    Text("自动选择").tag(false)
-                    Text("手动指定国家/地区").tag(true)
+                Picker(L10n.VPN.Tor.exitNodeMode, selection: $manual) {
+                    Text(L10n.VPN.Tor.autoSelect).tag(false)
+                    Text(L10n.VPN.Tor.selectCountryRegionManually).tag(true)
                 }
                 .pickerStyle(.segmented)
 
                 if manual {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            TextField("搜索国家名称或 ISO 代码（如 US, JP, DE）", text: $countrySearch)
+                            TextField(L10n.VPN.Tor.searchCountryNameIsoCode, text: $countrySearch)
                                 .textFieldStyle(.roundedBorder)
                             if !selectedCountries.isEmpty {
-                                Button("清空已选 (\(selectedCountries.count))") {
+                                Button(L10n.VPN.Tor.clearSelected(selectedCountries.count)) {
                                     selectedCountries.removeAll()
                                 }
                                 .buttonStyle(.bordered)
@@ -163,7 +163,7 @@ struct TorView: View {
                         }
 
                         if !selectedCountries.isEmpty {
-                            Text("已选出口国家：\(selectedCountries.sorted().joined(separator: ", "))")
+                            Text(L10n.VPN.Tor.selectedExitCountry(selectedCountries.sorted().joined(separator: ", ")))
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
                         }
@@ -171,9 +171,9 @@ struct TorView: View {
                         let countries = filteredCountries
                         if countries.isEmpty {
                             EmptyInlineStateView(
-                                title: "未找到匹配的国家/地区",
+                                title: L10n.VPN.Tor.noMatchingCountryRegionFound,
                                 systemImage: "magnifyingglass",
-                                description: "没有符合“\(countrySearch)”的 Tor 出口节点。"
+                                description: L10n.VPN.Tor.noTorExitNodesMatching(countrySearch)
                             )
                             .frame(height: 220)
                             .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
@@ -189,7 +189,7 @@ struct TorView: View {
                                     spacing: 6
                                 ) {
                                     ForEach(countries) { country in
-                                        Toggle("\(country.localizedName) (\(country.code))", isOn: Binding(
+                                        Toggle(L10n.verbatim("\(country.localizedName) (\(country.code))"), isOn: Binding(
                                             get: { selectedCountries.contains(country.code) },
                                             set: { isOn in
                                                 if isOn {
@@ -215,7 +215,7 @@ struct TorView: View {
 
                 HStack {
                     if manual && selectedCountries.isEmpty {
-                        Text("手动模式下请至少选择一个出口国家/地区。")
+                        Text(L10n.VPN.Tor.selectLeastOneExitCountry)
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
@@ -237,10 +237,10 @@ struct TorView: View {
 
     private func logCard(_ log: String) -> some View {
         SectionCardView(
-            title: "Tor 引导日志",
+            title: L10n.VPN.Tor.torBootstrapLog,
             systemImage: "doc.text",
             headerAccessory: {
-                CopyIconButton(text: log, help: "复制 Tor 日志", toastManager: viewModel.toastManager)
+                CopyIconButton(text: log, help: L10n.VPN.Tor.copyTorLogs, toastManager: viewModel.toastManager)
             }
         ) {
             ScrollView {

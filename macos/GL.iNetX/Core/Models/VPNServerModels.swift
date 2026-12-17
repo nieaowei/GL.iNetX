@@ -33,9 +33,9 @@ struct VPNAddressConflict: Decodable, Equatable, Hashable, Identifiable, Sendabl
 
     var descriptionText: String {
         if interfaceName.isEmpty {
-            return "地址冲突：\(address)"
+            return L10n.VPN.Server.addressConflict(address)
         }
-        return "地址 \(address) 与接口 \(interfaceName) 冲突"
+        return L10n.VPN.Server.addressConflictsWithInterface(address, interfaceName)
     }
 }
 
@@ -228,15 +228,15 @@ struct VPNServerConnectivityCheckResponse: Decodable, Equatable, Sendable {
             return errMsg
         }
         if let portOpen {
-            return portOpen ? "端口外网可达" : "端口外网不可达（可能处于多层 NAT 后或未映射）"
+            return portOpen ? L10n.VPN.Server.portReachableFromInternet : L10n.VPN.Server.portUnreachableInternetMayBehind
         }
         if let reachable {
-            return reachable ? "服务器端口外网可达" : "服务器端口外网不可达"
+            return reachable ? L10n.VPN.Server.serverPortReachableFromWan : L10n.VPN.Server.serverPortUnreachableFromWan
         }
         if let status {
-            return status == 1 || status == 0 ? "连通性检查完成（状态 \(status)）" : "端口不可达（状态 \(status)）"
+            return status == 1 || status == 0 ? L10n.VPN.Server.connectivityCheckCompleteStatus(status) : L10n.VPN.Server.portUnreachableStatus(status)
         }
-        return "连通性检查已完成"
+        return L10n.VPN.Server.connectivityCheckComplete
     }
 }
 

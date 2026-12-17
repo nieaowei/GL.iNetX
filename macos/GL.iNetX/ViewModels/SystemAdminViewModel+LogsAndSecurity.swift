@@ -71,7 +71,7 @@ extension SystemAdminViewModel {
                 if !hasLoadedLogs {
                     logsErrorMessage = error.localizedDescription
                 }
-                toastManager.showError("加载系统日志失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Log.failedToLoadSystemLogs(error.localizedDescription))
             }
         }
     }
@@ -98,7 +98,7 @@ extension SystemAdminViewModel {
             guard generation == logsGeneration, !Task.isCancelled else { return false }
             hasLoadedLogs = true
             if showSuccessToast {
-                toastManager.showSuccess("日志已刷新")
+                toastManager.showSuccess(L10n.System.Log.logsRefreshed)
             }
             return true
         } catch {
@@ -107,7 +107,7 @@ extension SystemAdminViewModel {
                 if !hasLoadedLogs {
                     logsErrorMessage = error.localizedDescription
                 }
-                toastManager.showError("获取日志失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Log.failedToFetchLogs(error.localizedDescription))
             }
             return false
         }
@@ -212,11 +212,11 @@ extension SystemAdminViewModel {
         do {
             try await rpcClient.callVoid(module: "logread", method: "remove_crash_log")
             crashLogContent = .empty
-            toastManager.showSuccess("已清除崩溃日志")
+            toastManager.showSuccess(L10n.System.Log.crashLogsCleared)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("清除崩溃日志失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Log.failedToClearCrashLogs(error.localizedDescription))
             }
             return false
         }
@@ -240,11 +240,11 @@ extension SystemAdminViewModel {
                 deleteAfter: true,
                 timeoutInterval: 180
             )
-            toastManager.showSuccess("日志压缩包已生成，请选择保存位置")
+            toastManager.showSuccess(L10n.System.Log.logArchiveGeneratedChooseSave)
             return data
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("导出日志失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Common.failedToExportLogs(error.localizedDescription))
             }
             return nil
         }
@@ -341,7 +341,7 @@ extension SystemAdminViewModel {
         } catch {
             if !error.isCancellationError {
                 securityScanErrorMessage = error.localizedDescription
-                toastManager.showError("启动安全扫描失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Log.failedToStartSecurityScan(error.localizedDescription))
             }
             return false
         }
@@ -359,7 +359,7 @@ extension SystemAdminViewModel {
                 params: SecurityScanFixItemParams(id: item.id, param: item.param ?? [:]),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已提交修复：\(item.displayTitle)")
+            toastManager.showSuccess(L10n.System.Log.submittedFix(item.displayTitle))
             // If WebSocket is not actively subscribed to clear pendingFixingItemID on status push,
             // release immediately; otherwise allow WS push (or a 10s fallback) to clear it.
             if !isWebSocketSubscribed {
@@ -377,7 +377,7 @@ extension SystemAdminViewModel {
         } catch {
             pendingFixingItemID = nil
             if !error.isCancellationError {
-                toastManager.showError("修复安全项失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Log.failedToFixSecurityIssue(error.localizedDescription))
             }
             return false
         }

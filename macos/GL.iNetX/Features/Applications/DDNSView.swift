@@ -52,7 +52,7 @@ struct DDNSView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingDDNS && !viewModel.hasLoadedDDNS,
             errorMessage: viewModel.hasLoadedDDNS ? nil : viewModel.ddnsErrorMessage,
-            loadingMessage: "正在加载动态 DNS 配置...",
+            loadingMessage: L10n.Apps.DDNS.loadingDdnsSettings,
             retryAction: {
                 await viewModel.loadDDNS()
                 syncFormFromConfig()
@@ -66,7 +66,7 @@ struct DDNSView: View {
                 remoteAccessTipCard
             }
         }
-        .navigationTitle("动态 DNS")
+        .navigationTitle(L10n.Common.dynamicDns)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingDDNS) {
@@ -91,10 +91,10 @@ struct DDNSView: View {
             syncFormFromConfig()
         }
         .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
-            appViewModel.setUnsavedChanges(dirty, forPage: "动态 DNS")
+            appViewModel.setUnsavedChanges(dirty, forPage: L10n.Common.dynamicDns)
         }
         .onDisappear {
-            appViewModel.setUnsavedChanges(false, forPage: "动态 DNS")
+            appViewModel.setUnsavedChanges(false, forPage: L10n.Common.dynamicDns)
             viewModel.deactivateDDNSView()
         }
         .sheet(isPresented: $showTestSheet) {
@@ -119,9 +119,9 @@ struct DDNSView: View {
     private var configCard: some View {
         let needsTermsApply = requiresTermsAgreement && enableDDNS && !viewModel.ddnsConfig.enableDDNS
         return SectionCardView(
-            title: "动态 DNS (GL.iNet DDNS)",
+            title: L10n.Apps.DDNS.dynamicDnsGlInetDdns,
             systemImage: "globe.badge.chevron.backward",
-            subtitle: "启用动态 DNS 后，可通过固定域名远程访问此路由器；DNS 记录同步通常最多延迟 10 分钟",
+            subtitle: L10n.Apps.DDNS.ddnsEnabledYouCanRemotely,
             showsContent: enableDDNS,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -130,7 +130,7 @@ struct DDNSView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 DDNS",
+                        L10n.Apps.DDNS.enableDdns,
                         isOn: Binding(
                             get: { enableDDNS },
                             set: { newValue in
@@ -164,7 +164,7 @@ struct DDNSView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: viewModel.ddnsConfig.enableDDNS ? "已启用" : "待确认启用",
+                        text: viewModel.ddnsConfig.enableDDNS ? L10n.Common.enabled : L10n.Apps.DDNS.pendingConfirmation,
                         tone: viewModel.ddnsConfig.enableDDNS ? .positive : .warning,
                         systemImage: viewModel.ddnsConfig.enableDDNS ? "checkmark.circle.fill" : "clock"
                     )
@@ -174,7 +174,7 @@ struct DDNSView: View {
                             showTestSheet = true
                             Task { await viewModel.runDDNSTest() }
                         } label: {
-                            Label("DDNS 解析测试", systemImage: "network.badge.shield.half.filled")
+                            Label(L10n.Apps.DDNS.ddnsResolutionTest, systemImage: "network.badge.shield.half.filled")
                         }
                         .buttonStyle(.bordered)
                     }
@@ -186,12 +186,12 @@ struct DDNSView: View {
 
                 if !fullDomain.isEmpty {
                     HStack(alignment: .center, spacing: 8) {
-                        KeyValueRow(label: "DDNS 域名", value: fullDomain, monospaced: true, copyable: true)
+                        KeyValueRow(label: L10n.Common.ddnsDomain, value: fullDomain, monospaced: true, copyable: true)
                         if let domainURL = URL(string: "https://\(fullDomain)") {
                             Link(destination: domainURL) {
                                 Image(systemName: "arrow.up.right.square")
                             }
-                            .help("在浏览器打开")
+                            .help(L10n.Apps.DDNS.openInBrowser)
                         }
                     }
                 }
@@ -199,16 +199,16 @@ struct DDNSView: View {
                 if needsTermsApply {
                     VStack(alignment: .leading, spacing: 6) {
                         Toggle(isOn: $agreedTerms) {
-                            Text("我已阅读并同意 GL.iNet 动态 DNS 服务条款与隐私政策")
+                            Text(L10n.Apps.DDNS.iHaveReadAgreeGl)
                                 .font(.callout)
                         }
                         HStack(spacing: 14) {
                             if let termsURL = URL(string: "https://www.gl-inet.com/terms-of-service/") {
-                                Link("服务条款", destination: termsURL)
+                                Link(L10n.Apps.DDNS.termsOfService, destination: termsURL)
                                     .font(.caption)
                             }
                             if let privacyURL = URL(string: "https://www.gl-inet.com/privacy-policy/") {
-                                Link("隐私政策", destination: privacyURL)
+                                Link(L10n.Apps.DDNS.privacyPolicy, destination: privacyURL)
                                     .font(.caption)
                             }
                         }
@@ -218,7 +218,7 @@ struct DDNSView: View {
                 }
 
                 HStack {
-                    Button("查看远程访问安全设置") {
+                    Button(L10n.Apps.DDNS.viewRemoteAccessSecuritySettings) {
                         Task { await viewModel.refreshDDNSWANAccess() }
                         showRemoteAccessSheet = true
                     }
@@ -226,8 +226,8 @@ struct DDNSView: View {
                     Spacer()
                     if needsTermsApply {
                         SaveActionButton(
-                            title: "应用",
-                            savingTitle: "正在应用...",
+                            title: L10n.Common.apply,
+                            savingTitle: L10n.Common.applying,
                             isSaving: viewModel.isSavingDDNS,
                             isDisabled: applyDisabled
                         ) {
@@ -246,7 +246,7 @@ struct DDNSView: View {
     private var statusOverviewCard: some View {
         if let status = viewModel.ddnsStatus {
             SectionCardView(
-                title: "最近一次解析检测",
+                title: L10n.Apps.DDNS.lastResolutionCheck,
                 systemImage: "checklist",
                 subtitle: status.statusDescription
             ) {
@@ -257,16 +257,16 @@ struct DDNSView: View {
                     )
 
                     if let ipv4 = status.ddns, !ipv4.isEmpty {
-                        KeyValueRow(label: "域名解析 IPv4", value: ipv4, monospaced: true)
+                        KeyValueRow(label: L10n.Apps.DDNS.resolveIpv4, value: ipv4, monospaced: true)
                     }
                     if let ipv6 = status.ddnsv6, !ipv6.isEmpty {
-                        KeyValueRow(label: "域名解析 IPv6", value: ipv6, monospaced: true)
+                        KeyValueRow(label: L10n.Apps.DDNS.resolveIpv6, value: ipv6, monospaced: true)
                     }
 
                     let activeInterfaces = status.ips.filter { !$0.ip.isEmpty }
                     if !activeInterfaces.isEmpty {
                         Divider()
-                        Text("接口 WAN IP")
+                        Text(L10n.Apps.DDNS.interfaceWanIp)
                             .font(.subheadline.weight(.medium))
                         ForEach(activeInterfaces) { iface in
                             KeyValueRow(
@@ -283,33 +283,33 @@ struct DDNSView: View {
 
     private var remoteAccessTipCard: some View {
         SectionCardView(
-            title: "远程访问与安全提示",
+            title: L10n.Apps.DDNS.remoteAccessSecurityTips,
             systemImage: "lock.shield",
-            subtitle: "通过 DDNS 远程访问路由器需要同时开放防火墙 WAN 访问权限"
+            subtitle: L10n.Apps.DDNS.remoteAccessViaDdnsAlso
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 if let wan = viewModel.ddnsWANAccess {
                     KeyValueRow(
-                        label: "HTTPS 远程管理",
-                        value: wan.enableHTTPS ? "已启用" : "已禁用"
+                        label: L10n.Apps.DDNS.httpsRemoteManagement,
+                        value: wan.enableHTTPS ? L10n.Common.enabled : L10n.Common.disabled
                     )
                     KeyValueRow(
-                        label: "SSH 远程管理",
-                        value: wan.enableSSH ? "已启用" : "已禁用"
+                        label: L10n.Apps.DDNS.sshRemoteManagement,
+                        value: wan.enableSSH ? L10n.Common.enabled : L10n.Common.disabled
                     )
                     KeyValueRow(
-                        label: "PING 响应",
-                        value: wan.enablePING ? "已启用" : "已禁用"
+                        label: L10n.Apps.DDNS.pingResponse,
+                        value: wan.enablePING ? L10n.Common.enabled : L10n.Common.disabled
                     )
                 } else {
-                    Text("暂未读取到防火墙 WAN 访问状态。")
+                    Text(L10n.Apps.DDNS.firewallWanAccessStatusUnavailable)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
 
                 HStack {
                     Spacer()
-                    Button("前往安全与管理控制") {
+                    Button(L10n.Apps.DDNS.goToSecurityAdmin) {
                         appViewModel.requestNavigation(to: .managementControl)
                     }
                     .buttonStyle(.bordered)
@@ -332,7 +332,7 @@ private struct DDNSTestSheetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label("DDNS 解析测试", systemImage: "network.badge.shield.half.filled")
+                Label(L10n.Apps.DDNS.ddnsResolutionTest, systemImage: "network.badge.shield.half.filled")
                     .font(.headline)
                 Spacer()
                 if !fullDomain.isEmpty {
@@ -348,7 +348,7 @@ private struct DDNSTestSheetView: View {
             if viewModel.isTestingDDNS {
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text("正在检测中，请稍候...")
+                    Text(L10n.Apps.DDNS.checkingPleaseWait)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -369,15 +369,15 @@ private struct DDNSTestSheetView: View {
                         if result.status != 1 {
                             Divider()
                             if let ipv4 = result.ddns, !ipv4.isEmpty {
-                                KeyValueRow(label: "IPv4 解析结果", value: ipv4, monospaced: true)
+                                KeyValueRow(label: L10n.Apps.DDNS.ipv4Resolution, value: ipv4, monospaced: true)
                             }
                             if let ipv6 = result.ddnsv6, !ipv6.isEmpty {
-                                KeyValueRow(label: "IPv6 解析结果", value: ipv6, monospaced: true)
+                                KeyValueRow(label: L10n.Apps.DDNS.ipv6Resolution, value: ipv6, monospaced: true)
                             }
                             let nonEmptyIPs = result.ips.filter { !$0.ip.isEmpty }
                             if !nonEmptyIPs.isEmpty {
                                 Divider()
-                                Text("接口 WAN IP")
+                                Text(L10n.Apps.DDNS.interfaceWanIp)
                                     .font(.subheadline.weight(.medium))
                                 ForEach(nonEmptyIPs) { entry in
                                     KeyValueRow(
@@ -391,7 +391,7 @@ private struct DDNSTestSheetView: View {
                     }
                 }
             } else {
-                Text("暂无解析检测结果。")
+                Text(L10n.Apps.DDNS.noDnsResolutionTestResults)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 120)
@@ -400,13 +400,13 @@ private struct DDNSTestSheetView: View {
             Divider()
 
             HStack {
-                Button("重新测试") {
+                Button(L10n.Apps.DDNS.retest) {
                     Task { await viewModel.runDDNSTest() }
                 }
                 .buttonStyle(.bordered)
                 .disabled(viewModel.isTestingDDNS)
                 Spacer()
-                Button("关闭", action: onClose)
+                Button(L10n.Common.close, action: onClose)
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.cancelAction)
             }
@@ -423,32 +423,32 @@ private struct DDNSRemoteAccessSheetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("远程访问控制状态", systemImage: "lock.shield")
+            Label(L10n.Apps.DDNS.remoteAccessControlStatus, systemImage: "lock.shield")
                 .font(.headline)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("在“管理控制”页面中，您可以修改 HTTPS / SSH 远程访问开关，以保护公网暴露安全。")
+                    Text(L10n.Apps.DDNS.adminPanelYouCanToggle)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Divider()
 
                     KeyValueRow(
-                        label: "HTTPS 远程访问",
-                        value: (wanAccess?.enableHTTPS ?? false) ? "已启用" : "已禁用"
+                        label: L10n.Apps.DDNS.httpsRemoteAccess,
+                        value: (wanAccess?.enableHTTPS ?? false) ? L10n.Common.enabled : L10n.Common.disabled
                     )
                     KeyValueRow(
-                        label: "SSH 远程访问",
-                        value: (wanAccess?.enableSSH ?? false) ? "已启用" : "已禁用"
+                        label: L10n.Apps.DDNS.sshRemoteAccess,
+                        value: (wanAccess?.enableSSH ?? false) ? L10n.Common.enabled : L10n.Common.disabled
                     )
                 }
             }
 
             HStack {
-                Button("关闭", action: onClose)
+                Button(L10n.Common.close, action: onClose)
                     .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                Button("前往管理控制", action: onNavigateToManagementControl)
+                Button(L10n.Apps.DDNS.goToAdminPanel, action: onNavigateToManagementControl)
                     .buttonStyle(.borderedProminent)
             }
         }

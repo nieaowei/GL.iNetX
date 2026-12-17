@@ -705,7 +705,7 @@ struct UIMenuEntry: Decodable, Identifiable, Hashable, Sendable {
         case "avahi-daemon":
             return "Avahi mDNS"
         case "udp-discovery-relay":
-            return "UDP 发现中继"
+            return L10n.System.udpDiscoveryRelay
         default:
             if let alias, !alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return alias
@@ -1044,12 +1044,12 @@ struct SystemOverviewSnapshot: Equatable, Sendable {
         let hours = (uptimeSeconds % 86_400) / 3_600
         let minutes = (uptimeSeconds % 3_600) / 60
         if days > 0 {
-            return "\(days) 天 \(hours) 小时 \(minutes) 分钟"
+            return L10n.System.dHM(days, hours, minutes)
         }
         if hours > 0 {
-            return "\(hours) 小时 \(minutes) 分钟"
+            return L10n.System.hM(hours, minutes)
         }
-        return "\(minutes) 分钟"
+        return L10n.Common.min(minutes)
     }
 
     var memoryUsedBytes: Int64? {

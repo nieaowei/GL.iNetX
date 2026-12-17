@@ -62,7 +62,7 @@ extension SystemAdminViewModel {
             } else {
                 await rpcClient.disconnect()
             }
-            toastManager.showSuccess("管理员密码修改成功，请使用新密码重新登录。")
+            toastManager.showSuccess(L10n.System.Time.adminPasswordChangedSuccessfullyLog)
             return true
         } catch {
             guard generation == passwordGeneration else { return false }
@@ -118,7 +118,7 @@ extension SystemAdminViewModel {
                 if !hasLoadedTimezone {
                     timezoneErrorMessage = error.localizedDescription
                 }
-                toastManager.showError("加载时区配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Time.failedLoadTimeZoneSettings(error.localizedDescription))
             }
         }
     }
@@ -134,7 +134,7 @@ extension SystemAdminViewModel {
         let trimmedZone = zonename.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTZ = timezone.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedZone.isEmpty, !trimmedTZ.isEmpty else {
-            toastManager.showError("请选择有效的时区。")
+            toastManager.showError(L10n.System.Time.selectValidTimeZone)
             return false
         }
 
@@ -165,11 +165,11 @@ extension SystemAdminViewModel {
                     selectedTimezoneDraft = updated.timezone
                 }
             }
-            toastManager.showSuccess(syncLocalTime ? "已同步本机时间与时区设置" : "时区设置已保存")
+            toastManager.showSuccess(syncLocalTime ? L10n.System.Time.syncedLocalTimeTimeZone : L10n.System.Time.timeZoneSettingsSaved)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存时区设置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Time.failedToSaveTimezoneSettings(error.localizedDescription))
             }
             return false
         }
@@ -222,7 +222,7 @@ extension SystemAdminViewModel {
                 if !hasLoadedTimedTasks {
                     timedTasksErrorMessage = error.localizedDescription
                 }
-                toastManager.showError("加载定时任务配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Time.failedToLoadScheduledTasks(error.localizedDescription))
             }
         }
     }
@@ -231,7 +231,7 @@ extension SystemAdminViewModel {
     func saveLEDTimer(_ config: LEDPowerTimerConfig) async -> Bool {
         guard !isSavingLEDTimer else { return false }
         if config.enable && !config.hasDistinctOnOffTimes {
-            toastManager.showError("开启 LED 定时任务时，开启时间与关闭时间不能相同。")
+            toastManager.showError(L10n.System.Time.whenLedSchedulingEnabledStart)
             return false
         }
 
@@ -251,11 +251,11 @@ extension SystemAdminViewModel {
                 ledTimerConfigDraft = config
                 ledTimerConfig = config
             }
-            toastManager.showSuccess("LED 定时任务已保存")
+            toastManager.showSuccess(L10n.System.Time.ledScheduleSaved)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 LED 定时任务失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Time.failedToSaveLedSchedule(error.localizedDescription))
             }
             return false
         }
@@ -280,11 +280,11 @@ extension SystemAdminViewModel {
                 rebootTimerConfigDraft = config
                 rebootTimerConfig = config
             }
-            toastManager.showSuccess("定时重启任务已保存")
+            toastManager.showSuccess(L10n.System.Time.scheduledRebootSaved)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存定时重启失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Time.failedToSaveScheduledReboot(error.localizedDescription))
             }
             return false
         }
@@ -305,9 +305,9 @@ extension SystemAdminViewModel {
 
         for draft in normalizedDrafts where !draft.hasDistinctTimesWhenEnabled {
             let errLabel = draft.isPowerSwitchActive
-                ? "降功率时间与恢复时间"
-                : "开启时间与关闭时间"
-            toastManager.showError("\(draft.bandDisplayName) 的\(errLabel)不能相同。")
+                ? L10n.System.Time.powerReductionRecoverySchedule
+                : L10n.System.Time.onOffTimes
+            toastManager.showError(L10n.System.Time.sCannotBeTheSame(draft.bandDisplayName, errLabel))
             return false
         }
 
@@ -330,11 +330,11 @@ extension SystemAdminViewModel {
             } else {
                 wifiBandTimerDrafts = normalizedDrafts
             }
-            toastManager.showSuccess("Wi-Fi 定时任务已保存")
+            toastManager.showSuccess(L10n.System.Time.wifiScheduleSaved)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存 Wi-Fi 定时任务失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Time.failedToSaveWifiSchedule(error.localizedDescription))
             }
             return false
         }
@@ -393,7 +393,7 @@ extension SystemAdminViewModel {
                 if !hasLoadedSwitchButton {
                     switchButtonErrorMessage = error.localizedDescription
                 }
-                toastManager.showError("加载物理开关配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Time.failedLoadToggleSwitchSettings(error.localizedDescription))
             }
         }
     }
@@ -417,7 +417,7 @@ extension SystemAdminViewModel {
             isSavingSwitchButton = false
 
             if let errMsg = syncResp.errMsg?.trimmingCharacters(in: .whitespacesAndNewlines), !errMsg.isEmpty {
-                toastManager.showError("检查开关同步状态失败：\(errMsg)")
+                toastManager.showError(L10n.System.Time.failedCheckSwitchSyncStatus(errMsg))
                 return false
             }
 
@@ -433,7 +433,7 @@ extension SystemAdminViewModel {
         } catch {
             isSavingSwitchButton = false
             if !error.isCancellationError {
-                toastManager.showError("检查开关状态失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Time.failedToCheckSwitchStatus(error.localizedDescription))
             }
             return false
         }
@@ -478,11 +478,11 @@ extension SystemAdminViewModel {
                 selectedSwitchFuncDraft = funcName
                 selectedSwitchSubFuncDraft = subFunc
             }
-            toastManager.showSuccess("物理开关功能已更新")
+            toastManager.showSuccess(L10n.System.Time.toggleSwitchFunctionUpdated)
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("保存物理开关设置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Time.failedSavePhysicalSwitchSettings(error.localizedDescription))
             }
             return false
         }
@@ -502,24 +502,24 @@ extension SystemAdminViewModel {
 
     func displayLabel(forSwitchFunc funcName: String) -> String {
         switch funcName {
-        case "none": return "无操作（禁用物理开关）"
-        case "wifi": return "Wi-Fi 开关"
-        case "led": return "LED 指示灯开关"
-        case "adguardhome": return "AdGuard Home 开关"
-        case "tor": return "Tor 服务开关"
-        case "repeater": return "中继 (Repeater) 开关"
-        case "vpn", "vpn_client", "wireguard", "openvpn": return "VPN 客户端开关"
+        case "none": return L10n.System.Time.noActionDisablePhysicalSwitch
+        case "wifi": return L10n.System.Time.wifiSwitch
+        case "led": return L10n.System.Time.ledIndicatorSwitch
+        case "adguardhome": return L10n.System.Time.adguardHomeSwitch
+        case "tor": return L10n.System.Time.torServiceSwitch
+        case "repeater": return L10n.System.Time.repeaterSwitch
+        case "vpn", "vpn_client", "wireguard", "openvpn": return L10n.System.Time.vpnClientSwitch
         default: return funcName
         }
     }
 
     func displayLabel(forSwitchSubFunc subFunc: String, parentFunc: String) -> String {
         if subFunc == "main_wifi" {
-            return "主 Wi-Fi（2.4G / 5G）"
+            return L10n.System.Time.mainWifi2g45g
         }
         if parentFunc.contains("vpn") {
             if let tunnel = vpnTunnels.first(where: { $0.tunnelID.stringValue == subFunc || $0.cfgID == subFunc }) {
-                return tunnel.name.isEmpty ? "隧道 \(subFunc)" : "\(tunnel.name) (\(subFunc))"
+                return tunnel.name.isEmpty ? L10n.System.Time.tunnel(subFunc) : "\(tunnel.name) (\(subFunc))"
             }
         }
         return subFunc

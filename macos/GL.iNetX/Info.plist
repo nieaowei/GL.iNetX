@@ -32,7 +32,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>GL.iNetX 需要访问本地网络以连接并管理您的 GL.iNet 路由器。</string>
+	<string>GL.iNetX needs local network access to connect to and manage your GL.iNet router.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

@@ -67,7 +67,7 @@ struct FlowStatisticsView: View {
                 }
             }
         }
-        .navigationTitle("应用流量统计")
+        .navigationTitle(L10n.Common.appTrafficStatistics)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(
@@ -105,8 +105,8 @@ struct FlowStatisticsView: View {
                 syncDraftFromRule()
             }
         }
-        .alert("网络加速 (NetNat) 冲突提示", isPresented: $isShowingNetNatAlert) {
-            Button("仍然开启") {
+        .alert(L10n.Clients.networkAccelerationNetnatConflict, isPresented: $isShowingNetNatAlert) {
+            Button(L10n.Clients.Flow.enableAnyway) {
                 Task {
                     _ = await viewModel.saveFlowStatisticsRule(
                         enable: draftEnable,
@@ -115,17 +115,17 @@ struct FlowStatisticsView: View {
                     )
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("路由器当前开启了网络加速 (NetNat)，部分硬件加速流量可能无法被 DPI 应用流量统计捕获。是否继续应用？")
+            Text(L10n.Clients.Flow.networkAccelerationNetnatCurrentlyEnabled)
         }
-        .confirmationDialog("确认清空所有历史流量统计数据？", isPresented: $isConfirmingClear) {
-            Button("清空数据", role: .destructive) {
+        .confirmationDialog(L10n.Clients.Flow.clearAllHistoricalFlowStatistics, isPresented: $isConfirmingClear) {
+            Button(L10n.Clients.Flow.clearData, role: .destructive) {
                 Task {
                     await viewModel.clearFlowStatistics(systemInfo: appViewModel.systemInfo)
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         }
         .sheet(item: $activeAppEntry) { entry in
             AppFlowDetailSheet(entry: entry, viewModel: viewModel)
@@ -139,17 +139,17 @@ struct FlowStatisticsView: View {
 
     private var netNatWarningCard: some View {
         SectionCardView(
-            title: "硬件加速 (NetNat) 已启用",
+            title: L10n.Clients.hardwareAccelerationNetnatEnabled,
             systemImage: "exclamationmark.triangle.fill",
             headerAccessory: {
-                Button("前往网络加速") {
+                Button(L10n.Clients.goToNetworkAcceleration) {
                     appViewModel.requestNavigation(to: .natAcceleration)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
         ) {
-            Text("当前处于 NetNat 加速模式，部分转发流量可能绕过 DPI 引擎；如需完整应用流量统计，请在「\(SidebarDestination.natAcceleration.breadcrumbPath)」中关闭。")
+            Text(L10n.Clients.Flow.netnatAccelerationCurrentlyEnabledSo(SidebarDestination.natAcceleration.breadcrumbPath))
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -157,9 +157,9 @@ struct FlowStatisticsView: View {
 
     private var ruleControlCard: some View {
         SectionCardView(
-            title: "流量统计配置",
+            title: L10n.Clients.Flow.trafficStatisticsSettings,
             systemImage: "chart.bar.xaxis",
-            subtitle: "开启后每 15 秒自动刷新应用流量统计",
+            subtitle: L10n.Clients.Flow.automaticallyRefreshesAppTrafficStats,
             showsContent: draftEnable,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -168,7 +168,7 @@ struct FlowStatisticsView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用应用流量统计",
+                        L10n.Clients.Flow.enableAppTrafficStatistics,
                         isOn: Binding(
                             get: { draftEnable },
                             set: { newValue in
@@ -196,15 +196,15 @@ struct FlowStatisticsView: View {
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 FlowLayout(spacing: 16, lineSpacing: 10) {
-                    Picker("统计周期", selection: $draftTimeframe) {
+                    Picker(L10n.Clients.Flow.statisticsPeriod, selection: $draftTimeframe) {
                         ForEach(FlowTimeframe.allCases) { tf in
-                            Text(localizedDisplayString(tf.title)).tag(tf)
+                            Text(tf.title).tag(tf)
                         }
                     }
                     .frame(minWidth: 200, maxWidth: 260)
 
                     Picker(
-                        "筛选客户端",
+                        L10n.Clients.Flow.filterClients,
                         selection: Binding(
                             get: { viewModel.selectedFlowClientMAC ?? "" },
                             set: { newValue in
@@ -218,9 +218,9 @@ struct FlowStatisticsView: View {
                             }
                         )
                     ) {
-                        Text("全部客户端").tag("")
+                        Text(L10n.Clients.Flow.allClients).tag("")
                         ForEach(viewModel.visibleClients) { client in
-                            Text("\(client.displayName) (\(client.normalizedMAC))")
+                            Text(L10n.verbatim("\(client.displayName) (\(client.normalizedMAC))"))
                                 .tag(client.normalizedMAC)
                         }
                     }
@@ -228,7 +228,7 @@ struct FlowStatisticsView: View {
                 }
 
                 HStack {
-                    Button("清空统计数据", role: .destructive) {
+                    Button(L10n.Clients.Flow.clearStatistics, role: .destructive) {
                         isConfirmingClear = true
                     }
                     .buttonStyle(.bordered)
@@ -237,7 +237,7 @@ struct FlowStatisticsView: View {
                     Spacer()
 
                     SaveActionButton(
-                        title: "应用",
+                        title: L10n.Common.apply,
                         isSaving: viewModel.isSavingFlowStats
                     ) {
                         if draftEnable && viewModel.systemStatus?.netnatEnabled == true && !viewModel.flowRule.enable {
@@ -257,12 +257,12 @@ struct FlowStatisticsView: View {
 
     private var topAppsCard: some View {
         SectionCardView(
-            title: "Top 10 应用流量排行",
+            title: L10n.Clients.Flow.top10AppsByTraffic,
             systemImage: "chart.bar.fill",
-            subtitle: viewModel.flowRule.enable ? "按总流量排序" : "流量统计未启用时显示历史或空数据"
+            subtitle: viewModel.flowRule.enable ? L10n.Clients.Flow.sortByTotalTraffic : L10n.Clients.Flow.showsHistoricalEmptyDataWhen
         ) {
             if viewModel.topAppStats.topApps.isEmpty {
-                Text("暂无 Top 应用流量数据。")
+                Text(L10n.Clients.Flow.noTopAppTrafficData)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 6)
@@ -292,7 +292,7 @@ struct FlowStatisticsView: View {
                     if let others = viewModel.topAppStats.others, others.total.value > 0 {
                         Divider()
                         KeyValueRow(
-                            label: "其他应用汇总",
+                            label: L10n.Clients.Flow.otherAppsSummary,
                             value: ClientsValidation.formatBytes(others.total.value),
                             monospaced: true
                         )
@@ -309,15 +309,15 @@ struct FlowStatisticsView: View {
         let lastID = filtered.last?.id
 
         return SectionCardView(
-            title: "全部应用流量明细",
+            title: L10n.Clients.Flow.allAppTrafficDetails,
             systemImage: "list.bullet.rectangle",
-            subtitle: "点击具体应用查看设备流量分布或快捷屏蔽",
+            subtitle: L10n.Clients.Flow.clickAppViewDeviceTraffic,
             headerAccessory: {
                 if !allApps.isEmpty {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass")
                             .foregroundStyle(.secondary)
-                        TextField("搜索应用...", text: $appSearchQuery)
+                        TextField(L10n.Clients.searchApps, text: $appSearchQuery)
                             .textFieldStyle(.plain)
                         if !appSearchQuery.isEmpty {
                             Button {
@@ -327,7 +327,7 @@ struct FlowStatisticsView: View {
                                     .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("清除搜索")
+                            .accessibilityLabel(L10n.Common.clearSearch)
                         }
                     }
                     .padding(.horizontal, 8)
@@ -342,12 +342,12 @@ struct FlowStatisticsView: View {
             }
         ) {
             if allApps.isEmpty {
-                EmptyInlineStateView(title: "暂无应用流量记录", systemImage: "chart.bar.xaxis")
+                EmptyInlineStateView(title: L10n.Clients.Flow.noAppTrafficRecords, systemImage: "chart.bar.xaxis")
             } else if filtered.isEmpty {
                 EmptyInlineStateView(
-                    title: "未找到匹配的应用",
+                    title: L10n.Clients.noMatchingAppsFound,
                     systemImage: "magnifyingglass",
-                    description: "没有符合“\(appSearchQuery)”的应用记录。"
+                    description: L10n.Clients.Flow.noAppRecordsMatching(appSearchQuery)
                 )
             } else {
                 LazyVStack(spacing: 6) {
@@ -385,7 +385,7 @@ private struct FlowApplicationRowView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(entry.isTotalRow ? "总流量合计" : entry.label)
+                        Text(entry.isTotalRow ? L10n.Clients.Flow.totalTraffic : entry.label)
                             .font(.callout.weight(entry.isTotalRow ? .bold : .medium))
                         if !entry.isTotalRow {
                             Text(String(format: "%.1f%%", percentage))
@@ -395,7 +395,7 @@ private struct FlowApplicationRowView: View {
                         }
                     }
                     Text(
-                        "设备数：\(entry.displayTotalClient) · 最近活跃：\(entry.displayLastClient)"
+                        L10n.Clients.Flow.devicesLastActive(entry.displayTotalClient, entry.displayLastClient)
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -408,7 +408,7 @@ private struct FlowApplicationRowView: View {
                         .font(.callout.weight(.medium))
                         .monospacedDigit()
                     Text(
-                        "↓ \(ClientsValidation.formatBytes(entry.download.value)) · ↑ \(ClientsValidation.formatBytes(entry.upload.value))"
+                        L10n.verbatim("↓ \(ClientsValidation.formatBytes(entry.download.value)) · ↑ \(ClientsValidation.formatBytes(entry.upload.value))")
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -449,12 +449,12 @@ struct AppFlowDetailSheet: View {
                     .font(.title3.bold())
                 Spacer()
                 if let detail = viewModel.selectedAppDetail, detail.applicationBlock {
-                    StatusBadgeView(text: "已在内容过滤中屏蔽", tone: .critical)
+                    StatusBadgeView(text: L10n.Clients.Flow.blockedInContentFilter, tone: .critical)
                 }
             }
 
             if viewModel.isLoadingAppDetail {
-                ProgressView("正在加载应用详情...")
+                ProgressView(L10n.Clients.Flow.loadingAppDetails)
                     .frame(maxWidth: .infinity, minHeight: 160)
             } else if let detail = viewModel.selectedAppDetail {
                 ScrollView {
@@ -466,24 +466,24 @@ struct AppFlowDetailSheet: View {
                         }
 
                         KeyValueRow(
-                            label: "下载流量",
+                            label: L10n.Clients.Flow.downloadTraffic,
                             value: ClientsValidation.formatBytes(detail.totalDownload.value),
                             monospaced: true
                         )
                         KeyValueRow(
-                            label: "上传流量",
+                            label: L10n.Clients.Flow.uploadTraffic,
                             value: ClientsValidation.formatBytes(detail.totalUpload.value),
                             monospaced: true
                         )
 
                         if !entry.isUnclassifiedOrTotal {
                             HStack {
-                                Text("内容过滤快速拦截")
+                                Text(L10n.Clients.Flow.quickContentFilterBlock)
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                                 Spacer()
                                 SaveActionButton(
-                                    title: detail.applicationBlock ? "解除应用拦截" : "拦截此应用",
+                                    title: detail.applicationBlock ? L10n.Clients.Flow.unblockApp : L10n.Clients.Flow.blockThisApp,
                                     isSaving: viewModel.isSavingFlowStats,
                                     isDisabled: viewModel.systemStatus?.system?.contentProtectionEnabled != true
                                 ) {
@@ -494,18 +494,18 @@ struct AppFlowDetailSheet: View {
                                 }
                             }
                             if viewModel.systemStatus?.system?.contentProtectionEnabled != true {
-                                Text("提示：需先在「内容过滤」页面开启总开关，方可快捷拦截单个应用。")
+                                Text(L10n.Clients.Flow.noteEnableMasterSwitchContent)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
                         }
 
                         Divider()
-                        Text("按设备流量分布 (\(detail.clients.count))")
+                        Text(L10n.Clients.Flow.trafficByDevice(detail.clients.count))
                             .font(.headline)
 
                         if detail.clients.isEmpty {
-                            Text("暂无设备维度明细。")
+                            Text(L10n.Clients.Flow.noPerDeviceBreakdownAvailable)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         } else {
@@ -513,7 +513,7 @@ struct AppFlowDetailSheet: View {
                                 ForEach(detail.clients) { client in
                                     HStack {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(client.hostname.isEmpty ? "未知设备" : client.hostname)
+                                            Text(client.hostname.isEmpty ? L10n.Clients.unknownDevice : client.hostname)
                                                 .font(.callout.weight(.medium))
                                             if !client.mac.isEmpty {
                                                 Text(client.mac)
@@ -524,7 +524,7 @@ struct AppFlowDetailSheet: View {
                                         }
                                         Spacer()
                                         Text(
-                                            "总 \(ClientsValidation.formatBytes(client.total.value)) (↓\(ClientsValidation.formatBytes(client.download.value)) / ↑\(ClientsValidation.formatBytes(client.upload.value)))"
+                                            L10n.Clients.Flow.total(ClientsValidation.formatBytes(client.total.value), ClientsValidation.formatBytes(client.download.value), ClientsValidation.formatBytes(client.upload.value))
                                         )
                                         .font(.caption)
                                         .monospacedDigit()
@@ -537,16 +537,16 @@ struct AppFlowDetailSheet: View {
                 .frame(minHeight: 220)
             } else {
                 EmptyInlineStateView(
-                    title: "暂无应用详情",
+                    title: L10n.Clients.Flow.noAppDetails,
                     systemImage: "exclamationmark.circle",
-                    description: "未能获取该应用的设备流量分布详情。"
+                    description: L10n.Clients.Flow.failedRetrieveDeviceTrafficBreakdown
                 )
                 .frame(maxWidth: .infinity, minHeight: 160)
             }
 
             HStack {
                 Spacer()
-                Button("关闭") { dismiss() }
+                Button(L10n.Common.close) { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.cancelAction)
             }

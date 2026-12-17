@@ -27,9 +27,9 @@ struct InternetAccessView: View {
             isLoading: viewModel.isLoading && !hasAnyData,
             errorMessage: hasAnyData ? nil : viewModel.errorMessage,
             isEmpty: !hasVisibleSection,
-            emptyTitle: "暂无可用的互联网接入方式",
+            emptyTitle: L10n.Internet.noAvailableInternetAccessMethods,
             emptySystemImage: "globe",
-            emptyDescription: "当前路由器模式或硬件配置下未启用可用的 WAN 接入模块。",
+            emptyDescription: L10n.Internet.noAvailableWanAccessModule,
             retryAction: {
                 await viewModel.loadInternetAccess(systemInfo: appViewModel.systemInfo)
             }
@@ -53,7 +53,7 @@ struct InternetAccessView: View {
                 }
             }
         }
-        .navigationTitle("互联网接入")
+        .navigationTitle(L10n.Common.internetAccess)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isLoading) {

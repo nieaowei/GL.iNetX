@@ -63,25 +63,25 @@ struct WirelessBandSectionView: View {
 
     var body: some View {
         SectionCardView(
-            title: "\(band.displayBandTitle) 无线网络",
+            title: L10n.Wireless.wifi(band.displayBandTitle),
             systemImage: "wifi",
-            subtitle: "射频设备：\(band.device)",
+            subtitle: L10n.Wireless.radioDevice(band.device),
             headerAccessory: {
                 FlowLayout(alignment: .trailing, spacing: 6, lineSpacing: 6) {
                     if let statusItem {
                         StatusBadgeView(text: statusItem.stateTitle, tone: statusTone)
                         if let activeChannel = statusItem.channel {
-                            StatusBadgeView(text: "当前信道 \(activeChannel)", tone: .accent)
+                            StatusBadgeView(text: L10n.Wireless.currentChannel(activeChannel), tone: .accent)
                         }
                     } else {
-                        StatusBadgeView(text: "状态未知", tone: .neutral)
+                        StatusBadgeView(text: L10n.Wireless.unknownStatus, tone: .neutral)
                     }
                 }
             }
         ) {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("虚拟网络接口")
+                    Text(L10n.Wireless.virtualNetworkInterfaces)
                         .font(.subheadline.weight(.semibold))
                     ForEach(band.ifaces) { iface in
                         ifaceRow(iface)
@@ -91,17 +91,17 @@ struct WirelessBandSectionView: View {
                 Divider()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("射频硬件参数")
+                    Text(L10n.Wireless.rfHardwareSpecs)
                         .font(.subheadline.weight(.semibold))
 
                     Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                         GridRow {
-                            Text("发射功率")
+                            Text(L10n.Wireless.txPower)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                                 .frame(width: 140, alignment: .leading)
                             Picker(
-                                "发射功率",
+                                L10n.Wireless.txPower,
                                 selection: Binding(
                                     get: { currentDraft.txpower },
                                     set: { val in
@@ -119,11 +119,11 @@ struct WirelessBandSectionView: View {
 
                         if !hwmodeOptions.isEmpty {
                             GridRow {
-                                Text("Wi-Fi 模式")
+                                Text(L10n.Wireless.wifiMode)
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                                 Picker(
-                                    "Wi-Fi 模式",
+                                    L10n.Wireless.wifiMode,
                                     selection: Binding(
                                         get: { currentDraft.hwmode },
                                         set: { val in
@@ -142,11 +142,11 @@ struct WirelessBandSectionView: View {
 
                         if !htmodeOptions.isEmpty {
                             GridRow {
-                                Text("频宽")
+                                Text(L10n.Wireless.bandwidth)
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                                 Picker(
-                                    "频宽",
+                                    L10n.Wireless.bandwidth,
                                     selection: Binding(
                                         get: { currentDraft.htmode },
                                         set: { val in
@@ -155,7 +155,7 @@ struct WirelessBandSectionView: View {
                                     )
                                 ) {
                                     ForEach(htmodeOptions, id: \.self) { width in
-                                        Text(localizedDisplayString(WifiValidation.htmodeTitle(width))).tag(width)
+                                        Text(WifiValidation.htmodeTitle(width)).tag(width)
                                     }
                                 }
                                 .labelsHidden()
@@ -164,11 +164,11 @@ struct WirelessBandSectionView: View {
                         }
 
                         GridRow {
-                            Text("信道")
+                            Text(L10n.Common.channel)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                             Picker(
-                                "信道",
+                                L10n.Common.channel,
                                 selection: Binding(
                                     get: { currentDraft.channel },
                                     set: { val in
@@ -177,7 +177,7 @@ struct WirelessBandSectionView: View {
                                 )
                             ) {
                                 ForEach(channelOptions) { option in
-                                    Text(localizedDisplayString(option.label)).tag(option.channel)
+                                    Text(option.label).tag(option.channel)
                                 }
                             }
                             .labelsHidden()
@@ -188,7 +188,7 @@ struct WirelessBandSectionView: View {
                     HStack {
                         Spacer()
                         SaveActionButton(
-                            title: "应用射频设置",
+                            title: L10n.Wireless.applyRadioSettings,
                             isSaving: viewModel.isSavingWireless,
                             isDisabled: band.mainIface == nil
                         ) {
@@ -209,25 +209,25 @@ struct WirelessBandSectionView: View {
                 viewModel: viewModel
             )
         }
-        .alert("启用 DFS 信道或 160 MHz 频宽？", isPresented: $showDFSConfirmation) {
-            Button("取消", role: .cancel) {}
-            Button("确认应用") {
+        .alert(L10n.Wireless.enableDfsChannel160Mhz, isPresented: $showDFSConfirmation) {
+            Button(L10n.Common.cancel, role: .cancel) {}
+            Button(L10n.Wireless.apply) {
                 Task {
                     _ = await viewModel.saveBandRadioSettings(band: band)
                 }
             }
         } message: {
-            Text("使用 DFS 信道或 160 MHz 频宽时，路由器需要先执行雷达检测（CAC），5 GHz Wi-Fi 可能会短暂中断。")
+            Text(L10n.Wireless.usingDfsChannels160Mhz)
         }
         .alert(
-            "确认重置 \(deletingIface?.role.title ?? "")？",
+            L10n.Wireless.resetQuestion(deletingIface?.role.title ?? ""),
             isPresented: Binding(
                 get: { deletingIface != nil },
                 set: { if !$0 { deletingIface = nil } }
             )
         ) {
-            Button("取消", role: .cancel) { deletingIface = nil }
-            Button("确认重置", role: .destructive) {
+            Button(L10n.Common.cancel, role: .cancel) { deletingIface = nil }
+            Button(L10n.Wireless.reset, role: .destructive) {
                 if let target = deletingIface {
                     deletingIface = nil
                     Task {
@@ -236,7 +236,7 @@ struct WirelessBandSectionView: View {
                 }
             }
         } message: {
-            Text("重置后将关闭并恢复该虚拟接口的默认状态。")
+            Text(L10n.Wireless.resettingWillDisableRestoreVirtual)
         }
         .onAppear {
             showDFSConfirmation = false
@@ -278,21 +278,21 @@ private struct WirelessIfaceRowView: View {
                         tone: iface.role == .main ? .accent : .neutral
                     )
                     if !iface.`init` && iface.role != .main {
-                        StatusBadgeView(text: "未创建", tone: .neutral)
+                        StatusBadgeView(text: L10n.Wireless.notCreated, tone: .neutral)
                     }
                     if iface.hidden {
-                        StatusBadgeView(text: "已隐藏", tone: .warning)
+                        StatusBadgeView(text: L10n.Wireless.hidden, tone: .warning)
                     }
                 }
                 FlowLayout(spacing: 12, lineSpacing: 4) {
-                    Text("接口：\(iface.name)")
-                    Text("加密：\(WifiValidation.encryptionTitle(iface.encryption))")
+                    Text(L10n.Common.interface(iface.name))
+                    Text(L10n.Wireless.encryptionFormatted(WifiValidation.encryptionTitle(iface.encryption)))
                     if let bssid = iface.bssid, !bssid.isEmpty {
                         HStack(spacing: 4) {
-                            Text("BSSID：\(bssid)")
+                            Text(L10n.verbatim("BSSID：\(bssid)"))
                                 .monospaced()
                                 .textSelection(.enabled)
-                            CopyIconButton(text: bssid, help: "复制 BSSID")
+                            CopyIconButton(text: bssid, help: L10n.Wireless.copyBssid)
                         }
                     }
                 }
@@ -304,7 +304,7 @@ private struct WirelessIfaceRowView: View {
 
             if iface.`init` || iface.role == .main {
                 Toggle(
-                    "启用",
+                    L10n.Common.enable,
                     isOn: Binding(
                         get: { iface.enabled },
                         set: { onToggleEnabled($0) }
@@ -315,12 +315,12 @@ private struct WirelessIfaceRowView: View {
                 .disabled(isSaving)
             }
 
-            Button(iface.`init` || iface.role == .main ? "编辑" : "创建", action: onEdit)
+            Button(iface.`init` || iface.role == .main ? L10n.Common.edit : L10n.Common.create, action: onEdit)
                 .buttonStyle(.bordered)
                 .disabled(isSaving)
 
             if iface.`init` && (iface.guest || iface.iot) {
-                Button("重置", role: .destructive, action: onDelete)
+                Button(L10n.Common.reset, role: .destructive, action: onDelete)
                     .buttonStyle(.bordered)
                     .disabled(isSaving)
             }

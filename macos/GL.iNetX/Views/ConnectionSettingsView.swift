@@ -9,23 +9,23 @@ struct ConnectionSettingsView: View {
             headerSection
 
             Form {
-                Section("路由器地址") {
-                    TextField("路由器 IP 或域名", text: $viewModel.host, prompt: Text("192.168.8.1"))
+                Section(L10n.Common.routerAddress) {
+                    TextField(L10n.Connection.routerIpOrHostname, text: $viewModel.host, prompt: Text(L10n.verbatim("192.168.8.1")))
                         .onChange(of: viewModel.host) { _, _ in
                             viewModel.normalizeHostSchemeIfNeeded()
                         }
 
-                    Toggle("使用 HTTPS（自动信任局域网自签名证书）", isOn: $viewModel.useHTTPS)
+                    Toggle(L10n.Connection.useHttpsAutoTrustLan, isOn: $viewModel.useHTTPS)
                 }
 
-                Section("登录凭据（通过 macOS Keychain 加密保存）") {
-                    TextField("用户名", text: $viewModel.username, prompt: Text("root"))
+                Section(L10n.Connection.loginCredentialsEncryptedMacosKeychain) {
+                    TextField(L10n.Common.username, text: $viewModel.username, prompt: Text(L10n.verbatim("root")))
 
-                    LabeledContent("管理员密码") {
+                    LabeledContent(L10n.Common.adminPassword) {
                         RevealableSecureField(
-                            "管理员密码",
+                            L10n.Common.adminPassword,
                             text: $viewModel.password,
-                            prompt: "请输入路由器后台密码",
+                            prompt: L10n.Connection.enterRouterAdminPassword,
                             roundedBorder: false
                         ) {
                             guard !isConnecting else { return }
@@ -44,8 +44,8 @@ struct ConnectionSettingsView: View {
             if !viewModel.useHTTPS {
                 InlineBannerView(
                     tone: .warning,
-                    title: "当前使用明文 HTTP 连接",
-                    message: "HTTP 模式下会话令牌、LuCI 登录密码及配置数据将在局域网内明文传输，建议保持开启 HTTPS。"
+                    title: L10n.Connection.currentlyUsingPlaintextHttpConnection,
+                    message: L10n.Connection.httpModeSessionTokensLuci
                 )
             }
 
@@ -62,7 +62,7 @@ struct ConnectionSettingsView: View {
                             ProgressView()
                                 .controlSize(.small)
                         }
-                        Text(viewModel.connectionState.isConnected ? "重新连接并保存" : "连接并保存")
+                        Text(viewModel.connectionState.isConnected ? L10n.Connection.reconnectSave : L10n.Connection.connectSave)
                     }
                 }
                 .buttonStyle(.borderedProminent)
@@ -73,16 +73,16 @@ struct ConnectionSettingsView: View {
             }
             .padding(.horizontal, 4)
         }
-        .navigationTitle("连接设置")
+        .navigationTitle(L10n.Common.connectionSettings)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     viewModel.saveCredentialsOnly()
                 } label: {
-                    Label("仅保存到 Keychain", systemImage: "key.horizontal")
+                    Label(L10n.Connection.saveToKeychainOnly, systemImage: "key.horizontal")
                 }
                 .disabled(isConnecting)
-                .help("仅保存到 Keychain")
+                .help(L10n.Connection.saveToKeychainOnly)
 
                 if viewModel.connectionState.isConnected {
                     Button {
@@ -90,35 +90,35 @@ struct ConnectionSettingsView: View {
                             await viewModel.disconnect()
                         }
                     } label: {
-                        Label("断开连接", systemImage: "wifi.slash")
+                        Label(L10n.Common.disconnect, systemImage: "wifi.slash")
                     }
-                    .help("断开当前路由器连接")
+                    .help(L10n.Connection.disconnectFromRouter)
                 }
 
                 if viewModel.hasSavedCredentials {
                     Button(role: .destructive) {
                         showClearCredentialsConfirmation = true
                     } label: {
-                        Label("清除 Keychain 凭据", systemImage: "trash")
+                        Label(L10n.Connection.clearKeychainCredentials, systemImage: "trash")
                     }
                     .disabled(isConnecting)
-                    .help("清除 Keychain 中保存的凭据")
+                    .help(L10n.Connection.clearSavedKeychainCredentials)
                 }
             }
         }
         .confirmationDialog(
-            "清除已保存凭据",
+            L10n.Connection.clearSavedCredentials,
             isPresented: $showClearCredentialsConfirmation,
             titleVisibility: .visible
         ) {
-            Button("清除凭据", role: .destructive) {
+            Button(L10n.Common.clearCredentials, role: .destructive) {
                 Task {
                     await viewModel.clearSavedCredentials()
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("将从 macOS Keychain 中移除保存的路由器地址、用户名与密码。")
+            Text(L10n.Connection.removesSavedRouterAddressUsername)
         }
     }
 
@@ -131,9 +131,9 @@ struct ConnectionSettingsView: View {
 
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("路由器连接设置")
+            Text(L10n.Connection.routerConnectionSettings)
                 .font(.title2.weight(.semibold))
-            Text("支持 GL.iNet 4.x 固件 JSON-RPC 2.0（challenge -> login），密码使用 Unix crypt ($1$/$5$/$6$) + SHA-256 本地签名后发送。")
+            Text(L10n.Connection.supportsGlInet4X)
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -150,7 +150,7 @@ struct ConnectionSettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         case .connected:
-            Label("已连接至 \(viewModel.host)", systemImage: "checkmark.circle.fill")
+            Label(L10n.Common.connectedTo(viewModel.host), systemImage: "checkmark.circle.fill")
                 .font(.callout)
                 .foregroundStyle(.green)
                 .padding(12)

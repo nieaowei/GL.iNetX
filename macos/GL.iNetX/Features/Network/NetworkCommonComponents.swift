@@ -27,14 +27,14 @@ struct NetworkNonRouterModeBanner: View {
             if !systemStatus.isRouterMode {
                 NetworkWarningBanner(
                     tone: .warning,
-                    title: "当前处于\(systemStatus.systemModeTitle)",
-                    message: "\(featureName) 仅在路由器模式 (Router) 下完整可用。在 AP / 中继 / WDS / Mesh 节点模式下，部分配置不可编辑或不会生效。"
+                    title: L10n.Network.currentlyIn(systemStatus.systemModeTitle),
+                    message: L10n.Network.onlyFullyAvailableRouterMode(featureName)
                 )
             } else if checkTapS2s && systemStatus.isTapS2sActive {
                 NetworkWarningBanner(
                     tone: .warning,
-                    title: "已启用 TAP-S2S VPN 桥接模式",
-                    message: "当前存在活跃的 TAP-S2S 隧道，\(featureName) 的相关修改已被路由器锁定 (错误码 20016008)。"
+                    title: L10n.Network.tapS2sVpnBridgeMode,
+                    message: L10n.Network.activeTapS2sTunnelExists(featureName)
                 )
             }
         }

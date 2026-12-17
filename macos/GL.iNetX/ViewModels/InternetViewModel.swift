@@ -451,7 +451,7 @@ final class InternetViewModel {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return (nil, nil) }
         guard let value = Int(trimmed), range.contains(value) else {
-            return (nil, "\(label) 必须是 \(range.lowerBound) 到 \(range.upperBound) 之间的整数。")
+            return (nil, L10n.Internet.mustIntegerBetween(label, range.lowerBound, range.upperBound))
         }
         return (value, nil)
     }

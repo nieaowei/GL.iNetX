@@ -9,15 +9,15 @@ enum KeychainError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .encodingFailed:
-            return String(localized: "无法序列化路由器凭据。")
+            return L10n.Connection.Keychain.unableToSerializeRouterCredentials
         case .decodingFailed:
-            return String(localized: "无法解析 Keychain 中保存的路由器凭据。")
+            return L10n.Connection.Keychain.unableParseRouterCredentialsSaved
         case .unexpectedStatus(let status):
             let statusText = String(status)
             if let message = SecCopyErrorMessageString(status, nil) as String? {
-                return String(localized: "Keychain 错误 (\(statusText)): \(message)")
+                return L10n.Connection.Keychain.keychainErrorFormatted(statusText, message)
             }
-            return String(localized: "Keychain 错误 (\(statusText))。")
+            return L10n.Connection.Keychain.keychainError(statusText)
         }
     }
 }

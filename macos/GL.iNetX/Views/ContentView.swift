@@ -59,7 +59,7 @@ struct ContentView: View {
                     if shouldShowHubTabBar {
                         ToolbarItem(placement: .principal) {
                             ToolbarSegmentedPicker(
-                                "页面切换",
+                                L10n.App.pageSwitch,
                                 selection: destinationTabBinding(for: activeHubTabs),
                                 data: activeHubTabs,
                                 title: \.shortTabTitle
@@ -79,53 +79,53 @@ struct ContentView: View {
             }
         }
         .alert(
-            "路由器 HTTPS 证书已变更",
+            L10n.App.routerHttpsCertificateChanged,
             isPresented: Binding(
                 get: { viewModel.pendingCertificateMismatch != nil },
                 set: { if !$0 { viewModel.dismissPendingCertificateMismatch() } }
             ),
             presenting: viewModel.pendingCertificateMismatch
         ) { _ in
-            Button("信任新证书并重连", role: .destructive) {
+            Button(L10n.App.trustNewCertificateReconnect, role: .destructive) {
                 Task { await viewModel.trustPendingCertificateAndReconnect() }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 viewModel.dismissPendingCertificateMismatch()
             }
         } message: { event in
-            Text("检测到主机 \(event.endpointDisplay) 的 TLS 证书指纹与先前信任记录不一致（可能是固件重置或中间人攻击）。\n\n原指纹：\(event.formattedExpected)\n新指纹：\(event.formattedActual)")
+            Text(L10n.App.tlsCertificateFingerprintHostDoes(event.endpointDisplay, event.formattedExpected, event.formattedActual))
         }
         .alert(
-            "放弃未保存的更改？",
+            L10n.App.discardUnsavedChanges,
             isPresented: Binding(
                 get: { viewModel.pendingNavigationDestination != nil },
                 set: { if !$0 { viewModel.cancelPendingNavigation() } }
             )
         ) {
-            Button("放弃并切换", role: .destructive) {
+            Button(L10n.App.discardSwitch, role: .destructive) {
                 viewModel.confirmDiscardUnsavedChangesAndNavigate()
             }
-            Button("继续编辑", role: .cancel) {
+            Button(L10n.App.continueEditing, role: .cancel) {
                 viewModel.cancelPendingNavigation()
             }
         } message: {
-            Text("当前“\(localizedDisplayString(viewModel.unsavedChangesPageTitle ?? "此页面"))”存在尚未保存的修改，切换页面将丢失这些草稿。")
+            Text(L10n.App.hasUnsavedChangesSwitchingPages(viewModel.unsavedChangesPageTitle ?? L10n.App.thisPage))
         }
         .alert(
-            "已保存的连接使用明文 HTTP",
+            L10n.App.savedConnectionUsesPlaintextHttp,
             isPresented: $viewModel.pendingInsecureAutoConnect
         ) {
-            Button("升级为 HTTPS 并连接") {
+            Button(L10n.App.upgradeToHttpsConnect) {
                 Task { await viewModel.upgradeSavedHTTPToHTTPSAndConnect() }
             }
-            Button("仍使用 HTTP 连接", role: .destructive) {
+            Button(L10n.App.connectOverHttpAnyway, role: .destructive) {
                 Task { await viewModel.confirmInsecureHTTPAutoConnect() }
             }
-            Button("暂不连接", role: .cancel) {
+            Button(L10n.App.notNow, role: .cancel) {
                 viewModel.dismissInsecureHTTPAutoConnect()
             }
         } message: {
-            Text("检测到已保存的路由器凭据（\(viewModel.host)）未启用 HTTPS。继续以 HTTP 连接会在局域网内明文传输会话令牌与配置数据，建议升级为 HTTPS 后再连接。")
+            Text(L10n.App.savedCredentialsDoNotHave(viewModel.host))
         }
         .onChange(of: viewModel.selectedDestination) { _, newDestination in
             if let group = newDestination.sidebarHub?.group {
@@ -146,7 +146,7 @@ struct ContentView: View {
                         Image(systemName: "magnifyingglass")
                             .font(.title3)
                             .foregroundStyle(.secondary)
-                        Text("未找到匹配“\(trimmedSearchQuery)”的功能")
+                        Text(L10n.App.noFeaturesMatching(trimmedSearchQuery))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -251,20 +251,20 @@ struct ContentView: View {
                     .foregroundStyle(.orange)
                     .font(.callout)
 
-                Text("当前使用明文 HTTP 连接，会话令牌与配置数据未加密传输。")
+                Text(L10n.App.connectedOverPlaintextHttpSession)
                     .font(.caption)
                     .foregroundStyle(.primary)
                     .lineLimit(2)
 
                 Spacer(minLength: 8)
 
-                Button("升级为 HTTPS") {
+                Button(L10n.App.upgradeToHttps) {
                     Task { await viewModel.upgradeSavedHTTPToHTTPSAndConnect() }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
 
-                Button("连接设置") {
+                Button(L10n.Common.connectionSettings) {
                     viewModel.requestNavigation(to: .connectionSettings)
                 }
                 .buttonStyle(.bordered)
@@ -286,7 +286,7 @@ struct ContentView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
-                    TextField("搜索功能 (⌘K)", text: $sidebarSearchQuery)
+                    TextField(L10n.App.searchFeaturesK, text: $sidebarSearchQuery)
                         .textFieldStyle(.plain)
                         .font(.callout)
                         .focused($isSidebarSearchFocused)
@@ -304,7 +304,7 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("清除搜索")
+                        .accessibilityLabel(L10n.Common.clearSearch)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -326,8 +326,8 @@ struct ContentView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(areAllGroupsExpanded ? "折叠次要分组" : "展开全部导航分组")
-                    .accessibilityLabel(areAllGroupsExpanded ? "折叠次要分组" : "展开全部导航分组")
+                    .help(areAllGroupsExpanded ? L10n.App.collapseSecondaryGroups : L10n.App.expandAllNavigationGroups)
+                    .accessibilityLabel(areAllGroupsExpanded ? L10n.App.collapseSecondaryGroups : L10n.App.expandAllNavigationGroups)
                 }
             }
             .padding(.horizontal, 10)
@@ -455,7 +455,7 @@ private struct SidebarStatusFooterView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .help("打开连接设置 (⌘,)")
+                .help(L10n.App.openConnectionSettings)
                 .onHover { hovering in
                     if isFooterHovered != hovering {
                         isFooterHovered = hovering
@@ -475,8 +475,8 @@ private struct SidebarStatusFooterView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("重新连接路由器")
-                    .accessibilityLabel("重新连接路由器")
+                    .help(L10n.App.reconnectToRouter)
+                    .accessibilityLabel(L10n.App.reconnectToRouter)
                 }
             }
             .padding(.horizontal, 8)
@@ -502,15 +502,15 @@ private struct SidebarStatusFooterView: View {
         switch viewModel.connectionState {
         case .connected:
             if !viewModel.useHTTPS {
-                return String(localized: "HTTP（未加密）· \(viewModel.host)")
+                return L10n.App.httpUnencrypted(viewModel.host)
             }
             return viewModel.host
         case .connecting:
-            return String(localized: "正在连接 \(viewModel.host)...")
+            return L10n.App.connectingTo(viewModel.host)
         case .disconnected:
-            return String(localized: "未连接 · 点击配置")
+            return L10n.App.disconnectedClickToConfigure
         case .error:
-            return String(localized: "连接异常 · 点击查看")
+            return L10n.App.connectionErrorClickForDetails
         }
     }
 }

@@ -25,7 +25,7 @@ struct IPv6SettingsView: View {
     }
 
     private var conflictFeatureText: String {
-        var list = ["端口转发 (Port Forwarding)", "GoodCloud 远程控制"]
+        var list = [L10n.Network.IPv6.portForwarding, L10n.Network.IPv6.goodcloudRemoteControl]
         if viewModel.systemStatus?.isAstroWarpRunning == true
             || viewModel.systemStatus?.serviceStatus(named: "mptun") == 1 {
             list.append("AstroWarp")
@@ -33,7 +33,7 @@ struct IPv6SettingsView: View {
         if viewModel.systemStatus?.vpnclientStatus.contains(where: { $0.type?.lowercased().contains("ovpn") == true }) == true {
             list.append("OpenVPN DCO")
         }
-        return list.joined(separator: "、")
+        return list.joined(separator: L10n.Common.listSeparator)
     }
 
     var body: some View {
@@ -47,28 +47,28 @@ struct IPv6SettingsView: View {
             PageScrollContainer(maxWidth: .standard) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "IPv6 网络",
+                    featureName: L10n.Network.IPv6.ipv6Network,
                     checkTapS2s: false
                 )
 
                     if viewModel.isReloadingIPv6 {
                         NetworkWarningBanner(
                             tone: .info,
-                            title: "正在重新加载 IPv6 协议栈",
-                            message: "路由器正在应用新的 IPv6 配置并等待约 10 秒后自动刷新最新状态，请稍候。"
+                            title: L10n.Network.IPv6.reloadingIpv6Stack,
+                            message: L10n.Network.IPv6.applyingNewIpv6SettingsStatus
                         )
                     }
 
                     NetworkWarningBanner(
                         tone: .warning,
-                        title: "功能兼容性说明",
-                        message: "开启或切换 IPv6 模式可能会影响以下功能的行为：\(conflictFeatureText)。若使用中继透传 (Passthrough) 模式，路由器将强制使用上游自动 DNS。"
+                        title: L10n.Network.IPv6.featureCompatibility,
+                        message: L10n.Network.IPv6.enablingSwitchingIpv6ModeMay(conflictFeatureText)
                     )
 
                     SectionCardView(
-                        title: "IPv6 基础配置",
+                        title: L10n.Network.IPv6.basicIpv6Configuration,
                         systemImage: "6.circle",
-                        subtitle: "配置局域网 IPv6 地址分配方式与 IPv6 DNS 解析策略。",
+                        subtitle: L10n.Network.IPv6.configureLanIpv6AddressAssignment,
                         showsContent: draftEnable,
                         headerAccessory: {
                             HStack(spacing: 8) {
@@ -77,7 +77,7 @@ struct IPv6SettingsView: View {
                                         .controlSize(.small)
                                 }
                                 Toggle(
-                                    "启用 IPv6",
+                                    L10n.Network.IPv6.enableIpv6,
                                     isOn: Binding(
                                         get: { draftEnable },
                                         set: { newValue in
@@ -102,11 +102,11 @@ struct IPv6SettingsView: View {
                         VStack(alignment: .leading, spacing: 14) {
                             if draftEnable {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text("LAN IPv6 模式")
+                                    Text(L10n.Network.IPv6.lanIpv6Mode)
                                         .font(.callout.weight(.medium))
-                                    Picker("LAN IPv6 模式", selection: $draftLANMode) {
+                                    Picker(L10n.Network.IPv6.lanIpv6Mode, selection: $draftLANMode) {
                                         ForEach(NetworkIPv6LANMode.allCases) { mode in
-                                            Text(localizedDisplayString(mode.title)).tag(mode)
+                                            Text(mode.title).tag(mode)
                                         }
                                     }
                                     .labelsHidden()
@@ -121,16 +121,16 @@ struct IPv6SettingsView: View {
                                         }
                                     }
 
-                                    Text(localizedDisplayString(draftLANMode.description))
+                                    Text(draftLANMode.description)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
 
                                 if draftLANMode == .staticMode {
                                     VStack(alignment: .leading, spacing: 6) {
-                                        Text("静态 LAN IPv6 地址 / 前缀 (/48 ~ /64)")
+                                        Text(L10n.Network.IPv6.staticLanIpv6AddressPrefix)
                                             .font(.callout.weight(.medium))
-                                        TextField("例如 fd05:0e25:8607::1/64", text: $draftLANIP)
+                                        TextField(L10n.Network.IPv6.eGFd050e258607, text: $draftLANIP)
                                             .textFieldStyle(.roundedBorder)
                                             .font(.system(.body, design: .monospaced))
                                             .disabled(isOperationLocked)
@@ -141,27 +141,27 @@ struct IPv6SettingsView: View {
                                     Divider()
 
                                     VStack(alignment: .leading, spacing: 10) {
-                                        Picker("IPv6 DNS 获取方式", selection: $draftAutoDNS) {
-                                            Text("自动获取 (Auto)").tag(true)
-                                            Text("手动指定 (Manual)").tag(false)
+                                        Picker(L10n.Network.IPv6.ipv6DnsAcquisition, selection: $draftAutoDNS) {
+                                            Text(L10n.Network.IPv6.automaticAuto).tag(true)
+                                            Text(L10n.Network.IPv6.manual).tag(false)
                                         }
                                         .pickerStyle(.segmented)
                                         .disabled(isOperationLocked)
 
                                         if !draftAutoDNS {
                                             VStack(alignment: .leading, spacing: 4) {
-                                                Text("主 IPv6 DNS (必填)")
+                                                Text(L10n.Network.IPv6.primaryIpv6DnsRequired)
                                                     .font(.caption.weight(.medium))
-                                                TextField("例如 2400:3200::1", text: $draftDNS1)
+                                                TextField(L10n.Network.IPv6.eG240032001, text: $draftDNS1)
                                                     .textFieldStyle(.roundedBorder)
                                                     .font(.system(.body, design: .monospaced))
                                                     .disabled(isOperationLocked)
                                             }
 
                                             VStack(alignment: .leading, spacing: 4) {
-                                                Text("备用 IPv6 DNS (可选)")
+                                                Text(L10n.Network.IPv6.secondaryIpv6DnsOptional)
                                                     .font(.caption.weight(.medium))
-                                                TextField("例如 2400:3200:baba::1", text: $draftDNS2)
+                                                TextField(L10n.Network.IPv6.eG24003200Baba, text: $draftDNS2)
                                                     .textFieldStyle(.roundedBorder)
                                                     .font(.system(.body, design: .monospaced))
                                                     .disabled(isOperationLocked)
@@ -178,14 +178,14 @@ struct IPv6SettingsView: View {
                             HStack {
                                 StatusBadgeView(
                                     text: viewModel.ipv6Config.enable
-                                        ? "已开启 · \(viewModel.ipv6Config.resolvedLANMode.title)"
-                                        : "已关闭",
+                                        ? L10n.Network.on(viewModel.ipv6Config.resolvedLANMode.title)
+                                        : L10n.Common.off,
                                     tone: viewModel.ipv6Config.enable ? .positive : .neutral
                                 )
                                 Spacer()
                                 SaveActionButton(
-                                    title: "应用",
-                                    savingTitle: viewModel.isReloadingIPv6 ? "正在重载 (10s)..." : "正在保存...",
+                                    title: L10n.Common.apply,
+                                    savingTitle: viewModel.isReloadingIPv6 ? L10n.Network.IPv6.reloading10s : L10n.Common.saving,
                                     isSaving: viewModel.isSavingIPv6 || viewModel.isReloadingIPv6,
                                     isDisabled: isOperationLocked
                                 ) {
@@ -196,7 +196,7 @@ struct IPv6SettingsView: View {
                     }
             }
         }
-        .navigationTitle("IPv6")
+        .navigationTitle(L10n.verbatim("IPv6"))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingIPv6 {
@@ -208,17 +208,17 @@ struct IPv6SettingsView: View {
                         await viewModel.loadIPv6Data(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
                     }
                 } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingIPv6 || viewModel.isRefreshingIPv6 || viewModel.isReloadingIPv6)
             }
         }
         .confirmationDialog(
-            "确认关闭 IPv6？",
+            L10n.Network.IPv6.disableIpv6Question,
             isPresented: $showDisableConfirmation,
             titleVisibility: .visible
         ) {
-            Button("确认关闭 IPv6", role: .destructive) {
+            Button(L10n.Network.IPv6.disableIpv6, role: .destructive) {
                 draftEnable = false
                 Task {
                     let ok = await submitConfig()
@@ -227,9 +227,9 @@ struct IPv6SettingsView: View {
                     }
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("关闭 IPv6 后，局域网设备将停止通过 IPv6 进行 DNS 解析与外网通信；若已配置静态 IPv6 DNS，也将不再生效。")
+            Text(L10n.Network.IPv6.disablingIpv6StopsLanDevices)
         }
         .task(id: reloadTrigger) {
             if case .connecting = appViewModel.connectionState { return }

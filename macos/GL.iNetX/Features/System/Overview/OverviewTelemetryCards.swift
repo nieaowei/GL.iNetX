@@ -58,7 +58,7 @@ struct OverviewDestinationLinkButton: View {
     let title: String
     let action: () -> Void
 
-    init(_ title: String = "详情", action: @escaping () -> Void) {
+    init(_ title: String = L10n.Overview.details, action: @escaping () -> Void) {
         self.title = title
         self.action = action
     }
@@ -165,7 +165,7 @@ struct OverviewHeroStatusBar: View {
                     StatusBadgeView(text: "v\(overview.firmwareVersion)", tone: .accent)
                 }
                 .buttonStyle(.plain)
-                .help("查看固件升级")
+                .help(L10n.Overview.checkFirmwareUpgrade)
 
                 Button {
                     onNavigate(.networkMode)
@@ -173,13 +173,13 @@ struct OverviewHeroStatusBar: View {
                     StatusBadgeView(text: overview.systemModeTitle, tone: .neutral)
                 }
                 .buttonStyle(.plain)
-                .help("查看网络模式")
+                .help(L10n.Overview.viewNetworkMode)
 
                 if overview.timeSyncStatus == false {
                     Button {
                         onNavigate(.timezone)
                     } label: {
-                        StatusBadgeView(text: "时钟未同步", tone: .warning, systemImage: "clock.badge.exclamationmark")
+                        StatusBadgeView(text: L10n.Overview.clockNotSynced, tone: .warning, systemImage: "clock.badge.exclamationmark")
                     }
                     .buttonStyle(.plain)
                 }
@@ -187,7 +187,7 @@ struct OverviewHeroStatusBar: View {
                 Spacer(minLength: 8)
 
                 if let lastUpdated {
-                    Text("更新于 \(lastUpdated.formatted(date: .omitted, time: .standard))")
+                    Text(L10n.Overview.updatedAt(lastUpdated.formatted(date: .omitted, time: .standard)))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -195,18 +195,18 @@ struct OverviewHeroStatusBar: View {
             }
 
             FlowLayout(spacing: 12, lineSpacing: 4) {
-                Label("运行 \(overview.formattedUptime)", systemImage: "clock")
+                Label(L10n.Overview.uptime(overview.formattedUptime), systemImage: "clock")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
 
                 if let lanIP = overview.lanIP, !lanIP.isEmpty {
                     HStack(spacing: 3) {
-                        Label("LAN \(lanIP)", systemImage: "network")
+                        Label(L10n.verbatim("LAN \(lanIP)"), systemImage: "network")
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
-                        CopyIconButton(text: lanIP, help: "复制 LAN IP", toastManager: toastManager)
+                        CopyIconButton(text: lanIP, help: L10n.Overview.copyLanIp, toastManager: toastManager)
                     }
                 }
 
@@ -245,7 +245,7 @@ struct OverviewInternetWANCard: View {
 
     var body: some View {
         SectionCardView(
-            title: "互联网与 WAN 出口",
+            title: L10n.Overview.internetWanUplink,
             systemImage: "globe",
             subtitle: subtitleText,
             compact: true
@@ -262,7 +262,7 @@ struct OverviewInternetWANCard: View {
         } content: {
             VStack(alignment: .leading, spacing: 4) {
                 KeyValueRow(
-                    label: "IPv4 地址",
+                    label: L10n.Common.ipv4Address,
                     value: summary.ipv4Address ?? "--",
                     monospaced: true,
                     copyable: summary.ipv4Address != nil,
@@ -270,7 +270,7 @@ struct OverviewInternetWANCard: View {
                 )
                 if let ipv6 = summary.ipv6Address {
                     KeyValueRow(
-                        label: "IPv6 地址",
+                        label: L10n.Common.ipv6Address,
                         value: ipv6,
                         monospaced: true,
                         copyable: true,
@@ -278,14 +278,14 @@ struct OverviewInternetWANCard: View {
                     )
                 }
                 KeyValueRow(
-                    label: "默认网关",
+                    label: L10n.Common.defaultGateway,
                     value: summary.gateway ?? "--",
                     monospaced: true,
                     copyable: summary.gateway != nil,
                     compact: true
                 )
                 KeyValueRow(
-                    label: "DNS 服务器",
+                    label: L10n.Common.dnsServer,
                     value: summary.dnsServers.isEmpty ? "--" : summary.dnsServers.prefix(2).joined(separator: ", "),
                     monospaced: true,
                     copyable: !summary.dnsServers.isEmpty,
@@ -293,7 +293,7 @@ struct OverviewInternetWANCard: View {
                 )
                 if let ddnsDomain, !ddnsDomain.isEmpty {
                     KeyValueRow(
-                        label: "DDNS 域名",
+                        label: L10n.Common.ddnsDomain,
                         value: ddnsDomain,
                         monospaced: true,
                         copyable: true,
@@ -318,18 +318,18 @@ struct OverviewThroughputCard: View {
 
     var body: some View {
         SectionCardView(
-            title: "实时吞吐与活跃设备",
+            title: L10n.Overview.realTimeThroughputActiveDevices,
             systemImage: "arrow.up.arrow.down.circle",
             compact: true
         ) {
-            OverviewDestinationLinkButton(canOpenFlowStats ? "流量统计" : "客户端") {
+            OverviewDestinationLinkButton(canOpenFlowStats ? L10n.Common.trafficStatistics : L10n.Common.clients) {
                 onNavigate(canOpenFlowStats ? .flowStatistics : .clients)
             }
         } content: {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 16) {
                     HStack(spacing: 5) {
-                        Label("下行", systemImage: "arrow.down")
+                        Label(L10n.Common.downlink, systemImage: "arrow.down")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Text(OverviewFormatters.formatSpeed(bytesPerSec: rxBytesPerSec))
@@ -339,7 +339,7 @@ struct OverviewThroughputCard: View {
                     }
 
                     HStack(spacing: 5) {
-                        Label("上行", systemImage: "arrow.up")
+                        Label(L10n.Common.uplink, systemImage: "arrow.up")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Text(OverviewFormatters.formatSpeed(bytesPerSec: txBytesPerSec))
@@ -369,10 +369,10 @@ struct OverviewThroughputCard: View {
 
                                 Spacer(minLength: 6)
 
-                                Text("↓ \(OverviewFormatters.formatSpeed(bytesPerSec: client.effectiveRxBytesPerSec))")
+                                Text(L10n.verbatim("↓ \(OverviewFormatters.formatSpeed(bytesPerSec: client.effectiveRxBytesPerSec))"))
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.secondary)
-                                Text("↑ \(OverviewFormatters.formatSpeed(bytesPerSec: client.effectiveTxBytesPerSec))")
+                                Text(L10n.verbatim("↑ \(OverviewFormatters.formatSpeed(bytesPerSec: client.effectiveTxBytesPerSec))"))
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.tertiary)
                             }
@@ -384,7 +384,7 @@ struct OverviewThroughputCard: View {
                     HStack(spacing: 4) {
                         Image(systemName: "bolt.horizontal")
                             .font(.caption2)
-                        Text("已开启 NetNAT 硬件加速，部分硬件直通流量不计入实时速率。")
+                        Text(L10n.Overview.netnatHardwareAccelerationEnabledSome)
                             .font(.caption2)
                             .lineLimit(1)
                     }
@@ -410,9 +410,9 @@ private struct OverviewThroughputChartView: View, Equatable {
             Chart {
                 ForEach(history) { sample in
                     AreaMark(
-                        x: .value("时间", sample.timestamp),
-                        y: .value("下行", Double(sample.rxBytesPerSec)),
-                        series: .value("方向", "下行")
+                        x: .value(L10n.Common.time, sample.timestamp),
+                        y: .value(L10n.Common.downlink, Double(sample.rxBytesPerSec)),
+                        series: .value(L10n.Common.direction, L10n.Common.downlink)
                     )
                     .foregroundStyle(
                         LinearGradient(
@@ -424,18 +424,18 @@ private struct OverviewThroughputChartView: View, Equatable {
                     .interpolationMethod(.catmullRom)
 
                     LineMark(
-                        x: .value("时间", sample.timestamp),
-                        y: .value("下行", Double(sample.rxBytesPerSec)),
-                        series: .value("方向", "下行")
+                        x: .value(L10n.Common.time, sample.timestamp),
+                        y: .value(L10n.Common.downlink, Double(sample.rxBytesPerSec)),
+                        series: .value(L10n.Common.direction, L10n.Common.downlink)
                     )
                     .foregroundStyle(.blue)
                     .lineStyle(StrokeStyle(lineWidth: 1.6))
                     .interpolationMethod(.catmullRom)
 
                     LineMark(
-                        x: .value("时间", sample.timestamp),
-                        y: .value("上行", Double(sample.txBytesPerSec)),
-                        series: .value("方向", "上行")
+                        x: .value(L10n.Common.time, sample.timestamp),
+                        y: .value(L10n.Common.uplink, Double(sample.txBytesPerSec)),
+                        series: .value(L10n.Common.direction, L10n.Common.uplink)
                     )
                     .foregroundStyle(.green)
                     .lineStyle(StrokeStyle(lineWidth: 1.4))
@@ -463,7 +463,7 @@ private struct OverviewThroughputChartView: View, Equatable {
             HStack(spacing: 6) {
                 ProgressView()
                     .controlSize(.mini)
-                Text("正在采样实时吞吐曲线...")
+                Text(L10n.Common.samplingRealTimeThroughputGraph)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -488,7 +488,7 @@ struct OverviewCPUCard: View {
         let cores = max(1, overview.cpuCoreCount ?? 1)
         let normalizedLoad = load1.map { min(1.0, max(0.0, $0 / Double(cores))) } ?? 0
 
-        SectionCardView(title: "CPU 负载与温度", systemImage: "cpu", compact: true) {
+        SectionCardView(title: L10n.Overview.cpuLoadTemperature, systemImage: "cpu", compact: true) {
             HStack(spacing: 6) {
                 if supportsFan {
                     let fanRunning = fanStatus?.status == true
@@ -505,13 +505,13 @@ struct OverviewCPUCard: View {
                             badge
                         }
                         .buttonStyle(.plain)
-                        .help(fanRunning ? "散热风扇运行中（点击前往硬件与外设）" : "散热风扇已停转（点击前往硬件与外设）")
+                        .help(fanRunning ? L10n.Overview.coolingFanRunningClickOpen : L10n.Overview.coolingFanStoppedClickOpen)
                     } else {
                         badge
                     }
                 }
                 if let coresCount = overview.cpuCoreCount {
-                    StatusBadgeView(text: "\(coresCount) 核", tone: .neutral)
+                    StatusBadgeView(text: L10n.Overview.cores(coresCount), tone: .neutral)
                 }
             }
         } content: {
@@ -520,7 +520,7 @@ struct OverviewCPUCard: View {
                     Text(load1.map { String(format: "%.2f", $0) } ?? "--")
                         .font(.headline.weight(.semibold))
                         .monospacedDigit()
-                    Text("1m")
+                    Text(L10n.verbatim("1m"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -537,7 +537,7 @@ struct OverviewCPUCard: View {
 
                 if !overview.loadAverage.isEmpty {
                     let loadsText = overview.loadAverage.prefix(3).map { String(format: "%.2f", $0) }.joined(separator: " / ")
-                    Text("1m/5m/15m: \(loadsText)")
+                    Text(L10n.verbatim("1m/5m/15m: \(loadsText)"))
                         .font(.caption2.monospaced())
                         .foregroundStyle(.secondary)
                 }
@@ -565,8 +565,8 @@ private struct OverviewCPUChartView: View, Equatable {
         let peak = history.reduce(Double(cores)) { max($0, $1.cpuLoad1m) }
         Chart(history) { sample in
             AreaMark(
-                x: .value("时间", sample.timestamp),
-                y: .value("负载", sample.cpuLoad1m)
+                x: .value(L10n.Common.time, sample.timestamp),
+                y: .value(L10n.Overview.load, sample.cpuLoad1m)
             )
             .foregroundStyle(
                 LinearGradient(
@@ -578,8 +578,8 @@ private struct OverviewCPUChartView: View, Equatable {
             .interpolationMethod(.catmullRom)
 
             LineMark(
-                x: .value("时间", sample.timestamp),
-                y: .value("负载", sample.cpuLoad1m)
+                x: .value(L10n.Common.time, sample.timestamp),
+                y: .value(L10n.Overview.load, sample.cpuLoad1m)
             )
             .foregroundStyle(Color.accentColor)
             .lineStyle(StrokeStyle(lineWidth: 1.4))
@@ -597,11 +597,11 @@ struct OverviewMemoryCard: View {
     let overview: SystemOverviewSnapshot
 
     var body: some View {
-        SectionCardView(title: "内存占用", systemImage: "memorychip", compact: true) {
+        SectionCardView(title: L10n.Common.memoryUsage, systemImage: "memorychip", compact: true) {
             if let used = overview.memoryUsedBytes,
                let total = overview.memoryTotalBytes
             {
-                Text("\(OverviewFormatters.formatMemoryBytes(used)) / \(OverviewFormatters.formatMemoryBytes(total))")
+                Text(L10n.verbatim("\(OverviewFormatters.formatMemoryBytes(used)) / \(OverviewFormatters.formatMemoryBytes(total))"))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -613,7 +613,7 @@ struct OverviewMemoryCard: View {
                         Text(String(format: "%.1f%%", ratio * 100))
                             .font(.headline.weight(.semibold))
                             .monospacedDigit()
-                        Text("已占用")
+                        Text(L10n.Overview.inUse)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -634,20 +634,20 @@ struct OverviewMemoryCard: View {
 
                     FlowLayout(spacing: 8, lineSpacing: 3) {
                         if let active = overview.memoryActiveBytes {
-                            legendDot(color: ratio > 0.85 ? .orange : .accentColor, text: "活跃 \(OverviewFormatters.formatMemoryBytes(active))")
+                            legendDot(color: ratio > 0.85 ? .orange : .accentColor, text: L10n.Overview.active(OverviewFormatters.formatMemoryBytes(active)))
                         }
                         if let cache = overview.memoryBuffCacheBytes {
-                            legendDot(color: .blue.opacity(0.45), text: "缓存 \(OverviewFormatters.formatMemoryBytes(cache))")
+                            legendDot(color: .blue.opacity(0.45), text: L10n.Overview.cache(OverviewFormatters.formatMemoryBytes(cache)))
                         }
                         if let free = overview.memoryFreeBytes {
-                            legendDot(color: .primary.opacity(0.18), text: "可用 \(OverviewFormatters.formatMemoryBytes(free))")
+                            legendDot(color: .primary.opacity(0.18), text: L10n.Overview.available(OverviewFormatters.formatMemoryBytes(free)))
                         }
                     }
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                 } else {
-                    Text("当前固件未返回内存统计信息。")
+                    Text(L10n.Overview.currentFirmwareDidNotReturn)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -690,7 +690,7 @@ struct OverviewStorageCard: View {
     }
 
     var body: some View {
-        SectionCardView(title: "闪存与外置存储", systemImage: "internaldrive", compact: true) {
+        SectionCardView(title: L10n.Overview.flashExternalStorage, systemImage: "internaldrive", compact: true) {
             if supportsUSB, let usbLabel = formattedUSBProtocol {
                 let badge = StatusBadgeView(
                     text: usbLabel,
@@ -705,7 +705,7 @@ struct OverviewStorageCard: View {
                         badge
                     }
                     .buttonStyle(.plain)
-                    .help("USB 接口协议模式（点击前往硬件与外设）")
+                    .help(L10n.Overview.usbProtocolModeClickOpen)
                 } else {
                     badge
                 }
@@ -717,7 +717,7 @@ struct OverviewStorageCard: View {
                         Text(String(format: "%.1f%%", usedRatio * 100))
                             .font(.headline.weight(.semibold))
                             .monospacedDigit()
-                        Text("闪存已用")
+                        Text(L10n.Overview.flashUsed)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -738,20 +738,20 @@ struct OverviewStorageCard: View {
 
                     FlowLayout(spacing: 8, lineSpacing: 3) {
                         if let sys = overview.flashSystemBytes {
-                            legendDot(color: .indigo, text: "系统 \(OverviewFormatters.formatFileBytes(sys))")
+                            legendDot(color: .indigo, text: L10n.Overview.system(OverviewFormatters.formatFileBytes(sys)))
                         }
                         if let app = overview.flashAppBytes {
-                            legendDot(color: .teal, text: "应用 \(OverviewFormatters.formatFileBytes(app))")
+                            legendDot(color: .teal, text: L10n.Overview.apps(OverviewFormatters.formatFileBytes(app)))
                         }
                         if let free = overview.flashFreeBytes {
-                            legendDot(color: .primary.opacity(0.18), text: "可用 \(OverviewFormatters.formatFileBytes(free))")
+                            legendDot(color: .primary.opacity(0.18), text: L10n.Overview.available(OverviewFormatters.formatFileBytes(free)))
                         }
                     }
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                 } else {
-                    Text("暂未获取闪存空间数据。")
+                    Text(L10n.Overview.noFlashStorageDataAvailable)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -761,12 +761,12 @@ struct OverviewStorageCard: View {
                     Divider()
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("外置存储 (\(partitions.count))")
+                            Text(L10n.Overview.externalStorage(partitions.count))
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(.secondary)
                             Spacer()
                             if canOpenNAS {
-                                Button("管理") {
+                                Button(L10n.Overview.manage) {
                                     onNavigate(.networkStorage)
                                 }
                                 .buttonStyle(.plain)
@@ -785,7 +785,7 @@ struct OverviewStorageCard: View {
                                         .font(.caption2.weight(.medium))
                                         .lineLimit(1)
                                     Spacer()
-                                    Text("已用 \(OverviewFormatters.formatDiskMegabytes(used)) / \(OverviewFormatters.formatDiskMegabytes(total))")
+                                    Text(L10n.Overview.used(OverviewFormatters.formatDiskMegabytes(used), OverviewFormatters.formatDiskMegabytes(total)))
                                         .font(.caption2.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                 }

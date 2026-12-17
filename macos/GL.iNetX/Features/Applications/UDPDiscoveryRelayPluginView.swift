@@ -48,7 +48,7 @@ struct UDPDiscoveryRelayPluginView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingUDPRelay && !viewModel.hasLoadedUDPRelay,
             errorMessage: viewModel.hasLoadedUDPRelay ? nil : viewModel.udpRelayErrorMessage,
-            loadingMessage: "正在加载 UDP Discovery Relay...",
+            loadingMessage: L10n.Apps.UDPRelay.loadingUdpDiscoveryRelay,
             retryAction: {
                 await viewModel.loadUDPRelay()
                 draftSettings = viewModel.udpRelayConfig.settings
@@ -72,12 +72,12 @@ struct UDPDiscoveryRelayPluginView: View {
             if viewModel.hasLoadedUDPRelay {
                 ToolbarItem(placement: .principal) {
                     ToolbarSegmentedPicker(
-                        "模块切换",
+                        L10n.Apps.moduleSwitch,
                         selection: tabSelectionBinding,
                         items: [
-                            .init(value: "dashboard", title: "概览"),
-                            .init(value: "rules", title: "规则 (\(draftSettings.rules.count))"),
-                            .init(value: "logs", title: "日志")
+                            .init(value: "dashboard", title: L10n.Apps.UDPRelay.overview),
+                            .init(value: "rules", title: L10n.Apps.UDPRelay.rules(draftSettings.rules.count)),
+                            .init(value: "logs", title: L10n.Apps.logs)
                         ]
                     )
                 }
@@ -112,22 +112,22 @@ struct UDPDiscoveryRelayPluginView: View {
             viewModel.deactivateUDPRelayView()
         }
         .confirmationDialog(
-            pendingServiceAction == "stop" ? "确认停止 UDP 发现中继？" : "确认重启 UDP 发现中继？",
+            pendingServiceAction == "stop" ? L10n.Apps.UDPRelay.stopUdpDiscoveryRelay : L10n.Apps.UDPRelay.restartUdpDiscoveryRelay,
             isPresented: Binding(
                 get: { pendingServiceAction != nil },
                 set: { if !$0 { pendingServiceAction = nil } }
             ),
             titleVisibility: .visible
         ) {
-            Button(pendingServiceAction == "stop" ? "停止服务" : "重启服务", role: .destructive) {
+            Button(pendingServiceAction == "stop" ? L10n.Apps.stopService : L10n.Apps.restartService, role: .destructive) {
                 if let action = pendingServiceAction {
                     pendingServiceAction = nil
                     Task { await viewModel.performUDPRelayServiceAction(action) }
                 }
             }
-            Button("取消", role: .cancel) { pendingServiceAction = nil }
+            Button(L10n.Common.cancel, role: .cancel) { pendingServiceAction = nil }
         } message: {
-            Text("停止或重启期间，跨子网 UDP 广播/组播转发将暂时中断。")
+            Text(L10n.Apps.UDPRelay.crossSubnetUdpBroadcastMulticast)
         }
         .task(id: "\(viewModel.udpRelayLogText.hashValue)|\(logSearch)|\(logErrorsOnly)") {
             let text = viewModel.udpRelayLogText
@@ -172,42 +172,42 @@ struct UDPDiscoveryRelayPluginView: View {
             )
         }
         .confirmationDialog(
-            "确认恢复 LocalSend 默认配置？",
+            L10n.Apps.UDPRelay.restoreLocalsendDefaultConfiguration,
             isPresented: $showResetConfirm,
             titleVisibility: .visible
         ) {
-            Button("恢复默认", role: .destructive) {
+            Button(L10n.Common.resetToDefaults, role: .destructive) {
                 Task {
                     if await viewModel.resetUDPRelayConfig() {
                         draftSettings = viewModel.udpRelayConfig.settings
                     }
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("这将使用 LocalSend 默认规则替换当前中继规则。")
+            Text(L10n.Apps.UDPRelay.willReplaceCurrentRelayRules)
         }
     }
 
     private var serviceCard: some View {
         let st = viewModel.udpRelayStatus
         return SectionCardView(
-            title: "UDP 发现中继服务",
+            title: L10n.Apps.UDPRelay.udpDiscoveryRelayService,
             systemImage: "arrow.left.arrow.right.circle",
-            subtitle: "在已互通的 IPv4 子网之间中继 UDP 发现报文并保留设备源地址（如 LocalSend 跨子网发现）"
+            subtitle: L10n.Apps.UDPRelay.relayUdpDiscoveryPacketsAcross
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: st.running ? "运行中" : "已停止",
+                        text: st.running ? L10n.Common.running : L10n.Common.stoppedV2,
                         tone: st.running ? .positive : (draftSettings.enabled ? .warning : .neutral),
                         systemImage: st.running ? "checkmark.circle.fill" : "pause.circle"
                     )
-                    Text("版本：\(st.version ?? st.metrics?.version ?? "—")")
+                    Text(L10n.Apps.version(st.version ?? st.metrics?.version ?? "—"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if let pid = st.metrics?.pid {
-                        Text("PID: \(pid)")
+                        Text(L10n.verbatim("PID: \(pid)"))
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
@@ -217,7 +217,7 @@ struct UDPDiscoveryRelayPluginView: View {
                 Divider()
 
                 HStack(spacing: 10) {
-                    Toggle("开机启动", isOn: Binding(
+                    Toggle(L10n.Apps.startOnBoot, isOn: Binding(
                         get: { viewModel.udpRelayStatus.enabled },
                         set: { newVal in
                             Task { await viewModel.performUDPRelayServiceAction(newVal ? "enable" : "disable") }
@@ -227,19 +227,19 @@ struct UDPDiscoveryRelayPluginView: View {
 
                     Spacer()
 
-                    Button("启动") {
+                    Button(L10n.Apps.start) {
                         Task { await viewModel.performUDPRelayServiceAction("start") }
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isBusyUDPRelay || st.running)
 
-                    Button("停止") {
+                    Button(L10n.Common.stop) {
                         pendingServiceAction = "stop"
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isBusyUDPRelay || !st.running)
 
-                    Button("重启") {
+                    Button(L10n.Common.restart) {
                         pendingServiceAction = "restart"
                     }
                     .buttonStyle(.bordered)
@@ -253,33 +253,33 @@ struct UDPDiscoveryRelayPluginView: View {
         let m = viewModel.udpRelayStatus.metrics
         return VStack(alignment: .leading, spacing: 16) {
             SectionCardView(
-                title: "实时转发指标",
+                title: L10n.Apps.UDPRelay.realTimeForwardingMetrics,
                 systemImage: "speedometer",
-                subtitle: viewModel.udpRelayStatus.metricsAvailable ? "来自 udp-discovery-relay 守护进程实时统计" : "等待守护进程统计..."
+                subtitle: viewModel.udpRelayStatus.metricsAvailable ? L10n.Apps.UDPRelay.liveStatisticsUdpDiscoveryRelay : L10n.Apps.UDPRelay.waitingForDaemonStatistics
             ) {
                 VStack(alignment: .leading, spacing: 12) {
                     LazyVGrid(
                         columns: Self.metricsGridColumns,
                         spacing: 10
                     ) {
-                        metricCell(title: "接收报文", value: m?.received.map(String.init) ?? "—", tint: .blue)
-                        metricCell(title: "转发报文", value: m?.forwarded.map(String.init) ?? "—", tint: .green)
-                        metricCell(title: "活跃规则", value: m?.activeRules.map(String.init) ?? "—", tint: .accentColor)
-                        metricCell(title: "运行时间", value: m?.formattedUptime ?? "—", tint: .secondary)
-                        metricCell(title: "丢弃报文", value: m?.dropped.map(String.init) ?? "—", tint: (m?.dropped ?? 0) > 0 ? .orange : .secondary)
-                        metricCell(title: "循环过滤", value: m?.loopFiltered.map(String.init) ?? "—", tint: .secondary)
-                        metricCell(title: "内存占用", value: m?.formattedRSS ?? "—", tint: .secondary)
-                        metricCell(title: "版本", value: viewModel.udpRelayStatus.version ?? m?.version ?? "—", tint: .secondary)
+                        metricCell(title: L10n.Apps.UDPRelay.packetsReceived, value: m?.received.map(String.init) ?? "—", tint: .blue)
+                        metricCell(title: L10n.Apps.UDPRelay.forwardedPackets, value: m?.forwarded.map(String.init) ?? "—", tint: .green)
+                        metricCell(title: L10n.Apps.UDPRelay.activeRules, value: m?.activeRules.map(String.init) ?? "—", tint: .accentColor)
+                        metricCell(title: L10n.Apps.UDPRelay.uptime, value: m?.formattedUptime ?? "—", tint: .secondary)
+                        metricCell(title: L10n.Apps.UDPRelay.droppedPackets, value: m?.dropped.map(String.init) ?? "—", tint: (m?.dropped ?? 0) > 0 ? .orange : .secondary)
+                        metricCell(title: L10n.Apps.UDPRelay.loopFiltering, value: m?.loopFiltered.map(String.init) ?? "—", tint: .secondary)
+                        metricCell(title: L10n.Common.memoryUsage, value: m?.formattedRSS ?? "—", tint: .secondary)
+                        metricCell(title: L10n.Common.version, value: viewModel.udpRelayStatus.version ?? m?.version ?? "—", tint: .secondary)
                     }
 
                     if let m, !m.interfaces.isEmpty {
                         Divider()
-                        KeyValueRow(label: "活跃接口", value: m.interfaces.joined(separator: " · "), monospaced: true)
+                        KeyValueRow(label: L10n.Apps.UDPRelay.activeInterfaces, value: m.interfaces.joined(separator: " · "), monospaced: true)
                     }
 
                     if let m, !m.recentErrors.isEmpty {
                         Divider()
-                        Text("最近错误")
+                        Text(L10n.Apps.UDPRelay.recentError)
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.red)
                         ForEach(m.recentErrors, id: \.self) { err in
@@ -293,22 +293,22 @@ struct UDPDiscoveryRelayPluginView: View {
             }
 
             SectionCardView(
-                title: "全局中继设置",
+                title: L10n.Apps.UDPRelay.globalRelaySettings,
                 systemImage: "gearshape",
                 headerAccessory: {
-                    Toggle("启用中继配置", isOn: $draftSettings.enabled)
+                    Toggle(L10n.Apps.UDPRelay.enableRepeaterProfile, isOn: $draftSettings.enabled)
                         .labelsHidden()
                         .toggleStyle(.switch)
                 }
             ) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Toggle("循环过滤 (Loop Protection)", isOn: $draftSettings.loopProtection)
+                    Toggle(L10n.Apps.UDPRelay.loopProtection, isOn: $draftSettings.loopProtection)
 
                     HStack {
-                        Text("日志级别")
+                        Text(L10n.Apps.UDPRelay.logLevel)
                             .font(.callout)
                         Spacer()
-                        Picker("", selection: $draftSettings.logLevel) {
+                        Picker(L10n.verbatim(""), selection: $draftSettings.logLevel) {
                             ForEach(["off", "error", "warn", "info", "debug"], id: \.self) { level in
                                 Text(level).tag(level)
                             }
@@ -318,17 +318,17 @@ struct UDPDiscoveryRelayPluginView: View {
                     }
 
                     HStack {
-                        Text("最大 UDP 载荷 (字节)")
+                        Text(L10n.Apps.UDPRelay.maxUdpPayloadBytes)
                             .font(.callout)
                         Spacer()
-                        TextField("1400", value: $draftSettings.maxPacketSize, format: .number)
+                        TextField(L10n.verbatim("1400"), value: $draftSettings.maxPacketSize, format: .number)
                             .textFieldStyle(.roundedBorder)
                             .frame(maxWidth: 160)
                     }
 
                     HStack {
                         Spacer()
-                        Button("恢复 LocalSend 默认配置", role: .destructive) {
+                        Button(L10n.Apps.UDPRelay.resetLocalsendToDefaults, role: .destructive) {
                             showResetConfirm = true
                         }
                         .buttonStyle(.bordered)
@@ -364,16 +364,16 @@ struct UDPDiscoveryRelayPluginView: View {
         }
 
         return SectionCardView(
-            title: "中继规则 (\(draftSettings.rules.count) / 32)",
+            title: L10n.Apps.UDPRelay.relayRules32(draftSettings.rules.count),
             systemImage: "list.bullet",
-            subtitle: "双向规则至少选择 2 个不同逻辑网络；单向规则分别选择输入与输出网络"
+            subtitle: L10n.Apps.UDPRelay.selectLeast2DistinctLogical
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    TextField("搜索规则名称、端口或网络...", text: $ruleSearch)
+                    TextField(L10n.Apps.UDPRelay.searchRuleNamePortNetwork, text: $ruleSearch)
                         .textFieldStyle(.roundedBorder)
 
-                    Button("添加 LocalSend") {
+                    Button(L10n.Apps.UDPRelay.addLocalsend) {
                         editingRuleContext = UDPRelayRuleEditContext(
                             editingRuleID: nil,
                             rule: UDPRelayRule(
@@ -390,7 +390,7 @@ struct UDPDiscoveryRelayPluginView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(draftSettings.rules.count >= 32)
 
-                    Button("添加自定义 UDP") {
+                    Button(L10n.Apps.UDPRelay.addCustomUdp) {
                         editingRuleContext = UDPRelayRuleEditContext(
                             editingRuleID: nil,
                             rule: UDPRelayRule(
@@ -410,9 +410,9 @@ struct UDPDiscoveryRelayPluginView: View {
 
                 if filteredRules.isEmpty {
                     EmptyInlineStateView(
-                        title: draftSettings.rules.isEmpty ? "暂无中继规则" : "未找到匹配的规则",
+                        title: draftSettings.rules.isEmpty ? L10n.Apps.UDPRelay.noRelayRules : L10n.Common.noMatchingRulesFound,
                         systemImage: draftSettings.rules.isEmpty ? "list.bullet" : "magnifyingglass",
-                        description: draftSettings.rules.isEmpty ? "点击上方按钮添加 LocalSend 或自定义 UDP 转发规则。" : "没有符合“\(ruleSearch)”的规则。"
+                        description: draftSettings.rules.isEmpty ? L10n.Apps.UDPRelay.clickButtonAboveAddLocalsend : L10n.Apps.UDPRelay.noRulesMatching(ruleSearch)
                     )
                 } else {
                     ForEach(filteredRules) { rule in
@@ -421,15 +421,15 @@ struct UDPDiscoveryRelayPluginView: View {
                                 Text(rule.name.isEmpty ? rule.id : rule.name)
                                     .font(.callout.weight(.semibold))
                                 StatusBadgeView(
-                                    text: rule.enabled ? "已启用" : "已停用",
+                                    text: rule.enabled ? L10n.Common.enabled : L10n.Common.stopped,
                                     tone: rule.enabled ? .positive : .neutral
                                 )
-                                Text("UDP \(rule.port) · \(rule.multicast)")
+                                Text(L10n.verbatim("UDP \(rule.port) · \(rule.multicast)"))
                                     .font(.caption.monospaced())
                                     .foregroundStyle(.secondary)
                                 Spacer()
 
-                                Toggle("", isOn: Binding(
+                                Toggle(L10n.verbatim(""), isOn: Binding(
                                     get: {
                                         draftSettings.rules.first(where: { $0.id == rule.id })?.enabled ?? rule.enabled
                                     },
@@ -441,7 +441,7 @@ struct UDPDiscoveryRelayPluginView: View {
                                 ))
                                 .labelsHidden()
 
-                                Button("编辑") {
+                                Button(L10n.Common.edit) {
                                     if let currentRule = draftSettings.rules.first(where: { $0.id == rule.id }) {
                                         editingRuleContext = UDPRelayRuleEditContext(
                                             editingRuleID: currentRule.id,
@@ -452,7 +452,7 @@ struct UDPDiscoveryRelayPluginView: View {
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
 
-                                Button("删除", role: .destructive) {
+                                Button(L10n.Common.delete, role: .destructive) {
                                     draftSettings.rules.removeAll { $0.id == rule.id }
                                 }
                                 .buttonStyle(.bordered)
@@ -460,11 +460,11 @@ struct UDPDiscoveryRelayPluginView: View {
                             }
 
                             if rule.direction == "oneway" {
-                                Text("单向：\(rule.input.joined(separator: ", ")) → \(rule.output.joined(separator: ", "))")
+                                Text(L10n.Apps.UDPRelay.oneWay(rule.input.joined(separator: ", "), rule.output.joined(separator: ", ")))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             } else {
-                                Text("双向：\(rule.network.joined(separator: ", "))")
+                                Text(L10n.Apps.UDPRelay.bidirectional(rule.network.joined(separator: ", ")))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -482,13 +482,13 @@ struct UDPDiscoveryRelayPluginView: View {
             ? viewModel.udpRelayLogText
             : cachedFilteredUDPLog
 
-        return SectionCardView(title: "UDP Discovery Relay 日志", systemImage: "doc.plaintext") {
+        return SectionCardView(title: L10n.Apps.UDPRelay.udpDiscoveryRelayLog, systemImage: "doc.plaintext") {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    TextField("搜索日志关键词...", text: $logSearch)
+                    TextField(L10n.Apps.searchLogKeywords, text: $logSearch)
                         .textFieldStyle(.roundedBorder)
-                    Toggle("仅错误", isOn: $logErrorsOnly)
-                    Button("刷新") {
+                    Toggle(L10n.Apps.UDPRelay.errorsOnly, isOn: $logErrorsOnly)
+                    Button(L10n.Common.refresh) {
                         Task { await viewModel.loadUDPRelayLogs() }
                     }
                     .buttonStyle(.bordered)
@@ -496,7 +496,7 @@ struct UDPDiscoveryRelayPluginView: View {
                 }
 
                 LogTextView(
-                    text: filtered.isEmpty ? "暂无日志" : filtered,
+                    text: filtered.isEmpty ? L10n.Common.noLogs : filtered,
                     wrapLines: true,
                     scrollToBottomOnChange: false
                 )
@@ -509,24 +509,24 @@ struct UDPDiscoveryRelayPluginView: View {
     private var footerBar: some View {
         HStack(spacing: 12) {
             if hasUnsavedChanges {
-                StatusBadgeView(text: "有未保存的修改", tone: .warning)
-                Button("撤销修改") {
+                StatusBadgeView(text: L10n.Apps.unsavedChanges, tone: .warning)
+                Button(L10n.Apps.discardChanges) {
                     draftSettings = viewModel.udpRelayConfig.settings
                 }
                 .buttonStyle(.bordered)
             } else {
-                StatusBadgeView(text: "配置已同步", tone: .positive)
+                StatusBadgeView(text: L10n.Apps.configurationSynced, tone: .positive)
             }
             Spacer()
-            Button("保存") {
+            Button(L10n.Common.save) {
                 Task { await viewModel.saveUDPRelayConfig(settings: draftSettings, apply: false) }
             }
             .buttonStyle(.bordered)
             .disabled(viewModel.isBusyUDPRelay || !hasUnsavedChanges)
 
             SaveActionButton(
-                title: "保存并应用",
-                savingTitle: "正在应用...",
+                title: L10n.Apps.saveApply,
+                savingTitle: L10n.Common.applying,
                 isSaving: viewModel.isBusyUDPRelay
             ) {
                 await viewModel.saveUDPRelayConfig(settings: draftSettings, apply: true)
@@ -569,47 +569,47 @@ private struct UDPRelayRuleEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(editingIndex == nil ? "新建中继规则" : "编辑中继规则")
+            Text(editingIndex == nil ? L10n.Apps.UDPRelay.newRelayRule : L10n.Apps.UDPRelay.editRelayRule)
                 .font(.headline)
             Divider()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        TextField("规则名称", text: $rule.name)
+                        TextField(L10n.Common.ruleName, text: $rule.name)
                             .textFieldStyle(.roundedBorder)
-                        Toggle("启用", isOn: $rule.enabled)
+                        Toggle(L10n.Common.enable, isOn: $rule.enabled)
                     }
 
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                         GridRow {
-                            Text("UDP 端口")
+                            Text(L10n.Apps.UDPRelay.udpPort)
                                 .foregroundStyle(.secondary)
                                 .frame(width: 100, alignment: .leading)
-                            TextField("53317", value: $rule.port, format: .number)
+                            TextField(L10n.verbatim("53317"), value: $rule.port, format: .number)
                                 .textFieldStyle(.roundedBorder)
                                 .monospacedDigit()
                         }
                         GridRow {
-                            Text("组播/广播 IP")
+                            Text(L10n.Apps.UDPRelay.multicastBroadcastIp)
                                 .foregroundStyle(.secondary)
-                            TextField("224.0.0.167", text: $rule.multicast)
+                            TextField(L10n.verbatim("224.0.0.167"), text: $rule.multicast)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(.body, design: .monospaced))
                         }
                     }
 
-                    Picker("转发方向", selection: $rule.direction) {
-                        Text("双向 (bidirectional)").tag("bidirectional")
-                        Text("单向 (oneway)").tag("oneway")
+                    Picker(L10n.Apps.UDPRelay.direction, selection: $rule.direction) {
+                        Text(L10n.Apps.UDPRelay.bidirectionalBidirectional).tag("bidirectional")
+                        Text(L10n.Apps.UDPRelay.oneWayOneway).tag("oneway")
                     }
                     .pickerStyle(.segmented)
 
                     if rule.direction == "bidirectional" {
-                        interfaceSelector(title: "参与网络（至少 2 个）", selection: $rule.network)
+                        interfaceSelector(title: L10n.Apps.UDPRelay.participatingNetworksAtLeast2, selection: $rule.network)
                     } else {
-                        interfaceSelector(title: "输入网络", selection: $rule.input)
-                        interfaceSelector(title: "输出网络", selection: $rule.output)
+                        interfaceSelector(title: L10n.Apps.UDPRelay.inputNetwork, selection: $rule.input)
+                        interfaceSelector(title: L10n.Apps.UDPRelay.outputNetwork, selection: $rule.output)
                     }
 
                     if let validationError {
@@ -620,10 +620,10 @@ private struct UDPRelayRuleEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消", action: onCancel)
+                Button(L10n.Common.cancel, action: onCancel)
                     .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
-                Button("完成编辑") {
+                Button(L10n.Apps.UDPRelay.doneEditing) {
                     var normalized = rule
                     if normalized.direction == "oneway" {
                         normalized.network = []

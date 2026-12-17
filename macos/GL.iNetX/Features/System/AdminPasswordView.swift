@@ -18,48 +18,48 @@ struct AdminPasswordView: View {
 
         PageScrollContainer(maxWidth: .compact, spacing: 18) {
             SectionCardView(
-                title: "修改管理员密码",
+                title: L10n.System.Admin.changeAdminPassword,
                 systemImage: "key.fill",
-                subtitle: "密码修改成功后将断开当前会话，请使用新密码重新登录"
+                subtitle: L10n.System.Admin.currentSessionWillEndAfter
             ) {
                 VStack(alignment: .leading, spacing: 14) {
-                    KeyValueRow(label: "管理员账号", value: appViewModel.username, monospaced: true)
+                    KeyValueRow(label: L10n.System.Admin.adminAccount, value: appViewModel.username, monospaced: true)
 
                     Divider()
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("当前密码")
+                        Text(L10n.System.Admin.currentPassword)
                             .font(.callout.weight(.medium))
                         RevealableSecureField(
-                            "当前密码",
+                            L10n.System.Admin.currentPassword,
                             text: $oldPassword,
-                            prompt: "请输入当前管理员密码",
+                            prompt: L10n.System.Admin.enterCurrentAdminPassword,
                             roundedBorder: true
                         )
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("新密码")
+                        Text(L10n.System.Admin.newPassword)
                             .font(.callout.weight(.medium))
                         RevealableSecureField(
-                            "新密码",
+                            L10n.System.Admin.newPassword,
                             text: $newPassword,
-                            prompt: "请输入 10 至 63 位新密码",
+                            prompt: L10n.System.Admin.enterNewPassword1063,
                             roundedBorder: true
                         )
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("确认新密码")
+                        Text(L10n.System.Admin.confirmNewPassword)
                             .font(.callout.weight(.medium))
                         RevealableSecureField(
-                            "确认新密码",
+                            L10n.System.Admin.confirmNewPassword,
                             text: $confirmPassword,
-                            prompt: "请再次输入新密码",
+                            prompt: L10n.System.Admin.reEnterNewPassword,
                             roundedBorder: true
                         )
                         if !confirmPassword.isEmpty && confirmPassword != newPassword {
-                            Text("两次输入的新密码不一致")
+                            Text(L10n.System.Admin.newPasswordsDoNotMatch)
                                 .font(.caption)
                                 .foregroundStyle(.red)
                         }
@@ -80,8 +80,8 @@ struct AdminPasswordView: View {
                     HStack {
                         Spacer()
                         SaveActionButton(
-                            title: "修改密码",
-                            savingTitle: "正在提交...",
+                            title: L10n.Common.changePassword,
+                            savingTitle: L10n.Common.submitting,
                             isSaving: viewModel.isSavingPassword,
                             isDisabled: !isValid
                         ) {
@@ -103,7 +103,7 @@ struct AdminPasswordView: View {
                 }
             }
         }
-        .navigationTitle("管理员密码")
+        .navigationTitle(L10n.Common.adminPassword)
         .task(id: appViewModel.connectionState) {
             viewModel.passwordErrorMessage = nil
         }
@@ -120,23 +120,23 @@ struct AdminPasswordView: View {
         VStack(alignment: .leading, spacing: 4) {
             ruleRow(
                 passed: lengthOK,
-                text: "长度需为 10 至 63 个字符"
+                text: L10n.System.Admin.must1063Characters
             )
             ruleRow(
                 passed: allowedOK,
-                text: "仅包含大小写字母、数字、空格或常见 ASCII 特殊符号"
+                text: L10n.System.Admin.onlyUppercaseLowercaseLettersDigits
             )
             ruleRow(
                 passed: securityOK,
-                text: "至少包含大写字母、小写字母、数字和特殊符号中的 2 种"
+                text: L10n.System.Admin.mustIncludeLeast2Uppercase
             )
             ruleRow(
                 passed: diffFromOldOK,
-                text: "新密码不能与当前密码相同"
+                text: L10n.System.Admin.newPasswordCannotSameCurrent
             )
             ruleRow(
                 passed: confirmOK,
-                text: "两次输入的新密码一致"
+                text: L10n.System.Admin.newPasswordsMatch
             )
         }
         .padding(10)

@@ -192,13 +192,13 @@ struct ClientsSystemStatusResponse: Decodable, Equatable, Sendable {
     var speedLimitConflictReasons: [String] {
         var reasons: [String] = []
         if netnatEnabled {
-            reasons.append("网络加速 (NetNat)")
+            reasons.append(L10n.Clients.networkAccelerationNetnat)
         }
         if sqmEnabled {
-            reasons.append("SQM 队列管理")
+            reasons.append(L10n.Common.sqmQueueManagement)
         }
         if prioEnabled {
-            reasons.append("DPI QoS 优先级")
+            reasons.append(L10n.Clients.dpiQosPriority)
         }
         return reasons
     }
@@ -250,22 +250,22 @@ enum ClientDeviceClass: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .computer: return "台式电脑"
-        case .phone: return "手机"
-        case .pad: return "平板电脑"
-        case .camera: return "摄像头"
-        case .watch: return "智能手表"
-        case .laptop: return "笔记本电脑"
-        case .printer: return "打印机"
-        case .sound: return "智能音箱"
-        case .television: return "电视"
-        case .smartappliances: return "智能家居"
-        case .games: return "游戏主机"
-        case .gateway: return "网关/路由器"
-        case .nas: return "NAS 存储"
-        case .server: return "服务器"
-        case .switch: return "交换机"
-        case .unknown: return "默认设备"
+        case .computer: return L10n.Clients.desktop
+        case .phone: return L10n.Clients.phone
+        case .pad: return L10n.Clients.tablet
+        case .camera: return L10n.Clients.camera
+        case .watch: return L10n.Clients.smartwatch
+        case .laptop: return L10n.Clients.laptop
+        case .printer: return L10n.Clients.printer
+        case .sound: return L10n.Clients.smartSpeaker
+        case .television: return L10n.Clients.tv
+        case .smartappliances: return L10n.Clients.smartHome
+        case .games: return L10n.Clients.gameConsole
+        case .gateway: return L10n.Clients.gatewayRouter
+        case .nas: return L10n.Clients.nasStorage
+        case .server: return L10n.Common.server
+        case .switch: return L10n.Clients.switchLabel
+        case .unknown: return L10n.Clients.defaultDevice
         }
     }
 
@@ -309,11 +309,11 @@ struct ClientLinkDescriptor: Equatable, Sendable {
         case 1:
             return ClientLinkDescriptor(type: type, iconKey: "wifi\(mloSuffix)-5g", label: "5 GHz Wi-Fi", systemImage: "wifi", isGuestOrIoT: isGuestOrIoT)
         case 2:
-            return ClientLinkDescriptor(type: type, iconKey: "lan", label: "有线以太网", systemImage: "cable.connector", isGuestOrIoT: isGuestOrIoT)
+            return ClientLinkDescriptor(type: type, iconKey: "lan", label: L10n.Clients.ethernet, systemImage: "cable.connector", isGuestOrIoT: isGuestOrIoT)
         case 3:
-            return ClientLinkDescriptor(type: type, iconKey: "guest-wifi\(mloSuffix)-2g", label: "2.4 GHz 访客 Wi-Fi", systemImage: "wifi.circle", isGuestOrIoT: isGuestOrIoT)
+            return ClientLinkDescriptor(type: type, iconKey: "guest-wifi\(mloSuffix)-2g", label: L10n.Clients.n2g4GuestWifi, systemImage: "wifi.circle", isGuestOrIoT: isGuestOrIoT)
         case 4:
-            return ClientLinkDescriptor(type: type, iconKey: "guest-wifi\(mloSuffix)-5g", label: "5 GHz 访客 Wi-Fi", systemImage: "wifi.circle", isGuestOrIoT: isGuestOrIoT)
+            return ClientLinkDescriptor(type: type, iconKey: "guest-wifi\(mloSuffix)-5g", label: L10n.Clients.n5gGuestWifi, systemImage: "wifi.circle", isGuestOrIoT: isGuestOrIoT)
         case 7:
             return ClientLinkDescriptor(type: type, iconKey: "edgerouter", label: "EdgeRouter", systemImage: "point.3.connected.trianglepath.dotted", isGuestOrIoT: isGuestOrIoT)
         case 8:
@@ -321,27 +321,27 @@ struct ClientLinkDescriptor: Equatable, Sendable {
         case 9:
             return ClientLinkDescriptor(type: type, iconKey: "wifi-mlo", label: "MLO Wi-Fi", systemImage: "wifi", isGuestOrIoT: isGuestOrIoT)
         case 10:
-            return ClientLinkDescriptor(type: type, iconKey: "guest-wifi-mlo", label: "MLO 访客 Wi-Fi", systemImage: "wifi.circle", isGuestOrIoT: isGuestOrIoT)
+            return ClientLinkDescriptor(type: type, iconKey: "guest-wifi-mlo", label: L10n.Clients.mloGuestWifi, systemImage: "wifi.circle", isGuestOrIoT: isGuestOrIoT)
         case 11:
             return ClientLinkDescriptor(type: type, iconKey: "wifi\(mloSuffix)-6g", label: "6 GHz Wi-Fi", systemImage: "wifi", isGuestOrIoT: isGuestOrIoT)
         case 12:
-            return ClientLinkDescriptor(type: type, iconKey: "guest-wifi\(mloSuffix)-6g", label: "6 GHz 访客 Wi-Fi", systemImage: "wifi.circle", isGuestOrIoT: isGuestOrIoT)
+            return ClientLinkDescriptor(type: type, iconKey: "guest-wifi\(mloSuffix)-6g", label: L10n.Clients.n6gGuestWifi, systemImage: "wifi.circle", isGuestOrIoT: isGuestOrIoT)
         case 13:
-            return ClientLinkDescriptor(type: type, iconKey: "USB", label: "USB 网络共享", systemImage: "cable.connector.horizontal", isGuestOrIoT: isGuestOrIoT)
+            return ClientLinkDescriptor(type: type, iconKey: "USB", label: L10n.Common.usbTethering, systemImage: "cable.connector.horizontal", isGuestOrIoT: isGuestOrIoT)
         case 15:
             return ClientLinkDescriptor(type: type, iconKey: "wifi-iot-2g", label: "2.4 GHz IoT Wi-Fi", systemImage: "sensor.tag.radiowaves.forward", isGuestOrIoT: isGuestOrIoT)
         case 16:
             return ClientLinkDescriptor(type: type, iconKey: "wifi-iot-5g", label: "5 GHz IoT Wi-Fi", systemImage: "sensor.tag.radiowaves.forward", isGuestOrIoT: isGuestOrIoT)
         case 17:
-            return ClientLinkDescriptor(type: type, iconKey: "lan-guest", label: "访客 VLAN", systemImage: "cable.connector", isGuestOrIoT: isGuestOrIoT)
+            return ClientLinkDescriptor(type: type, iconKey: "lan-guest", label: L10n.Clients.guestVlan, systemImage: "cable.connector", isGuestOrIoT: isGuestOrIoT)
         case 18:
             return ClientLinkDescriptor(type: type, iconKey: "lan-iot", label: "IoT VLAN", systemImage: "cable.connector", isGuestOrIoT: isGuestOrIoT)
         case 19:
-            return ClientLinkDescriptor(type: type, iconKey: "lan-customize", label: "自定义 VLAN", systemImage: "cable.connector", isGuestOrIoT: isGuestOrIoT)
+            return ClientLinkDescriptor(type: type, iconKey: "lan-customize", label: L10n.Clients.customVlan, systemImage: "cable.connector", isGuestOrIoT: isGuestOrIoT)
         case 20:
             return ClientLinkDescriptor(type: type, iconKey: "wifi-s1g", label: "HaLow (S1G)", systemImage: "antenna.radiowaves.left.and.right", isGuestOrIoT: isGuestOrIoT)
         default:
-            return ClientLinkDescriptor(type: type, iconKey: "unknown", label: "未知连接 (\(type))", systemImage: "network", isGuestOrIoT: isGuestOrIoT)
+            return ClientLinkDescriptor(type: type, iconKey: "unknown", label: L10n.Clients.unknownConnection(type), systemImage: "network", isGuestOrIoT: isGuestOrIoT)
         }
     }
 }
@@ -360,12 +360,12 @@ enum ClientSortField: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .onlineTime: return "连接时间"
-        case .name: return "设备名称"
-        case .ip: return "IP 地址"
-        case .tx: return "上传速度"
-        case .rx: return "下载速度"
-        case .lanGuest: return "所属网络"
+        case .onlineTime: return L10n.Clients.connectionTime
+        case .name: return L10n.Clients.deviceName
+        case .ip: return L10n.Common.ipAddress
+        case .tx: return L10n.Clients.uploadSpeed
+        case .rx: return L10n.Clients.downloadSpeed
+        case .lanGuest: return L10n.Clients.network
         }
     }
 }
@@ -378,8 +378,8 @@ enum ClientSortOrder: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .ascending: return "升序"
-        case .descending: return "降序"
+        case .ascending: return L10n.Clients.ascending
+        case .descending: return L10n.Clients.descending
         }
     }
 }
@@ -518,7 +518,7 @@ struct ClientInfo: Decodable, Equatable, Hashable, Identifiable, Sendable {
             return alias.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmedName.isEmpty ? "未知设备" : trimmedName
+        return trimmedName.isEmpty ? L10n.Clients.unknownDevice : trimmedName
     }
 
     var briefIP: String {

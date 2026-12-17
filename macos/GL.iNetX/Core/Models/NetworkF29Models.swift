@@ -11,9 +11,9 @@ enum NetworkWANAccessMode: Int, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .unrestricted: return "无限制"
-        case .blockWANSubnet: return "禁止访问 WAN 子网"
-        case .blockInternet: return "禁止访问互联网"
+        case .unrestricted: return L10n.Network.Mode.unlimited
+        case .blockWANSubnet: return L10n.Network.Mode.blockWanSubnetAccess
+        case .blockInternet: return L10n.Network.Mode.blockInternetAccess
         }
     }
 }
@@ -247,9 +247,9 @@ struct NetworkVLANSubnet: Codable, Equatable, Hashable, Identifiable, Sendable {
 
     var localizedTitle: String {
         switch displayName {
-        case "main": return "主网络 (Main)"
-        case "guest": return "访客网络 (Guest)"
-        case "iot": return "IoT 网络"
+        case "main": return L10n.Network.Mode.mainNetwork
+        case "guest": return L10n.Network.Mode.guestNetwork
+        case "iot": return L10n.Common.iotNetwork
         default: return displayName.isEmpty ? "VLAN \(vlanID)" : displayName
         }
     }
@@ -743,12 +743,12 @@ enum NetworkVLANHelpers {
 
     static func leaseLabel(forMinutes minutes: Int) -> String {
         if minutes >= 1440 && minutes % 1440 == 0 {
-            return "\(minutes) 分钟 (\(minutes / 1440) 天)"
+            return L10n.Network.Mode.minD(minutes, minutes / 1440)
         }
         if minutes >= 60 && minutes % 60 == 0 {
-            return "\(minutes) 分钟 (\(minutes / 60) 小时)"
+            return L10n.Network.Mode.minH(minutes, minutes / 60)
         }
-        return "\(minutes) 分钟"
+        return L10n.Common.min(minutes)
     }
 
     /// Matches WebUI `computeDhcpPoolFromIp` in `gl-sdk4-ui-vlan.common.js.gz`.
@@ -797,19 +797,19 @@ enum NetworkVLANHelpers {
         guard NetworkValidation.isValidNetmask(trimmedMask),
               let cidr = NetworkValidation.cidrPrefix(fromNetmask: trimmedMask)
         else {
-            return "子网掩码格式无效。"
+            return L10n.Common.invalidSubnetMaskFormat
         }
         guard (8...30).contains(cidr) else {
-            return "子网掩码前缀长度必须在 /8 到 /30 之间（当前 /\(cidr)）。"
+            return L10n.Network.Mode.subnetMaskPrefixLengthMust(cidr)
         }
         if cidr == 8 && !is10_0_0_x(trimmedIP) {
-            return "/8 (255.0.0.0) 掩码仅适用于 10.0.0.x 网段。"
+            return L10n.Network.Mode.n8255000
         }
         if trimmedIP.hasPrefix("192.") && cidr < 16 {
-            return "192.168.x.x 网段的子网掩码不能小于 /16。"
+            return L10n.Network.Mode.subnetMask192168X
         }
         if trimmedIP.hasPrefix("172.") && cidr < 12 {
-            return "172.16-31.x.x 网段的子网掩码不能小于 /12。"
+            return L10n.Network.Mode.subnetMask1721631
         }
         return nil
     }
@@ -836,10 +836,10 @@ enum NetworkVLANHelpers {
         let trimmedName = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         if isCustom {
             if trimmedName.isEmpty {
-                return "请输入自定义子网名称。"
+                return L10n.Network.Mode.enterCustomSubnetName
             }
             if trimmedName.count > 32 {
-                return "子网名称长度不能超过 32 个字符。"
+                return L10n.Network.Mode.subnetNameCannotExceed32
             }
             let duplicateName = existingSubnets.contains { peer in
                 if let editingOriginalVLANID, peer.vlanID == editingOriginalVLANID {
@@ -848,13 +848,13 @@ enum NetworkVLANHelpers {
                 return peer.displayName.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedName
             }
             if duplicateName {
-                return "子网名称 \"\(trimmedName)\" 已存在。"
+                return L10n.Network.Mode.subnetNameAlreadyExists(trimmedName)
             }
         }
 
         let trimmedIP = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isPrivateGatewayIPv4(trimmedIP) else {
-            return "请输入有效的私有网段 IPv4 地址（10.x / 172.16-31.x / 192.168.x，主机位 1~254）。"
+            return L10n.Network.Mode.enterValidPrivateIpv4Address
         }
 
         let trimmedMask = netmask.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -868,13 +868,13 @@ enum NetworkVLANHelpers {
             }
             if peer.ip.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedIP
                 || NetworkValidation.doIPv4SubnetsOverlap(ip1: trimmedIP, mask1: trimmedMask, ip2: peer.ip, mask2: peer.netmask) {
-                return "子网网段与现有子网 \"\(peer.localizedTitle)\" (\(peer.ip)/\(peer.netmask)) 冲突。"
+                return L10n.Network.Mode.subnetConflictsWithExistingSubnet(peer.localizedTitle, peer.ip, peer.netmask)
             }
         }
 
         if supportsVLAN && !isMain {
             guard (9...4000).contains(vlanID) else {
-                return "VLAN ID 必须在 9 到 4000 之间。"
+                return L10n.Network.Mode.vlanIdMustBetween9
             }
             let duplicateVLAN = existingSubnets.contains { peer in
                 if let editingOriginalVLANID, peer.vlanID == editingOriginalVLANID {
@@ -883,7 +883,7 @@ enum NetworkVLANHelpers {
                 return peer.vlanID == vlanID
             }
             if duplicateVLAN {
-                return "VLAN ID \(vlanID) 已被其他子网占用。"
+                return L10n.Network.Mode.vlanIdAlreadyUseAnother(vlanID)
             }
         }
 
@@ -893,49 +893,49 @@ enum NetworkVLANHelpers {
             guard NetworkValidation.isPrivateGatewayIPv4(trimmedStart),
                   NetworkValidation.isPrivateGatewayIPv4(trimmedEnd)
             else {
-                return "请填写有效的 DHCP 起始与结束 IPv4 地址。"
+                return L10n.Network.Mode.enterValidDhcpStartEnd
             }
             guard NetworkValidation.isIPv4(trimmedStart, inSubnetIP: trimmedIP, netmask: trimmedMask),
                   NetworkValidation.isIPv4(trimmedEnd, inSubnetIP: trimmedIP, netmask: trimmedMask)
             else {
-                return "DHCP 起始/结束地址必须位于当前子网网段内。"
+                return L10n.Network.Mode.dhcpStartEndAddressesMust
             }
             guard let startVal = NetworkValidation.ipv4UInt32(trimmedStart),
                   let endVal = NetworkValidation.ipv4UInt32(trimmedEnd),
                   startVal < endVal
             else {
-                return "DHCP 起始 IP 必须小于结束 IP。"
+                return L10n.Network.Mode.dhcpStartIpMustLess
             }
             guard (minLeaseMinutes...maxLeaseMinutes).contains(leaseMinutes) else {
-                return "DHCP 租约时间必须在 \(minLeaseMinutes) 到 \(maxLeaseMinutes) 分钟之间。"
+                return L10n.Network.Mode.dhcpLeaseTimeMustBetween(minLeaseMinutes, maxLeaseMinutes)
             }
 
             let trimmedGateway = gateway.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedGateway.isEmpty && !NetworkValidation.isPrivateGatewayIPv4(trimmedGateway) {
-                return "DHCP 默认网关 (Option 3) 必须为有效的私有 IPv4 地址。"
+                return L10n.Network.Mode.dhcpDefaultGatewayOption3
             }
 
             let trimmedDNS1 = dns1.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedDNS1.isEmpty && !NetworkValidation.isValidIPv4(trimmedDNS1) {
-                return "DHCP DNS 1 必须为有效的 IPv4 地址。"
+                return L10n.Network.Mode.dhcpDns1MustValid
             }
 
             let trimmedDNS2 = dns2.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedDNS2.isEmpty && !NetworkValidation.isValidIPv4(trimmedDNS2) {
-                return "DHCP DNS 2 必须为有效的 IPv4 地址。"
+                return L10n.Network.Mode.dhcpDns2MustValid
             }
 
             let nonEmptyLPR = lprList.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             if nonEmptyLPR.count > 5 {
-                return "LPR 服务器最多支持 5 个地址。"
+                return L10n.Network.Mode.up5LprServerAddresses
             }
             var seenLPR: Set<String> = []
             for item in nonEmptyLPR {
                 guard NetworkValidation.isValidIPv4(item) else {
-                    return "LPR 服务器地址 \"\(item)\" 不是有效的 IPv4 地址。"
+                    return L10n.Network.Mode.lprServerAddressNotValid(item)
                 }
                 if !seenLPR.insert(item).inserted {
-                    return "LPR 服务器地址 \"\(item)\" 存在重复。"
+                    return L10n.Network.Mode.duplicateLprServerAddress(item)
                 }
             }
         }
@@ -954,22 +954,22 @@ enum NetworkVLANHelpers {
         isEditing: Bool
     ) -> String? {
         guard let normalizedMAC = NetworkValidation.normalizeMAC(mac) else {
-            return "请输入有效的 MAC 地址（格式如 AA:BB:CC:DD:EE:FF）。"
+            return L10n.Network.Mode.enterValidMacAddressE
         }
         if !isEditing && existingEntries.contains(where: { $0.normalizedMAC == normalizedMAC }) {
-            return "MAC 地址 \(normalizedMAC) 已存在静态保留条目。"
+            return L10n.Network.Mode.staticReservationAlreadyExistsMac(normalizedMAC)
         }
 
         let trimmedIP = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         guard NetworkValidation.isValidIPv4(trimmedIP) else {
-            return "请输入有效的 IPv4 地址。"
+            return L10n.Common.enterValidIpv4Address
         }
         if !routerIP.isEmpty && !netmask.isEmpty {
             if trimmedIP == routerIP.trimmingCharacters(in: .whitespacesAndNewlines) {
-                return "预留 IP 不能与主网络路由器接口 IP (\(routerIP)) 相同。"
+                return L10n.Network.Mode.reservedIpCannotSameMain(routerIP)
             }
             if !NetworkValidation.isIPv4(trimmedIP, inSubnetIP: routerIP, netmask: netmask) {
-                return "预留 IP 必须位于主网络 (\(routerIP)/\(netmask)) 网段内。"
+                return L10n.Network.Mode.reservedIpMustWithinMain(routerIP, netmask)
             }
         }
 
@@ -978,30 +978,30 @@ enum NetworkVLANHelpers {
             return entry.ip == trimmedIP
         }
         if duplicateIP {
-            return "IP 地址 \(trimmedIP) 已被其他静态保留条目占用。"
+            return L10n.Network.Mode.ipAddressAlreadyUsedAnother(trimmedIP)
         }
 
         let trimmedHostname = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedHostname.isEmpty {
             let pattern = #"^(?!^\d+$)(?=.{2,63}$)[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$"#
             if trimmedHostname.range(of: pattern, options: .regularExpression) == nil {
-                return "主机名格式无效（2~63 位字母、数字或连字符，不能全为数字）。"
+                return L10n.Common.invalidHostname263Letters
             }
             let duplicateHost = existingEntries.contains { entry in
                 if isEditing && entry.normalizedMAC == normalizedMAC { return false }
                 return (entry.hostname ?? "").caseInsensitiveCompare(trimmedHostname) == .orderedSame
             }
             if duplicateHost {
-                return "主机名 \"\(trimmedHostname)\" 已被其他条目占用。"
+                return L10n.Network.Mode.hostnameAlreadyUsedAnotherEntry(trimmedHostname)
             }
         }
 
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmedName.count > 32 {
-            return "备注名称长度不能超过 32 个字符。"
+            return L10n.Network.Mode.remarkCannotExceed32Characters
         }
         if trimmedName.contains(",") || trimmedName.contains("\"") {
-            return "备注名称不能包含英文逗号 (,) 或双引号 (\")。"
+            return L10n.Network.Mode.remarkCannotContainCommasDouble
         }
 
         return nil
@@ -1018,8 +1018,8 @@ enum NetworkDNSManualType: String, Codable, CaseIterable, Identifiable, Sendable
 
     var title: String {
         switch self {
-        case .manual: return "手动 DNS (静态)"
-        case .secure: return "加密 DNS"
+        case .manual: return L10n.Network.Mode.manualDnsStatic
+        case .secure: return L10n.Common.encryptedDns
         }
     }
 }
@@ -1055,9 +1055,9 @@ enum NetworkDNSProtocol: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var urlHint: String {
         switch self {
-        case .dot: return "tls://<DNS 服务器地址>:<端口> 或 sdns://..."
-        case .doh: return "https://<DNS 服务器地址>/<路径> 或 sdns://..."
-        case .doq: return "quic://<DNS 服务器地址>:<端口> 或 sdns://..."
+        case .dot: return L10n.Network.Mode.tlsDnsServerPortSdns
+        case .doh: return L10n.Network.Mode.httpsDnsServerPathSdns
+        case .doq: return L10n.Network.Mode.quicDnsServerPortSdns
         case .odoh: return "sdns://..."
         case .dnscrypt: return "sdns://..."
         }
@@ -1184,7 +1184,7 @@ struct NetworkDNSProviderInfo: Codable, Equatable, Hashable, Identifiable, Senda
         "adguard_dns": "AdGuard DNS",
         "google_dns": "Google DNS",
         "opendns": "OpenDNS",
-        "manual": "手动配置 (Manual)"
+        "manual": L10n.Network.Mode.manual
     ]
 }
 
@@ -1416,12 +1416,12 @@ struct NetworkWANDNSItem: Decodable, Equatable, Hashable, Identifiable, Sendable
 
     var displayInterfaceName: String {
         switch interface {
-        case "wan": return "以太网 WAN"
-        case "wan6": return "以太网 WAN6 (IPv6)"
-        case "wwan": return "无线中继 (WWAN)"
-        case "tethering": return "USB 网络共享"
-        case "secondwan": return "第二 WAN (WAN2)"
-        case "modem": return "蜂窝网络 (Modem)"
+        case "wan": return L10n.Common.ethernetWan
+        case "wan6": return L10n.Network.Mode.ethernetWan6Ipv6
+        case "wwan": return L10n.Network.Mode.repeaterWwan
+        case "tethering": return L10n.Common.usbTethering
+        case "secondwan": return L10n.Network.Mode.secondaryWanWan2
+        case "modem": return L10n.Network.Mode.cellularModem
         default: return interface
         }
     }
@@ -1551,11 +1551,11 @@ struct NetworkDNSPreset: Equatable, Hashable, Identifiable, Sendable {
     let dns4: String
 
     static let cnPresets: [NetworkDNSPreset] = [
-        NetworkDNSPreset(label: "阿里公共 DNS", dns1: "223.5.5.5", dns2: "223.6.6.6", dns3: "2400:3200::1", dns4: "2400:3200:baba::1"),
-        NetworkDNSPreset(label: "DNSPod 公共 DNS +", dns1: "119.29.29.29", dns2: "182.254.118.118", dns3: "2402:4e00::", dns4: "2402:4e00:1000::"),
-        NetworkDNSPreset(label: "百度公共 DNS", dns1: "180.76.76.76", dns2: "2400:da00::6666", dns3: "", dns4: ""),
+        NetworkDNSPreset(label: L10n.Network.Mode.alibabaPublicDns, dns1: "223.5.5.5", dns2: "223.6.6.6", dns3: "2400:3200::1", dns4: "2400:3200:baba::1"),
+        NetworkDNSPreset(label: L10n.Network.Mode.dnspodPublicDns, dns1: "119.29.29.29", dns2: "182.254.118.118", dns3: "2402:4e00::", dns4: "2402:4e00:1000::"),
+        NetworkDNSPreset(label: L10n.Network.Mode.baiduPublicDns, dns1: "180.76.76.76", dns2: "2400:da00::6666", dns3: "", dns4: ""),
         NetworkDNSPreset(label: "114 DNS", dns1: "114.114.114.114", dns2: "114.114.115.115", dns3: "240C::6644", dns4: "240C::6645"),
-        NetworkDNSPreset(label: "114 DNS（色情拦截）", dns1: "114.114.114.119", dns2: "114.114.115.119", dns3: "240C::6649", dns4: "240C::664A"),
+        NetworkDNSPreset(label: L10n.Network.Mode.n114DnsAdultFilter, dns1: "114.114.114.119", dns2: "114.114.115.119", dns3: "240C::6649", dns4: "240C::664A"),
         NetworkDNSPreset(label: "CNNIC SDNS", dns1: "1.2.4.8", dns2: "210.2.4.8", dns3: "240C::6666", dns4: "240C::6644")
     ]
 
@@ -1595,10 +1595,10 @@ enum NetworkDNSValidation {
     static func validateControlDFreeID(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.range(of: #"^[0-9A-Za-z-]+$"#, options: .regularExpression) != nil else {
-            return "Control D Free ID 仅允许字母、数字和连字符 (-)。"
+            return L10n.Network.Mode.controlDFreeIdMay
         }
         guard (2...100).contains(trimmed.count) else {
-            return "Control D Free ID 长度必须在 2 到 100 个字符之间。"
+            return L10n.Network.Mode.controlDFreeIdMust
         }
         return nil
     }
@@ -1606,10 +1606,10 @@ enum NetworkDNSValidation {
     static func validateControlDPremiumID(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.range(of: #"^[0-9A-Za-z]+$"#, options: .regularExpression) != nil else {
-            return "Control D Resolver ID 仅允许字母和数字。"
+            return L10n.Network.Mode.controlDResolverIdMay
         }
         guard (2...32).contains(trimmed.count) else {
-            return "Control D Resolver ID 长度必须在 2 到 32 个字符之间。"
+            return L10n.Network.Mode.controlDResolverIdMust
         }
         return nil
     }
@@ -1618,16 +1618,16 @@ enum NetworkDNSValidation {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         guard trimmed.range(of: #"^[0-9A-Za-z][0-9A-Za-z-]*[0-9A-Za-z]$"#, options: .regularExpression) != nil else {
-            return "NextDNS ID 格式无效（须以字母或数字开头和结尾，长度大于 5 位）。"
+            return L10n.Network.Mode.invalidNextdnsIdMustStart
         }
         if trimmed.contains("-") {
             let parts = trimmed.split(separator: "-", omittingEmptySubsequences: true)
             guard let first = parts.first, !first.isEmpty,
                   let last = parts.last, last.count > 5 else {
-                return "NextDNS ID 连字符后缀长度须大于 5 位。"
+                return L10n.Network.Mode.nextdnsIdSuffixAfterHyphen
             }
         } else if trimmed.count <= 5 {
-            return "NextDNS ID 长度须大于 5 位。"
+            return L10n.Network.Mode.nextdnsIdMustLongerThan
         }
         return nil
     }
@@ -1635,10 +1635,10 @@ enum NetworkDNSValidation {
     static func validateEncryptedServerAddress(_ raw: String, protocolName: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            return "请输入加密 DNS 服务器地址。"
+            return L10n.Network.Mode.enterEncryptedDnsServerAddress
         }
         if trimmed.hasPrefix("sdns://") {
-            return trimmed.count > 7 ? nil : "sdns:// 地址不完整。"
+            return trimmed.count > 7 ? nil : L10n.Network.Mode.incompleteSdnsAddress
         }
 
         let urlPattern = #"^((tls?|https?|quic?):\/\/)(([a-zA-Z0-9-]+\.){1,}([a-zA-Z0-9-])+)(:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?(\/[^\s?]*)?(\?[^\s]*)?$"#
@@ -1647,15 +1647,15 @@ enum NetworkDNSValidation {
         switch protocolName {
         case "dot":
             if trimmed.hasPrefix("tls://") && matchesURL { return nil }
-            return "DoT 服务器地址须以 tls:// 开头或使用 sdns:// 格式。"
+            return L10n.Network.Mode.dotServerAddressMustStart
         case "doh":
             if trimmed.hasPrefix("https://") && matchesURL { return nil }
-            return "DoH 服务器地址须以 https:// 开头或使用 sdns:// 格式。"
+            return L10n.Network.Mode.dohServerAddressMustStart
         case "doq":
             if trimmed.hasPrefix("quic://") && matchesURL { return nil }
-            return "DoQ 服务器地址须以 quic:// 开头或使用 sdns:// 格式。"
+            return L10n.Network.Mode.doqServerAddressMustStart
         default:
-            return "当前协议仅支持 sdns:// 格式地址。"
+            return L10n.Network.Mode.protocolOnlySupportsSdnsAddresses
         }
     }
 
@@ -1685,10 +1685,10 @@ enum NetworkDNSValidation {
         case .manual:
             let nonEmpty = params.manualList.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             guard let first = nonEmpty.first, isValidStaticDNSEntry(first) else {
-                return "DNS 1 为必填项且须为有效的 IPv4/IPv6 或 IP#端口 地址。"
+                return L10n.Network.Mode.dns1RequiredMustValidIpv4Ipv6Ip
             }
             for entry in nonEmpty.dropFirst() where !isValidStaticDNSEntry(entry) {
-                return "DNS 地址 \"\(entry)\" 格式无效。"
+                return L10n.Network.Mode.invalidDnsAddressFormat(entry)
             }
             return nil
         case .secure:
@@ -1704,10 +1704,10 @@ enum NetworkDNSValidation {
             case "manual":
                 let servers = params.secureManualList.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
                 if servers.isEmpty {
-                    return "请至少添加一个手动加密 DNS 服务器。"
+                    return L10n.Network.Mode.addLeastOneManualEncrypted
                 }
                 if servers.count > 5 {
-                    return "手动加密 DNS 服务器最多支持 5 个。"
+                    return L10n.Network.Mode.up5ManualEncryptedDns
                 }
                 for server in servers {
                     if let err = validateEncryptedServerAddress(server, protocolName: params.proto) {
@@ -1717,7 +1717,7 @@ enum NetworkDNSValidation {
                 return nil
             default:
                 if params.dnsServer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    return "请选择一个加密 DNS 服务器。"
+                    return L10n.Network.Mode.selectEncryptedDnsServer
                 }
                 return nil
             }

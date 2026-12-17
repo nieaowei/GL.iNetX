@@ -95,7 +95,7 @@ struct DNSSettingsView: View {
             PageScrollContainer(maxWidth: .standard) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "DNS 设置"
+                    featureName: L10n.Common.dnsSettings
                 )
 
                 precedenceStatusBanner
@@ -111,7 +111,7 @@ struct DNSSettingsView: View {
                 }
             }
         }
-        .navigationTitle("DNS 设置")
+        .navigationTitle(L10n.Common.dnsSettings)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingDNS {
@@ -121,14 +121,14 @@ struct DNSSettingsView: View {
                 Button {
                     isShowingOptionsSheet = true
                 } label: {
-                    Label("DNS 选项", systemImage: "gearshape")
+                    Label(L10n.Network.DNS.dnsOptions, systemImage: "gearshape")
                 }
                 .disabled(isOperationLocked)
 
                 Button {
                     isShowingHostsSheet = true
                 } label: {
-                    Label("编辑 Hosts", systemImage: "doc.text")
+                    Label(L10n.Network.DNS.editHosts, systemImage: "doc.text")
                 }
                 .disabled(isOperationLocked)
 
@@ -137,7 +137,7 @@ struct DNSSettingsView: View {
                         await viewModel.loadDNSData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
                     }
                 } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingDNS || viewModel.isRefreshingDNS)
             }
@@ -157,10 +157,10 @@ struct DNSSettingsView: View {
             }
         }
         .onChange(of: hasUnsavedDNSChanges) { _, dirty in
-            appViewModel.setUnsavedChanges(dirty, forPage: "DNS 设置")
+            appViewModel.setUnsavedChanges(dirty, forPage: L10n.Common.dnsSettings)
         }
         .onDisappear {
-            appViewModel.setUnsavedChanges(false, forPage: "DNS 设置")
+            appViewModel.setUnsavedChanges(false, forPage: L10n.Common.dnsSettings)
             viewModel.stopDNSPolling()
         }
         .onChange(of: viewModel.dnsConfig) { oldValue, newValue in
@@ -187,16 +187,16 @@ struct DNSSettingsView: View {
         if viewModel.isAstroWarpRunning {
             NetworkWarningBanner(
                 tone: .info,
-                title: "AstroWarp 正在接管 DNS",
-                message: "当前处于 AstroWarp 协同模式，所有 DNS 请求将通过 AstroWarp 隧道转发，手动 DNS 设置已锁定。"
+                title: L10n.Network.DNS.astrowarpIsManagingDns,
+                message: L10n.Network.DNS.astrowarpCollaborativeModeActiveAll
             )
         } else if viewModel.isTorRunning && (appViewModel.systemInfo?.supportsVPN ?? true) {
             if appViewModel.visibleDestinationSet().contains(.tor) {
                 NetworkWarningBanner(
                     tone: .info,
-                    title: "Tor 正在接管 DNS",
-                    message: "当前已启用 Tor 服务，所有 DNS 查询将通过 Tor 网络解析，手动 DNS 设置已锁定。",
-                    actionTitle: "前往 Tor 匿名网络",
+                    title: L10n.Network.DNS.torIsManagingDns,
+                    message: L10n.Network.DNS.torEnabledAllDnsQueries,
+                    actionTitle: L10n.Network.DNS.goToTorNetwork,
                     action: {
                         appViewModel.requestNavigation(to: .tor)
                     }
@@ -204,21 +204,21 @@ struct DNSSettingsView: View {
             } else {
                 NetworkWarningBanner(
                     tone: .info,
-                    title: "Tor 正在接管 DNS",
-                    message: "当前已启用 Tor 服务，所有 DNS 查询将通过 Tor 网络解析，手动 DNS 设置已锁定。"
+                    title: L10n.Network.DNS.torIsManagingDns,
+                    message: L10n.Network.DNS.torEnabledAllDnsQueries
                 )
             }
         } else if viewModel.isAdGuardHomeRunning && (appViewModel.systemInfo?.supportsVPN ?? true) {
             let upstream = viewModel.adGuardConfig?.dns.joined(separator: ", ") ?? ""
             let message = upstream.isEmpty
-                ? "所有客户端 DNS 请求均由 AdGuard Home 处理，手动 DNS 表单已禁用。"
-                : "所有客户端 DNS 请求均由 AdGuard Home 处理（当前上游：\(upstream)），手动 DNS 表单已禁用。"
+                ? L10n.Network.DNS.allClientDnsRequestsHandled
+                : L10n.Network.DNS.allClientDnsQueriesHandled(upstream)
             if appViewModel.visibleDestinationSet().contains(.adGuardHome) {
                 NetworkWarningBanner(
                     tone: .warning,
-                    title: "AdGuard Home 正在接管 DNS",
+                    title: L10n.Network.DNS.adguardHomeIsManagingDns,
                     message: message,
-                    actionTitle: "前往 AdGuard Home",
+                    actionTitle: L10n.Common.goToAdguardHome,
                     action: {
                         appViewModel.requestNavigation(to: .adGuardHome)
                     }
@@ -226,16 +226,16 @@ struct DNSSettingsView: View {
             } else {
                 NetworkWarningBanner(
                     tone: .warning,
-                    title: "AdGuard Home 正在接管 DNS",
+                    title: L10n.Network.DNS.adguardHomeIsManagingDns,
                     message: message
                 )
             }
         } else if viewModel.dnsConfig.manualEnable && !viewModel.dnsConfig.overrideVPN {
             NetworkWarningBanner(
                 tone: .info,
-                title: "VPN 与手动 DNS 分流生效中",
-                message: "当前未开启“覆盖所有 VPN 客户端 DNS”：VPN 隧道流量使用 VPN 服务端下发的 DNS，非 VPN 流量使用下方手动 DNS。",
-                actionTitle: "切换为覆盖 VPN",
+                title: L10n.Network.DNS.vpnManualDnsSplitTunneling,
+                message: L10n.Network.DNS.overrideDnsAllVpnClients,
+                actionTitle: L10n.Network.DNS.switchToOverrideVpn,
                 action: {
                     Task {
                         await viewModel.saveDNSOverrideVPN(true)
@@ -245,16 +245,16 @@ struct DNSSettingsView: View {
         } else if viewModel.dnsConfig.manualEnable {
             NetworkWarningBanner(
                 tone: .positive,
-                title: "手动 DNS 已启用（覆盖全局与 VPN）",
+                title: L10n.Network.DNS.manualDnsEnabledOverridesGlobal,
                 message: viewModel.dnsConfig.resolvedManualType == .secure
-                    ? "当前使用加密 DNS (\(NetworkDNSProviderInfo.labelMap[viewModel.dnsConfig.resolvedProvider] ?? viewModel.dnsConfig.resolvedProvider))。"
-                    : "当前使用自定义静态 DNS 服务器。"
+                    ? L10n.Network.DNS.currentlyUsingEncryptedDns(NetworkDNSProviderInfo.labelMap[viewModel.dnsConfig.resolvedProvider] ?? viewModel.dnsConfig.resolvedProvider)
+                    : L10n.Network.DNS.currentlyUsingCustomStaticDns
             )
         } else {
             NetworkWarningBanner(
                 tone: .positive,
-                title: "自动获取 DNS 模式",
-                message: "路由器当前自动使用上级 WAN 接口（及活跃 VPN 隧道）分配的 DNS 服务器。"
+                title: L10n.Network.DNS.autoDnsMode,
+                message: L10n.Network.DNS.routerAutomaticallyUsesDnsServers
             )
         }
     }
@@ -263,36 +263,36 @@ struct DNSSettingsView: View {
 
     private var manualDNSConfigCard: some View {
         SectionCardView(
-            title: "DNS 解析模式与服务器配置",
+            title: L10n.Network.DNS.dnsModeServerConfiguration,
             systemImage: "magnifyingglass.circle",
-            subtitle: "支持自动获取、手动静态 DNS（最多 4 组，支持 IP#端口 与预设）及加密 DNS（DoT / DoH / DoQ / ODoH / DNSCrypt）。"
+            subtitle: L10n.Network.DNS.supportsAutomaticDnsManualStatic
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 if let validationError {
                     NetworkWarningBanner(
                         tone: .critical,
-                        title: "配置校验未通过",
+                        title: L10n.Network.DNS.configurationValidationFailed,
                         message: validationError
                     )
                 }
 
-                Toggle("启用手动 DNS（关闭则恢复自动模式）", isOn: $draftManualEnable)
+                Toggle(L10n.Network.DNS.enableManualDnsTurnOff, isOn: $draftManualEnable)
                     .disabled(isManualFormDisabled)
 
                 if appViewModel.systemInfo?.supportsVPN ?? true {
-                    Toggle("覆盖所有 VPN 客户端的 DNS 设置", isOn: $draftOverrideVPN)
+                    Toggle(L10n.Network.DNS.overrideDnsSettingsAllVpn, isOn: $draftOverrideVPN)
                         .disabled(isManualFormDisabled)
                 }
 
-                Toggle("允许通过局域网本地 DNS 服务器解析", isOn: $draftLocalDNS)
+                Toggle(L10n.Network.DNS.allowResolutionViaLanLocal, isOn: $draftLocalDNS)
                     .disabled(isManualFormDisabled)
 
                 if draftManualEnable {
                     Divider()
 
-                    Picker("DNS 模式", selection: $draftManualType) {
+                    Picker(L10n.Network.DNS.dnsMode, selection: $draftManualType) {
                         ForEach(NetworkDNSManualType.allCases) { mode in
-                            Text(localizedDisplayString(mode.title)).tag(mode)
+                            Text(mode.title).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -311,8 +311,8 @@ struct DNSSettingsView: View {
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "应用",
-                        savingTitle: "正在应用...",
+                        title: L10n.Common.apply,
+                        savingTitle: L10n.Common.applying,
                         isSaving: viewModel.isSavingDNS,
                         isDisabled: isManualFormDisabled
                     ) {
@@ -326,18 +326,18 @@ struct DNSSettingsView: View {
     private var staticDNSForm: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("静态 DNS 服务器列表")
+                Text(L10n.Network.DNS.staticDnsServers)
                     .font(.callout.weight(.semibold))
                 Spacer()
-                Menu("快速填充预设") {
-                    Section("国内常用 DNS") {
+                Menu(L10n.Network.DNS.quickFillPreset) {
+                    Section(L10n.Network.DNS.popularDomesticDns) {
                         ForEach(NetworkDNSPreset.cnPresets) { preset in
                             Button(preset.label) {
                                 applyPreset(preset)
                             }
                         }
                     }
-                    Section("全球常用 DNS") {
+                    Section(L10n.Network.DNS.popularGlobalDns) {
                         ForEach(NetworkDNSPreset.globalPresets) { preset in
                             Button(preset.label) {
                                 applyPreset(preset)
@@ -352,16 +352,16 @@ struct DNSSettingsView: View {
 
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("DNS 1（必填）")
+                    Text(L10n.Network.DNS.dns1Required)
                         .font(.caption.weight(.medium))
-                    TextField("例如 223.5.5.5 或 8.8.8.8#53", text: $draftDNS1)
+                    TextField(L10n.Network.DNS.eG22355, text: $draftDNS1)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("DNS 2（可选）")
+                    Text(L10n.Network.dns2Optional)
                         .font(.caption.weight(.medium))
-                    TextField("IPv4 / IPv6 / IP#端口", text: $draftDNS2)
+                    TextField(L10n.Network.DNS.ipv4Ipv6IpPort, text: $draftDNS2)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                 }
@@ -370,16 +370,16 @@ struct DNSSettingsView: View {
 
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("DNS 3（可选）")
+                    Text(L10n.Network.DNS.dns3Optional)
                         .font(.caption.weight(.medium))
-                    TextField("IPv6 或备用 IPv4", text: $draftDNS3)
+                    TextField(L10n.Network.DNS.ipv6OrFallbackIpv4, text: $draftDNS3)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("DNS 4（可选）")
+                    Text(L10n.Network.DNS.dns4Optional)
                         .font(.caption.weight(.medium))
-                    TextField("IPv6 或备用 IPv4", text: $draftDNS4)
+                    TextField(L10n.Network.DNS.ipv6OrFallbackIpv4, text: $draftDNS4)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                 }
@@ -392,9 +392,9 @@ struct DNSSettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("加密 DNS 服务商")
+                    Text(L10n.Network.DNS.encryptedDnsProvider)
                         .font(.caption.weight(.medium))
-                    Picker("服务商", selection: $draftProvider) {
+                    Picker(L10n.Network.DNS.provider, selection: $draftProvider) {
                         ForEach(availableProviderIDs, id: \.self) { provider in
                             Text(NetworkDNSProviderInfo.labelMap[provider] ?? provider).tag(provider)
                         }
@@ -408,9 +408,9 @@ struct DNSSettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("传输协议")
+                    Text(L10n.Common.transportProtocol)
                         .font(.caption.weight(.medium))
-                    Picker("协议", selection: $draftProto) {
+                    Picker(L10n.Common.protocolLabel, selection: $draftProto) {
                         ForEach(availableProtocols, id: \.self) { proto in
                             Text(NetworkDNSProtocol(rawValue: proto)?.title ?? proto.uppercased()).tag(proto)
                         }
@@ -429,9 +429,9 @@ struct DNSSettingsView: View {
                 controldFields
             } else if draftProvider == "nextdns" {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("NextDNS 配置 ID（可选，6 位以上字母数字或含连字符）")
+                    Text(L10n.Network.DNS.nextdnsProfileIdOptional6)
                         .font(.caption.weight(.medium))
-                    TextField("例如 abc123 或 device-abc123", text: $draftNextDNSID)
+                    TextField(L10n.Network.DNS.eGAbc123DeviceAbc123, text: $draftNextDNSID)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                 }
@@ -446,18 +446,18 @@ struct DNSSettingsView: View {
 
     private var controldFields: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Control D 账户类型", selection: $draftControlDType) {
-                Text("免费预设节点").tag(1)
-                Text("高级版 Resolver ID").tag(0)
+            Picker(L10n.Network.DNS.controlDAccountType, selection: $draftControlDType) {
+                Text(L10n.Network.DNS.freePresetNodes).tag(1)
+                Text(L10n.Network.DNS.premiumResolverId).tag(0)
             }
             .pickerStyle(.segmented)
             .disabled(isManualFormDisabled)
 
             if draftControlDType == 0 {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Resolver ID（2~32 位字母数字）")
+                    Text(L10n.Network.DNS.resolverId232Alphanumeric)
                         .font(.caption.weight(.medium))
-                    TextField("输入您的 Control D Resolver ID", text: $draftControlDID)
+                    TextField(L10n.Network.DNS.enterControlDResolverId, text: $draftControlDID)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                 }
@@ -465,15 +465,15 @@ struct DNSSettingsView: View {
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     if !availableServers.isEmpty {
-                        Picker("免费节点预设", selection: $draftFreeControlDID) {
+                        Picker(L10n.Network.DNS.freeNodePresets, selection: $draftFreeControlDID) {
                             ForEach(availableServers) { item in
                                 Text(item.displayTitle).tag(item.name)
                             }
                         }
                     }
-                    Text("Free ID（默认 p0，2~100 位字母数字或连字符）")
+                    Text(L10n.Network.DNS.freeIdDefaultP02)
                         .font(.caption.weight(.medium))
-                    TextField("p0", text: $draftFreeControlDID)
+                    TextField(L10n.verbatim("p0"), text: $draftFreeControlDID)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                 }
@@ -485,11 +485,11 @@ struct DNSSettingsView: View {
     private var standardEncryptedServerPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
             if availableServers.isEmpty {
-                Text("当前服务商未返回节点列表。")
+                Text(L10n.Network.DNS.providerReturnedNoServerList)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
-                Picker("选择服务器节点", selection: $draftSelectedServer) {
+                Picker(L10n.Network.DNS.selectServerNode, selection: $draftSelectedServer) {
                     ForEach(availableServers) { item in
                         Text(item.displayTitle).tag(item.name)
                     }
@@ -499,13 +499,13 @@ struct DNSSettingsView: View {
                 if let selected = availableServers.first(where: { $0.name == draftSelectedServer }) {
                     VStack(alignment: .leading, spacing: 4) {
                         if let url = selected.url(for: draftProto), !url.isEmpty {
-                            KeyValueRow(label: "端点 URL", value: url, monospaced: true)
+                            KeyValueRow(label: L10n.Network.DNS.endpointUrl, value: url, monospaced: true)
                         }
                         if !selected.address.isEmpty {
-                            KeyValueRow(label: "IPv4 地址", value: selected.address.joined(separator: ", "), monospaced: true)
+                            KeyValueRow(label: L10n.Common.ipv4Address, value: selected.address.joined(separator: ", "), monospaced: true)
                         }
                         if !selected.address6.isEmpty {
-                            KeyValueRow(label: "IPv6 地址", value: selected.address6.joined(separator: ", "), monospaced: true)
+                            KeyValueRow(label: L10n.Common.ipv6Address, value: selected.address6.joined(separator: ", "), monospaced: true)
                         }
                     }
                     .padding(10)
@@ -517,7 +517,7 @@ struct DNSSettingsView: View {
 
     private var manualEncryptedServersEditor: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("手动加密 DNS 服务器列表（1~5 个）")
+            Text(L10n.Network.DNS.customEncryptedDnsServers1)
                 .font(.caption.weight(.medium))
 
             Text(NetworkDNSProtocol(rawValue: draftProto)?.urlHint ?? "sdns://...")
@@ -525,17 +525,17 @@ struct DNSSettingsView: View {
                 .foregroundStyle(.secondary)
 
             HStack {
-                TextField("输入服务器地址，如 tls://1.1.1.1 或 https://dns.google/dns-query", text: $newSecureServerInput)
+                TextField(L10n.Network.DNS.enterServerUrlEG, text: $newSecureServerInput)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
-                Button(editingSecureServerID == nil ? "添加" : "更新") {
+                Button(editingSecureServerID == nil ? L10n.Common.add : L10n.Common.update) {
                     addOrUpdateManualSecureServer()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(isManualFormDisabled || (editingSecureServerID == nil && draftManualSecureServers.count >= 5))
 
                 if editingSecureServerID != nil {
-                    Button("取消") {
+                    Button(L10n.Common.cancel) {
                         editingSecureServerID = nil
                         newSecureServerInput = ""
                     }
@@ -545,7 +545,7 @@ struct DNSSettingsView: View {
             .disabled(isManualFormDisabled)
 
             if draftManualSecureServers.isEmpty {
-                Text("尚未添加服务器地址。")
+                Text(L10n.Network.DNS.noServerAddressAddedYet)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -557,7 +557,7 @@ struct DNSSettingsView: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer()
-                        Button("编辑") {
+                        Button(L10n.Common.edit) {
                             editingSecureServerID = entry.id
                             newSecureServerInput = entry.address
                         }
@@ -572,7 +572,7 @@ struct DNSSettingsView: View {
                             Image(systemName: "trash")
                         }
                         .buttonStyle(.bordered)
-                        .accessibilityLabel("删除服务器 \(entry.address)")
+                        .accessibilityLabel(L10n.Network.DNS.deleteServer(entry.address))
                     }
                     .padding(.vertical, 2)
                 }
@@ -585,12 +585,12 @@ struct DNSSettingsView: View {
 
     private var wanDNSCard: some View {
         SectionCardView(
-            title: "WAN 接口 DNS",
+            title: L10n.Network.DNS.wanInterfaceDns,
             systemImage: "network",
-            subtitle: "路由器从各上联接口获取到的 DNS 地址（每 10 秒自动刷新）。"
+            subtitle: L10n.Network.DNS.dnsAddressesObtainedRouterUpstream
         ) {
             if viewModel.wanDNSList.isEmpty {
-                Text("暂无 WAN DNS 记录")
+                Text(L10n.Network.DNS.noWanDnsRecords)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
@@ -598,7 +598,7 @@ struct DNSSettingsView: View {
                     ForEach(viewModel.wanDNSList) { item in
                         KeyValueRow(
                             label: item.displayInterfaceName,
-                            value: item.dns.isEmpty ? "未分配" : item.dns.joined(separator: ", "),
+                            value: item.dns.isEmpty ? L10n.Network.DNS.unassigned : item.dns.joined(separator: ", "),
                             monospaced: true
                         )
                     }
@@ -609,12 +609,12 @@ struct DNSSettingsView: View {
 
     private var vpnDNSCard: some View {
         SectionCardView(
-            title: "VPN 隧道 DNS",
+            title: L10n.Network.DNS.vpnTunnelDns,
             systemImage: "lock.shield",
-            subtitle: "当前活跃 VPN 隧道下发的 DNS 服务器。"
+            subtitle: L10n.Network.DNS.dnsServersPushedActiveVpn
         ) {
             if viewModel.vpnDNSList.isEmpty {
-                Text("当前无活跃 VPN 隧道 DNS")
+                Text(L10n.Network.DNS.noActiveVpnTunnelDns)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
@@ -623,7 +623,7 @@ struct DNSSettingsView: View {
                         let matchedTunnel = viewModel.systemStatus?.vpnclientStatus.first {
                             $0.tunnelID?.stringValue == item.tunnelID.stringValue
                         }
-                        let label = matchedTunnel?.name ?? "隧道 #\(item.tunnelID.stringValue)"
+                        let label = matchedTunnel?.name ?? L10n.Common.tunnel(item.tunnelID.stringValue)
                         KeyValueRow(
                             label: label,
                             value: item.dns.isEmpty ? "--" : item.dns.joined(separator: ", "),
@@ -728,7 +728,7 @@ struct DNSSettingsView: View {
             return existing.address == trimmed
         }
         if isDuplicate {
-            validationError = "该服务器地址已存在于列表中。"
+            validationError = L10n.Network.DNS.serverAddressAlreadyList
             return
         }
         validationError = nil
@@ -781,7 +781,7 @@ private struct NetworkDNSOptionsSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("DNS 高级选项")
+                Text(L10n.Network.DNS.advancedDnsOptions)
                     .font(.title3.weight(.semibold))
                 Spacer()
             }
@@ -793,9 +793,9 @@ private struct NetworkDNSOptionsSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Toggle(isOn: $rebindProtection) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("DNS 重绑定保护 (Rebind Protection)")
+                            Text(L10n.Network.DNS.dnsRebindProtection)
                                 .font(.callout.weight(.medium))
-                            Text("拦截来自公网 DNS 的私有 IP 响应，防止局域网 DNS 重绑定攻击。")
+                            Text(L10n.Network.DNS.blockPrivateIpResponsesPublic)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -805,9 +805,9 @@ private struct NetworkDNSOptionsSheet: View {
 
                     Toggle(isOn: $forceDNS) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("强制所有客户端使用路由器 DNS")
+                            Text(L10n.Network.DNS.forceAllClientsUseRouter)
                                 .font(.callout.weight(.medium))
-                            Text("劫持局域网设备发往外部 53 端口的 DNS 请求并重定向至路由器。")
+                            Text(L10n.Network.DNS.interceptDnsRequestsLanDevices)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -816,8 +816,8 @@ private struct NetworkDNSOptionsSheet: View {
                     if (appViewModel.systemInfo?.supportsBark ?? false) && forceDNS {
                         NetworkWarningBanner(
                             tone: .warning,
-                            title: "Bark 家长控制兼容提示",
-                            message: "强制 DNS 可能会覆盖 Bark 或部分设备自定义的 DNS 解析策略。"
+                            title: L10n.Network.DNS.barkParentalControlsCompatibility,
+                            message: L10n.Network.DNS.forceDnsMayOverrideBark
                         )
                     }
                 }
@@ -828,11 +828,11 @@ private struct NetworkDNSOptionsSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 SaveActionButton(
-                    title: "保存",
-                    savingTitle: "正在保存...",
+                    title: L10n.Common.save,
+                    savingTitle: L10n.Common.saving,
                     isSaving: viewModel.isSavingDNS
                 ) {
                     let ok = await viewModel.saveDNSOptions(
@@ -867,7 +867,7 @@ private struct NetworkDNSHostsSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("编辑本地 Hosts")
+                Text(L10n.Network.DNS.editLocalHosts)
                     .font(.title3.weight(.semibold))
                 Spacer()
                 if viewModel.isLoadingHosts {
@@ -881,16 +881,16 @@ private struct NetworkDNSHostsSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 NetworkWarningBanner(
                     tone: .info,
-                    title: "格式说明",
-                    message: "每行一条记录，格式为“IP 地址 + 空格 + 域名”（例如：192.168.8.10 nas.local），支持 IPv4 与 IPv6。"
+                    title: L10n.Network.DNS.formatGuide,
+                    message: L10n.Network.DNS.oneEntryPerLineIp
                 )
 
                 if !invalidLines.isEmpty {
                     let lineText = invalidLines.prefix(8).map(String.init).joined(separator: ", ")
                     NetworkWarningBanner(
                         tone: .critical,
-                        title: "Hosts 语法错误",
-                        message: "以下行号格式无效：第 \(lineText) 行。"
+                        title: L10n.Network.DNS.hostsSyntaxError,
+                        message: L10n.Network.DNS.invalidFormatOnLineS(lineText)
                     )
                 }
 
@@ -907,7 +907,7 @@ private struct NetworkDNSHostsSheet: View {
                         }
 
                     if viewModel.isLoadingHosts && draftContent.isEmpty {
-                        ProgressView("正在读取 Hosts...")
+                        ProgressView(L10n.Network.DNS.readingHosts)
                     }
                 }
             }
@@ -916,7 +916,7 @@ private struct NetworkDNSHostsSheet: View {
             Divider()
 
             HStack {
-                Button("重新加载") {
+                Button(L10n.Network.DNS.reload) {
                     Task {
                         await viewModel.loadDNSHosts()
                         draftContent = viewModel.hostsContent
@@ -925,11 +925,11 @@ private struct NetworkDNSHostsSheet: View {
                 }
                 .disabled(viewModel.isLoadingHosts || viewModel.isSavingHosts)
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 SaveActionButton(
-                    title: "保存",
-                    savingTitle: "正在保存...",
+                    title: L10n.Common.save,
+                    savingTitle: L10n.Common.saving,
                     isSaving: viewModel.isSavingHosts,
                     isDisabled: !invalidLines.isEmpty || viewModel.isLoadingHosts
                 ) {

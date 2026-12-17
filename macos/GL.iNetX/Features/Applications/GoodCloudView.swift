@@ -38,7 +38,7 @@ struct GoodCloudView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingGoodCloud && !viewModel.hasLoadedGoodCloud,
             errorMessage: viewModel.hasLoadedGoodCloud ? nil : viewModel.goodCloudErrorMessage,
-            loadingMessage: "正在加载 GoodCloud 云服务状态...",
+            loadingMessage: L10n.Apps.GoodCloud.loadingGoodcloudStatus,
             retryAction: {
                 await viewModel.loadGoodCloud()
                 syncFormFromConfig()
@@ -51,7 +51,7 @@ struct GoodCloudView: View {
                 logsCard
             }
         }
-        .navigationTitle("GoodCloud")
+        .navigationTitle(L10n.verbatim("GoodCloud"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingGoodCloud) {
@@ -83,26 +83,26 @@ struct GoodCloudView: View {
             viewModel.deactivateGoodCloudView()
         }
         .confirmationDialog(
-            "确认解除 GoodCloud 设备绑定？",
+            L10n.Apps.GoodCloud.unbindGoodcloudDevice,
             isPresented: $showUnbindConfirm,
             titleVisibility: .visible
         ) {
-            Button("解除绑定", role: .destructive) {
+            Button(L10n.Common.unbind, role: .destructive) {
                 Task { await viewModel.unbindGoodCloud() }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            let user = viewModel.goodCloudConfig.username ?? "当前账号"
-            Text("该设备将从账号 \(user) 的当前 GoodCloud 区域解绑（如同时绑定了其他区域，需分别解绑）。")
+            let user = viewModel.goodCloudConfig.username ?? L10n.Apps.GoodCloud.currentAccount
+            Text(L10n.Apps.GoodCloud.deviceWillUnboundCurrentGoodcloud(user))
         }
     }
 
     private var serviceConfigCard: some View {
         let cfg = viewModel.goodCloudConfig
         return SectionCardView(
-            title: "GoodCloud 云服务设置",
+            title: L10n.Apps.GoodCloud.goodcloudSettings,
             systemImage: "cloud",
-            subtitle: "通过 GoodCloud 云平台实现设备分组管理、实时状态监控、批量配置与远程诊断",
+            subtitle: L10n.Apps.GoodCloud.manageDeviceGroupsMonitorReal,
             showsContent: cloudEnable,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -111,7 +111,7 @@ struct GoodCloudView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 GoodCloud 云服务",
+                        L10n.Apps.GoodCloud.enableGoodcloud,
                         isOn: Binding(
                             get: { cloudEnable },
                             set: { newValue in
@@ -140,12 +140,12 @@ struct GoodCloudView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: cfg.cloudEnable ? (cfg.isBound ? "已启用 · 已绑定" : "已启用 · 未绑定") : "未启用",
+                        text: cfg.cloudEnable ? (cfg.isBound ? L10n.Apps.GoodCloud.enabledBound : L10n.Apps.GoodCloud.enabledUnbound) : L10n.Common.disabledV2,
                         tone: cfg.isBound ? .positive : (cfg.cloudEnable ? .accent : .neutral),
                         systemImage: cfg.isBound ? "checkmark.icloud.fill" : "cloud"
                     )
                     if cfg.tokenInvalid {
-                        StatusBadgeView(text: "Token 失效，需重新绑定", tone: .warning)
+                        StatusBadgeView(text: L10n.Apps.GoodCloud.tokenExpiredReBindingRequired, tone: .warning)
                     } else if cfg.cloudEnable {
                         StatusBadgeView(text: cfg.tokenStatusDescription, tone: .neutral)
                     }
@@ -154,26 +154,26 @@ struct GoodCloudView: View {
 
                 Divider()
 
-                Picker("数据服务器", selection: $selectedServerURL) {
+                Picker(L10n.Apps.GoodCloud.dataServer, selection: $selectedServerURL) {
                     ForEach(GoodCloudConfigResponse.serverPresets, id: \.url) { preset in
-                        Text(localizedDisplayString(preset.label)).tag(preset.url)
+                        Text(preset.label).tag(preset.url)
                     }
                     if !GoodCloudConfigResponse.serverPresets.contains(where: { $0.url == selectedServerURL }) {
-                        Text("自定义 (\(selectedServerURL))").tag(selectedServerURL)
+                        Text(L10n.Apps.GoodCloud.custom(selectedServerURL)).tag(selectedServerURL)
                     }
                 }
                 .pickerStyle(.menu)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    KeyValueRow(label: "远程 Web 访问 (RTTY)", value: cfg.rttyWeb ? "支持" : "关闭")
-                    KeyValueRow(label: "远程 SSH (RTTY)", value: cfg.rttySSH ? "支持" : "关闭")
+                    KeyValueRow(label: L10n.Apps.GoodCloud.remoteWebAccessRtty, value: cfg.rttyWeb ? L10n.Common.supported : L10n.Common.close)
+                    KeyValueRow(label: L10n.Apps.GoodCloud.remoteSshRtty, value: cfg.rttySSH ? L10n.Common.supported : L10n.Common.close)
                 }
 
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "应用",
-                        savingTitle: "正在应用...",
+                        title: L10n.Common.apply,
+                        savingTitle: L10n.Common.applying,
                         isSaving: viewModel.isSavingGoodCloud,
                         isDisabled: !hasUnsavedChanges
                     ) {
@@ -194,26 +194,26 @@ struct GoodCloudView: View {
     private var bindingAndActionCard: some View {
         let cfg = viewModel.goodCloudConfig
         return SectionCardView(
-            title: "账号绑定与快捷入口",
+            title: L10n.Apps.GoodCloud.accountBindingQuickLinks,
             systemImage: "link.icloud",
-            subtitle: cfg.isBound ? "当前设备已绑定至 GoodCloud 账号" : "获取一次性绑定链接，在浏览器登录 GoodCloud 账号完成设备绑定"
+            subtitle: cfg.isBound ? L10n.Apps.GoodCloud.deviceBoundGoodcloudAccount : L10n.Apps.GoodCloud.getOneTimeBindingLink
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if cfg.isBound {
                     if let username = cfg.username, !username.isEmpty {
-                        KeyValueRow(label: "绑定账号", value: username)
+                        KeyValueRow(label: L10n.Apps.GoodCloud.boundAccount, value: username)
                     }
                     if let email = cfg.email, !email.isEmpty {
-                        KeyValueRow(label: "安全邮箱", value: email)
+                        KeyValueRow(label: L10n.Apps.GoodCloud.securityEmail, value: email)
                     }
                     if !cfg.bindtype.isEmpty {
-                        KeyValueRow(label: "绑定方式", value: cfg.bindtype)
+                        KeyValueRow(label: L10n.Apps.GoodCloud.bindingMethod, value: cfg.bindtype)
                     }
                     if let bindTime = cfg.formattedBindTime {
-                        KeyValueRow(label: "绑定时间", value: bindTime, monospaced: true)
+                        KeyValueRow(label: L10n.Apps.GoodCloud.boundAt, value: bindTime, monospaced: true)
                     }
                 } else {
-                    Text("设备尚未绑定到任何云端账号（或安全密钥已失效）。")
+                    Text(L10n.Apps.GoodCloud.deviceNotBoundAnyCloud)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -226,7 +226,7 @@ struct GoodCloudView: View {
 
                 if let bindURL = viewModel.goodCloudBindURL?.resolvedServiceURL {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("绑定 / 访问链接")
+                        Text(L10n.Apps.GoodCloud.bindingAccessLink)
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                         HStack(spacing: 8) {
@@ -236,15 +236,15 @@ struct GoodCloudView: View {
                                 .textSelection(.enabled)
                                 .lineLimit(2)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Button("复制链接") {
+                            Button(L10n.Apps.copyLink) {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(bindURL, forType: .string)
-                                appViewModel.toastManager.showSuccess("已复制 GoodCloud 链接")
+                                appViewModel.toastManager.showSuccess(L10n.Apps.GoodCloud.goodcloudLinkCopied)
                             }
                             .buttonStyle(.bordered)
 
                             if let parsedURL = URL(string: bindURL) {
-                                Link("前往绑定", destination: parsedURL)
+                                Link(L10n.Apps.GoodCloud.goToBind, destination: parsedURL)
                                     .buttonStyle(.borderedProminent)
                             }
                         }
@@ -260,10 +260,10 @@ struct GoodCloudView: View {
                         if viewModel.isFetchingGoodCloudBindURL {
                             HStack(spacing: 6) {
                                 ProgressView().controlSize(.small)
-                                Text("获取中...")
+                                Text(L10n.Apps.GoodCloud.fetching)
                             }
                         } else {
-                            Label("获取绑定 / 云平台链接", systemImage: "link.badge.plus")
+                            Label(L10n.Apps.GoodCloud.getBindingCloudLink, systemImage: "link.badge.plus")
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -271,7 +271,7 @@ struct GoodCloudView: View {
 
                     if let cloudHome = URL(string: cfg.cloudURL.isEmpty ? countryDefaultURL : cfg.cloudURL) {
                         Link(destination: cloudHome) {
-                            Label("打开 GoodCloud 控制台", systemImage: "arrow.up.right.square")
+                            Label(L10n.Apps.GoodCloud.openGoodcloudConsole, systemImage: "arrow.up.right.square")
                         }
                         .buttonStyle(.bordered)
                     }
@@ -282,7 +282,7 @@ struct GoodCloudView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 if viewModel.isUnbindingGoodCloud { ProgressView().controlSize(.small) }
-                                Text(viewModel.isUnbindingGoodCloud ? "解绑中..." : "解除绑定")
+                                Text(viewModel.isUnbindingGoodCloud ? L10n.Apps.GoodCloud.unbinding : L10n.Common.unbind)
                             }
                         }
                         .buttonStyle(.bordered)
@@ -299,16 +299,16 @@ struct GoodCloudView: View {
             ?? (viewModel.ddnsConfig.deviceID.isEmpty ? nil : viewModel.ddnsConfig.deviceID)
             ?? "--"
         return SectionCardView(
-            title: "设备身份标识",
+            title: L10n.Apps.GoodCloud.deviceIdentity,
             systemImage: "cpu",
-            subtitle: "在 GoodCloud 平台手动添加设备时可使用以下设备标识信息"
+            subtitle: L10n.Apps.GoodCloud.useFollowingDeviceIdentifiersWhen
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                KeyValueRow(label: "设备 ID (DDNS)", value: deviceID, monospaced: true)
-                KeyValueRow(label: "设备 MAC", value: info?.mac ?? "--", monospaced: true)
-                KeyValueRow(label: "设备序列号 (S/N)", value: info?.sn ?? "--", monospaced: true)
+                KeyValueRow(label: L10n.Apps.GoodCloud.deviceIdDdns, value: deviceID, monospaced: true)
+                KeyValueRow(label: L10n.Apps.GoodCloud.deviceMac, value: info?.mac ?? "--", monospaced: true)
+                KeyValueRow(label: L10n.Apps.GoodCloud.serialNumberSN, value: info?.sn ?? "--", monospaced: true)
                 if !viewModel.goodCloudConfig.cloudURL.isEmpty {
-                    KeyValueRow(label: "当前云端地址", value: viewModel.goodCloudConfig.cloudURL, monospaced: true)
+                    KeyValueRow(label: L10n.Apps.GoodCloud.currentCloudAddress, value: viewModel.goodCloudConfig.cloudURL, monospaced: true)
                 }
             }
         }
@@ -320,13 +320,13 @@ struct GoodCloudView: View {
         }.joined(separator: "\n")
 
         return SectionCardView(
-            title: "GoodCloud 运行日志 (gl-cloud)",
+            title: L10n.Apps.GoodCloud.goodcloudLogGlCloud,
             systemImage: "doc.text.magnifyingglass",
-            subtitle: "每 10 秒自动刷新最近的云端连接与认证日志",
+            subtitle: L10n.Apps.GoodCloud.autoRefreshesRecentCloudConnection,
             headerAccessory: {
                 HStack(spacing: 8) {
                     if !viewModel.goodCloudLogs.isEmpty {
-                        CopyIconButton(text: logText, help: "复制日志", toastManager: appViewModel.toastManager)
+                        CopyIconButton(text: logText, help: L10n.Apps.copyLogs, toastManager: appViewModel.toastManager)
                     }
                     if viewModel.isLoadingGoodCloudLogs {
                         ProgressView().controlSize(.small)
@@ -334,7 +334,7 @@ struct GoodCloudView: View {
                     Button {
                         Task { await viewModel.refreshGoodCloudLogs() }
                     } label: {
-                        Label("刷新日志", systemImage: "arrow.clockwise")
+                        Label(L10n.Apps.GoodCloud.refreshLogs, systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -343,7 +343,7 @@ struct GoodCloudView: View {
             }
         ) {
             if viewModel.goodCloudLogs.isEmpty {
-                EmptyInlineStateView(title: "暂无 gl-cloud 运行日志", systemImage: "doc.text")
+                EmptyInlineStateView(title: L10n.Apps.GoodCloud.noGlCloudRuntimeLogs, systemImage: "doc.text")
             } else {
                 let entries = Array(viewModel.goodCloudLogs.prefix(20))
                 ScrollView {

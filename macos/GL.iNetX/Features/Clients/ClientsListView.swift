@@ -11,11 +11,11 @@ private enum ClientQuickFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: return "全部"
-        case .online: return "仅在线"
-        case .offline: return "仅离线"
-        case .limited: return "已限速"
-        case .blocked: return "访问受控"
+        case .all: return L10n.Common.all
+        case .online: return L10n.Clients.onlineOnly
+        case .offline: return L10n.Clients.offlineOnly
+        case .limited: return L10n.Clients.rateLimited
+        case .blocked: return L10n.Clients.accessRestricted
         }
     }
 }
@@ -70,7 +70,7 @@ struct ClientsListView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingClients && !viewModel.hasLoadedClients,
             errorMessage: viewModel.hasLoadedClients ? nil : viewModel.clientsErrorMessage,
-            emptyTitle: "暂无连接设备",
+            emptyTitle: L10n.Clients.noConnectedDevices,
             emptySystemImage: "desktopcomputer.trianglebadge.exclamationmark",
             retryAction: {
                 await viewModel.loadClients(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
@@ -90,7 +90,7 @@ struct ClientsListView: View {
                 offlineClientsSection
             }
         }
-        .navigationTitle("客户端管理")
+        .navigationTitle(L10n.Common.clientManagement)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(
@@ -129,24 +129,24 @@ struct ClientsListView: View {
         .sheet(isPresented: $isShowingAccessControlSheet) {
             AccessControlSheet(appViewModel: appViewModel, viewModel: viewModel)
         }
-        .confirmationDialog("确认清空所有离线设备记录？", isPresented: $isConfirmingClearOffline) {
-            Button("清空离线设备", role: .destructive) {
+        .confirmationDialog(L10n.Clients.clearAllOfflineDeviceRecords, isPresented: $isConfirmingClearOffline) {
+            Button(L10n.Clients.clearOfflineDevices, role: .destructive) {
                 Task {
                     await viewModel.clearAllOfflineClients(systemInfo: appViewModel.systemInfo)
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         }
-        .confirmationDialog("确认清零全部客户端累计流量统计？", isPresented: $isConfirmingCleanTraffic) {
-            Button("清零流量", role: .destructive) {
+        .confirmationDialog(L10n.Clients.resetCumulativeTrafficStatisticsAll, isPresented: $isConfirmingCleanTraffic) {
+            Button(L10n.Clients.resetTraffic, role: .destructive) {
                 Task {
                     await viewModel.cleanTraffic(systemInfo: appViewModel.systemInfo)
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         }
         .confirmationDialog(
-            "确认删除离线设备记录？",
+            L10n.Clients.deleteOfflineDeviceRecords,
             isPresented: Binding(
                 get: { removingOfflineClient != nil },
                 set: { if !$0 { removingOfflineClient = nil } }
@@ -154,7 +154,7 @@ struct ClientsListView: View {
             titleVisibility: .visible,
             presenting: removingOfflineClient
         ) { client in
-            Button("删除「\(client.displayName)」", role: .destructive) {
+            Button(L10n.Common.deleteFormatted(client.displayName), role: .destructive) {
                 let mac = client.normalizedMAC
                 removingOfflineClient = nil
                 Task {
@@ -164,14 +164,14 @@ struct ClientsListView: View {
                     )
                 }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 removingOfflineClient = nil
             }
         } message: { client in
-            Text("将从历史记录中移除 \(client.displayName) (\(client.normalizedMAC))。")
+            Text(L10n.Clients.removesFromHistory(client.displayName, client.normalizedMAC))
         }
         .confirmationDialog(
-            "确认拉黑客户端？",
+            L10n.Clients.blockClient,
             isPresented: Binding(
                 get: { blockingClientConfirmation != nil },
                 set: { if !$0 { blockingClientConfirmation = nil } }
@@ -179,7 +179,7 @@ struct ClientsListView: View {
             titleVisibility: .visible,
             presenting: blockingClientConfirmation
         ) { client in
-            Button("拉黑「\(client.displayName)」", role: .destructive) {
+            Button(L10n.Clients.blockFormatted(client.displayName), role: .destructive) {
                 blockingClientConfirmation = nil
                 Task {
                     await viewModel.toggleClientAccess(
@@ -189,11 +189,11 @@ struct ClientsListView: View {
                     )
                 }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 blockingClientConfirmation = nil
             }
         } message: { client in
-            Text("拉黑后，设备 \(client.displayName) (\(client.normalizedMAC)) 将立即断开路由器网络访问。")
+            Text(L10n.Clients.onceBlockedDeviceWillImmediately(client.displayName, client.normalizedMAC))
         }
     }
 
@@ -201,20 +201,20 @@ struct ClientsListView: View {
 
     private var summaryControlCard: some View {
         SectionCardView(
-            title: "客户端概览与全局控制",
+            title: L10n.Clients.clientOverviewGlobalControls,
             systemImage: "person.2.wave.2",
-            subtitle: "在线 \(viewModel.onlineTotalCount) 台 · 离线 \(viewModel.offlineTotalCount) 台",
+            subtitle: L10n.Clients.onlineOffline(viewModel.onlineTotalCount, viewModel.offlineTotalCount),
             headerAccessory: {
                 HStack(spacing: 8) {
                     if viewModel.systemStatus?.supportsAccessControlMode ?? true {
-                        Button("MAC 接入黑白名单") {
+                        Button(L10n.Common.macAccessControlList) {
                             isShowingAccessControlSheet = true
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                     }
 
-                    Button("清零流量") {
+                    Button(L10n.Clients.resetTraffic) {
                         isConfirmingCleanTraffic = true
                     }
                     .buttonStyle(.bordered)
@@ -226,24 +226,24 @@ struct ClientsListView: View {
             VStack(alignment: .leading, spacing: 12) {
                 FlowLayout(spacing: 8, lineSpacing: 8) {
                     StatusBadgeView(
-                        text: "无线在线 \(viewModel.clientsStatus.wirelessTotal)",
+                        text: L10n.Clients.wirelessOnline(viewModel.clientsStatus.wirelessTotal),
                         tone: .accent,
                         systemImage: "wifi"
                     )
                     StatusBadgeView(
-                        text: "有线在线 \(viewModel.clientsStatus.cableTotal)",
+                        text: L10n.Clients.wiredOnline(viewModel.clientsStatus.cableTotal),
                         tone: .positive,
                         systemImage: "cable.connector"
                     )
                     if let usb = viewModel.clientsStatus.usbethTotal, usb > 0 {
                         StatusBadgeView(
-                            text: "USB 共享 \(usb)",
+                            text: L10n.Clients.usbShare(usb),
                             tone: .neutral,
                             systemImage: "cable.connector.horizontal"
                         )
                     }
                     StatusBadgeView(
-                        text: "MAC 接入黑白名单：\(viewModel.accessControlConfig.resolvedMode.shortTitle) (\(viewModel.accessControlConfig.activeMACList.count))",
+                        text: L10n.Clients.macAccessList(viewModel.accessControlConfig.resolvedMode.shortTitle, viewModel.accessControlConfig.activeMACList.count),
                         tone: .neutral,
                         systemImage: "hand.raised"
                     )
@@ -252,16 +252,16 @@ struct ClientsListView: View {
                 Divider()
 
                 FlowLayout(spacing: 16, lineSpacing: 10) {
-                    Toggle("5 秒自动刷新", isOn: $viewModel.isAutoRefreshEnabled)
+                    Toggle(L10n.Clients.autoRefreshEvery5s, isOn: $viewModel.isAutoRefreshEnabled)
                         .toggleStyle(.switch)
                         .controlSize(.small)
 
-                    Toggle("按比特率显示 (bps)", isOn: $viewModel.useBitSpeedUnit)
+                    Toggle(L10n.Clients.showBitrateBps, isOn: $viewModel.useBitSpeedUnit)
                         .toggleStyle(.switch)
                         .controlSize(.small)
 
                     Toggle(
-                        "自动清理离线设备",
+                        L10n.Clients.autoCleanOfflineDevices,
                         isOn: Binding(
                             get: { viewModel.clientsStatus.autoRemoveOffline },
                             set: { newValue in
@@ -281,15 +281,15 @@ struct ClientsListView: View {
 
     private var speedLimitConflictBanner: some View {
         SectionCardView(
-            title: "单设备限速当前不可用",
+            title: L10n.Clients.perDeviceSpeedLimitUnavailable,
             systemImage: "exclamationmark.triangle.fill"
         ) {
             HStack {
-                Text("以下互斥功能处于启用状态：\(viewModel.speedLimitDisableReasons().joined(separator: "、"))。硬件加速或队列管理启用时，单设备 QoS 限速规则将被旁路。")
+                Text(L10n.Clients.conflictingFeaturesEnabledPerDevice(viewModel.speedLimitDisableReasons().joined(separator: L10n.Common.listSeparator)))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()
-                StatusBadgeView(text: "限速已禁用", tone: .warning)
+                StatusBadgeView(text: L10n.Clients.speedLimitDisabled, tone: .warning)
             }
         }
     }
@@ -300,7 +300,7 @@ struct ClientsListView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
-                    TextField("搜索设备名称、别名、MAC 或 IP 地址...", text: $viewModel.searchQuery)
+                    TextField(L10n.Clients.searchDeviceNameAliasMac, text: $viewModel.searchQuery)
                         .textFieldStyle(.plain)
                     if !viewModel.searchQuery.isEmpty {
                         Button {
@@ -310,8 +310,8 @@ struct ClientsListView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
-                        .help("清除搜索")
-                        .accessibilityLabel("清除搜索")
+                        .help(L10n.Common.clearSearch)
+                        .accessibilityLabel(L10n.Common.clearSearch)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -323,16 +323,16 @@ struct ClientsListView: View {
                 )
                 .frame(minWidth: 240, maxWidth: 420)
 
-                Picker("排序字段", selection: $viewModel.sortField) {
+                Picker(L10n.Clients.sortBy, selection: $viewModel.sortField) {
                     ForEach(ClientSortField.allCases) { field in
-                        Text(localizedDisplayString(field.title)).tag(field)
+                        Text(field.title).tag(field)
                     }
                 }
                 .frame(minWidth: 160, maxWidth: 210)
 
-                Picker("排序方向", selection: $viewModel.sortOrder) {
+                Picker(L10n.Clients.sortOrder, selection: $viewModel.sortOrder) {
                     ForEach(ClientSortOrder.allCases) { order in
-                        Text(localizedDisplayString(order.title)).tag(order)
+                        Text(order.title).tag(order)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -345,7 +345,7 @@ struct ClientsListView: View {
                     Button {
                         quickFilter = filter
                     } label: {
-                        Text(localizedDisplayString(filter.title))
+                        Text(filter.title)
                             .font(.caption.weight(isSelected ? .semibold : .regular))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
@@ -368,13 +368,13 @@ struct ClientsListView: View {
             let lastOnlineID = online.last?.id
 
             SectionCardView(
-                title: "在线设备 (\(online.count))",
+                title: L10n.Clients.onlineDevices(online.count),
                 systemImage: "wifi",
-                subtitle: "实时网速每 5 秒刷新"
+                subtitle: L10n.Clients.realTimeSpeedRefreshesEvery
             ) {
                 if online.isEmpty {
                     EmptyInlineStateView(
-                        title: "没有符合条件的在线设备",
+                        title: L10n.Clients.noMatchingOnlineDevices,
                         systemImage: "wifi.slash"
                     )
                 } else {
@@ -400,12 +400,12 @@ struct ClientsListView: View {
             let lastVisibleOfflineID = visibleOffline.last?.id
 
             SectionCardView(
-                title: "离线设备 (\(filteredOffline.count))",
+                title: L10n.Clients.offlineDevices(filteredOffline.count),
                 systemImage: "wifi.slash",
-                subtitle: "已连接过的历史客户端记录",
+                subtitle: L10n.Clients.previouslyConnectedClientHistory,
                 headerAccessory: {
                     if !allOffline.isEmpty {
-                        Button("清空所有离线设备", role: .destructive) {
+                        Button(L10n.Clients.clearAllOfflineDevices, role: .destructive) {
                             isConfirmingClearOffline = true
                         }
                         .buttonStyle(.bordered)
@@ -417,7 +417,7 @@ struct ClientsListView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if filteredOffline.isEmpty {
                         EmptyInlineStateView(
-                            title: allOffline.isEmpty ? "暂无离线设备记录" : "没有符合条件的离线设备",
+                            title: allOffline.isEmpty ? L10n.Clients.noOfflineDeviceRecords : L10n.Clients.noMatchingOfflineDevices,
                             systemImage: "tray"
                         )
                     } else {
@@ -433,7 +433,7 @@ struct ClientsListView: View {
                         if filteredOffline.count > viewModel.offlinePageLimit {
                             HStack {
                                 Spacer()
-                                Button("加载更多离线设备 (还有 \(filteredOffline.count - viewModel.offlinePageLimit) 台)") {
+                                Button(L10n.Clients.loadMoreOfflineDevicesRemaining(filteredOffline.count - viewModel.offlinePageLimit)) {
                                     viewModel.offlinePageLimit += 50
                                 }
                                 .buttonStyle(.bordered)
@@ -504,12 +504,12 @@ struct ClientsListView: View {
             onCopyIP: { ip in
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(ip, forType: .string)
-                appViewModel.toastManager.showInfo("已复制 IP：\(ip)")
+                appViewModel.toastManager.showInfo(L10n.Clients.copiedIp(ip))
             },
             onCopyMAC: { mac in
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(mac, forType: .string)
-                appViewModel.toastManager.showInfo("已复制 MAC：\(mac)")
+                appViewModel.toastManager.showInfo(L10n.Clients.copiedMac(mac))
             }
         )
         .equatable()
@@ -568,7 +568,7 @@ private struct ClientRowView: View, Equatable {
                             .font(.headline)
 
                         if client.remote {
-                            StatusBadgeView(text: "本机", tone: .accent, systemImage: "laptopcomputer")
+                            StatusBadgeView(text: L10n.Clients.thisDevice, tone: .accent, systemImage: "laptopcomputer")
                         }
 
                         StatusBadgeView(
@@ -582,28 +582,28 @@ private struct ClientRowView: View, Equatable {
                         }
 
                         if snapshot.hasRandomMACWarning {
-                            StatusBadgeView(text: "随机 MAC", tone: .warning, systemImage: "exclamationmark.triangle")
+                            StatusBadgeView(text: L10n.Common.randomMac, tone: .warning, systemImage: "exclamationmark.triangle")
                         }
 
                         if snapshot.isBlocked {
                             StatusBadgeView(
-                                text: snapshot.accessControlMode == .black ? "已拉黑" : "白名单放行",
+                                text: snapshot.accessControlMode == .black ? L10n.Clients.blocked : L10n.Clients.allowlistBypass,
                                 tone: snapshot.accessControlMode == .black ? .critical : .positive
                             )
                         }
                     }
 
                     FlowLayout(spacing: 14, lineSpacing: 4) {
-                        Text("MAC: \(client.normalizedMAC)")
+                        Text(L10n.verbatim("MAC: \(client.normalizedMAC)"))
                             .monospaced()
                             .textSelection(.enabled)
                         if !client.briefIP.isEmpty {
-                            Text("IP: \(client.briefIP)")
+                            Text(L10n.verbatim("IP: \(client.briefIP)"))
                                 .monospaced()
                                 .textSelection(.enabled)
                         }
                         if let bindEntryIP = snapshot.bindEntryIP {
-                            Text("静态 IP: \(bindEntryIP)")
+                            Text(L10n.Clients.staticIp(bindEntryIP))
                                 .monospaced()
                                 .textSelection(.enabled)
                                 .foregroundStyle(.secondary)
@@ -615,15 +615,15 @@ private struct ClientRowView: View, Equatable {
                     if isOnline {
                         FlowLayout(spacing: 14, lineSpacing: 4) {
                             Label(
-                                "下载 \(ClientsValidation.formatSpeed(client.effectiveRxBytesPerSec, useBits: snapshot.useBitSpeedUnit))",
+                                L10n.Clients.download(ClientsValidation.formatSpeed(client.effectiveRxBytesPerSec, useBits: snapshot.useBitSpeedUnit)),
                                 systemImage: "arrow.down"
                             )
                             Label(
-                                "上传 \(ClientsValidation.formatSpeed(client.effectiveTxBytesPerSec, useBits: snapshot.useBitSpeedUnit))",
+                                L10n.Clients.upload(ClientsValidation.formatSpeed(client.effectiveTxBytesPerSec, useBits: snapshot.useBitSpeedUnit)),
                                 systemImage: "arrow.up"
                             )
                             Text(
-                                "累计 ↓ \(ClientsValidation.formatBytes(client.totalRx.value)) · ↑ \(ClientsValidation.formatBytes(client.totalTx.value))"
+                                L10n.Clients.total(ClientsValidation.formatBytes(client.totalRx.value), ClientsValidation.formatBytes(client.totalTx.value))
                             )
                             .foregroundStyle(.secondary)
                         }
@@ -631,7 +631,7 @@ private struct ClientRowView: View, Equatable {
                         .monospacedDigit()
                     } else {
                         Text(
-                            "累计流量 ↓ \(ClientsValidation.formatBytes(client.totalRx.value)) · ↑ \(ClientsValidation.formatBytes(client.totalTx.value))"
+                            L10n.Clients.totalTraffic(ClientsValidation.formatBytes(client.totalRx.value), ClientsValidation.formatBytes(client.totalTx.value))
                         )
                         .font(.caption)
                         .monospacedDigit()
@@ -640,7 +640,7 @@ private struct ClientRowView: View, Equatable {
 
                     if client.hasSpeedLimit {
                         Text(
-                            "限速：下载 \(ClientsValidation.formatSpeedLimitKBps(client.limitRx.value)) · 上传 \(ClientsValidation.formatSpeedLimitKBps(client.limitTx.value))"
+                            L10n.Clients.speedLimitDownUp(ClientsValidation.formatSpeedLimitKBps(client.limitRx.value), ClientsValidation.formatSpeedLimitKBps(client.limitTx.value))
                         )
                         .font(.caption)
                         .monospacedDigit()
@@ -658,23 +658,23 @@ private struct ClientRowView: View, Equatable {
 
                 VStack(alignment: .trailing, spacing: 6) {
                     HStack(spacing: 6) {
-                        Button("编辑", action: onEditInfo)
+                        Button(L10n.Common.edit, action: onEditInfo)
                             .buttonStyle(.bordered)
                             .controlSize(.small)
 
-                        Button("限速", action: onEditSpeedLimit)
+                        Button(L10n.Common.speedLimit, action: onEditSpeedLimit)
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .disabled(!snapshot.isSpeedLimitAvailable)
 
                         if snapshot.supportsStaticBindMode {
-                            Button(snapshot.bindEntryIP == nil ? "绑定 IP" : "已绑定", action: onEditStaticBind)
+                            Button(snapshot.bindEntryIP == nil ? L10n.Clients.bindIp : L10n.Clients.bound, action: onEditStaticBind)
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                         }
 
                         if snapshot.showsVPNButton {
-                            Button("VPN", action: onEditVPNTunnels)
+                            Button(L10n.verbatim("VPN"), action: onEditVPNTunnels)
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                         }
@@ -683,7 +683,7 @@ private struct ClientRowView: View, Equatable {
                     HStack(spacing: 8) {
                         if snapshot.supportsAccessControlMode {
                             Toggle(
-                                snapshot.accessControlMode == .black ? "拉黑" : "允许",
+                                snapshot.accessControlMode == .black ? L10n.Clients.block : L10n.Common.allow,
                                 isOn: Binding(
                                     get: { snapshot.isBlocked },
                                     set: { onToggleAccess($0) }
@@ -695,7 +695,7 @@ private struct ClientRowView: View, Equatable {
                         }
 
                         if !isOnline {
-                            Button("删除", role: .destructive, action: onDeleteOffline)
+                            Button(L10n.Common.delete, role: .destructive, action: onDeleteOffline)
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                                 .disabled(snapshot.isSavingClientAction)
@@ -706,24 +706,24 @@ private struct ClientRowView: View, Equatable {
         }
         .contextMenu {
             if !client.briefIP.isEmpty {
-                Button("复制 IP 地址") {
+                Button(L10n.Common.copyIpAddress) {
                     onCopyIP(client.briefIP)
                 }
             }
-            Button("复制 MAC 地址") {
+            Button(L10n.Common.copyMacAddress) {
                 onCopyMAC(client.normalizedMAC)
             }
             Divider()
-            Button("编辑设备信息", action: onEditInfo)
+            Button(L10n.Clients.editDeviceInfo, action: onEditInfo)
             if snapshot.isSpeedLimitAvailable {
-                Button("设备限速", action: onEditSpeedLimit)
+                Button(L10n.Clients.deviceSpeedLimit, action: onEditSpeedLimit)
             }
             if snapshot.supportsStaticBindMode {
-                Button(snapshot.bindEntryIP == nil ? "静态 IP 绑定" : "编辑静态绑定", action: onEditStaticBind)
+                Button(snapshot.bindEntryIP == nil ? L10n.Clients.staticIpBinding : L10n.Clients.editStaticBinding, action: onEditStaticBind)
             }
             if !isOnline {
                 Divider()
-                Button("删除离线记录", role: .destructive, action: onDeleteOffline)
+                Button(L10n.Clients.deleteOfflineRecord, role: .destructive, action: onDeleteOffline)
             }
         }
     }

@@ -47,21 +47,21 @@ struct EdgeRouterSectionView: View {
         Group {
             if !isInRouterMode {
                 SectionCardView(
-                    title: "旁路由 (Drop-in Gateway)",
+                    title: L10n.Network.dropinGateway,
                     systemImage: "rectangle.connected.to.line.below",
-                    subtitle: "当前处于\(nonRouterModeTitle)，旁路由仅在路由模式下可用。",
+                    subtitle: L10n.Network.currentlyDropinGatewayOnlyAvailable(nonRouterModeTitle),
                     showsContent: false,
                     headerAccessory: {
-                        StatusBadgeView(text: "仅路由模式可用", tone: .neutral)
+                        StatusBadgeView(text: L10n.Network.routerModeOnly, tone: .neutral)
                     }
                 ) {
                     EmptyView()
                 }
             } else if viewModel.isLoadingEdgeRouter && !viewModel.hasLoadedEdgeRouter {
                 SectionCardView(
-                    title: "旁路由 (Drop-in Gateway)",
+                    title: L10n.Network.dropinGateway,
                     systemImage: "rectangle.connected.to.line.below",
-                    subtitle: "路由模式扩展功能：在不替换现有主路由器的情况下，作为旁路网关接管内网流量、广告过滤或 VPN 转发。",
+                    subtitle: L10n.Network.routerModeExtensionActDrop,
                     showsContent: false,
                     headerAccessory: {
                         ProgressView()
@@ -72,15 +72,15 @@ struct EdgeRouterSectionView: View {
                 }
             } else if !viewModel.hasLoadedEdgeRouter, let errorMessage = viewModel.edgeRouterErrorMessage {
                 SectionCardView(
-                    title: "旁路由 (Drop-in Gateway)",
+                    title: L10n.Network.dropinGateway,
                     systemImage: "rectangle.connected.to.line.below",
-                    subtitle: "路由模式扩展功能：在不替换现有主路由器的情况下，作为旁路网关接管内网流量、广告过滤或 VPN 转发。"
+                    subtitle: L10n.Network.routerModeExtensionActDrop
                 ) {
                     InlineBannerView(
                         tone: .critical,
-                        title: "加载旁路由配置失败",
+                        title: L10n.Network.failedLoadDropinGatewaySettings,
                         message: errorMessage,
-                        actionTitle: "重试"
+                        actionTitle: L10n.Common.retry
                     ) {
                         Task {
                             await viewModel.loadEdgeRouterData(
@@ -95,14 +95,14 @@ struct EdgeRouterSectionView: View {
                 if viewModel.isTapS2sActive {
                     NetworkNonRouterModeBanner(
                         systemStatus: viewModel.systemStatus,
-                        featureName: "旁路由 (Drop-in Gateway)"
+                        featureName: L10n.Network.dropinGateway
                     )
                 }
 
                 SectionCardView(
-                    title: "旁路由 (Drop-in Gateway)",
+                    title: L10n.Network.dropinGateway,
                     systemImage: "rectangle.connected.to.line.below",
-                    subtitle: "路由模式扩展功能：在不替换现有主路由器的情况下，作为旁路网关接管内网流量、广告过滤或 VPN 转发。",
+                    subtitle: L10n.Network.routerModeExtensionActDrop,
                     showsContent: draftEnable,
                     headerAccessory: {
                         HStack(spacing: 8) {
@@ -111,10 +111,10 @@ struct EdgeRouterSectionView: View {
                                     .controlSize(.small)
                             }
                             if viewModel.edgeRouterConfig.enable {
-                                StatusBadgeView(text: "已启用", tone: .positive)
+                                StatusBadgeView(text: L10n.Common.enabled, tone: .positive)
                             }
                             Toggle(
-                                "启用旁路由模式",
+                                L10n.Network.enableDropinGatewayMode,
                                 isOn: Binding(
                                     get: { draftEnable },
                                     set: { newValue in
@@ -143,9 +143,9 @@ struct EdgeRouterSectionView: View {
                 ) {
                     VStack(alignment: .leading, spacing: 14) {
                         if draftEnable {
-                            Picker("流量引导方式", selection: $draftIgnore) {
-                                Text("修改客户端设备网关/DNS（推荐，不改动主路由）").tag(true)
-                                Text("修改上级主路由器 DHCP 网关指向本设备").tag(false)
+                            Picker(L10n.Network.trafficRoutingMode, selection: $draftIgnore) {
+                                Text(L10n.Network.changeClientGatewayDnsRecommended).tag(true)
+                                Text(L10n.Network.pointUpstreamRouterSDhcp).tag(false)
                             }
                             .pickerStyle(.radioGroup)
                             .disabled(isOperationLocked)
@@ -154,11 +154,11 @@ struct EdgeRouterSectionView: View {
 
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
-                                    Text("旁路由静态网络参数")
+                                    Text(L10n.Network.dropinGatewayStaticNetworkSettings)
                                         .font(.callout.weight(.medium))
                                     Spacer()
                                     if let detectedIP = viewModel.edgeRouterStatus.ip, !detectedIP.isEmpty {
-                                        Button("使用检测到的上级参数填充") {
+                                        Button(L10n.Network.fillWithDetectedUpstreamSettings) {
                                             applyDetectedSuggestion()
                                         }
                                         .buttonStyle(.bordered)
@@ -167,40 +167,40 @@ struct EdgeRouterSectionView: View {
                                     }
                                 }
 
-                                LabeledContent("静态 IP 地址") {
-                                    TextField("例如 192.168.1.2", text: $draftIP)
+                                LabeledContent(L10n.Network.staticIpAddress) {
+                                    TextField(L10n.Network.eG1921681, text: $draftIP)
                                         .textFieldStyle(.roundedBorder)
                                         .font(.system(.body, design: .monospaced))
                                         .frame(maxWidth: 300)
                                         .disabled(isOperationLocked)
                                 }
 
-                                LabeledContent("子网掩码 (<= /30)") {
-                                    TextField("255.255.255.0", text: $draftNetmask)
+                                LabeledContent(L10n.Network.subnetMask30) {
+                                    TextField(L10n.verbatim("255.255.255.0"), text: $draftNetmask)
                                         .textFieldStyle(.roundedBorder)
                                         .font(.system(.body, design: .monospaced))
                                         .frame(maxWidth: 300)
                                         .disabled(isOperationLocked)
                                 }
 
-                                LabeledContent("上级网关 IP") {
-                                    TextField("例如 192.168.1.1", text: $draftGateway)
+                                LabeledContent(L10n.Network.upstreamGatewayIp) {
+                                    TextField(L10n.Common.eG1921681, text: $draftGateway)
                                         .textFieldStyle(.roundedBorder)
                                         .font(.system(.body, design: .monospaced))
                                         .frame(maxWidth: 300)
                                         .disabled(isOperationLocked)
                                 }
 
-                                LabeledContent("主 DNS 服务器 (必填)") {
-                                    TextField("例如 192.168.1.1", text: $draftDNS1)
+                                LabeledContent(L10n.Network.primaryDnsServerRequired) {
+                                    TextField(L10n.Common.eG1921681, text: $draftDNS1)
                                         .textFieldStyle(.roundedBorder)
                                         .font(.system(.body, design: .monospaced))
                                         .frame(maxWidth: 300)
                                         .disabled(isOperationLocked)
                                 }
 
-                                LabeledContent("备用 DNS 服务器 (可选)") {
-                                    TextField("例如 223.5.5.5", text: $draftDNS2)
+                                LabeledContent(L10n.Network.secondaryDnsServerOptional) {
+                                    TextField(L10n.Common.eG22355, text: $draftDNS2)
                                         .textFieldStyle(.roundedBorder)
                                         .font(.system(.body, design: .monospaced))
                                         .frame(maxWidth: 300)
@@ -217,13 +217,13 @@ struct EdgeRouterSectionView: View {
 
                         HStack {
                             StatusBadgeView(
-                                text: viewModel.edgeRouterConfig.enable ? "已启用旁路由" : "未启用",
+                                text: viewModel.edgeRouterConfig.enable ? L10n.Network.dropinGatewayEnabled : L10n.Common.disabledV2,
                                 tone: viewModel.edgeRouterConfig.enable ? .positive : .neutral
                             )
                             Spacer()
                             SaveActionButton(
-                                title: "应用",
-                                savingTitle: "正在保存...",
+                                title: L10n.Common.apply,
+                                savingTitle: L10n.Common.saving,
                                 isSaving: viewModel.isSavingEdgeRouter,
                                 isDisabled: isOperationLocked
                             ) {
@@ -235,9 +235,9 @@ struct EdgeRouterSectionView: View {
 
                 if viewModel.edgeRouterConfig.enable {
                     SectionCardView(
-                        title: "上级网络探测状态",
+                        title: L10n.Network.upstreamNetworkProbeStatus,
                         systemImage: "waveform.path.ecg.rectangle",
-                        subtitle: "每 10 秒轮询检测上级 DHCP 与网线连接状态。"
+                        subtitle: L10n.Network.pollsUpstreamDhcpEthernetLink
                     ) {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
@@ -246,7 +246,7 @@ struct EdgeRouterSectionView: View {
                                     tone: statusTone
                                 )
                                 if viewModel.edgeRouterStatus.detected == 2 && !viewModel.edgeRouterStatus.valid {
-                                    StatusBadgeView(text: "配置可能与上级网段不匹配", tone: .warning)
+                                    StatusBadgeView(text: L10n.Network.configurationMayConflictUpstreamSubnet, tone: .warning)
                                 }
                                 Spacer()
                                 Button {
@@ -258,7 +258,7 @@ struct EdgeRouterSectionView: View {
                                 } label: {
                                     HStack(spacing: 4) {
                                         if isProbingStatus { ProgressView().controlSize(.small) }
-                                        Text(isProbingStatus ? "探测中..." : "立即探测")
+                                        Text(isProbingStatus ? L10n.Network.probing : L10n.Network.probeNow)
                                     }
                                 }
                                 .buttonStyle(.bordered)
@@ -268,16 +268,16 @@ struct EdgeRouterSectionView: View {
 
                             if let ip = viewModel.edgeRouterStatus.ip, !ip.isEmpty {
                                 Divider()
-                                KeyValueRow(label: "探测分配 IP", value: ip, monospaced: true)
+                                KeyValueRow(label: L10n.Network.probeAssignedIp, value: ip, monospaced: true)
                                 if let mask = viewModel.edgeRouterStatus.netmask, !mask.isEmpty {
-                                    KeyValueRow(label: "子网掩码", value: mask, monospaced: true)
+                                    KeyValueRow(label: L10n.Common.subnetMask, value: mask, monospaced: true)
                                 }
                                 if let gw = viewModel.edgeRouterStatus.gateway, !gw.isEmpty {
-                                    KeyValueRow(label: "上级网关", value: gw, monospaced: true)
+                                    KeyValueRow(label: L10n.Network.upstreamGateway, value: gw, monospaced: true)
                                 }
                                 if !viewModel.edgeRouterStatus.dns.isEmpty {
                                     KeyValueRow(
-                                        label: "上级 DNS",
+                                        label: L10n.Network.upstreamDns,
                                         value: viewModel.edgeRouterStatus.dns.joined(separator: ", "),
                                         monospaced: true
                                     )

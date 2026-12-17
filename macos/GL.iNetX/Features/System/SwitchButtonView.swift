@@ -49,7 +49,7 @@ struct SwitchButtonView: View {
         LoadingStateView(
             isLoading: isInitialLoading,
             errorMessage: initialErrorMessage,
-            loadingMessage: "正在加载硬件与外设配置...",
+            loadingMessage: L10n.System.Hardware.loadingHardwareAndPeripheralSettings,
             retryAction: {
                 await reloadHardwareSettings()
             }
@@ -57,7 +57,7 @@ struct SwitchButtonView: View {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
                 if supportsPhysicalSwitch {
                     if let error = viewModel.switchButtonErrorMessage, !viewModel.hasLoadedSwitchButton {
-                        InlineBannerView(tone: .critical, title: "物理拨动开关加载失败", message: error)
+                        InlineBannerView(tone: .critical, title: L10n.System.Hardware.failedToLoadToggleSwitch, message: error)
                     } else {
                         switchMappingCard
                     }
@@ -85,14 +85,14 @@ struct SwitchButtonView: View {
 
                 if !supportsPhysicalSwitch && !supportsOverviewHardwareControls {
                     EmptyInlineStateView(
-                        title: "当前设备无额外硬件控制项",
+                        title: L10n.System.Hardware.noAdditionalHardwareControlsDevice,
                         systemImage: "switch.2",
-                        description: "未检测到可配置的物理拨动开关、散热风扇、LED 指示灯或 USB 协议切换。"
+                        description: L10n.System.Hardware.noConfigurablePhysicalToggleSwitch
                     )
                 }
             }
         }
-        .navigationTitle("硬件与外设")
+        .navigationTitle(L10n.Common.hardwarePeripherals)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: isRefreshingAny) {
@@ -105,24 +105,24 @@ struct SwitchButtonView: View {
             await reloadHardwareSettings()
         }
         .confirmationDialog(
-            "开关状态同步确认",
+            L10n.System.Hardware.confirmSwitchStateSync,
             isPresented: Binding(
                 get: { viewModel.pendingSyncConfirmation != nil },
                 set: { if !$0 { viewModel.cancelSwitchButtonSync() } }
             ),
             titleVisibility: .visible
         ) {
-            Button("立即同步当前拨动开关状态") {
+            Button(L10n.System.Hardware.syncToggleSwitchStateNow) {
                 Task { await viewModel.confirmSwitchButtonSync(sync: true) }
             }
-            Button("仅保存映射（不同步状态）") {
+            Button(L10n.System.Hardware.saveMappingOnlyNoStatus) {
                 Task { await viewModel.confirmSwitchButtonSync(sync: false) }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 viewModel.cancelSwitchButtonSync()
             }
         } message: {
-            Text("当前拨动开关物理位置与目标服务的运行状态不一致。是否立即将目标服务状态同步至物理开关当前位置？")
+            Text(L10n.System.Hardware.physicalToggleSwitchPositionDoes)
         }
     }
 
@@ -158,18 +158,18 @@ struct SwitchButtonView: View {
 
     private var switchMappingCard: some View {
         SectionCardView(
-            title: "侧面物理拨动开关设置",
+            title: L10n.System.Hardware.physicalToggleSwitchSettings,
             systemImage: "switch.2",
-            subtitle: "为机身物理拨动开关（\(appViewModel.systemInfo?.hardwareFeature?.switchButton ?? "gpio-465")）绑定快捷控制功能"
+            subtitle: L10n.System.Hardware.assignQuickToggleActionPhysical(appViewModel.systemInfo?.hardwareFeature?.switchButton ?? "gpio-465")
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 KeyValueRow(
-                    label: "当前绑定功能",
+                    label: L10n.System.Hardware.currentAssignedAction,
                     value: viewModel.displayLabel(forSwitchFunc: viewModel.switchConfig.funcName)
                 )
                 if let activeSub = viewModel.switchConfig.subFunc, !activeSub.isEmpty {
                     KeyValueRow(
-                        label: "当前子功能",
+                        label: L10n.System.Hardware.currentSubFeature,
                         value: viewModel.displayLabel(
                             forSwitchSubFunc: activeSub,
                             parentFunc: viewModel.switchConfig.funcName
@@ -181,14 +181,14 @@ struct SwitchButtonView: View {
                     InlineBannerView(
                         tone: .warning,
                         title: "",
-                        message: "当前处于非路由模式（AP / 中继 / WDS），仅支持绑定 Wi-Fi 或 LED 开关"
+                        message: L10n.System.Hardware.nonRouterModeApRepeater
                     )
                 }
 
                 Divider()
 
-                LabeledContent("目标功能") {
-                    Picker("目标功能", selection: $viewModel.selectedSwitchFuncDraft) {
+                LabeledContent(L10n.System.Hardware.targetFunction) {
+                    Picker(L10n.System.Hardware.targetFunction, selection: $viewModel.selectedSwitchFuncDraft) {
                         Text(viewModel.displayLabel(forSwitchFunc: "none")).tag("none")
                         ForEach(viewModel.switchFuncs) { item in
                             Text(viewModel.displayLabel(forSwitchFunc: item.funcName)).tag(item.funcName)
@@ -205,9 +205,9 @@ struct SwitchButtonView: View {
                 }
 
                 if let subFuncs = selectedFuncItem?.subFunc, !subFuncs.isEmpty {
-                    LabeledContent("子功能 / 隧道") {
+                    LabeledContent(L10n.System.Hardware.subFeatureTunnel) {
                         Picker(
-                            "子功能 / 隧道",
+                            L10n.System.Hardware.subFeatureTunnel,
                             selection: Binding(
                                 get: {
                                     if let current = viewModel.selectedSwitchSubFuncDraft,
@@ -238,7 +238,7 @@ struct SwitchButtonView: View {
                     InlineBannerView(
                         tone: .warning,
                         title: "",
-                        message: "提示：当前尚未保存任何中继 Wi-Fi 热点，启用中继开关前请先在“互联网 → 中继”中添加配置"
+                        message: L10n.System.Hardware.noteNoRepeaterWifiNetworks
                     )
                 }
 
@@ -248,7 +248,7 @@ struct SwitchButtonView: View {
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "应用",
+                        title: L10n.Common.apply,
                         isSaving: viewModel.isSavingSwitchButton,
                         isDisabled: !hasChanges
                     ) {
@@ -275,28 +275,28 @@ struct OverviewFanControlCard: View {
         let warnTemp = adminViewModel.fanConfig?.warnTemperature
         let isBelowWarn = warnTemp.map { clampedTemp <= $0 } ?? false
 
-        SectionCardView(title: "散热风扇", systemImage: "fanblades", compact: true) {
+        SectionCardView(title: L10n.Common.coolingFan, systemImage: "fanblades", compact: true) {
             HStack(spacing: 5) {
-                Text("\(adminViewModel.fanStatus?.speed ?? 0) RPM")
+                Text(L10n.verbatim("\(adminViewModel.fanStatus?.speed ?? 0) RPM"))
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
                 StatusBadgeView(
-                    text: adminViewModel.fanStatus?.status == true ? "运行中" : "已停转",
+                    text: adminViewModel.fanStatus?.status == true ? L10n.Common.running : L10n.System.Hardware.stopped,
                     tone: adminViewModel.fanStatus?.status == true ? .positive : .neutral
                 )
             }
         } content: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text("启动阈值")
+                    Text(L10n.System.Hardware.startThreshold)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    Text("\(clampedTemp) °C")
+                    Text(L10n.verbatim("\(clampedTemp) °C"))
                         .font(.caption.weight(.medium))
                         .monospacedDigit()
                     Spacer()
                     SaveActionButton(
-                        title: "应用",
+                        title: L10n.Common.apply,
                         isSaving: adminViewModel.isSavingFan,
                         isDisabled: adminViewModel.isLoadingOverviewControls
                     ) {
@@ -321,7 +321,7 @@ struct OverviewFanControlCard: View {
                     InlineBannerView(
                         tone: .warning,
                         title: "",
-                        message: "阈值 ≤ \(warnTemp) °C，风扇可能持续高速运转"
+                        message: L10n.System.Hardware.thresholdCFanMayRun(warnTemp)
                     )
                 }
             }
@@ -334,9 +334,9 @@ struct OverviewLEDControlCard: View {
     var onOpenTimedTask: (() -> Void)? = nil
 
     var body: some View {
-        SectionCardView(title: "LED 指示灯", systemImage: "lightbulb", compact: true) {
+        SectionCardView(title: L10n.System.Hardware.ledIndicator, systemImage: "lightbulb", compact: true) {
             Toggle(
-                "开启设备 LED 指示灯",
+                L10n.System.Hardware.enableDeviceLedIndicators,
                 isOn: Binding(
                     get: { adminViewModel.ledEnableDraft },
                     set: { newValue in
@@ -354,14 +354,14 @@ struct OverviewLEDControlCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 if let timer = adminViewModel.ledTimerConfig {
                     HStack {
-                        Text("定时开关")
+                        Text(L10n.Common.timerSwitch)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
                         StatusBadgeView(
                             text: timer.enable
-                                ? "已启用 (\(timer.turnonHour):\(timer.turnonMin)–\(timer.turnoffHour):\(timer.turnoffMin))"
-                                : "未启用",
+                                ? L10n.System.Hardware.enabled(timer.turnonHour, timer.turnonMin, timer.turnoffHour, timer.turnoffMin)
+                                : L10n.Common.disabledV2,
                             tone: timer.enable ? .accent : .neutral,
                             systemImage: timer.enable ? "clock" : nil
                         )
@@ -369,12 +369,12 @@ struct OverviewLEDControlCard: View {
                 }
 
                 HStack {
-                    Text("关闭后正面指示灯将熄灭，可在“定时任务”中设置自动开关时段。")
+                    Text(L10n.System.Hardware.whenTurnedOffFrontLed)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     if let onOpenTimedTask {
                         Spacer(minLength: 8)
-                        Button("前往定时任务") {
+                        Button(L10n.System.Hardware.goToScheduledTasks) {
                             onOpenTimedTask()
                         }
                         .buttonStyle(.link)
@@ -400,7 +400,7 @@ struct OverviewUSBProtocolCard: View {
             ? Self.defaultOptions
             : adminViewModel.usbOptions
 
-        SectionCardView(title: "USB 接口模式", systemImage: "cable.connector", compact: true) {
+        SectionCardView(title: L10n.System.Hardware.usbPortMode, systemImage: "cable.connector", compact: true) {
             if let current = adminViewModel.usbConfig?.protocolType, !current.isEmpty {
                 let lowered = current.lowercased()
                 let label: String = switch lowered {
@@ -417,9 +417,9 @@ struct OverviewUSBProtocolCard: View {
         } content: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Picker("工作协议", selection: $adminViewModel.usbProtocolDraft) {
+                    Picker(L10n.System.Hardware.operatingProtocol, selection: $adminViewModel.usbProtocolDraft) {
                         ForEach(options) { option in
-                            Text(localizedDisplayString(option.label)).tag(option.value)
+                            Text(option.label).tag(option.value)
                         }
                     }
                     .labelsHidden()
@@ -427,7 +427,7 @@ struct OverviewUSBProtocolCard: View {
                     .controlSize(.small)
 
                     SaveActionButton(
-                        title: "切换",
+                        title: L10n.Common.switchAction,
                         isSaving: adminViewModel.isSavingUSB,
                         isDisabled: adminViewModel.usbProtocolDraft.isEmpty
                             || adminViewModel.usbProtocolDraft == adminViewModel.usbConfig?.protocolType
@@ -437,24 +437,24 @@ struct OverviewUSBProtocolCard: View {
                     .controlSize(.small)
                 }
 
-                Text("USB 3.0 速率更高；若干扰 2.4GHz Wi-Fi，可切回 USB 2.0。")
+                Text(L10n.System.Hardware.usb30OffersHigher)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
         .confirmationDialog(
-            "确认切换 USB 接口模式",
+            L10n.System.Hardware.switchUsbPortMode,
             isPresented: $showUSBSwitchConfirmation,
             titleVisibility: .visible
         ) {
-            Button("确认切换", role: .destructive) {
+            Button(L10n.Common.switchLabel, role: .destructive) {
                 Task {
                     await adminViewModel.saveUSBProtocol(adminViewModel.usbProtocolDraft)
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("切换 USB 2.0 / USB 3.0 协议将短暂重置外接 USB 设备连接（USB 3.0 可能会对部分 2.4GHz Wi-Fi 信道产生轻微干扰）。确定继续吗？")
+            Text(L10n.System.Hardware.switchingBetweenUsb20)
         }
     }
 }

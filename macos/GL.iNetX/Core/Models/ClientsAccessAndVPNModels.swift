@@ -10,15 +10,15 @@ enum AccessControlMode: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .black: return "黑名单模式 (禁止列表设备接入)"
-        case .white: return "白名单模式 (仅允许列表设备接入)"
+        case .black: return L10n.Clients.Access.blacklistModeBlockListedDevices
+        case .white: return L10n.Clients.Access.allowlistModeListedDevicesOnly
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .black: return "黑名单"
-        case .white: return "白名单"
+        case .black: return L10n.Common.blacklist
+        case .white: return L10n.Common.allowlist
         }
     }
 }
@@ -261,11 +261,11 @@ enum StaticBindWarning: Equatable, Sendable {
     var message: String {
         switch self {
         case .noIPv4:
-            return "设备当前无 IPv4 地址，无法一键绑定。"
+            return L10n.Clients.Access.deviceHasNoIpv4Address
         case .differentSubnet(let reservedIP):
-            return "已绑定 IP (\(reservedIP)) 与当前局域网子网不一致。"
+            return L10n.Clients.Access.boundIpDoesNotMatch(reservedIP)
         case .differentActiveIP(let reservedIP):
-            return "静态绑定 IP (\(reservedIP)) 与当前 IP 不一致，将在下次连接时生效。"
+            return L10n.Clients.Access.staticIpDiffersCurrentIp(reservedIP)
         }
     }
 }
@@ -284,13 +284,13 @@ enum ClientsErrorMapper {
     static func mapStaticBindCode(_ code: Int) -> String? {
         switch code {
         case -1:
-            return "静态 IP 不在目标子网网段内或参数非法 (-1)。"
+            return L10n.Clients.Access.staticIpOutsideTargetSubnet
         case -21:
-            return "无法确定设备所属的目标子网 (-21)。"
+            return L10n.Clients.Access.unableDetermineTargetSubnetDevice
         case -22:
-            return "静态 IP 超出子网可分配范围 (-22)。"
+            return L10n.Clients.Access.staticIpOutsideAssignableSubnet
         case -23:
-            return "静态 IP 不能设置为路由器网关/接口地址 (-23)。"
+            return L10n.Clients.Access.staticIpCannotSetRouter
         default:
             return nil
         }
@@ -301,21 +301,21 @@ enum ClientsErrorMapper {
         case 0:
             return nil
         case -1, -2, -7:
-            return "DPI 服务激活请求失败（错误码 \(status)）。"
+            return L10n.Clients.Access.dpiServiceActivationRequestFailed(status)
         case -3:
-            return "DPI 云端返回空数据，请检查网络连接后重试 (-3)。"
+            return L10n.Clients.Access.dpiCloudReturnedEmptyData
         case -4:
-            return "DPI 配置数据格式解析异常 (-4)。"
+            return L10n.Clients.Access.failedParseDpiConfigurationData
         case -5:
-            return "当前设备缺少 DPI 授权许可 (-5)。"
+            return L10n.Clients.Access.deviceLacksDpiLicense5
         case -8:
-            return "未获取到 DPI 配置档案 (-8)。"
+            return L10n.Clients.Access.failedRetrieveDpiProfile8
         case -9:
-            return "未获取到设备 DPI 标识信息 (-9)。"
+            return L10n.Clients.Access.failedRetrieveDeviceDpiIdentifier
         case -10:
-            return "DPI 激活请求网络超时，请检查路由器联网状态 (-10)。"
+            return L10n.Clients.Access.dpiActivationTimedOutCheck
         default:
-            return "DPI 基础服务启用失败（状态码 \(status)）。"
+            return L10n.Clients.Access.failedEnableDpiBaseService(status)
         }
     }
 }
@@ -332,10 +332,10 @@ enum VPNUsingState: Int, Sendable {
     var badgeText: String? {
         switch self {
         case .notUse: return nil
-        case .using: return "VPN 已连接"
-        case .usingWarn: return "VPN 连接警告"
-        case .notEffect: return "VPN 未生效"
-        case .useFail: return "VPN 连接失败"
+        case .using: return L10n.Clients.Access.vpnConnected
+        case .usingWarn: return L10n.Clients.Access.vpnConnectionWarning
+        case .notEffect: return L10n.Clients.Access.vpnInactive
+        case .useFail: return L10n.Clients.Access.vpnConnectionFailed
         }
     }
 
@@ -466,9 +466,9 @@ struct VPNTunnelSummary: Decodable, Equatable, Hashable, Identifiable, Sendable 
         var description: String {
             switch self {
             case .mode:
-                return "策略类型不是按 MAC 匹配"
+                return L10n.Clients.Access.policyTypeDoesNotMatch
             case .currentMacOnly:
-                return "该策略当前仅包含此设备，不能移除唯一 MAC"
+                return L10n.Clients.Access.policyCurrentlyHasOnlyDevice
             }
         }
     }
@@ -476,13 +476,13 @@ struct VPNTunnelSummary: Decodable, Equatable, Hashable, Identifiable, Sendable 
     var fromModeLabel: String {
         switch from.type {
         case "mac":
-            return "按 MAC 允许"
+            return L10n.Clients.Access.allowByMac
         case "exclude_mac":
-            return "排除 MAC"
+            return L10n.Clients.Access.excludeMac
         case "default":
-            return "默认策略"
+            return L10n.Clients.Access.defaultPolicy
         case "interface":
-            return "按接口匹配"
+            return L10n.Clients.Access.matchByInterface
         default:
             return from.type
         }
@@ -491,9 +491,9 @@ struct VPNTunnelSummary: Decodable, Equatable, Hashable, Identifiable, Sendable 
     var singleMacActionHint: String? {
         switch from.type {
         case "mac":
-            return "勾选即加入该隧道的 MAC 列表（流量走此 VPN）"
+            return L10n.Clients.Access.checkAddTunnelSMac
         case "exclude_mac":
-            return "勾选即加入该隧道的排除列表（流量不走此 VPN）"
+            return L10n.Clients.Access.checkAddTunnelSExclusion
         default:
             return nil
         }

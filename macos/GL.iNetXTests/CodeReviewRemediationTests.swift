@@ -390,29 +390,78 @@ final class CodeReviewRemediationTests: XCTestCase {
     func testEnglishLocalizationCatalogCoversCoreNavigationAndInfoPlist() throws {
         let enBundlePath = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj"))
         let enBundle = try XCTUnwrap(Bundle(path: enBundlePath))
+        let zhBundlePath = try XCTUnwrap(Bundle.main.path(forResource: "zh-Hans", ofType: "lproj"))
+        let zhBundle = try XCTUnwrap(Bundle(path: zhBundlePath))
 
-        let coreChineseKeys = [
-            "系统概览", "客户端与统计", "接入与无线", "本地网络与流量",
-            "防火墙与管控", "VPN 与远程访问", "扩展服务", "系统与运维",
-            "工作模式", "物理网口", "局域网与子网", "局域网与组播",
-            "DNS 与广告过滤", "DNS 设置", "NAT 与 UPnP", "策略与连接",
-            "安全与访问", "时间与定时", "诊断与日志", "应用流量统计",
-            "未连接", "正在连接...", "已连接", "运行中", "已停用",
-            "未连接 · 点击配置", "正在保存...", "当前使用明文 HTTP 连接"
+        let coreSemanticKeys = [
+            "common.system_overview", "nav.clients_statistics", "nav.access_wireless", "nav.local_network_traffic",
+            "nav.firewall_control", "nav.vpn_remote_access", "nav.extensions", "nav.system_operations",
+            "common.operating_mode", "common.ethernet_ports", "nav.lan_subnets", "nav.lan_multicast",
+            "nav.dns_ad_blocking", "common.dns_settings", "common.nat_upnp", "common.policies_connections",
+            "nav.security_access", "nav.time_schedules", "nav.diagnostics_logs", "common.app_traffic_statistics",
+            "common.disconnected", "common.connecting_ellipsis", "common.connected", "common.running", "common.stopped",
+            "app.disconnected_click_to_configure", "common.saving", "connection.currently_using_plaintext_http_connection",
+            "app.discard_close", "app.discard_quit", "app.saved_connection_uses_plaintext_http", "app.upgrade_to_https"
         ]
-        for key in coreChineseKeys {
-            let translated = enBundle.localizedString(forKey: key, value: "__MISSING__", table: nil)
-            XCTAssertNotEqual(translated, "__MISSING__", "Missing English translation for key: \(key)")
-            XCTAssertNotEqual(translated, key, "English translation fell back to Chinese for key: \(key)")
+        for key in coreSemanticKeys {
+            let enValue = enBundle.localizedString(forKey: key, value: "__MISSING__", table: nil)
+            XCTAssertNotEqual(enValue, "__MISSING__", "Missing English translation for semantic key: \(key)")
+            XCTAssertNotEqual(enValue, key, "English translation fell back to raw semantic key: \(key)")
+            XCTAssertFalse(enValue.isEmpty, "Empty English translation for semantic key: \(key)")
+
+            let zhValue = zhBundle.localizedString(forKey: key, value: "__MISSING__", table: nil)
+            XCTAssertNotEqual(zhValue, "__MISSING__", "Missing zh-Hans translation for semantic key: \(key)")
+            XCTAssertNotEqual(zhValue, key, "zh-Hans translation fell back to raw semantic key: \(key)")
+            XCTAssertFalse(zhValue.isEmpty, "Empty zh-Hans translation for semantic key: \(key)")
         }
 
-        let infoPlistDesc = enBundle.localizedString(
+        let enInfoPlistDesc = enBundle.localizedString(
             forKey: "NSLocalNetworkUsageDescription",
             value: "__MISSING__",
             table: "InfoPlist"
         )
-        XCTAssertNotEqual(infoPlistDesc, "__MISSING__")
-        XCTAssertTrue(infoPlistDesc.contains("local network"))
+        XCTAssertNotEqual(enInfoPlistDesc, "__MISSING__")
+        XCTAssertTrue(enInfoPlistDesc.contains("local network"))
+
+        let zhInfoPlistDesc = zhBundle.localizedString(
+            forKey: "NSLocalNetworkUsageDescription",
+            value: "__MISSING__",
+            table: "InfoPlist"
+        )
+        XCTAssertNotEqual(zhInfoPlistDesc, "__MISSING__")
+        XCTAssertTrue(zhInfoPlistDesc.contains("本地网络"))
+    }
+
+    func testSemanticLocalizationCatalogIntegrityAcrossEnglishAndChineseBundles() throws {
+        let enURL = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "en"))
+        let zhURL = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "zh-Hans"))
+
+        let enDict = try XCTUnwrap(NSDictionary(contentsOf: enURL) as? [String: String])
+        let zhDict = try XCTUnwrap(NSDictionary(contentsOf: zhURL) as? [String: String])
+
+        XCTAssertGreaterThan(enDict.count, 3500)
+        XCTAssertEqual(Set(enDict.keys), Set(zhDict.keys), "en and zh-Hans compiled Localizable.strings must have identical key sets")
+
+        let keyPattern = try NSRegularExpression(pattern: #"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"#)
+        let placeholderPattern = try NSRegularExpression(pattern: #"%(?:\d+\$)?@"#)
+
+        for (key, enValue) in enDict {
+            let keyRange = NSRange(key.startIndex..<key.endIndex, in: key)
+            XCTAssertNotNil(
+                keyPattern.firstMatch(in: key, range: keyRange),
+                "Key must follow lowercase dot-separated semantic format: \(key)"
+            )
+            XCTAssertFalse(enValue.isEmpty, "Empty en value for key: \(key)")
+            XCTAssertNotEqual(enValue, key, "en value equals raw key: \(key)")
+
+            let zhValue = try XCTUnwrap(zhDict[key], "Missing zh-Hans value for key: \(key)")
+            XCTAssertFalse(zhValue.isEmpty, "Empty zh-Hans value for key: \(key)")
+            XCTAssertNotEqual(zhValue, key, "zh-Hans value equals raw key: \(key)")
+
+            let enPlaceholders = placeholderPattern.numberOfMatches(in: enValue, range: NSRange(enValue.startIndex..<enValue.endIndex, in: enValue))
+            let zhPlaceholders = placeholderPattern.numberOfMatches(in: zhValue, range: NSRange(zhValue.startIndex..<zhValue.endIndex, in: zhValue))
+            XCTAssertEqual(enPlaceholders, zhPlaceholders, "Placeholder count mismatch for key \(key): en=\(enValue) vs zh=\(zhValue)")
+        }
     }
 
     func testStreamingFileUploadPreservesFullBodyAcross301And302HTTPRedirects() async throws {
@@ -605,10 +654,7 @@ final class CodeReviewRemediationTests: XCTestCase {
     }
 
     func testDynamicEnumAndAdGuardLocalizationKeysResolveInEnglishBundle() throws {
-        let enBundlePath = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj"))
-        let enBundle = try XCTUnwrap(Bundle(path: enBundlePath))
-
-        let dynamicChineseTitles: [String] = [
+        let dynamicTitles: [String] = [
             ClientSortField.onlineTime.title,
             ClientSortOrder.ascending.title,
             SystemLogLevel.all.title,
@@ -633,22 +679,24 @@ final class CodeReviewRemediationTests: XCTestCase {
             MultiWANTrackMode.normal.title,
             WiFiTimerFunc.turnOnOff.label,
             WifiValidation.htmodeTitle("auto"),
-            "自动",
-            "全部",
-            "仅在线",
-            "最近 24 小时",
-            "最近 %lld 天",
-            "%@ · 平均处理耗时 %@ ms",
-            "放弃并关闭",
-            "放弃并退出",
-            "已保存的连接使用明文 HTTP",
-            "升级为 HTTPS"
+            ClientsValidation.formatSpeedLimitKBps(0),
+            L10n.Apps.webdavPortBlockedBrowsersDefault(51820)
         ]
 
-        for raw in dynamicChineseTitles {
-            let translated = localizedDisplayString(raw, bundle: enBundle)
-            XCTAssertNotEqual(translated, raw, "Expected English localization for dynamic key: \(raw)")
+        let semanticKeyPattern = try NSRegularExpression(pattern: #"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"#)
+        for resolved in dynamicTitles {
+            XCTAssertFalse(resolved.isEmpty, "Dynamic localized title must not be empty")
+            let range = NSRange(resolved.startIndex..<resolved.endIndex, in: resolved)
+            XCTAssertNil(
+                semanticKeyPattern.firstMatch(in: resolved, range: range),
+                "Dynamic title leaked raw semantic key: \(resolved)"
+            )
         }
+
+        // Verify numeric arguments passed through L10n do not receive locale grouping separators (e.g. port 51820 != 51,820).
+        let webdavPortMsg = L10n.Apps.webdavPortBlockedBrowsersDefault(51820)
+        XCTAssertTrue(webdavPortMsg.contains("51820"), "Expected ungrouped port number in: \(webdavPortMsg)")
+        XCTAssertFalse(webdavPortMsg.contains("51,820"), "Unexpected thousand separator in port number: \(webdavPortMsg)")
     }
 
     func testLuCINavigationPolicyDetectsLoginRequiredResponses() throws {

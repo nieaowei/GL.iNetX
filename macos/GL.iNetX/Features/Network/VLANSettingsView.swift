@@ -71,7 +71,7 @@ struct VLANSettingsView: View {
             PageScrollContainer(maxWidth: .wide) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: mode == .subnets ? "子网与 VLAN" : "静态 IP 保留"
+                    featureName: mode == .subnets ? L10n.Common.subnetsVlan : L10n.Common.staticIpReservations
                 )
 
                 if mode == .subnets {
@@ -82,21 +82,21 @@ struct VLANSettingsView: View {
                 }
             }
         }
-        .navigationTitle(mode == .subnets ? "子网与 VLAN" : "静态 IP 保留")
+        .navigationTitle(mode == .subnets ? L10n.Common.subnetsVlan : L10n.Common.staticIpReservations)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if mode == .subnets && supportsVLAN {
                     Button {
                         editorContext = .createCustom
                     } label: {
-                        Label("添加子网", systemImage: "plus")
+                        Label(L10n.Network.VLAN.addSubnet, systemImage: "plus")
                     }
                     .disabled(isOperationLocked || viewModel.isSavingVLAN)
                 } else if mode == .staticBinds {
                     Button {
                         staticBindEditorContext = .add
                     } label: {
-                        Label("添加静态保留", systemImage: "plus")
+                        Label(L10n.Network.VLAN.addStaticReservation, systemImage: "plus")
                     }
                     .disabled(isOperationLocked || viewModel.isSavingStaticBind)
                 }
@@ -134,12 +134,12 @@ struct VLANSettingsView: View {
                 viewModel: viewModel
             )
         }
-        .alert("删除自定义子网", isPresented: Binding(
+        .alert(L10n.Network.VLAN.deleteCustomSubnet, isPresented: Binding(
             get: { deletingSubnet != nil },
             set: { if !$0 { deletingSubnet = nil } }
         )) {
-            Button("取消", role: .cancel) { deletingSubnet = nil }
-            Button("删除", role: .destructive) {
+            Button(L10n.Common.cancel, role: .cancel) { deletingSubnet = nil }
+            Button(L10n.Common.delete, role: .destructive) {
                 if let target = deletingSubnet {
                     deletingSubnet = nil
                     Task {
@@ -148,14 +148,14 @@ struct VLANSettingsView: View {
                 }
             }
         } message: {
-            Text("确定要删除自定义子网 \"\(deletingSubnet?.localizedTitle ?? "")\" 吗？请确保该子网已解除所有端口或设备绑定。")
+            Text(L10n.Network.VLAN.deleteCustomSubnetMakeSure(deletingSubnet?.localizedTitle ?? ""))
         }
-        .alert("删除静态 IP 保留", isPresented: Binding(
+        .alert(L10n.Network.VLAN.deleteStaticIpReservation, isPresented: Binding(
             get: { deletingStaticBind != nil },
             set: { if !$0 { deletingStaticBind = nil } }
         )) {
-            Button("取消", role: .cancel) { deletingStaticBind = nil }
-            Button("删除", role: .destructive) {
+            Button(L10n.Common.cancel, role: .cancel) { deletingStaticBind = nil }
+            Button(L10n.Common.delete, role: .destructive) {
                 if let entry = deletingStaticBind {
                     deletingStaticBind = nil
                     Task {
@@ -168,11 +168,11 @@ struct VLANSettingsView: View {
                 }
             }
         } message: {
-            Text("确定要移除设备 \(deletingStaticBind?.normalizedMAC ?? "") (\(deletingStaticBind?.ip ?? "")) 的静态 IP 保留吗？")
+            Text(L10n.Network.VLAN.removeStaticIpReservationFor(deletingStaticBind?.normalizedMAC ?? "", deletingStaticBind?.ip ?? ""))
         }
-        .alert("清空所有静态 IP 保留", isPresented: $isConfirmingClearAllStaticBinds) {
-            Button("取消", role: .cancel) {}
-            Button("全部清空", role: .destructive) {
+        .alert(L10n.Network.VLAN.clearAllStaticIpReservations, isPresented: $isConfirmingClearAllStaticBinds) {
+            Button(L10n.Common.cancel, role: .cancel) {}
+            Button(L10n.Network.clearAll, role: .destructive) {
                 Task {
                     await viewModel.removeStaticBind(
                         mac: nil,
@@ -182,7 +182,7 @@ struct VLANSettingsView: View {
                 }
             }
         } message: {
-            Text("确定要清空主网络下全部 \(viewModel.staticBindList.count) 条静态 IP 保留记录吗？")
+            Text(L10n.Network.VLAN.clearAllStaticIpReservationsMainNetwork(viewModel.staticBindList.count))
         }
     }
 
@@ -205,23 +205,23 @@ struct VLANSettingsView: View {
 
     private var overviewHeaderCard: some View {
         SectionCardView(
-            title: "子网与 VLAN 拓扑概览",
+            title: L10n.Network.VLAN.subnetVlanTopology,
             systemImage: "square.split.2x2",
             subtitle: supportsVLAN
-                ? "管理固定子网（主网络、访客网络、IoT）及自定义 802.1Q VLAN 子网的 DHCP 地址池、隔离策略与端口绑定。"
-                : "管理主网络与扩展子网的局域网 IP、DHCP 服务与地址保留。"
+                ? L10n.Network.VLAN.manageDhcpPoolsIsolationPolicies
+                : L10n.Network.VLAN.manageLanIpDhcpService
         ) {
             FlowLayout(spacing: 20) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("已配置子网")
+                    Text(L10n.Network.VLAN.configuredSubnets)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("\(viewModel.subnets.count)")
+                    Text(L10n.verbatim("\(viewModel.subnets.count)"))
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("主网络地址")
+                    Text(L10n.Network.VLAN.mainNetworkAddress)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(viewModel.mainSubnet?.ip ?? "--")
@@ -229,16 +229,16 @@ struct VLANSettingsView: View {
                         .monospacedDigit()
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("静态 IP 保留")
+                    Text(L10n.Common.staticIpReservations)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("\(viewModel.staticBindList.count)")
+                    Text(L10n.verbatim("\(viewModel.staticBindList.count)"))
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
                 if !viewModel.wanInfoSummary.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("当前 WAN 网段")
+                        Text(L10n.Network.VLAN.currentWanSubnet)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(viewModel.wanInfoSummary)
@@ -258,12 +258,12 @@ struct VLANSettingsView: View {
 
     private var subnetsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("子网列表")
+            Text(L10n.Network.VLAN.subnetList)
                 .font(.headline)
 
             if viewModel.subnets.isEmpty {
-                SectionCardView(title: "暂无子网配置", systemImage: "tray") {
-                    Text("未获取到子网列表，请点击右上角刷新重试。")
+                SectionCardView(title: L10n.Network.VLAN.noSubnetConfigs, systemImage: "tray") {
+                    Text(L10n.Network.VLAN.failedRetrieveSubnetListClick)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -284,7 +284,7 @@ struct VLANSettingsView: View {
         SectionCardView(
             title: subnet.localizedTitle,
             systemImage: subnet.isMain ? "house.fill" : (subnet.isFixedSubnet ? "wifi" : "square.stack.3d.up"),
-            subtitle: subnet.network.map { "接口名：\($0)" }
+            subtitle: subnet.network.map { L10n.Network.VLAN.interface($0) }
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 FlowLayout(spacing: 6) {
@@ -292,11 +292,11 @@ struct VLANSettingsView: View {
                         StatusBadgeView(text: "VLAN \(subnet.vlanID)", tone: .accent)
                     }
                     StatusBadgeView(
-                        text: subnet.enabled ? "已启用" : "已禁用",
+                        text: subnet.enabled ? L10n.Common.enabled : L10n.Common.disabled,
                         tone: subnet.enabled ? .positive : .neutral
                     )
                     if subnet.isolate {
-                        StatusBadgeView(text: "客户端隔离", tone: .warning)
+                        StatusBadgeView(text: L10n.Network.VLAN.clientIsolation, tone: .warning)
                     }
                     if !subnet.isMain && subnet.wanAccessMode != .unrestricted {
                         StatusBadgeView(
@@ -309,33 +309,33 @@ struct VLANSettingsView: View {
                 Divider()
 
                 KeyValueRow(
-                    label: subnet.isMain ? "路由器 IP" : "网关 IP",
+                    label: subnet.isMain ? L10n.Network.VLAN.routerIp : L10n.Network.VLAN.gatewayIp,
                     value: subnet.ip,
                     monospaced: true
                 )
-                KeyValueRow(label: "子网掩码", value: subnet.netmask, monospaced: true)
+                KeyValueRow(label: L10n.Common.subnetMask, value: subnet.netmask, monospaced: true)
                 KeyValueRow(
-                    label: "DHCP 地址池",
-                    value: subnet.dhcpEnable ? subnet.dhcpRangeDisplay : "已关闭",
+                    label: L10n.Network.VLAN.dhcpAddressPool,
+                    value: subnet.dhcpEnable ? subnet.dhcpRangeDisplay : L10n.Common.off,
                     monospaced: true
                 )
                 if subnet.dhcpEnable {
-                    KeyValueRow(label: "租约时长", value: subnet.leasetime, monospaced: true)
+                    KeyValueRow(label: L10n.Network.VLAN.leaseTime, value: subnet.leasetime, monospaced: true)
                 }
 
                 if !subnet.bindPorts.isEmpty {
                     let portNames = subnet.bindPorts.map { portName in
                         viewModel.bindablePorts.first(where: { $0.name == portName })?.silk ?? portName
                     }.joined(separator: ", ")
-                    KeyValueRow(label: "绑定物理端口", value: portNames)
+                    KeyValueRow(label: L10n.Network.VLAN.bindPhysicalPort, value: portNames)
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("关联接口")
+                    Text(L10n.Network.VLAN.associatedInterface)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if subnet.ifaces.isEmpty {
-                        Text("暂无关联接口")
+                        Text(L10n.Network.VLAN.noAssociatedInterfaces)
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                     } else {
@@ -358,7 +358,7 @@ struct VLANSettingsView: View {
                         Button(role: .destructive) {
                             deletingSubnet = subnet
                         } label: {
-                            Label("删除", systemImage: "trash")
+                            Label(L10n.Common.delete, systemImage: "trash")
                         }
                         .buttonStyle(.bordered)
                         .disabled(isOperationLocked || viewModel.isSavingVLAN)
@@ -367,7 +367,7 @@ struct VLANSettingsView: View {
                     Button {
                         editorContext = .edit(subnet)
                     } label: {
-                        Label("编辑", systemImage: "slider.horizontal.3")
+                        Label(L10n.Common.edit, systemImage: "slider.horizontal.3")
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(viewModel.isSavingVLAN)
@@ -392,9 +392,9 @@ struct VLANSettingsView: View {
         }
 
         return SectionCardView(
-            title: "静态 IP 地址保留（主网络 Main）",
+            title: L10n.Network.VLAN.staticIpAddressReservationMain,
             systemImage: "pin.fill",
-            subtitle: "为指定 MAC 地址的客户端分配固定内网 IPv4 地址（归属主网络 \(viewModel.effectiveMainRouterIP ?? "192.168.8.1")）。"
+            subtitle: L10n.Network.VLAN.assignStaticLocalIpv4Address(viewModel.effectiveMainRouterIP ?? "192.168.8.1")
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -402,7 +402,7 @@ struct VLANSettingsView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "magnifyingglass")
                                 .foregroundStyle(.secondary)
-                            TextField("搜索 IP、MAC、主机名或备注...", text: $staticBindSearchQuery)
+                            TextField(L10n.Network.VLAN.searchIpMacHostnameNote, text: $staticBindSearchQuery)
                                 .textFieldStyle(.plain)
                             if !staticBindSearchQuery.isEmpty {
                                 Button {
@@ -412,7 +412,7 @@ struct VLANSettingsView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("清除搜索")
+                                .accessibilityLabel(L10n.Common.clearSearch)
                             }
                         }
                         .padding(.horizontal, 10)
@@ -425,7 +425,7 @@ struct VLANSettingsView: View {
                         Button(role: .destructive) {
                             isConfirmingClearAllStaticBinds = true
                         } label: {
-                            Label("清空全部", systemImage: "trash")
+                            Label(L10n.Common.clearAll, systemImage: "trash")
                         }
                         .buttonStyle(.bordered)
                         .disabled(isOperationLocked || viewModel.isSavingStaticBind)
@@ -433,7 +433,7 @@ struct VLANSettingsView: View {
                     Button {
                         staticBindEditorContext = .add
                     } label: {
-                        Label("添加静态保留", systemImage: "plus")
+                        Label(L10n.Network.VLAN.addStaticReservation, systemImage: "plus")
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(isOperationLocked || viewModel.isSavingStaticBind)
@@ -441,15 +441,15 @@ struct VLANSettingsView: View {
 
                 if viewModel.staticBindList.isEmpty {
                     EmptyInlineStateView(
-                        title: "当前主网络暂无静态 IP 保留规则",
+                        title: L10n.Network.VLAN.noStaticIpReservationRules,
                         systemImage: "pin",
-                        description: "点击“添加静态保留”为常用设备固定内网 IP。"
+                        description: L10n.Network.VLAN.clickAddStaticLeaseReserve
                     )
                 } else if filteredBinds.isEmpty {
                     EmptyInlineStateView(
-                        title: "未找到匹配的静态保留条目",
+                        title: L10n.Network.VLAN.noMatchingStaticReservationEntries,
                         systemImage: "magnifyingglass",
-                        description: "请尝试调整搜索关键词。"
+                        description: L10n.Network.tryAdjustingYourSearchKeywords
                     )
                 } else {
                     let lastBindID = filteredBinds.last?.id
@@ -474,7 +474,7 @@ struct VLANSettingsView: View {
                                         .monospaced()
                                 }
                                 Spacer()
-                                Button("编辑") {
+                                Button(L10n.Common.edit) {
                                     staticBindEditorContext = .edit(entry)
                                 }
                                 .buttonStyle(.bordered)
@@ -486,7 +486,7 @@ struct VLANSettingsView: View {
                                     Image(systemName: "trash")
                                 }
                                 .buttonStyle(.bordered)
-                                .accessibilityLabel("删除静态绑定")
+                                .accessibilityLabel(L10n.Network.VLAN.deleteStaticBinding)
                                 .disabled(isOperationLocked || viewModel.isSavingStaticBind)
                             }
                             .padding(.vertical, 6)
@@ -563,8 +563,8 @@ private struct NetworkVLANEditorSheet: View {
     }
 
     private var sheetTitle: String {
-        guard let editingSubnet else { return "添加自定义子网" }
-        return "编辑 \(editingSubnet.localizedTitle)"
+        guard let editingSubnet else { return L10n.Network.VLAN.addCustomSubnet }
+        return L10n.Network.VLAN.edit(editingSubnet.localizedTitle)
     }
 
     var body: some View {
@@ -583,7 +583,7 @@ private struct NetworkVLANEditorSheet: View {
                     if let validationError {
                         NetworkWarningBanner(
                             tone: .critical,
-                            title: "参数校验未通过",
+                            title: L10n.Network.VLAN.parameterValidationFailed,
                             message: validationError
                         )
                     }
@@ -598,11 +598,11 @@ private struct NetworkVLANEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 SaveActionButton(
-                    title: "应用",
-                    savingTitle: "正在提交...",
+                    title: L10n.Common.apply,
+                    savingTitle: L10n.Common.submitting,
                     isSaving: viewModel.isSavingVLAN,
                     isDisabled: isLocked
                 ) {
@@ -627,24 +627,24 @@ private struct NetworkVLANEditorSheet: View {
     }
 
     private var basicSettingsCard: some View {
-        SectionCardView(title: "基本网络设置", systemImage: "network") {
+        SectionCardView(title: L10n.Network.VLAN.basicNetworkSettings, systemImage: "network") {
             VStack(alignment: .leading, spacing: 12) {
                 if isCustom {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("子网名称")
+                        Text(L10n.Network.VLAN.subnetName)
                             .font(.callout.weight(.medium))
-                        TextField("例如：office 或 vlan20 (1~32 字符)", text: $displayName)
+                        TextField(L10n.Network.VLAN.eGOfficeVlan201, text: $displayName)
                             .textFieldStyle(.roundedBorder)
                     }
                 }
 
                 if editingSubnet?.isGuestOrIoT == true {
-                    Toggle("启用该子网", isOn: $enabled)
+                    Toggle(L10n.Network.VLAN.enableThisSubnet, isOn: $enabled)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(isMain ? "路由器 IP" : "网关 IP")
+                        Text(isMain ? L10n.Network.VLAN.routerIp : L10n.Network.VLAN.gatewayIp)
                             .font(.callout.weight(.medium))
                         Spacer()
                         if isCustom {
@@ -659,14 +659,14 @@ private struct NetworkVLANEditorSheet: View {
                                 if viewModel.isFetchingRecommendedIP {
                                     ProgressView().controlSize(.small)
                                 } else {
-                                    Text("获取推荐 IP")
+                                    Text(L10n.Network.VLAN.getRecommendedIp)
                                         .font(.caption)
                                 }
                             }
                             .buttonStyle(.bordered)
                         }
                     }
-                    TextField("192.168.8.1", text: $ip)
+                    TextField(L10n.verbatim("192.168.8.1"), text: $ip)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                         .onChange(of: ip) { _, _ in
@@ -676,10 +676,10 @@ private struct NetworkVLANEditorSheet: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("子网掩码")
+                        Text(L10n.Common.subnetMask)
                             .font(.callout.weight(.medium))
                         Spacer()
-                        Menu("常用预设") {
+                        Menu(L10n.Network.VLAN.commonPresets) {
                             ForEach(NetworkVLANHelpers.netmaskPresets, id: \.mask) { preset in
                                 Button(preset.label) {
                                     netmask = preset.mask
@@ -690,7 +690,7 @@ private struct NetworkVLANEditorSheet: View {
                         .menuStyle(.borderlessButton)
                         .fixedSize()
                     }
-                    TextField("255.255.255.0", text: $netmask)
+                    TextField(L10n.verbatim("255.255.255.0"), text: $netmask)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                         .onChange(of: netmask) { _, _ in
@@ -700,37 +700,37 @@ private struct NetworkVLANEditorSheet: View {
 
                 if supportsVLAN {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("VLAN ID")
+                        Text(L10n.verbatim("VLAN ID"))
                             .font(.callout.weight(.medium))
                         if isMain {
-                            Text("1（主网络固定为 VLAN 1）")
+                            Text(L10n.Network.VLAN.n1MainNetworkFixedVlan)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
                         } else {
-                            TextField("9 ~ 4000", text: $vlanIDText)
+                            TextField(L10n.verbatim("9 ~ 4000"), text: $vlanIDText)
                                 .textFieldStyle(.roundedBorder)
                                 .monospacedDigit()
                         }
                     }
                 }
 
-                Toggle("启用客户端隔离 (AP/VLAN Isolation)", isOn: $isolate)
+                Toggle(L10n.Network.VLAN.enableClientIsolationApVlan, isOn: $isolate)
 
                 if !isMain {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("WAN 访问限制策略")
+                        Text(L10n.Network.VLAN.wanAccessRestrictionPolicy)
                             .font(.callout.weight(.medium))
-                        Picker("WAN 访问策略", selection: $wanAccessMode) {
+                        Picker(L10n.Network.VLAN.wanAccessPolicy, selection: $wanAccessMode) {
                             ForEach(NetworkWANAccessMode.allCases) { mode in
-                                Text(localizedDisplayString(mode.title)).tag(mode)
+                                Text(mode.title).tag(mode)
                             }
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
 
                         if wanAccessMode == .blockWANSubnet && !viewModel.wanInfoSummary.isEmpty {
-                            Text("提示：该子网设备将无法访问当前 WAN 上级网段 (\(viewModel.wanInfoSummary))。")
+                            Text(L10n.Network.VLAN.noteDevicesSubnetWillNot(viewModel.wanInfoSummary))
                                 .font(.caption)
                                 .foregroundStyle(.orange)
                         }
@@ -739,11 +739,11 @@ private struct NetworkVLANEditorSheet: View {
 
                 if !viewModel.bindablePorts.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("绑定物理端口")
+                        Text(L10n.Network.VLAN.bindPhysicalPort)
                             .font(.callout.weight(.medium))
                         ForEach(viewModel.bindablePorts) { port in
                             Toggle(
-                                "\(port.silk) (\(port.name))",
+                                L10n.verbatim("\(port.silk) (\(port.name))"),
                                 isOn: Binding(
                                     get: { bindPorts.contains(port.name) },
                                     set: { isSelected in
@@ -764,11 +764,11 @@ private struct NetworkVLANEditorSheet: View {
 
     private var dhcpSettingsCard: some View {
         SectionCardView(
-            title: "DHCP 服务器",
+            title: L10n.Network.VLAN.dhcpServer,
             systemImage: "server.rack",
             showsContent: dhcpEnable,
             headerAccessory: {
-                Toggle("启用 DHCP 服务器", isOn: $dhcpEnable)
+                Toggle(L10n.Network.VLAN.enableDhcpServer, isOn: $dhcpEnable)
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .onChange(of: dhcpEnable) { _, enabledNow in
@@ -782,29 +782,29 @@ private struct NetworkVLANEditorSheet: View {
                 if dhcpEnable {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("起始 IP 地址")
+                            Text(L10n.Network.VLAN.startIpAddress)
                                 .font(.callout.weight(.medium))
-                            TextField("192.168.8.100", text: $dhcpStartIP)
+                            TextField(L10n.verbatim("192.168.8.100"), text: $dhcpStartIP)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(.body, design: .monospaced))
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("结束 IP 地址")
+                            Text(L10n.Network.VLAN.endIpAddress)
                                 .font(.callout.weight(.medium))
-                            TextField("192.168.8.249", text: $dhcpEndIP)
+                            TextField(L10n.verbatim("192.168.8.249"), text: $dhcpEndIP)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(.body, design: .monospaced))
                         }
                     }
 
-                    DisclosureGroup("高级 DHCP 选项", isExpanded: $showAdvancedDHCP) {
+                    DisclosureGroup(L10n.Network.VLAN.advancedDhcpOptions, isExpanded: $showAdvancedDHCP) {
                         VStack(alignment: .leading, spacing: 10) {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text("租约时间（分钟）")
+                                    Text(L10n.Network.VLAN.leaseTimeMin)
                                         .font(.callout.weight(.medium))
                                     Spacer()
-                                    Menu("预设时长") {
+                                    Menu(L10n.Network.VLAN.presetDuration) {
                                         ForEach(NetworkVLANHelpers.leasePresetsMinutes, id: \.self) { mins in
                                             Button(NetworkVLANHelpers.leaseLabel(forMinutes: mins)) {
                                                 leaseMinutesText = String(mins)
@@ -814,31 +814,31 @@ private struct NetworkVLANEditorSheet: View {
                                     .menuStyle(.borderlessButton)
                                     .fixedSize()
                                 }
-                                TextField("720 (范围 2 ~ 71582788)", text: $leaseMinutesText)
+                                TextField(L10n.Network.VLAN.n720Range271582788, text: $leaseMinutesText)
                                     .textFieldStyle(.roundedBorder)
                                     .monospacedDigit()
                             }
 
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("默认网关（Option 3，可选）")
+                                Text(L10n.Network.VLAN.defaultGatewayOption3Optional)
                                     .font(.callout.weight(.medium))
-                                TextField("留空则默认使用路由器本机地址", text: $gateway)
+                                TextField(L10n.Network.VLAN.leaveBlankUseRouterAddress, text: $gateway)
                                     .textFieldStyle(.roundedBorder)
                                     .font(.system(.body, design: .monospaced))
                             }
 
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("DNS 1（可选）")
+                                    Text(L10n.Network.VLAN.dns1Optional)
                                         .font(.callout.weight(.medium))
-                                    TextField("例如 223.5.5.5", text: $dns1)
+                                    TextField(L10n.Common.eG22355, text: $dns1)
                                         .textFieldStyle(.roundedBorder)
                                         .font(.system(.body, design: .monospaced))
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("DNS 2（可选）")
+                                    Text(L10n.Network.dns2Optional)
                                         .font(.callout.weight(.medium))
-                                    TextField("例如 119.29.29.29", text: $dns2)
+                                    TextField(L10n.Network.VLAN.eG1192929, text: $dns2)
                                         .textFieldStyle(.roundedBorder)
                                         .font(.system(.body, design: .monospaced))
                                 }
@@ -846,14 +846,14 @@ private struct NetworkVLANEditorSheet: View {
 
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
-                                    Text("LPR 打印服务器（最多 5 个，可选）")
+                                    Text(L10n.Network.VLAN.lprPrintServersUp5)
                                         .font(.callout.weight(.medium))
                                     Spacer()
                                     if lprEntries.count < 5 {
                                         Button {
                                             lprEntries.append(EditableLPREntry(address: ""))
                                         } label: {
-                                            Label("添加", systemImage: "plus")
+                                            Label(L10n.Common.add, systemImage: "plus")
                                                 .font(.caption)
                                         }
                                         .buttonStyle(.bordered)
@@ -861,7 +861,7 @@ private struct NetworkVLANEditorSheet: View {
                                 }
                                 ForEach($lprEntries) { $entry in
                                     HStack {
-                                        TextField("LPR IPv4 地址", text: $entry.address)
+                                        TextField(L10n.Network.VLAN.lprIpv4Address, text: $entry.address)
                                             .textFieldStyle(.roundedBorder)
                                         Button(role: .destructive) {
                                             lprEntries.removeAll { $0.id == entry.id }
@@ -869,7 +869,7 @@ private struct NetworkVLANEditorSheet: View {
                                             Image(systemName: "trash")
                                         }
                                         .buttonStyle(.bordered)
-                                        .accessibilityLabel("删除 LPR 服务器")
+                                        .accessibilityLabel(L10n.Network.VLAN.deleteLprServer)
                                     }
                                 }
                             }
@@ -1097,7 +1097,7 @@ private struct NetworkStaticBindEditorSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(isEditing ? "编辑静态 IP 保留" : "添加静态 IP 保留")
+                Text(isEditing ? L10n.Network.VLAN.editStaticIpReservation : L10n.Network.VLAN.addStaticIpReservation)
                     .font(.title3.weight(.semibold))
                 Spacer()
             }
@@ -1110,20 +1110,20 @@ private struct NetworkStaticBindEditorSheet: View {
                     if let validationError {
                         NetworkWarningBanner(
                             tone: .critical,
-                            title: "参数校验未通过",
+                            title: L10n.Network.VLAN.parameterValidationFailed,
                             message: validationError
                         )
                     }
 
                     if !isEditing && !viewModel.availableClients.isEmpty {
                         HStack {
-                            Text("从已发现客户端快速填充：")
+                            Text(L10n.Network.VLAN.quickFillFromDiscoveredClients)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
-                            Menu("选择客户端") {
+                            Menu(L10n.Network.VLAN.selectClient) {
                                 ForEach(viewModel.availableClients) { client in
                                     let detail = client.ip.isEmpty ? client.normalizedMAC : client.ip
-                                    Button("\(client.displayName) (\(detail))") {
+                                    Button(L10n.verbatim("\(client.displayName) (\(detail))")) {
                                         mac = client.normalizedMAC
                                         if !client.ip.isEmpty {
                                             ip = client.ip
@@ -1141,33 +1141,33 @@ private struct NetworkStaticBindEditorSheet: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("MAC 地址")
+                        Text(L10n.Common.macAddress)
                             .font(.callout.weight(.medium))
-                        TextField("AA:BB:CC:DD:EE:FF", text: $mac)
+                        TextField(L10n.verbatim("AA:BB:CC:DD:EE:FF"), text: $mac)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
                             .disabled(isEditing)
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("预留 IP 地址")
+                        Text(L10n.Network.VLAN.reservedIpAddress)
                             .font(.callout.weight(.medium))
-                        TextField("例如 192.168.8.120", text: $ip)
+                        TextField(L10n.Network.VLAN.eG1921688, text: $ip)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(.body, design: .monospaced))
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("主机名（可选）")
+                        Text(L10n.Common.hostnameOptional)
                             .font(.callout.weight(.medium))
-                        TextField("2~63 位字母、数字或连字符", text: $hostname)
+                        TextField(L10n.Network.VLAN.n263LettersDigitsHyphens, text: $hostname)
                             .textFieldStyle(.roundedBorder)
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("备注名称（可选）")
+                        Text(L10n.Network.VLAN.remarkOptional)
                             .font(.callout.weight(.medium))
-                        TextField("最多 32 个字符", text: $name)
+                        TextField(L10n.Network.VLAN.upTo32Characters, text: $name)
                             .textFieldStyle(.roundedBorder)
                     }
                 }
@@ -1178,11 +1178,11 @@ private struct NetworkStaticBindEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 SaveActionButton(
-                    title: isEditing ? "保存" : "添加",
-                    savingTitle: "正在提交...",
+                    title: isEditing ? L10n.Common.save : L10n.Common.add,
+                    savingTitle: L10n.Common.submitting,
                     isSaving: viewModel.isSavingStaticBind
                 ) {
                     await submit()

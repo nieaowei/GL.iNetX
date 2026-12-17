@@ -46,17 +46,17 @@ struct ZeroTierView: View {
         }
         if viewModel.zeroTierConfig.wanEnabled {
             if let wanIP = status.wanIP, !wanIP.isEmpty {
-                let wanLabel = (status.secondwanIP?.isEmpty == false) ? "WAN (有线 1)" : "WAN (有线)"
+                let wanLabel = (status.secondwanIP?.isEmpty == false) ? L10n.Apps.ZeroTier.wanEthernet1 : L10n.Apps.ZeroTier.wanEthernet
                 rows.append((wanLabel, wanIP, ztIP))
             }
             if let secondWANIP = status.secondwanIP, !secondWANIP.isEmpty {
-                rows.append(("WAN (有线 2)", secondWANIP, ztIP))
+                rows.append((L10n.Apps.ZeroTier.wanEthernet2, secondWANIP, ztIP))
             }
             if let usbWANIP = status.usbwanIP, !usbWANIP.isEmpty {
                 rows.append(("WAN (USB)", usbWANIP, ztIP))
             }
             if let wwanIP = status.wwanIP, !wwanIP.isEmpty {
-                rows.append(("WAN (中继)", wwanIP, ztIP))
+                rows.append((L10n.Apps.ZeroTier.wanRepeater, wwanIP, ztIP))
             }
         }
         return rows
@@ -66,7 +66,7 @@ struct ZeroTierView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingZeroTier && !viewModel.hasLoadedZeroTier,
             errorMessage: viewModel.hasLoadedZeroTier ? nil : viewModel.zeroTierErrorMessage,
-            loadingMessage: "正在加载 ZeroTier 配置...",
+            loadingMessage: L10n.Apps.ZeroTier.loadingZerotierSettings,
             retryAction: { await viewModel.loadZeroTier() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
@@ -74,7 +74,7 @@ struct ZeroTierView: View {
                 configCard
             }
         }
-        .navigationTitle("ZeroTier")
+        .navigationTitle(L10n.verbatim("ZeroTier"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isRefreshingZeroTier) {
@@ -114,9 +114,9 @@ struct ZeroTierView: View {
         )
 
         return SectionCardView(
-            title: "ZeroTier 状态",
+            title: L10n.Apps.ZeroTier.zerotierStatus,
             systemImage: "circle.grid.cross",
-            subtitle: "构建软件定义虚拟局域网 (SD-WAN)，实现跨公网设备互联"
+            subtitle: L10n.Apps.ZeroTier.buildSoftwareDefinedVirtualLan
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -126,12 +126,12 @@ struct ZeroTierView: View {
 
                 if !viewModel.zeroTierConfig.enabled {
                     HStack {
-                        Text("首次使用请在 ZeroTier Central 创建网络并获取 16 位 Network ID。")
+                        Text(L10n.Apps.ZeroTier.getStartedCreateNetworkZerotier)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                         Spacer()
                         if let portalURL = URL(string: "https://my.zerotier.com/") {
-                            Link("打开 ZeroTier Central", destination: portalURL)
+                            Link(L10n.Apps.ZeroTier.openZerotierCentral, destination: portalURL)
                                 .font(.callout)
                         }
                     }
@@ -139,34 +139,34 @@ struct ZeroTierView: View {
                     switch connState {
                     case .unauthorized:
                         HStack {
-                            Text("路由器已加入请求，请在 ZeroTier Central 中勾选授权本设备。")
+                            Text(L10n.Apps.ZeroTier.joinRequestSentAuthorizeDevice)
                                 .font(.callout)
                                 .foregroundStyle(.orange)
                             Spacer()
                             if let url = URL(string: "https://my.zerotier.com/network/\(viewModel.zeroTierConfig.id)") {
-                                Link("前往授权", destination: url)
+                                Link(L10n.Apps.ZeroTier.goToAuthorization, destination: url)
                                     .buttonStyle(.bordered)
                             }
                         }
 
                     case .notFound:
-                        Text("未找到对应的 ZeroTier 网络，请核对 Network ID 是否正确。")
+                        Text(L10n.Apps.ZeroTier.zerotierNetworkNotFoundVerify)
                             .font(.callout)
                             .foregroundStyle(.red)
 
                     case .online:
                         if let ztIP = viewModel.zeroTierStatus?.zerotierIP, !ztIP.isEmpty {
-                            KeyValueRow(label: "ZeroTier 虚拟 IP", value: ztIP, monospaced: true)
+                            KeyValueRow(label: L10n.Apps.ZeroTier.zerotierVirtualIp, value: ztIP, monospaced: true)
                         }
                         if !interfaceRouteRows.isEmpty {
                             Divider()
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("ZeroTier Managed Routes 参考映射")
+                                Text(L10n.Apps.ZeroTier.zerotierManagedRoutesReference)
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(.secondary)
                                 ForEach(Array(interfaceRouteRows.enumerated()), id: \.offset) { _, row in
                                     HStack(spacing: 8) {
-                                        Text(localizedDisplayString(row.label))
+                                        Text(row.label)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                             .frame(width: 110, alignment: .leading)
@@ -182,7 +182,7 @@ struct ZeroTierView: View {
                                         Spacer()
                                         CopyIconButton(
                                             text: "\(row.dest) via \(row.via)",
-                                            help: "复制路由映射",
+                                            help: L10n.Apps.ZeroTier.copyRouteMapping,
                                             toastManager: appViewModel.toastManager
                                         )
                                     }
@@ -200,7 +200,7 @@ struct ZeroTierView: View {
 
     private var configCard: some View {
         SectionCardView(
-            title: "ZeroTier 配置",
+            title: L10n.Apps.ZeroTier.zerotierSettings,
             systemImage: "network",
             showsContent: enabled,
             headerAccessory: {
@@ -210,7 +210,7 @@ struct ZeroTierView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 ZeroTier",
+                        L10n.Apps.ZeroTier.enableZerotier,
                         isOn: Binding(
                             get: { enabled },
                             set: { newValue in
@@ -239,17 +239,17 @@ struct ZeroTierView: View {
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 if enabled {
-                    Toggle("允许远程访问广域网 (WAN)", isOn: $wanEnabled)
-                    Toggle("允许远程访问局域网 (LAN)", isOn: $lanEnabled)
+                    Toggle(L10n.Apps.ZeroTier.allowRemoteAccessToWan, isOn: $wanEnabled)
+                    Toggle(L10n.Apps.ZeroTier.allowRemoteAccessToLan, isOn: $lanEnabled)
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Network ID")
+                        Text(L10n.verbatim("Network ID"))
                             .font(.callout.weight(.medium))
                         HStack(spacing: 8) {
-                            TextField("例如：8056c2e21c000001（16 位十六进制）", text: $networkID)
+                            TextField(L10n.Apps.ZeroTier.eG8056c2e21c00000116Digit, text: $networkID)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.body.monospaced())
-                            CopyIconButton(text: networkID, help: "复制 Network ID", toastManager: appViewModel.toastManager)
+                            CopyIconButton(text: networkID, help: L10n.Apps.ZeroTier.copyNetworkId, toastManager: appViewModel.toastManager)
                         }
                         if let msg = networkIDValidationMessage {
                             Text(msg)
@@ -262,8 +262,8 @@ struct ZeroTierView: View {
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "应用",
-                        savingTitle: "正在应用...",
+                        title: L10n.Common.apply,
+                        savingTitle: L10n.Common.applying,
                         isSaving: viewModel.isSavingZeroTier,
                         isDisabled: !hasUnsavedChanges || networkIDValidationMessage != nil
                     ) {

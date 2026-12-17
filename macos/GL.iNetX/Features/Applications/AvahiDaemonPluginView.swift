@@ -15,11 +15,11 @@ struct AvahiDaemonPluginView: View {
     @State private var pendingServiceAction: String?
 
     private let tabs: [(id: String, shortTitle: String, title: String)] = [
-        ("general", "基本", "基本设置"),
-        ("publish", "发布", "服务发布"),
-        ("reflector", "反射", "mDNS 反射"),
-        ("advanced", "高级", "高级设置"),
-        ("logs", "日志", "日志")
+        ("general", L10n.Apps.basic, L10n.Common.basicSettings),
+        ("publish", L10n.Apps.Avahi.release, L10n.Apps.Avahi.servicePublishing),
+        ("reflector", L10n.Apps.Avahi.reflector, L10n.Apps.Avahi.mdnsReflector),
+        ("advanced", L10n.Common.advanced, L10n.Common.advancedSettings),
+        ("logs", L10n.Apps.logs, L10n.Apps.logs)
     ]
 
     private var tabSelectionBinding: Binding<String> {
@@ -55,7 +55,7 @@ struct AvahiDaemonPluginView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingAvahi && !viewModel.hasLoadedAvahi,
             errorMessage: viewModel.hasLoadedAvahi ? nil : viewModel.avahiErrorMessage,
-            loadingMessage: "正在加载 Avahi Daemon 配置...",
+            loadingMessage: L10n.Apps.Avahi.loadingAvahiDaemonSettings,
             retryAction: {
                 await viewModel.loadAvahi()
                 draftSettings = viewModel.avahiConfig.settings
@@ -75,7 +75,7 @@ struct AvahiDaemonPluginView: View {
             if viewModel.hasLoadedAvahi {
                 ToolbarItem(placement: .principal) {
                     ToolbarSegmentedPicker(
-                        "模块切换",
+                        L10n.Apps.moduleSwitch,
                         selection: tabSelectionBinding,
                         data: tabs,
                         value: \.id,
@@ -114,22 +114,22 @@ struct AvahiDaemonPluginView: View {
             viewModel.deactivateAvahiView()
         }
         .confirmationDialog(
-            pendingServiceAction == "stop" ? "确认停止 Avahi 服务？" : "确认重启 Avahi 服务？",
+            pendingServiceAction == "stop" ? L10n.Apps.Avahi.stopAvahiService : L10n.Apps.Avahi.restartAvahiService,
             isPresented: Binding(
                 get: { pendingServiceAction != nil },
                 set: { if !$0 { pendingServiceAction = nil } }
             ),
             titleVisibility: .visible
         ) {
-            Button(pendingServiceAction == "stop" ? "停止服务" : "重启服务", role: .destructive) {
+            Button(pendingServiceAction == "stop" ? L10n.Apps.stopService : L10n.Apps.restartService, role: .destructive) {
                 if let action = pendingServiceAction {
                     pendingServiceAction = nil
                     Task { await viewModel.performAvahiServiceAction(action) }
                 }
             }
-            Button("取消", role: .cancel) { pendingServiceAction = nil }
+            Button(L10n.Common.cancel, role: .cancel) { pendingServiceAction = nil }
         } message: {
-            Text("停止或重启 Avahi 将短暂中断局域网 mDNS / DNS-SD 服务发现。")
+            Text(L10n.Apps.Avahi.stoppingRestartingAvahiWillBriefly)
         }
         .task(id: "\(viewModel.avahiLogText.hashValue)|\(logSearch)|\(logErrorsOnly)") {
             let text = viewModel.avahiLogText
@@ -155,24 +155,24 @@ struct AvahiDaemonPluginView: View {
     private var statusHeaderCard: some View {
         let st = viewModel.avahiStatus
         return SectionCardView(
-            title: "Avahi mDNS / DNS-SD 服务",
+            title: L10n.Apps.Avahi.avahiMdnsDnsSdService,
             systemImage: "bonjour",
-            subtitle: "管理局域网中的 mDNS / DNS-SD 设备发现与服务发布；为避免冲突，建议禁用 umdns"
+            subtitle: L10n.Apps.Avahi.manageMdnsDnsSdDevice
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: st.running ? "运行中" : "未运行",
+                        text: st.running ? L10n.Common.running : L10n.Common.notRunning,
                         tone: st.running ? .positive : .neutral,
                         systemImage: st.running ? "checkmark.circle.fill" : "pause.circle"
                     )
-                    Text("Avahi \(st.version ?? "—") · UI \(st.uiVersion ?? "—")")
+                    Text(L10n.verbatim("Avahi \(st.version ?? "—") · UI \(st.uiVersion ?? "—")"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if let umdns = st.umdns, umdns.installed {
                         let umdnsActive = umdns.running || umdns.enabled
                         StatusBadgeView(
-                            text: umdnsActive ? "umdns 运行中（建议禁用）" : "umdns 已禁用",
+                            text: umdnsActive ? L10n.Apps.Avahi.umdnsRunningRecommendedToDisable : L10n.Apps.Avahi.umdnsDisabled,
                             tone: umdnsActive ? .warning : .positive
                         )
                     }
@@ -182,7 +182,7 @@ struct AvahiDaemonPluginView: View {
                 Divider()
 
                 FlowLayout(spacing: 10, lineSpacing: 8) {
-                    Toggle("开机启动", isOn: Binding(
+                    Toggle(L10n.Apps.startOnBoot, isOn: Binding(
                         get: { viewModel.avahiStatus.enabled },
                         set: { newVal in
                             Task { await viewModel.performAvahiServiceAction(newVal ? "enable" : "disable") }
@@ -190,19 +190,19 @@ struct AvahiDaemonPluginView: View {
                     ))
                     .disabled(viewModel.isBusyAvahi)
 
-                    Button("启动") {
+                    Button(L10n.Apps.start) {
                         Task { await viewModel.performAvahiServiceAction("start") }
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isBusyAvahi || st.running)
 
-                    Button("停止") {
+                    Button(L10n.Common.stop) {
                         pendingServiceAction = "stop"
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isBusyAvahi || !st.running)
 
-                    Button("重启") {
+                    Button(L10n.Common.restart) {
                         pendingServiceAction = "restart"
                     }
                     .buttonStyle(.bordered)
@@ -210,7 +210,7 @@ struct AvahiDaemonPluginView: View {
 
                     if let umdns = st.umdns, umdns.installed {
                         let umdnsActive = umdns.running || umdns.enabled
-                        Button(umdnsActive ? "禁用 umdns" : "启用 umdns") {
+                        Button(umdnsActive ? L10n.Apps.Avahi.disableUmdns : L10n.Apps.Avahi.enableUmdns) {
                             Task { await viewModel.toggleAvahiUmdns() }
                         }
                         .buttonStyle(.borderedProminent)
@@ -229,13 +229,13 @@ struct AvahiDaemonPluginView: View {
         let sections = viewModel.avahiConfig.schema.filter { $0.tab == activeTab }
         return VStack(alignment: .leading, spacing: 16) {
             if showReflectorWarning {
-                SectionCardView(title: "安全警告", systemImage: "exclamationmark.triangle") {
+                SectionCardView(title: L10n.Apps.Avahi.securityWarning, systemImage: "exclamationmark.triangle") {
                     HStack {
-                        Text("已启用 mDNS 反射且未限制允许接口，可能会将服务反射到 WAN。建议在“基本设置”中限制允许的接口。")
+                        Text(L10n.Apps.Avahi.mdnsReflectionEnabledWithoutRestricting)
                             .font(.callout)
                             .foregroundStyle(.orange)
                         Spacer()
-                        Button("前往基本设置") {
+                        Button(L10n.Apps.Avahi.goToBasicSettings) {
                             activeTab = "general"
                         }
                         .buttonStyle(.bordered)
@@ -247,7 +247,7 @@ struct AvahiDaemonPluginView: View {
                 SectionCardView(
                     title: section.label.displayText,
                     systemImage: "slider.horizontal.3",
-                    subtitle: "选择“默认”或清空文本将由 Avahi 使用系统默认值"
+                    subtitle: L10n.Apps.Avahi.selectDefaultLeaveBlankUse
                 ) {
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(section.fields) { field in
@@ -262,18 +262,18 @@ struct AvahiDaemonPluginView: View {
 
             HStack(spacing: 12) {
                 if hasUnsavedChanges {
-                    StatusBadgeView(text: "有未保存的修改", tone: .warning)
-                    Button("撤销修改") {
+                    StatusBadgeView(text: L10n.Apps.unsavedChanges, tone: .warning)
+                    Button(L10n.Apps.discardChanges) {
                         draftSettings = viewModel.avahiConfig.settings
                     }
                     .buttonStyle(.bordered)
                 } else {
-                    StatusBadgeView(text: "配置已同步", tone: .positive)
+                    StatusBadgeView(text: L10n.Apps.configurationSynced, tone: .positive)
                 }
 
                 Spacer()
 
-                Button("保存") {
+                Button(L10n.Common.save) {
                     Task {
                         await viewModel.saveAvahiConfig(settings: draftSettings, apply: false)
                     }
@@ -282,8 +282,8 @@ struct AvahiDaemonPluginView: View {
                 .disabled(viewModel.isBusyAvahi || !hasUnsavedChanges)
 
                 SaveActionButton(
-                    title: "保存并应用",
-                    savingTitle: "正在应用...",
+                    title: L10n.Apps.saveApply,
+                    savingTitle: L10n.Common.applying,
                     isSaving: viewModel.isBusyAvahi
                 ) {
                     await viewModel.saveAvahiConfig(settings: draftSettings, apply: true)
@@ -295,7 +295,7 @@ struct AvahiDaemonPluginView: View {
     @ViewBuilder
     private func avahiFieldRow(sectionKey: String, field: AvahiSchemaField) -> some View {
         let value = draftSettings[sectionKey]?[field.key] ?? ""
-        let defaultLabel = "默认: \(field.defaultValue?.isEmpty == false ? (field.defaultValue ?? "") : "系统默认")"
+        let defaultLabel = L10n.Apps.Avahi.defaultLabel(field.defaultValue?.isEmpty == false ? (field.defaultValue ?? "") : L10n.Apps.Avahi.systemDefault)
         let binding = Binding<String>(
             get: { draftSettings[sectionKey]?[field.key] ?? "" },
             set: { newVal in
@@ -319,7 +319,7 @@ struct AvahiDaemonPluginView: View {
                 Spacer()
 
                 if !value.isEmpty {
-                    Button("恢复默认") {
+                    Button(L10n.Common.resetToDefaults) {
                         var dict = draftSettings[sectionKey] ?? [:]
                         dict[field.key] = ""
                         draftSettings[sectionKey] = dict
@@ -330,10 +330,10 @@ struct AvahiDaemonPluginView: View {
 
                 if field.kind == "bool" || field.kind == "enum" {
                     let options = field.values ?? ["yes", "no"]
-                    Picker("", selection: binding) {
+                    Picker(L10n.verbatim(""), selection: binding) {
                         Text(defaultLabel).tag("")
                         ForEach(options, id: \.self) { opt in
-                            Text(opt == "yes" ? "是 (yes)" : (opt == "no" ? "否 (no)" : opt)).tag(opt)
+                            Text(opt == "yes" ? L10n.Apps.Avahi.yesYes : (opt == "no" ? L10n.Apps.Avahi.noNo : opt)).tag(opt)
                         }
                     }
                     .labelsHidden()
@@ -381,24 +381,24 @@ struct AvahiDaemonPluginView: View {
             : cachedFilteredAvahiLog
 
         return SectionCardView(
-            title: "Avahi 系统日志",
+            title: L10n.Apps.Avahi.avahiSystemLog,
             systemImage: "doc.plaintext",
-            subtitle: "显示系统日志中最近 200 条包含 avahi 的记录",
+            subtitle: L10n.Apps.Avahi.showLast200SystemLog,
             headerAccessory: {
-                CopyIconButton(text: filtered, help: "复制日志", toastManager: appViewModel.toastManager)
+                CopyIconButton(text: filtered, help: L10n.Apps.copyLogs, toastManager: appViewModel.toastManager)
             }
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    TextField("搜索日志关键词...", text: $logSearch)
+                    TextField(L10n.Apps.searchLogKeywords, text: $logSearch)
                         .textFieldStyle(.roundedBorder)
-                    Toggle("仅错误/警告", isOn: $logErrorsOnly)
+                    Toggle(L10n.Apps.errorsWarningsOnly, isOn: $logErrorsOnly)
                     Button {
                         Task { await viewModel.loadAvahiLogs() }
                     } label: {
                         HStack(spacing: 4) {
                             if viewModel.isLoadingAvahiLogs { ProgressView().controlSize(.small) }
-                            Text("刷新")
+                            Text(L10n.Common.refresh)
                         }
                     }
                     .buttonStyle(.bordered)
@@ -406,7 +406,7 @@ struct AvahiDaemonPluginView: View {
                 }
 
                 LogTextView(
-                    text: filtered.isEmpty ? "暂无日志记录" : filtered,
+                    text: filtered.isEmpty ? L10n.Apps.noLogEntries : filtered,
                     wrapLines: true,
                     scrollToBottomOnChange: false
                 )

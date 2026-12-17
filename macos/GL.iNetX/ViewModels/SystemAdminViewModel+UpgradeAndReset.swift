@@ -42,7 +42,7 @@ extension SystemAdminViewModel {
                 if !hasLoadedUpgrade {
                     upgradeErrorMessage = error.localizedDescription
                 }
-                toastManager.showError("加载固件升级配置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedLoadFirmwareUpgradeSettings(error.localizedDescription))
             }
         }
     }
@@ -62,12 +62,12 @@ extension SystemAdminViewModel {
                 params: UpgradeSetConfigParams(upgradeEnable: enabled)
             )
             upgradeConfig = UpgradeConfigResponse(upgradeEnable: enabled, prompt: upgradeConfig?.prompt)
-            toastManager.showSuccess(enabled ? "已开启自动检测固件更新" : "已关闭自动检测固件更新")
+            toastManager.showSuccess(enabled ? L10n.System.Upgrade.automaticFirmwareUpdateCheckTurnedOn : L10n.System.Upgrade.automaticFirmwareUpdateCheckTurned)
             return true
         } catch {
             upgradeAutoCheckDraft = previous
             if !error.isCancellationError {
-                toastManager.showError("保存自动更新设置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedSaveAutoUpdateSettings(error.localizedDescription))
             }
             return false
         }
@@ -88,14 +88,14 @@ extension SystemAdminViewModel {
             onlineCheckResult = result
             hasCheckedOnline = true
             if result.hasNewVersion, let version = result.versionNew {
-                toastManager.showInfo("发现新版本固件：\(version)")
+                toastManager.showInfo(L10n.System.Upgrade.newFirmwareAvailable(version))
             } else {
-                toastManager.showSuccess("当前固件已是最新版本")
+                toastManager.showSuccess(L10n.System.Upgrade.currentFirmwareUpDate)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("检查在线固件失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedToCheckOnlineFirmware(error.localizedDescription))
             }
             return false
         }
@@ -117,7 +117,7 @@ extension SystemAdminViewModel {
             if startResp.needRebootFlag == true {
                 onlineUpgradeNeedsReboot = true
                 isOnlineUpgrading = false
-                toastManager.showInfo("设备当前可用内存不足，请先重启路由器后再执行在线升级。")
+                toastManager.showInfo(L10n.System.Upgrade.insufficientAvailableMemoryDeviceReboot)
                 return false
             }
 
@@ -127,7 +127,7 @@ extension SystemAdminViewModel {
         } catch {
             isOnlineUpgrading = false
             if !error.isCancellationError {
-                toastManager.showError("启动在线升级失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedToStartOnlineUpgrade(error.localizedDescription))
             }
             return false
         }
@@ -158,7 +158,7 @@ extension SystemAdminViewModel {
                     if status.isReadyToInstall {
                         self.isOnlineUpgrading = false
                         self.onlineUpgradePollBox.cancel()
-                        self.toastManager.showSuccess("在线固件下载校验完成，设备即将开始安装与重启。")
+                        self.toastManager.showSuccess(L10n.System.Upgrade.onlineFirmwareDownloadVerificationComplete)
                         break
                     } else if status.isTerminalEndedOrFailed {
                         self.isOnlineUpgrading = false
@@ -170,7 +170,7 @@ extension SystemAdminViewModel {
                     if !error.isCancellationError {
                         self.isOnlineUpgrading = false
                         self.onlineUpgradePollBox.cancel()
-                        self.toastManager.showError("查询在线升级进度失败：\(error.localizedDescription)")
+                        self.toastManager.showError(L10n.System.Upgrade.failedCheckOnlineUpgradeProgress(error.localizedDescription))
                     }
                     break
                 }
@@ -186,12 +186,12 @@ extension SystemAdminViewModel {
             try await rpcClient.callVoid(module: "upgrade", method: "upgrade_online_cancel")
             isOnlineUpgrading = false
             onlineUpgradeStatus = nil
-            toastManager.showInfo("已取消在线升级。")
+            toastManager.showInfo(L10n.System.Upgrade.onlineUpgradeCancelled)
             return true
         } catch {
             isOnlineUpgrading = false
             if !error.isCancellationError {
-                toastManager.showError("取消在线升级失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedToCancelOnlineUpgrade(error.localizedDescription))
             }
             return false
         }
@@ -213,12 +213,12 @@ extension SystemAdminViewModel {
             let attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
             fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
         } catch {
-            toastManager.showError(String(localized: "读取本地固件文件失败：\(error.localizedDescription)"))
+            toastManager.showError(L10n.System.Upgrade.failedReadLocalFirmwareFile(error.localizedDescription))
             return false
         }
 
         guard fileSize > 0 else {
-            toastManager.showError(String(localized: "固件文件为空，请重新选择。"))
+            toastManager.showError(L10n.System.Upgrade.firmwareFileEmptySelectAnother)
             return false
         }
 
@@ -249,7 +249,7 @@ extension SystemAdminViewModel {
     func uploadAndCheckLocalFirmwareData(filename: String, data: Data) async -> Bool {
         guard !isUploadingLocalFirmware && !isCheckingLocalFirmware else { return false }
         guard !data.isEmpty else {
-            toastManager.showError(String(localized: "固件文件为空，请重新选择。"))
+            toastManager.showError(L10n.System.Upgrade.firmwareFileEmptySelectAnother)
             return false
         }
 
@@ -293,7 +293,7 @@ extension SystemAdminViewModel {
             localUpgradeKeepPackage = result.checkStatus.defaultKeepConfig
 
             if result.checkStatus == .pass {
-                toastManager.showSuccess(String(localized: "固件校验通过：\(result.version ?? filename)"))
+                toastManager.showSuccess(L10n.System.Upgrade.firmwareVerified(result.version ?? filename))
             } else if result.checkStatus.isWarning {
                 toastManager.showInfo(result.checkStatus.message)
             } else {
@@ -302,7 +302,7 @@ extension SystemAdminViewModel {
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError(String(localized: "固件校验失败：\(error.localizedDescription)"))
+                toastManager.showError(L10n.System.Upgrade.firmwareVerificationFailed(error.localizedDescription))
             }
             return false
         }
@@ -312,7 +312,7 @@ extension SystemAdminViewModel {
     func startLocalUpgrade(keepConfig: Bool, keepPackage: Bool) async -> Bool {
         guard !isStartingLocalUpgrade else { return false }
         guard let checkResult = localCheckResult, checkResult.checkStatus.allowsInstall else {
-            toastManager.showError("当前固件未通过校验，禁止安装。")
+            toastManager.showError(L10n.System.Upgrade.firmwareVerificationFailedInstallationNot)
             return false
         }
 
@@ -328,12 +328,12 @@ extension SystemAdminViewModel {
                 params: LocalUpgradeParams(keepConfig: keepConfig, keepPackage: keepPackage),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已开始刷入本地固件，路由器即将重启...")
+            toastManager.showSuccess(L10n.System.Upgrade.flashingLocalFirmwareRouterWill)
             startRebootRecoveryPolling()
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("启动本地升级失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedToStartLocalUpgrade(error.localizedDescription))
             }
             return false
         }
@@ -364,14 +364,14 @@ extension SystemAdminViewModel {
                     self.isWaitingForRebootRecovery = false
                     self.rebootRecoverySucceeded = true
                     self.rebootRecoveryTimeoutMessage = nil
-                    self.toastManager.showSuccess("路由器已恢复响应，请重新登录查看最新状态。")
+                    self.toastManager.showSuccess(L10n.System.Upgrade.routerRespondingAgainSignAgain)
                     return
                 }
             }
             if let self, self.pingPollBox.isCurrent(token) {
                 self.isWaitingForRebootRecovery = false
-                self.rebootRecoveryTimeoutMessage = "等待路由器恢复响应超时（已持续探测 \(maxAttempts) 次），请检查设备电源或网络后手动重新连接。"
-                self.toastManager.showInfo("等待路由器恢复响应超时，请确认设备已上线后手动重新连接。")
+                self.rebootRecoveryTimeoutMessage = L10n.System.Upgrade.timedOutWaitingRouterRespondProbedTimes(maxAttempts)
+                self.toastManager.showInfo(L10n.System.Upgrade.timedOutWaitingRouterRespond)
             }
         }
         pingPollBox.setTask(task)
@@ -391,14 +391,14 @@ extension SystemAdminViewModel {
             )
             dpiCheckResult = checkResp
             if checkResp.upgradeAvailable {
-                toastManager.showInfo("发现新版本 DPI 特征库：\(checkResp.libNewVersion)")
+                toastManager.showInfo(L10n.System.Upgrade.newDpiSignatureDatabaseAvailable(checkResp.libNewVersion))
             } else {
-                toastManager.showSuccess("DPI 特征库已是最新版本")
+                toastManager.showSuccess(L10n.System.Upgrade.dpiSignatureDatabaseUpDate)
             }
             return true
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("检查 DPI 特征库更新失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedCheckDpiSignatureDatabase(error.localizedDescription))
             }
             return false
         }
@@ -422,18 +422,18 @@ extension SystemAdminViewModel {
                 let (cfg, check) = await (cfgTask, checkTask)
                 if let cfg { dpiConfig = cfg }
                 if let check { dpiCheckResult = check }
-                toastManager.showSuccess("DPI 特征库更新成功")
+                toastManager.showSuccess(L10n.System.Upgrade.dpiSignatureDatabaseUpdated)
                 return true
             } else if resp.isAlreadyLatest {
-                toastManager.showInfo("DPI 特征库已是最新版本，无需更新")
+                toastManager.showInfo(L10n.System.Upgrade.dpiSignatureDatabaseAlreadyUp)
                 return true
             } else {
-                toastManager.showError("DPI 特征库更新失败（状态码 \(resp.status)）")
+                toastManager.showError(L10n.System.Upgrade.dpiSignatureUpdateFailedCode(resp.status))
                 return false
             }
         } catch {
             if !error.isCancellationError {
-                toastManager.showError("更新 DPI 特征库失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedUpdateDpiSignatureDatabase(error.localizedDescription))
             }
             return false
         }
@@ -447,7 +447,7 @@ extension SystemAdminViewModel {
         isRebootingRouter = true
         rebootRecoverySucceeded = false
         rebootRecoveryTimeoutMessage = nil
-        resetRebootActionLabel = "正在重启路由器..."
+        resetRebootActionLabel = L10n.System.Upgrade.rebootingRouter
         defer { isRebootingRouter = false }
 
         do {
@@ -462,13 +462,13 @@ extension SystemAdminViewModel {
             } else {
                 await rpcClient.disconnect()
             }
-            toastManager.showInfo("路由器正在重启，正在等待设备恢复响应...")
+            toastManager.showInfo(L10n.System.Upgrade.routerRebootingWaitingResponse)
             startRebootRecoveryPolling()
             return true
         } catch {
             resetRebootActionLabel = nil
             if !error.isCancellationError {
-                toastManager.showError("重启路由器失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedToRebootRouter(error.localizedDescription))
             }
             return false
         }
@@ -480,7 +480,7 @@ extension SystemAdminViewModel {
         isResettingFirmware = true
         rebootRecoverySucceeded = false
         rebootRecoveryTimeoutMessage = nil
-        resetRebootActionLabel = "正在恢复出厂设置..."
+        resetRebootActionLabel = L10n.System.resettingToFactoryDefaults
         defer { isResettingFirmware = false }
 
         do {
@@ -494,13 +494,13 @@ extension SystemAdminViewModel {
             } else {
                 await rpcClient.disconnect()
             }
-            toastManager.showInfo("路由器正在恢复出厂设置并重启，正在等待设备恢复响应...")
+            toastManager.showInfo(L10n.System.Upgrade.resettingRouterFactoryDefaultsRebooting)
             startRebootRecoveryPolling()
             return true
         } catch {
             resetRebootActionLabel = nil
             if !error.isCancellationError {
-                toastManager.showError("恢复出厂设置失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.System.Upgrade.failedResetFactoryDefaults(error.localizedDescription))
             }
             return false
         }

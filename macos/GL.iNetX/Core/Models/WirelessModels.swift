@@ -87,10 +87,10 @@ enum WifiValidation {
 
     static func validateSSID(_ ssid: String) -> String? {
         if ssid.isEmpty {
-            return "Wi-Fi 名称 (SSID) 不能为空。"
+            return L10n.Wireless.wifiNameSsidCannotEmpty
         }
         if ssid.utf8.count > 32 {
-            return "Wi-Fi 名称 (SSID) 长度不能超过 32 个字节（当前 \(ssid.utf8.count) 字节）。"
+            return L10n.Wireless.wifiNameSsidCannotExceed(ssid.utf8.count)
         }
         return nil
     }
@@ -107,7 +107,7 @@ enum WifiValidation {
             scalar.isASCII && scalar.value >= 0x20 && scalar.value <= 0x7F
         }
         guard allPrintableASCII else {
-            return "Wi-Fi 密码只能包含可见 ASCII 字符（不能包含中文或控制字符）。"
+            return L10n.Wireless.wifiPasswordCanOnlyContain
         }
 
         let length = key.utf8.count
@@ -124,19 +124,19 @@ enum WifiValidation {
             if isHex {
                 return nil
             }
-            return "64 位密钥必须为十六进制字符（0-9, A-F, a-f）。"
+            return L10n.Wireless.n64CharacterKeyMustContain
         }
 
         if isSAE {
-            return "WPA3-SAE 密码长度必须为 8 到 63 个字符。"
+            return L10n.Wireless.wpa3SaePasswordMust8
         }
-        return "Wi-Fi 密码长度必须为 8 到 63 个字符，或 64 位十六进制密钥。"
+        return L10n.Wireless.wifiPasswordMust863
     }
 
     static func encryptionTitle(_ encryption: String) -> String {
         switch encryption.lowercased() {
         case "none":
-            return "开放 (无加密)"
+            return L10n.Wireless.openNoEncryption
         case "psk2":
             return "WPA2-PSK"
         case "psk-mixed":
@@ -153,13 +153,13 @@ enum WifiValidation {
     static func txPowerTitle(_ txPower: String) -> String {
         switch txPower {
         case "Max":
-            return "最大 (Max)"
+            return L10n.Wireless.max
         case "High":
-            return "高 (High)"
+            return L10n.Wireless.high
         case "Medium":
-            return "中 (Medium)"
+            return L10n.Wireless.medium
         case "Low":
-            return "低 (Low)"
+            return L10n.Wireless.low
         default:
             return txPower
         }
@@ -167,7 +167,7 @@ enum WifiValidation {
 
     static func htmodeTitle(_ htmode: String) -> String {
         if htmode.lowercased() == "auto" {
-            return "自动 (Auto)"
+            return L10n.Common.autoV2
         }
         return "\(htmode) MHz"
     }
@@ -211,9 +211,9 @@ enum WifiIfaceRole: Equatable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .main: return "主网络"
-        case .guest: return "访客网络"
-        case .iot: return "IoT 网络"
+        case .main: return L10n.Wireless.mainNetwork
+        case .guest: return L10n.Common.guestNetwork
+        case .iot: return L10n.Common.iotNetwork
         }
     }
 }
@@ -474,7 +474,7 @@ struct WifiBandConfig: Codable, Equatable, Hashable, Identifiable, Sendable {
     }
 
     func channelOptions(for selectedHtmode: String, dfsSupport: Bool) -> [WifiChannelOption] {
-        var result = [WifiChannelOption(channel: 0, dfs: false, label: "自动")]
+        var result = [WifiChannelOption(channel: 0, dfs: false, label: L10n.Common.auto)]
         let numericDigits = selectedHtmode.filter(\.isNumber)
         let is160 = numericDigits == "160"
         for info in availableChannels(for: selectedHtmode, dfsSupport: dfsSupport) {
@@ -670,10 +670,10 @@ struct WifiStatusItem: Decodable, Equatable, Hashable, Identifiable, Sendable {
 
     var stateTitle: String {
         switch state.lowercased() {
-        case "ready": return "就绪"
-        case "starting": return "启动中"
-        case "cac": return "DFS 雷达检测中"
-        case "conflict": return "信道冲突"
+        case "ready": return L10n.Wireless.ready
+        case "starting": return L10n.Common.starting
+        case "cac": return L10n.Wireless.dfsRadarCheckInProgress
+        case "conflict": return L10n.Wireless.channelConflict
         default: return state
         }
     }
@@ -983,9 +983,9 @@ enum MeshMode: String, CaseIterable, Identifiable, Codable, Sendable {
     var title: String {
         switch self {
         case .controller:
-            return "主路由 (Controller)"
+            return L10n.Wireless.mainRouterController
         case .agent:
-            return "子节点 (Agent)"
+            return L10n.Wireless.agentNode
         }
     }
 }
@@ -1059,15 +1059,15 @@ struct MeshUpgradeProgressItem: Decodable, Equatable, Sendable {
 
     var statusDescription: String {
         switch status {
-        case 0: return "准备升级"
-        case 1: return "正在下载 (\(percent ?? 0)%)"
-        case 2: return "下载失败"
-        case 3: return "下载完成"
-        case 4: return "固件校验成功"
-        case 5: return "固件校验失败"
-        case 6: return "正在刷写升级"
-        case 10: return "已是最新版本"
-        default: return status.map { "状态 \($0)" } ?? "未知"
+        case 0: return L10n.Wireless.preparingUpgrade
+        case 1: return L10n.Wireless.downloading(percent ?? 0)
+        case 2: return L10n.Wireless.downloadFailed
+        case 3: return L10n.Wireless.downloadComplete
+        case 4: return L10n.Wireless.firmwareVerificationSucceeded
+        case 5: return L10n.Wireless.firmwareVerificationFailed
+        case 6: return L10n.Wireless.flashingUpgrade
+        case 10: return L10n.Common.upToDate
+        default: return status.map { L10n.Wireless.status($0) } ?? L10n.Common.unknown
         }
     }
 

@@ -84,10 +84,10 @@ struct ManagementControlView: View {
                 if let status = viewModel.systemStatus, !status.isRouterMode {
                     NetworkWarningBanner(
                         tone: .info,
-                        title: "当前处于\(status.systemModeTitle)",
+                        title: L10n.Network.currentlyIn(status.systemModeTitle),
                         message: viewModel.isAgentMode
-                            ? "管理员本地访问控制在 Mesh 节点模式下可用；远程访问 (WAN) 已自动隐藏。"
-                            : "管理员访问控制可在当前网络模式下继续管理本地访问端口与远程访问权限。"
+                            ? L10n.Network.Mgmt.localAdminAccessControlAvailable
+                            : L10n.Network.Mgmt.adminAccessControlLetsYou
                     )
                 }
 
@@ -98,7 +98,7 @@ struct ManagementControlView: View {
                 }
             }
         }
-        .navigationTitle("管理员访问")
+        .navigationTitle(L10n.Common.adminAccess)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingManagement {
@@ -115,7 +115,7 @@ struct ManagementControlView: View {
                         syncWANAccessDraft()
                     }
                 } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingManagement || viewModel.isRefreshingManagement)
             }
@@ -144,10 +144,10 @@ struct ManagementControlView: View {
             syncWANAccessDraft()
         }
         .onChange(of: shouldWarnUnsavedChanges) { _, dirty in
-            appViewModel.setUnsavedChanges(dirty, forPage: "管理员访问")
+            appViewModel.setUnsavedChanges(dirty, forPage: L10n.Common.adminAccess)
         }
         .onDisappear {
-            appViewModel.setUnsavedChanges(false, forPage: "管理员访问")
+            appViewModel.setUnsavedChanges(false, forPage: L10n.Common.adminAccess)
         }
         .sheet(item: $whitelistEditorContext) { context in
             NetworkWANWhitelistEditorSheet(context: context) { entry, editingIndex in
@@ -164,53 +164,53 @@ struct ManagementControlView: View {
 
     private var localAccessCard: some View {
         SectionCardView(
-            title: "本地访问与管理端口",
+            title: L10n.Network.Mgmt.localAccessAdminPorts,
             systemImage: "key.viewfinder",
-            subtitle: "配置 Web 管理后台、LuCI（若已安装）及 SSH 端口、HTTPS 强制跳转与会话超时时间（5 个端口必须互不相同）。"
+            subtitle: L10n.Network.Mgmt.configureWebAdminLuciIf
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                Toggle("强制将管理后台 HTTP 重定向至 HTTPS", isOn: $draftRedirectHTTPS)
+                Toggle(L10n.Network.Mgmt.forceAdminPanelHttpRedirect, isOn: $draftRedirectHTTPS)
 
                 HStack(spacing: 16) {
-                    portInputField(label: "管理后台 HTTP 端口", text: $draftHTTPPortText)
-                    portInputField(label: "管理后台 HTTPS 端口", text: $draftHTTPSPortText)
+                    portInputField(label: L10n.Network.adminHttpPort, text: $draftHTTPPortText)
+                    portInputField(label: L10n.Network.adminHttpsPort, text: $draftHTTPSPortText)
                 }
 
                 if viewModel.luciStatus.isLuCIInstalled {
                     Divider()
-                    Toggle("强制将 LuCI HTTP 重定向至 HTTPS", isOn: $draftLuCIRedirectHTTPS)
+                    Toggle(L10n.Network.Mgmt.forceLuciHttpRedirectHttps, isOn: $draftLuCIRedirectHTTPS)
                     HStack(spacing: 16) {
-                        portInputField(label: "LuCI HTTP 端口", text: $draftLuCIHTTPPortText)
-                        portInputField(label: "LuCI HTTPS 端口", text: $draftLuCIHTTPSPortText)
+                        portInputField(label: L10n.Network.luciHttpPort, text: $draftLuCIHTTPPortText)
+                        portInputField(label: L10n.Network.luciHttpsPort, text: $draftLuCIHTTPSPortText)
                     }
                 } else {
-                    Text("未检测到已激活的 LuCI 套件 (status: \(viewModel.luciStatus.status))，已自动隐藏 LuCI 端口配置。")
+                    Text(L10n.Network.Mgmt.noActiveLuciPackageDetected(viewModel.luciStatus.status))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 Divider()
 
-                Toggle("启用本地 SSH 服务", isOn: $draftSSHEnabled)
+                Toggle(L10n.Network.Mgmt.enableLocalSsh, isOn: $draftSSHEnabled)
 
                 FlowLayout(spacing: 16) {
-                    portInputField(label: "SSH 端口", text: $draftSSHPortText)
+                    portInputField(label: L10n.Network.Mgmt.sshPort, text: $draftSSHPortText)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("登录会话超时 (1~180 分钟)")
+                        Text(L10n.Network.Mgmt.sessionTimeout1180Min)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         HStack(spacing: 8) {
-                            TextField("分钟", text: $draftSessionTimeoutMinutesText)
+                            TextField(L10n.Common.minutes, text: $draftSessionTimeoutMinutesText)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(.body, design: .monospaced))
                                 .monospacedDigit()
                                 .frame(minWidth: 80, maxWidth: 110)
-                            Text("分钟")
+                            Text(L10n.Common.minutes)
                                 .foregroundStyle(.secondary)
-                            Menu("预设") {
+                            Menu(L10n.Network.preset) {
                                 ForEach(NetworkF210Validation.sessionTimeoutPresetsMinutes, id: \.self) { mins in
-                                    Button("\(mins) 分钟") {
+                                    Button(L10n.Common.min(mins)) {
                                         draftSessionTimeoutMinutesText = String(mins)
                                     }
                                 }
@@ -228,8 +228,8 @@ struct ManagementControlView: View {
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "应用本地访问设置",
-                        savingTitle: "正在应用...",
+                        title: L10n.Network.Mgmt.applyLocalAccessSettings,
+                        savingTitle: L10n.Common.applying,
                         isSaving: viewModel.isSavingLocalAccess
                     ) {
                         await submitLocalAccess()
@@ -244,7 +244,7 @@ struct ManagementControlView: View {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            TextField("1~65535", text: text)
+            TextField(L10n.verbatim("1~65535"), text: text)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
         }
@@ -255,19 +255,19 @@ struct ManagementControlView: View {
 
     private var remoteAccessCard: some View {
         SectionCardView(
-            title: "远程访问 (WAN)",
+            title: L10n.Network.Mgmt.remoteAccessWan,
             systemImage: "globe.badge.chevron.backward",
-            subtitle: "控制从广域网 (WAN) 访问路由器的 PING、HTTPS 与 SSH 权限及来源 IP 白名单。"
+            subtitle: L10n.Network.Mgmt.controlPingHttpsSshAccess
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Toggle("允许通过 WAN 口 PING 路由器", isOn: $draftWANPING)
-                Toggle("允许通过 WAN 口访问管理后台 (HTTPS)", isOn: $draftWANHTTPS)
+                Toggle(L10n.Network.Mgmt.allowPingFromWan, isOn: $draftWANPING)
+                Toggle(L10n.Network.Mgmt.allowHttpsAdminAccessWan, isOn: $draftWANHTTPS)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Toggle("允许通过 WAN 口访问 SSH", isOn: $draftWANSSH)
+                    Toggle(L10n.Network.Mgmt.allowSshAccessFromWan, isOn: $draftWANSSH)
                         .disabled(!viewModel.localAccessConfig.sshEnabled)
                     if !viewModel.localAccessConfig.sshEnabled {
-                        Text("本地 SSH 服务当前已禁用，请先在上方“本地访问与管理端口”中启用并应用 SSH 后再开启 WAN SSH。")
+                        Text(L10n.Network.Mgmt.localSshCurrentlyDisabledEnable)
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
@@ -275,27 +275,27 @@ struct ManagementControlView: View {
 
                 Divider()
 
-                Toggle("启用远程访问 IP 白名单限制", isOn: $draftWANWhitelistEnabled)
+                Toggle(L10n.Network.Mgmt.enableRemoteAccessIpAllowlist, isOn: $draftWANWhitelistEnabled)
 
                 if draftWANWhitelistEnabled {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("允许的远程 IP 地址 (\(draftWANWhitelist.count))")
+                            Text(L10n.Network.Mgmt.allowedRemoteIps(draftWANWhitelist.count))
                                 .font(.callout.weight(.medium))
                             Spacer()
                             Button {
                                 whitelistEditorContext = .create
                             } label: {
-                                Label("添加白名单 IP", systemImage: "plus")
+                                Label(L10n.Network.Mgmt.addWhitelistIp, systemImage: "plus")
                             }
                             .buttonStyle(.bordered)
                         }
 
                         if draftWANWhitelist.isEmpty {
                             EmptyInlineStateView(
-                                title: "白名单为空",
+                                title: L10n.Network.Mgmt.allowlistIsEmpty,
                                 systemImage: "checklist",
-                                description: "点击右上角添加允许访问的 IPv4/IPv6 地址。"
+                                description: L10n.Network.Mgmt.clickTopRightButtonAdd
                             )
                         } else {
                             VStack(spacing: 6) {
@@ -304,12 +304,12 @@ struct ManagementControlView: View {
                                         Text(entry.ipaddr)
                                             .font(.callout.monospaced())
                                         if !entry.name.isEmpty {
-                                            Text("(\(entry.name))")
+                                            Text(L10n.verbatim("(\(entry.name))"))
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
                                         Spacer()
-                                        Button("编辑") {
+                                        Button(L10n.Common.edit) {
                                             whitelistEditorContext = .edit(index: index, entry: entry)
                                         }
                                         .buttonStyle(.bordered)
@@ -319,7 +319,7 @@ struct ManagementControlView: View {
                                             Image(systemName: "trash")
                                         }
                                         .buttonStyle(.bordered)
-                                        .accessibilityLabel("移除白名单条目")
+                                        .accessibilityLabel(L10n.Network.Mgmt.removeWhitelistEntry)
                                     }
                                     .padding(8)
                                     .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -332,8 +332,8 @@ struct ManagementControlView: View {
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "应用远程访问设置",
-                        savingTitle: "正在保存...",
+                        title: L10n.Network.Mgmt.applyRemoteAccessSettings,
+                        savingTitle: L10n.Common.saving,
                         isSaving: viewModel.isSavingWANAccess
                     ) {
                         let effectiveSSH = viewModel.localAccessConfig.sshEnabled ? draftWANSSH : false
@@ -385,7 +385,7 @@ struct ManagementControlView: View {
               let sshPort = Int(draftSSHPortText.trimmingCharacters(in: .whitespacesAndNewlines)),
               let timeoutMinutes = Int(draftSessionTimeoutMinutesText.trimmingCharacters(in: .whitespacesAndNewlines))
         else {
-            localAccessValidationError = "所有端口和超时时间均须填写有效整数。"
+            localAccessValidationError = L10n.Network.Mgmt.allPortsTimeoutsMustValid
             return
         }
 
@@ -465,7 +465,7 @@ private struct NetworkWANWhitelistEditorSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(editingIndex == nil ? "添加白名单 IP" : "编辑白名单 IP")
+                Text(editingIndex == nil ? L10n.Network.Mgmt.addWhitelistIp : L10n.Network.Mgmt.editAllowlistIp)
                     .font(.headline)
                 Spacer()
             }
@@ -474,10 +474,10 @@ private struct NetworkWANWhitelistEditorSheet: View {
             Divider()
 
             Form {
-                TextField("IP 地址", text: $ipaddr, prompt: Text("IPv4 或 IPv6"))
+                TextField(L10n.Common.ipAddress, text: $ipaddr, prompt: Text(L10n.Network.Mgmt.ipv4OrIpv6))
                     .font(.system(.body, design: .monospaced))
 
-                TextField("备注名称", text: $name, prompt: Text("可选，最多 64 字符"))
+                TextField(L10n.Network.Mgmt.remark, text: $name, prompt: Text(L10n.Network.Mgmt.optionalUpTo64Characters))
 
                 if let validationError {
                     InlineBannerView(tone: .critical, title: "", message: validationError)
@@ -489,10 +489,10 @@ private struct NetworkWANWhitelistEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
 
-                Button("确定") {
+                Button(L10n.Common.ok) {
                     let trimmedIP = ipaddr.trimmingCharacters(in: .whitespacesAndNewlines)
                     let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
                     if let error = NetworkF210Validation.validateWANWhitelistEntry(ipaddr: trimmedIP, name: trimmedName) {

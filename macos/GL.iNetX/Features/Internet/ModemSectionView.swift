@@ -33,14 +33,14 @@ struct ModemSectionView: View {
 
     var body: some View {
         SectionCardView(
-            title: "USB 蜂窝调制解调器",
+            title: L10n.Internet.Modem.usbCellularModem,
             systemImage: "antenna.radiowaves.left.and.right",
-            subtitle: "管理已插入的 USB 移动宽带模块与 SIM 卡拨号",
+            subtitle: L10n.Internet.Modem.manageConnectedUsbCellularModems,
             headerAccessory: {
                 if modem != nil {
                     HStack(spacing: 8) {
                         StatusBadgeView(
-                            text: isModemConnected ? "已连接" : "未连接",
+                            text: isModemConnected ? L10n.Common.connected : L10n.Common.disconnected,
                             tone: isModemConnected ? .positive : .neutral
                         )
                         if let carrier = sim?.carrier, !carrier.isEmpty {
@@ -54,7 +54,7 @@ struct ModemSectionView: View {
                 if let modem {
                     if viewModel.attachedUSBModems.count > 1 {
                         Picker(
-                            "USB 调制解调器",
+                            L10n.Internet.Modem.usbModem,
                             selection: Binding(
                                 get: { viewModel.selectedModemBus },
                                 set: { bus in
@@ -64,14 +64,14 @@ struct ModemSectionView: View {
                         ) {
                             ForEach(viewModel.attachedUSBModems) { item in
                                 let title = "\(item.vendor ?? "") \(item.name ?? item.bus)".trimmingCharacters(in: .whitespaces)
-                                Text("\(title) (\(item.bus))").tag(item.bus)
+                                Text(L10n.verbatim("\(title) (\(item.bus))")).tag(item.bus)
                             }
                         }
                     }
 
                     if viewModel.activeUSBModemPhysicalSims.count > 1 {
                         Picker(
-                            "SIM 卡槽",
+                            L10n.Internet.Modem.simSlot,
                             selection: Binding(
                                 get: { viewModel.selectedModemSlot },
                                 set: { slot in
@@ -80,7 +80,7 @@ struct ModemSectionView: View {
                             )
                         ) {
                             ForEach(viewModel.activeUSBModemPhysicalSims) { card in
-                                Text("SIM 卡槽 \(card.slot + 1)").tag(card.slot)
+                                Text(L10n.Internet.Modem.simSlotFormatted(card.slot + 1)).tag(card.slot)
                             }
                         }
                         .pickerStyle(.segmented)
@@ -92,13 +92,13 @@ struct ModemSectionView: View {
                             ProgressView().controlSize(.small)
                         }
                         if isModemConnected {
-                            Button("断开") {
+                            Button(L10n.Internet.Modem.disconnect) {
                                 showDisconnectConfirmation = true
                             }
                             .buttonStyle(.bordered)
                             .disabled(viewModel.isRunningModemAction)
                         } else {
-                            Button("连接") {
+                            Button(L10n.Common.connect) {
                                 Task { await viewModel.connectModem() }
                             }
                             .buttonStyle(.borderedProminent)
@@ -107,15 +107,15 @@ struct ModemSectionView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        KeyValueRow(label: "USB 总线", value: modem.bus, monospaced: true)
+                        KeyValueRow(label: L10n.Internet.Modem.usbBus, value: modem.bus, monospaced: true)
                         if let name = modem.name, !name.isEmpty {
-                            KeyValueRow(label: "设备型号", value: "\(modem.vendor ?? "") \(name)".trimmingCharacters(in: .whitespaces))
+                            KeyValueRow(label: L10n.Internet.Modem.deviceModel, value: "\(modem.vendor ?? "") \(name)".trimmingCharacters(in: .whitespaces))
                         }
                         if let iccid = sim?.iccid, !iccid.isEmpty {
                             KeyValueRow(label: "SIM ICCID", value: iccid, monospaced: true)
                         }
                         if let total = sim?.trafficTotal?.value {
-                            KeyValueRow(label: "已用流量", value: VPNValidation.formatBytes(total), monospaced: true)
+                            KeyValueRow(label: L10n.Internet.Modem.dataUsed, value: VPNValidation.formatBytes(total), monospaced: true)
                         }
                     }
                     .padding(10)
@@ -123,8 +123,8 @@ struct ModemSectionView: View {
 
                     if sim?.status == 2 {
                         HStack(spacing: 8) {
-                            RevealableSecureField("输入 SIM PIN 码解锁", text: $pinInput, prompt: "输入 SIM PIN 码解锁")
-                            Button("解锁 PIN") {
+                            RevealableSecureField(L10n.Internet.Modem.enterSimPinToUnlock, text: $pinInput, prompt: L10n.Internet.Modem.enterSimPinToUnlock)
+                            Button(L10n.Internet.Modem.unlockPin) {
                                 Task {
                                     if await viewModel.unlockModemSimPin(pinInput) {
                                         pinInput = ""
@@ -143,171 +143,171 @@ struct ModemSectionView: View {
 
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                         GridRow {
-                            Text("APN")
+                            Text(L10n.verbatim("APN"))
                                 .foregroundStyle(.secondary)
                                 .frame(width: 110, alignment: .leading)
-                            TextField("运营商 APN", text: $viewModel.modemFormAPN)
+                            TextField(L10n.Internet.Modem.carrierApn, text: $viewModel.modemFormAPN)
                                 .textFieldStyle(.roundedBorder)
                         }
                         GridRow {
-                            Text("拨号号码")
+                            Text(L10n.Internet.Modem.dialNumber)
                                 .foregroundStyle(.secondary)
-                            TextField("*99#", text: $viewModel.modemFormDialNumber)
+                            TextField(L10n.verbatim("*99#"), text: $viewModel.modemFormDialNumber)
                                 .textFieldStyle(.roundedBorder)
                                 .monospaced()
                         }
                         GridRow {
-                            Text("拨号协议")
+                            Text(L10n.Internet.Modem.dialProtocol)
                                 .foregroundStyle(.secondary)
-                            Picker("", selection: $viewModel.modemFormProtocol) {
-                                Text("QCM").tag("qcm")
-                                Text("QMI").tag("qmi")
-                                Text("MBIM").tag("mbim")
-                                Text("ECM").tag("ecm")
-                                Text("NCM").tag("ncm")
+                            Picker(L10n.verbatim(""), selection: $viewModel.modemFormProtocol) {
+                                Text(L10n.verbatim("QCM")).tag("qcm")
+                                Text(L10n.verbatim("QMI")).tag("qmi")
+                                Text(L10n.verbatim("MBIM")).tag("mbim")
+                                Text(L10n.verbatim("ECM")).tag("ecm")
+                                Text(L10n.verbatim("NCM")).tag("ncm")
                             }
                             .labelsHidden()
                         }
                         GridRow {
-                            Text("认证方式")
+                            Text(L10n.Internet.Modem.authentication)
                                 .foregroundStyle(.secondary)
-                            Picker("", selection: $viewModel.modemFormAuth) {
-                                Text("None").tag("none")
-                                Text("PAP").tag("pap")
-                                Text("CHAP").tag("chap")
-                                Text("PAP/CHAP").tag("both")
+                            Picker(L10n.verbatim(""), selection: $viewModel.modemFormAuth) {
+                                Text(L10n.Common.none).tag("none")
+                                Text(L10n.verbatim("PAP")).tag("pap")
+                                Text(L10n.verbatim("CHAP")).tag("chap")
+                                Text(L10n.verbatim("PAP/CHAP")).tag("both")
                             }
                             .labelsHidden()
                         }
                         if viewModel.modemFormAuth != "none" {
                             GridRow {
-                                Text("用户名")
+                                Text(L10n.Common.username)
                                     .foregroundStyle(.secondary)
-                                TextField("可选", text: $viewModel.modemFormUsername)
+                                TextField(L10n.Internet.optional, text: $viewModel.modemFormUsername)
                                     .textFieldStyle(.roundedBorder)
                             }
                             GridRow {
-                                Text("密码")
+                                Text(L10n.Common.password)
                                     .foregroundStyle(.secondary)
-                                RevealableSecureField("可选", text: $viewModel.modemFormPassword, prompt: "可选")
+                                RevealableSecureField(L10n.Internet.optional, text: $viewModel.modemFormPassword, prompt: L10n.Internet.optional)
                             }
                         }
                         GridRow {
-                            Text("IP 类型")
+                            Text(L10n.Internet.Modem.ipType)
                                 .foregroundStyle(.secondary)
-                            Picker("", selection: $viewModel.modemFormIPType) {
-                                Text("IPv4 & IPv6").tag(0)
-                                Text("仅 IPv4").tag(1)
-                                Text("仅 IPv6").tag(2)
+                            Picker(L10n.verbatim(""), selection: $viewModel.modemFormIPType) {
+                                Text(L10n.verbatim("IPv4 & IPv6")).tag(0)
+                                Text(L10n.Common.ipv4Only).tag(1)
+                                Text(L10n.Common.ipv6Only).tag(2)
                             }
                             .labelsHidden()
                         }
                         GridRow {
-                            Text("TTL")
+                            Text(L10n.verbatim("TTL"))
                                 .foregroundStyle(.secondary)
-                            TextField("留空默认，范围 1–255", text: $viewModel.modemFormTTL)
+                            TextField(L10n.Internet.leaveBlankDefault1255, text: $viewModel.modemFormTTL)
                                 .textFieldStyle(.roundedBorder)
                                 .monospacedDigit()
                         }
                         GridRow {
-                            Text("IPv6 HL")
+                            Text(L10n.verbatim("IPv6 HL"))
                                 .foregroundStyle(.secondary)
-                            TextField("留空默认，范围 1–255", text: $viewModel.modemFormHL)
+                            TextField(L10n.Internet.leaveBlankDefault1255, text: $viewModel.modemFormHL)
                                 .textFieldStyle(.roundedBorder)
                                 .monospacedDigit()
                         }
                         GridRow {
-                            Text("MTU")
+                            Text(L10n.verbatim("MTU"))
                                 .foregroundStyle(.secondary)
-                            TextField("留空默认，范围 576–9200", text: $viewModel.modemFormMTU)
+                            TextField(L10n.Internet.leaveBlankDefault5769200, text: $viewModel.modemFormMTU)
                                 .textFieldStyle(.roundedBorder)
                                 .monospacedDigit()
                         }
                     }
 
-                    Toggle("允许数据漫游", isOn: $viewModel.modemFormRoaming)
+                    Toggle(L10n.Internet.Modem.allowDataRoaming, isOn: $viewModel.modemFormRoaming)
 
                     HStack {
                         Spacer()
-                        SaveActionButton(title: "保存 SIM 设置", isSaving: viewModel.isRunningModemAction) {
+                        SaveActionButton(title: L10n.Internet.Modem.saveSimSettings, isSaving: viewModel.isRunningModemAction) {
                             await viewModel.saveModemSimConfig()
                         }
                     }
 
                     if !isTrafficHidden {
-                        DisclosureGroup("流量统计与限额设置", isExpanded: $showTrafficSettings) {
+                        DisclosureGroup(L10n.Internet.Modem.flowStatisticsQuotaSettings, isExpanded: $showTrafficSettings) {
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
                                     KeyValueRow(
-                                        label: "已用流量",
+                                        label: L10n.Internet.Modem.dataUsed,
                                         value: VPNValidation.formatBytes(viewModel.modemTrafficUsedBytes),
                                         monospaced: true
                                     )
-                                    Button("清零已用流量", role: .destructive) {
+                                    Button(L10n.Internet.Modem.resetUsedTraffic, role: .destructive) {
                                         showClearTrafficConfirmation = true
                                     }
                                     .buttonStyle(.bordered)
                                     .disabled(viewModel.isRunningModemAction)
                                 }
 
-                                Toggle("保存流量统计到闪存", isOn: $viewModel.modemTrafficSaveToFlash)
-                                Toggle("启用月度/周期流量限额", isOn: $viewModel.modemTrafficLimitEnabled)
+                                Toggle(L10n.Internet.Modem.saveTrafficStatsToFlash, isOn: $viewModel.modemTrafficSaveToFlash)
+                                Toggle(L10n.Internet.Modem.enableMonthlyPeriodicDataLimit, isOn: $viewModel.modemTrafficLimitEnabled)
 
                                 if viewModel.modemTrafficLimitEnabled {
                                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                                         GridRow {
-                                            Text("限额阈值")
+                                            Text(L10n.Internet.Modem.quotaThreshold)
                                                 .foregroundStyle(.secondary)
                                                 .frame(width: 110, alignment: .leading)
                                             HStack(spacing: 8) {
-                                                TextField("1–99999", text: $viewModel.modemTrafficThreshold)
+                                                TextField(L10n.verbatim("1–99999"), text: $viewModel.modemTrafficThreshold)
                                                     .textFieldStyle(.roundedBorder)
                                                     .monospacedDigit()
-                                                Picker("单位", selection: $viewModel.modemTrafficUnit) {
-                                                    Text("KB").tag("KB")
-                                                    Text("MB").tag("MB")
-                                                    Text("GB").tag("GB")
+                                                Picker(L10n.Internet.Modem.unit, selection: $viewModel.modemTrafficUnit) {
+                                                    Text(L10n.verbatim("KB")).tag("KB")
+                                                    Text(L10n.verbatim("MB")).tag("MB")
+                                                    Text(L10n.verbatim("GB")).tag("GB")
                                                 }
                                                 .labelsHidden()
                                                 .frame(width: 80)
                                             }
                                         }
                                         GridRow {
-                                            Text("重置周期")
+                                            Text(L10n.Internet.Modem.resetCycle)
                                                 .foregroundStyle(.secondary)
-                                            Picker("重置周期", selection: $viewModel.modemTrafficResetPeriod) {
-                                                Text("每日").tag("day")
-                                                Text("每周").tag("week")
-                                                Text("每月").tag("month")
-                                                Text("每季度").tag("season")
-                                                Text("每年").tag("year")
+                                            Picker(L10n.Internet.Modem.resetCycle, selection: $viewModel.modemTrafficResetPeriod) {
+                                                Text(L10n.Internet.Modem.daily).tag("day")
+                                                Text(L10n.Internet.Modem.weekly).tag("week")
+                                                Text(L10n.Internet.Modem.monthly).tag("month")
+                                                Text(L10n.Internet.Modem.quarterly).tag("season")
+                                                Text(L10n.Internet.Modem.yearly).tag("year")
                                             }
                                             .labelsHidden()
                                         }
                                         if viewModel.modemTrafficResetPeriod == "season"
                                             || viewModel.modemTrafficResetPeriod == "year" {
                                             GridRow {
-                                                Text("重置月份")
+                                                Text(L10n.Internet.Modem.resetMonth)
                                                     .foregroundStyle(.secondary)
-                                                TextField("1–12", text: $viewModel.modemTrafficResetMonth)
+                                                TextField(L10n.verbatim("1–12"), text: $viewModel.modemTrafficResetMonth)
                                                     .textFieldStyle(.roundedBorder)
                                             }
                                         }
                                         if viewModel.modemTrafficResetPeriod != "day" {
                                             GridRow {
-                                                Text(viewModel.modemTrafficResetPeriod == "week" ? "重置星期" : "重置日期")
+                                                Text(viewModel.modemTrafficResetPeriod == "week" ? L10n.Internet.Modem.resetWeekday : L10n.Internet.Modem.resetDay)
                                                     .foregroundStyle(.secondary)
                                                 TextField(
-                                                    viewModel.modemTrafficResetPeriod == "week" ? "1–7" : "1–31",
+                                                    viewModel.modemTrafficResetPeriod == "week" ? L10n.verbatim("1–7") : L10n.verbatim("1–31"),
                                                     text: $viewModel.modemTrafficResetDay
                                                 )
                                                 .textFieldStyle(.roundedBorder)
                                             }
                                         }
                                         GridRow {
-                                            Text("重置小时")
+                                            Text(L10n.Internet.Modem.resetHour)
                                                 .foregroundStyle(.secondary)
-                                            TextField("0–23", text: $viewModel.modemTrafficResetHour)
+                                            TextField(L10n.verbatim("0–23"), text: $viewModel.modemTrafficResetHour)
                                                 .textFieldStyle(.roundedBorder)
                                         }
                                     }
@@ -315,7 +315,7 @@ struct ModemSectionView: View {
 
                                 HStack {
                                     Spacer()
-                                    SaveActionButton(title: "保存流量设置", isSaving: viewModel.isRunningModemAction) {
+                                    SaveActionButton(title: L10n.Internet.Modem.saveTrafficSettings, isSaving: viewModel.isRunningModemAction) {
                                         await viewModel.saveModemTrafficConfigFromForm()
                                     }
                                 }
@@ -325,19 +325,19 @@ struct ModemSectionView: View {
                     }
 
                     if viewModel.activeUSBModemPhysicalSims.count > 1 || viewModel.modemSlotFailoverConfig != nil {
-                        DisclosureGroup("双卡自动切换策略", isExpanded: $showFailoverSettings) {
+                        DisclosureGroup(L10n.Internet.Modem.dualSimFailoverPolicy, isExpanded: $showFailoverSettings) {
                             VStack(alignment: .leading, spacing: 12) {
-                                Toggle("启用 SIM 卡槽故障切换", isOn: $viewModel.modemFailoverEnabled)
+                                Toggle(L10n.Internet.Modem.enableSimSlotFailover, isOn: $viewModel.modemFailoverEnabled)
 
                                 if viewModel.modemFailoverEnabled {
                                     if !viewModel.modemFailoverSlotPriority.isEmpty {
                                         VStack(alignment: .leading, spacing: 6) {
-                                            Text("卡槽优先级（越靠前优先级越高）")
+                                            Text(L10n.Internet.Modem.slotPriorityHigherItemsHave)
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                             ForEach(Array(viewModel.modemFailoverSlotPriority.enumerated()), id: \.element) { index, slot in
                                                 HStack {
-                                                    Text("#\(index + 1) · SIM 卡槽 \(slot + 1)")
+                                                    Text(L10n.Internet.Modem.simSlotV2(index + 1, slot + 1))
                                                         .font(.callout)
                                                     Spacer()
                                                     Button {
@@ -346,7 +346,7 @@ struct ModemSectionView: View {
                                                         Image(systemName: "arrow.up")
                                                     }
                                                     .buttonStyle(.bordered)
-                                                    .accessibilityLabel("上移 SIM 卡槽优先级")
+                                                    .accessibilityLabel(L10n.Internet.Modem.moveSimSlotPriorityUp)
                                                     .disabled(index == 0)
 
                                                     Button {
@@ -355,7 +355,7 @@ struct ModemSectionView: View {
                                                         Image(systemName: "arrow.down")
                                                     }
                                                     .buttonStyle(.bordered)
-                                                    .accessibilityLabel("下移 SIM 卡槽优先级")
+                                                    .accessibilityLabel(L10n.Internet.Modem.moveSimSlotPriorityDown)
                                                     .disabled(index == viewModel.modemFailoverSlotPriority.count - 1)
                                                 }
                                                 .padding(.horizontal, 10)
@@ -365,23 +365,23 @@ struct ModemSectionView: View {
                                         }
                                     }
 
-                                    Toggle("定时恢复首选卡槽", isOn: $viewModel.modemFailoverTimingEnabled)
+                                    Toggle(L10n.Internet.Modem.scheduledPreferredSlotRecovery, isOn: $viewModel.modemFailoverTimingEnabled)
 
                                     if viewModel.modemFailoverTimingEnabled {
                                         HStack(spacing: 10) {
-                                            Text("恢复时间")
+                                            Text(L10n.Internet.Modem.restoreTime)
                                                 .foregroundStyle(.secondary)
-                                            Picker("小时", selection: $viewModel.modemFailoverHour) {
+                                            Picker(L10n.Internet.Modem.hours, selection: $viewModel.modemFailoverHour) {
                                                 ForEach(Self.hourLabels, id: \.self) { label in
-                                                    Text("\(label) 时").tag(label)
+                                                    Text(L10n.Internet.Modem.hr(label)).tag(label)
                                                 }
                                             }
                                             .labelsHidden()
                                             .frame(width: 90)
 
-                                            Picker("分钟", selection: $viewModel.modemFailoverMinute) {
+                                            Picker(L10n.Common.minutes, selection: $viewModel.modemFailoverMinute) {
                                                 ForEach(Self.minuteLabels, id: \.self) { label in
-                                                    Text("\(label) 分").tag(label)
+                                                    Text(L10n.Internet.Modem.min(label)).tag(label)
                                                 }
                                             }
                                             .labelsHidden()
@@ -392,7 +392,7 @@ struct ModemSectionView: View {
 
                                 HStack {
                                     Spacer()
-                                    SaveActionButton(title: "保存切卡策略", isSaving: viewModel.isRunningModemAction) {
+                                    SaveActionButton(title: L10n.Internet.Modem.saveSimSwitchingPolicy, isSaving: viewModel.isRunningModemAction) {
                                         await viewModel.saveModemSlotFailoverConfigFromForm()
                                     }
                                 }
@@ -401,14 +401,14 @@ struct ModemSectionView: View {
                         }
                     }
 
-                    DisclosureGroup("高级工具 (APN 配置 / AT 指令 / 诊断 / 重启)", isExpanded: $showTools) {
+                    DisclosureGroup(L10n.Internet.Modem.advancedToolsApnCommandsDiagnostics, isExpanded: $showTools) {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(spacing: 8) {
-                                TextField("配置名", text: $newProfileName)
+                                TextField(L10n.Internet.Modem.profileName, text: $newProfileName)
                                     .textFieldStyle(.roundedBorder)
-                                TextField("APN", text: $newProfileAPN)
+                                TextField(L10n.verbatim("APN"), text: $newProfileAPN)
                                     .textFieldStyle(.roundedBorder)
-                                Button("保存配置") {
+                                Button(L10n.Common.saveConfiguration) {
                                     Task {
                                         await viewModel.saveModemProfile(
                                             ModemSetProfileParams(
@@ -438,11 +438,11 @@ struct ModemSectionView: View {
                             if !viewModel.modemProfiles.isEmpty {
                                 ForEach(viewModel.modemProfiles) { profile in
                                     HStack {
-                                        Text("\(profile.name) (\(profile.apn ?? ""))")
+                                        Text(L10n.verbatim("\(profile.name) (\(profile.apn ?? ""))"))
                                             .font(.callout)
                                         Spacer()
                                         if profile.profileID?.value != nil {
-                                            Button("删除", role: .destructive) {
+                                            Button(L10n.Common.delete, role: .destructive) {
                                                 deletingProfile = profile
                                             }
                                             .buttonStyle(.bordered)
@@ -456,10 +456,10 @@ struct ModemSectionView: View {
                             Divider()
 
                             HStack(spacing: 8) {
-                                TextField("AT 指令", text: $atCommandInput)
+                                TextField(L10n.Internet.Modem.atCommand, text: $atCommandInput)
                                     .textFieldStyle(.roundedBorder)
                                     .monospaced()
-                                Button("发送 AT") {
+                                Button(L10n.Internet.Modem.sendAt) {
                                     Task { await viewModel.sendModemATCommand(atCommandInput) }
                                 }
                                 .buttonStyle(.bordered)
@@ -479,7 +479,7 @@ struct ModemSectionView: View {
                             }
 
                             HStack {
-                                Button("获取调试信息") {
+                                Button(L10n.Internet.Modem.getDebugInfo) {
                                     Task { await viewModel.loadModemDebugInfo() }
                                 }
                                 .buttonStyle(.bordered)
@@ -487,7 +487,7 @@ struct ModemSectionView: View {
 
                                 Spacer()
 
-                                Button("重启调制解调器", role: .destructive) {
+                                Button(L10n.Internet.Modem.restartModem, role: .destructive) {
                                     showRebootModemConfirmation = true
                                 }
                                 .buttonStyle(.bordered)
@@ -498,11 +498,11 @@ struct ModemSectionView: View {
                                 let debugText = viewModel.modemDebugLines.joined(separator: "\n")
                                 VStack(alignment: .trailing, spacing: 6) {
                                     HStack {
-                                        Text("调试输出")
+                                        Text(L10n.Internet.Modem.debugOutput)
                                             .font(.caption.weight(.medium))
                                             .foregroundStyle(.secondary)
                                         Spacer()
-                                        CopyIconButton(text: debugText, help: "复制调试信息", toastManager: appViewModel.toastManager)
+                                        CopyIconButton(text: debugText, help: L10n.Internet.Modem.copyDebugInfo, toastManager: appViewModel.toastManager)
                                     }
                                     ScrollView {
                                         Text(debugText)
@@ -524,52 +524,52 @@ struct ModemSectionView: View {
                     }
                 } else {
                     EmptyInlineStateView(
-                        title: "未检测到 USB 调制解调器",
+                        title: L10n.Internet.Modem.noUsbModemDetected,
                         systemImage: "antenna.radiowaves.left.and.right.slash",
-                        description: "请插入支持的 USB 移动宽带网卡或蜂窝模块后刷新。"
+                        description: L10n.Internet.Modem.insertSupportedUsbMobileBroadband
                     )
                 }
             }
         }
-        .confirmationDialog("断开蜂窝连接", isPresented: $showDisconnectConfirmation, titleVisibility: .visible) {
-            Button("断开连接", role: .destructive) {
+        .confirmationDialog(L10n.Internet.Modem.disconnectCellular, isPresented: $showDisconnectConfirmation, titleVisibility: .visible) {
+            Button(L10n.Common.disconnect, role: .destructive) {
                 Task { await viewModel.disconnectModem() }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("确定要断开当前 USB 调制解调器拨号连接吗？")
+            Text(L10n.Internet.Modem.disconnectCurrentUsbModemConnection)
         }
-        .confirmationDialog("清零已用流量", isPresented: $showClearTrafficConfirmation, titleVisibility: .visible) {
-            Button("确认清零", role: .destructive) {
+        .confirmationDialog(L10n.Internet.Modem.resetUsedTraffic, isPresented: $showClearTrafficConfirmation, titleVisibility: .visible) {
+            Button(L10n.Internet.Modem.reset, role: .destructive) {
                 Task { await viewModel.saveModemTrafficConfigFromForm(clearUsed: true) }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("将重置当前 SIM 卡的已用流量统计计数，操作不可恢复。")
+            Text(L10n.Internet.Modem.resetsUsedDataCounterCurrent)
         }
         .confirmationDialog(
-            "删除 APN 配置",
+            L10n.Internet.Modem.deleteApnProfile,
             isPresented: Binding(get: { deletingProfile != nil }, set: { if !$0 { deletingProfile = nil } }),
             titleVisibility: .visible,
             presenting: deletingProfile
         ) { profile in
-            Button("删除配置", role: .destructive) {
+            Button(L10n.Internet.Modem.deleteConfiguration, role: .destructive) {
                 if let pid = profile.profileID?.value {
                     Task { await viewModel.removeModemProfile(id: pid) }
                 }
                 deletingProfile = nil
             }
-            Button("取消", role: .cancel) { deletingProfile = nil }
+            Button(L10n.Common.cancel, role: .cancel) { deletingProfile = nil }
         } message: { profile in
-            Text("确定要删除 APN 配置“\(profile.name)”吗？")
+            Text(L10n.Internet.Modem.deleteApnProfileFormatted(profile.name))
         }
-        .confirmationDialog("重启 USB 调制解调器", isPresented: $showRebootModemConfirmation, titleVisibility: .visible) {
-            Button("确认重启", role: .destructive) {
+        .confirmationDialog(L10n.Internet.Modem.restartUsbModem, isPresented: $showRebootModemConfirmation, titleVisibility: .visible) {
+            Button(L10n.Common.reboot, role: .destructive) {
                 Task { await viewModel.rebootModem(hardwareReset: false) }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("重启调制解调器将导致移动网络暂时断开，耗时约 15–30 秒。")
+            Text(L10n.Internet.Modem.restartingModemWillTemporarilyDisconnect)
         }
         .onAppear {
             if viewModel.selectedModemBus.isEmpty, let first = viewModel.attachedUSBModems.first?.bus {

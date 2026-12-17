@@ -13,7 +13,7 @@ struct FirmwareUpgradeView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingUpgrade && !viewModel.hasLoadedUpgrade,
             errorMessage: viewModel.hasLoadedUpgrade ? nil : viewModel.upgradeErrorMessage,
-            loadingMessage: "正在加载固件升级信息...",
+            loadingMessage: L10n.System.Upgrade.loadingFirmwareUpgradeInfo,
             retryAction: { await viewModel.loadUpgradeState() }
         ) {
             PageScrollContainer(maxWidth: .standard, spacing: 18) {
@@ -23,7 +23,7 @@ struct FirmwareUpgradeView: View {
                 dpiLibraryCard
             }
         }
-        .navigationTitle("固件升级")
+        .navigationTitle(L10n.Common.firmwareUpgrade)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 ToolbarRefreshControls(isRefreshing: viewModel.isLoadingUpgrade) {
@@ -53,15 +53,15 @@ struct FirmwareUpgradeView: View {
                     await viewModel.uploadAndCheckLocalFirmware(fileURL: url)
                 }
             case .failure(let error):
-                viewModel.toastManager.showError("选择固件文件失败：\(error.localizedDescription)")
+                viewModel.toastManager.showError(L10n.System.Upgrade.failedToSelectFirmwareFile(error.localizedDescription))
             }
         }
         .confirmationDialog(
-            "确认刷入本地固件",
+            L10n.System.Upgrade.flashLocalFirmware,
             isPresented: $showLocalInstallConfirmation,
             titleVisibility: .visible
         ) {
-            Button("开始升级并重启", role: .destructive) {
+            Button(L10n.System.Upgrade.startUpgradeReboot, role: .destructive) {
                 Task {
                     await viewModel.startLocalUpgrade(
                         keepConfig: viewModel.localUpgradeKeepConfig,
@@ -69,16 +69,16 @@ struct FirmwareUpgradeView: View {
                     )
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("固件刷入过程请勿断电，路由器将在安装完成后自动重启。")
+            Text(L10n.System.Upgrade.doNotPowerOffWhile)
         }
         .confirmationDialog(
-            "确认执行在线固件升级",
+            L10n.System.Upgrade.performOnlineFirmwareUpgrade,
             isPresented: $showOnlineUpgradeConfirmation,
             titleVisibility: .visible
         ) {
-            Button("下载并升级", role: .destructive) {
+            Button(L10n.System.Upgrade.downloadUpgrade, role: .destructive) {
                 Task {
                     await viewModel.startOnlineUpgrade(
                         keepConfig: viewModel.onlineUpgradeKeepConfig,
@@ -86,9 +86,9 @@ struct FirmwareUpgradeView: View {
                     )
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("在线升级将下载新版本固件并在校验后自动刷入重启，请确保路由器供电稳定。")
+            Text(L10n.System.Upgrade.onlineUpgradeWillDownloadVerify)
         }
     }
 
@@ -106,9 +106,9 @@ struct FirmwareUpgradeView: View {
             || !(appViewModel.systemInfo?.firmwareDate?.isEmpty ?? true)
 
         return SectionCardView(
-            title: "自动更新检测",
+            title: L10n.System.Upgrade.autoUpdateCheck,
             systemImage: "arrow.triangle.2.circlepath",
-            subtitle: "定期检查 GL.iNet 官方服务器的新版本固件",
+            subtitle: L10n.System.Upgrade.periodicallyCheckGlInetServers,
             showsContent: hasFirmwareInfo,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -117,7 +117,7 @@ struct FirmwareUpgradeView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用自动检查固件更新",
+                        L10n.System.Upgrade.autoCheckFirmwareUpdates,
                         isOn: Binding(
                             get: { viewModel.upgradeAutoCheckDraft },
                             set: { newValue in
@@ -135,13 +135,13 @@ struct FirmwareUpgradeView: View {
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if let current = appViewModel.systemInfo?.firmwareVersion {
-                    KeyValueRow(label: "当前固件版本", value: current, monospaced: true)
+                    KeyValueRow(label: L10n.System.Upgrade.currentFirmwareVersion, value: current, monospaced: true)
                 }
                 if let type = appViewModel.systemInfo?.firmwareType, !type.isEmpty {
-                    KeyValueRow(label: "固件类型", value: type)
+                    KeyValueRow(label: L10n.System.Upgrade.firmwareType, value: type)
                 }
                 if let date = appViewModel.systemInfo?.firmwareDate, !date.isEmpty {
-                    KeyValueRow(label: "编译日期", value: date, monospaced: true)
+                    KeyValueRow(label: L10n.Common.buildDate, value: date, monospaced: true)
                 }
             }
         }
@@ -149,9 +149,9 @@ struct FirmwareUpgradeView: View {
 
     private var onlineUpgradeCard: some View {
         SectionCardView(
-            title: "在线固件升级",
+            title: L10n.System.Upgrade.onlineFirmwareUpgrade,
             systemImage: "icloud.and.arrow.down",
-            subtitle: "从 GL.iNet 官方固件源检查并下载最新固件"
+            subtitle: L10n.System.Upgrade.checkDownloadLatestFirmwareGl
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
@@ -162,22 +162,22 @@ struct FirmwareUpgradeView: View {
                             if viewModel.isCheckingOnlineFirmware {
                                 ProgressView().controlSize(.small)
                             }
-                            Text(viewModel.isCheckingOnlineFirmware ? "检查中..." : "检查新版本")
+                            Text(viewModel.isCheckingOnlineFirmware ? L10n.Common.checking : L10n.System.Upgrade.checkForUpdates)
                         }
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(viewModel.isCheckingOnlineFirmware || viewModel.isOnlineUpgrading)
 
                     if viewModel.hasCheckedOnline && viewModel.onlineCheckResult?.hasNewVersion != true {
-                        StatusBadgeView(text: "已是最新版本", tone: .positive, systemImage: "checkmark.circle")
+                        StatusBadgeView(text: L10n.Common.upToDate, tone: .positive, systemImage: "checkmark.circle")
                     }
                 }
 
                 if let online = viewModel.onlineCheckResult, online.hasNewVersion {
                     Divider()
-                    KeyValueRow(label: "发现新版本", value: online.versionNew ?? "--", monospaced: true)
+                    KeyValueRow(label: L10n.System.Upgrade.newVersionAvailable, value: online.versionNew ?? "--", monospaced: true)
                     if let type = online.newFirmwareType, !type.isEmpty {
-                        KeyValueRow(label: "发布类型", value: type)
+                        KeyValueRow(label: L10n.System.Upgrade.releaseType, value: type)
                     }
                     if let note = online.preferredReleaseNote {
                         Text(note)
@@ -189,22 +189,22 @@ struct FirmwareUpgradeView: View {
                             .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                     }
 
-                    Toggle("保留现有系统配置", isOn: $viewModel.onlineUpgradeKeepConfig)
+                    Toggle(L10n.System.Upgrade.keepCurrentSettings, isOn: $viewModel.onlineUpgradeKeepConfig)
                         .toggleStyle(.switch)
-                    Toggle("保留已安装的 opkg 软件包", isOn: $viewModel.onlineUpgradeKeepPackage)
+                    Toggle(L10n.System.Upgrade.keepInstalledOpkgPackages, isOn: $viewModel.onlineUpgradeKeepPackage)
                         .toggleStyle(.switch)
 
                     HStack {
                         Spacer()
 
                         if viewModel.isOnlineUpgrading {
-                            Button("取消下载", role: .destructive) {
+                            Button(L10n.System.Upgrade.cancelDownload, role: .destructive) {
                                 Task { await viewModel.cancelOnlineUpgrade() }
                             }
                             .buttonStyle(.bordered)
                         }
 
-                        Button("开始在线升级") {
+                        Button(L10n.System.Upgrade.startOnlineUpgrade) {
                             showOnlineUpgradeConfirmation = true
                         }
                         .buttonStyle(.borderedProminent)
@@ -228,7 +228,7 @@ struct FirmwareUpgradeView: View {
                     InlineBannerView(
                         tone: .warning,
                         title: "",
-                        message: "路由器可用内存不足，请先重启设备后再试"
+                        message: L10n.System.Upgrade.insufficientRouterMemoryRebootDevice
                     )
                 }
             }
@@ -237,16 +237,16 @@ struct FirmwareUpgradeView: View {
 
     private var localUpgradeCard: some View {
         SectionCardView(
-            title: "本地固件升级",
+            title: L10n.System.Upgrade.localFirmwareUpgrade,
             systemImage: "doc.badge.arrow.up",
-            subtitle: "选择本地 .img / .bin / .tar 固件镜像上传并校验"
+            subtitle: L10n.System.Upgrade.selectLocalImgBinTar
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
                     Button {
                         showFirmwareFileImporter = true
                     } label: {
-                        Label("选择固件文件...", systemImage: "folder")
+                        Label(L10n.System.Upgrade.chooseFirmwareFile, systemImage: "folder")
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isUploadingLocalFirmware || viewModel.isCheckingLocalFirmware || viewModel.isStartingLocalUpgrade)
@@ -262,14 +262,14 @@ struct FirmwareUpgradeView: View {
                 if viewModel.isUploadingLocalFirmware {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("正在上传固件至路由器...")
+                        Text(L10n.System.Upgrade.uploadingFirmwareToRouter)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 } else if viewModel.isCheckingLocalFirmware {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("正在校验固件完整性与平台兼容性...")
+                        Text(L10n.System.Upgrade.verifyingFirmwareIntegrityPlatform)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -286,10 +286,10 @@ struct FirmwareUpgradeView: View {
                     )
 
                     if let version = check.version, !version.isEmpty {
-                        KeyValueRow(label: "固件版本", value: version, monospaced: true)
+                        KeyValueRow(label: L10n.Common.firmwareVersion, value: version, monospaced: true)
                     }
                     if let firmwareType = check.firmwareType, !firmwareType.isEmpty {
-                        KeyValueRow(label: "固件类型", value: firmwareType)
+                        KeyValueRow(label: L10n.System.Upgrade.firmwareType, value: firmwareType)
                     }
                     if let sha256 = check.sha256, !sha256.isEmpty {
                         KeyValueRow(label: "SHA-256", value: sha256, monospaced: true, copyable: true)
@@ -305,9 +305,9 @@ struct FirmwareUpgradeView: View {
                     }
 
                     if status.allowsInstall {
-                        Toggle("保留现有系统配置", isOn: $viewModel.localUpgradeKeepConfig)
+                        Toggle(L10n.System.Upgrade.keepCurrentSettings, isOn: $viewModel.localUpgradeKeepConfig)
                             .toggleStyle(.switch)
-                        Toggle("保留已安装的软件包", isOn: $viewModel.localUpgradeKeepPackage)
+                        Toggle(L10n.System.Upgrade.keepInstalledPackages, isOn: $viewModel.localUpgradeKeepPackage)
                             .toggleStyle(.switch)
 
                         HStack {
@@ -319,10 +319,10 @@ struct FirmwareUpgradeView: View {
                                     HStack(spacing: 6) {
                                         ProgressView()
                                             .controlSize(.small)
-                                        Text("正在启动升级...")
+                                        Text(L10n.System.Upgrade.startingUpgrade)
                                     }
                                 } else {
-                                    Text("安装本地固件")
+                                    Text(L10n.System.Upgrade.installLocalFirmware)
                                 }
                             }
                             .buttonStyle(.borderedProminent)
@@ -334,7 +334,7 @@ struct FirmwareUpgradeView: View {
                 if viewModel.isWaitingForRebootRecovery {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("固件刷入中，正在探测路由器恢复上线...")
+                        Text(L10n.System.Upgrade.flashingFirmwareWaitingRouterCome)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -342,7 +342,7 @@ struct FirmwareUpgradeView: View {
                     InlineBannerView(
                         tone: .positive,
                         title: "",
-                        message: "路由器已重启并恢复在线"
+                        message: L10n.System.Upgrade.routerRebootedBackOnline
                     )
                 } else if let timeoutMsg = viewModel.rebootRecoveryTimeoutMessage {
                     InlineBannerView(
@@ -357,16 +357,16 @@ struct FirmwareUpgradeView: View {
 
     private var dpiLibraryCard: some View {
         SectionCardView(
-            title: "DPI 特征库更新",
+            title: L10n.System.Upgrade.dpiSignatureUpdate,
             systemImage: "shield.lefthalf.filled",
-            subtitle: "流量识别、内容防护与 QoS 依赖的深度包检测特征库"
+            subtitle: L10n.System.Upgrade.deepPacketInspectionSignatureDatabase
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if let dpi = viewModel.dpiConfig {
-                    KeyValueRow(label: "当前特征库版本", value: dpi.libVersion.isEmpty ? "--" : dpi.libVersion, monospaced: true)
-                    KeyValueRow(label: "OTA 客户端版本", value: dpi.otaVersion.isEmpty ? "--" : dpi.otaVersion, monospaced: true)
+                    KeyValueRow(label: L10n.Common.currentSignatureVersion, value: dpi.libVersion.isEmpty ? "--" : dpi.libVersion, monospaced: true)
+                    KeyValueRow(label: L10n.System.Upgrade.otaClientVersion, value: dpi.otaVersion.isEmpty ? "--" : dpi.otaVersion, monospaced: true)
                 } else {
-                    Text("尚未获取到 DPI 特征库版本信息。")
+                    Text(L10n.System.Upgrade.dpiSignatureDatabaseVersionNot)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -374,13 +374,13 @@ struct FirmwareUpgradeView: View {
                 if let check = viewModel.dpiCheckResult {
                     if check.upgradeAvailable {
                         StatusBadgeView(
-                            text: "可更新至 \(check.libNewVersion)",
+                            text: L10n.System.Upgrade.updateTo(check.libNewVersion),
                             tone: .accent,
                             systemImage: "arrow.down.circle"
                         )
                     } else {
                         StatusBadgeView(
-                            text: "特征库已是最新版本",
+                            text: L10n.System.Upgrade.signatureDatabaseUpDate,
                             tone: .positive,
                             systemImage: "checkmark.circle"
                         )
@@ -397,7 +397,7 @@ struct FirmwareUpgradeView: View {
                             if viewModel.isCheckingDPI {
                                 ProgressView().controlSize(.small)
                             }
-                            Text(viewModel.isCheckingDPI ? "检查中..." : "检查特征库更新")
+                            Text(viewModel.isCheckingDPI ? L10n.Common.checking : L10n.System.Upgrade.checkSignatureUpdates)
                         }
                     }
                     .buttonStyle(.bordered)
@@ -411,7 +411,7 @@ struct FirmwareUpgradeView: View {
                                 if viewModel.isUpgradingDPI {
                                     ProgressView().controlSize(.small)
                                 }
-                                Text(viewModel.isUpgradingDPI ? "更新中..." : "立即更新特征库")
+                                Text(viewModel.isUpgradingDPI ? L10n.System.Upgrade.updating : L10n.System.Upgrade.updateSignaturesNow)
                             }
                         }
                         .buttonStyle(.borderedProminent)

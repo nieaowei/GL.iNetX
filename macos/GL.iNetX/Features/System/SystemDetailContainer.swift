@@ -31,7 +31,7 @@ struct SystemDetailContainer: View {
         case .reset:
             ResetAndRebootView(appViewModel: appViewModel, viewModel: appViewModel.systemAdminViewModel)
         case .advancedLuCI:
-            LuCIContainerView(appViewModel: appViewModel, title: "高级设置 (LuCI)", subpath: nil)
+            LuCIContainerView(appViewModel: appViewModel, title: L10n.Common.advancedSettingsLuci, subpath: nil)
         default:
             SystemOverviewView(
                 viewModel: appViewModel,

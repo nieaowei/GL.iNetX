@@ -11,8 +11,8 @@ enum DPIServiceType: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .flowStatistics: return "应用流量统计"
-        case .contentProtection: return "内容过滤"
+        case .flowStatistics: return L10n.Common.appTrafficStatistics
+        case .contentProtection: return L10n.Common.contentFiltering
         case .qos: return "QoS"
         }
     }
@@ -140,18 +140,18 @@ struct DPIAppCategory: Decodable, Equatable, Hashable, Identifiable, Sendable {
 
     static func localizedTitle(for key: String) -> String {
         switch key.lowercased() {
-        case "adult", "sexual_content": return "成人内容"
-        case "gambling": return "赌博网站"
-        case "malware", "malicious_content": return "恶意软件与钓鱼"
-        case "education": return "教育学习"
-        case "meeting": return "在线会议"
-        case "work": return "办公协作"
-        case "webpage": return "网页浏览"
-        case "game": return "游戏娱乐"
-        case "social_entertainment": return "社交与影音"
-        case "shopping": return "网上购物"
-        case "advertisement": return "广告追踪"
-        case "other": return "其他应用"
+        case "adult", "sexual_content": return L10n.Clients.Flow.adultContent
+        case "gambling": return L10n.Clients.Flow.gambling
+        case "malware", "malicious_content": return L10n.Clients.Flow.malwarePhishing
+        case "education": return L10n.Clients.Flow.education
+        case "meeting": return L10n.Clients.Flow.onlineMeetings
+        case "work": return L10n.Common.officeCollaboration
+        case "webpage": return L10n.Common.webBrowsing
+        case "game": return L10n.Common.gamingEntertainment
+        case "social_entertainment": return L10n.Common.socialMedia
+        case "shopping": return L10n.Common.onlineShopping
+        case "advertisement": return L10n.Common.adTracking
+        case "other": return L10n.Common.otherApps
         default: return key
         }
     }
@@ -168,9 +168,9 @@ enum FlowTimeframe: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .hour: return "最近 1 小时"
-        case .day: return "最近 24 小时"
-        case .week: return "最近 7 天"
+        case .hour: return L10n.Clients.Flow.last1Hour
+        case .day: return L10n.Common.last24Hours
+        case .week: return L10n.Clients.Flow.last7Days
         }
     }
 }
@@ -577,7 +577,7 @@ struct FlowAppEntry: Decodable, Equatable, Hashable, Identifiable, Sendable {
     var displayLastClient: String {
         if isTotalRow { return "/" }
         guard let lastClient, !lastClient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return "未知设备"
+            return L10n.Clients.unknownDevice
         }
         return lastClient
     }
@@ -753,8 +753,8 @@ enum ParentalScheduleMode: String, CaseIterable, Identifiable, Codable, Sendable
 
     var title: String {
         switch self {
-        case .everyday: return "每天"
-        case .customize: return "自定义星期"
+        case .everyday: return L10n.Clients.daily
+        case .customize: return L10n.Clients.Flow.customDays
         }
     }
 }
@@ -808,15 +808,15 @@ struct ParentalScheduleEntry: Codable, Equatable, Hashable, Identifiable, Sendab
 
     static func weekdayLabel(for week: Int) -> String {
         switch week {
-        case 0: return "每天"
-        case 1: return "周一"
-        case 2: return "周二"
-        case 3: return "周三"
-        case 4: return "周四"
-        case 5: return "周五"
-        case 6: return "周六"
-        case 7: return "周日"
-        default: return "星期 \(week)"
+        case 0: return L10n.Clients.daily
+        case 1: return L10n.Common.mon
+        case 2: return L10n.Common.tue
+        case 3: return L10n.Common.wed
+        case 4: return L10n.Common.thu
+        case 5: return L10n.Common.fri
+        case 6: return L10n.Common.sat
+        case 7: return L10n.Common.sun
+        default: return L10n.Clients.Flow.day(week)
         }
     }
 }

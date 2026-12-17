@@ -34,9 +34,9 @@ enum CableWANType: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .wan: return "以太网 WAN"
-        case .secondwan: return "以太网 WAN 2"
-        case .usbwan: return "USB 以太网 WAN"
+        case .wan: return L10n.Common.ethernetWan
+        case .secondwan: return L10n.Common.ethernetWan2
+        case .usbwan: return L10n.Internet.usbEthernetWan
         }
     }
 
@@ -55,7 +55,7 @@ enum CableProtocol: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .dhcp: return "DHCP"
         case .pppoe: return "PPPoE"
-        case .staticIP: return "静态 IP"
+        case .staticIP: return L10n.Common.staticIp
         }
     }
 }
@@ -824,9 +824,9 @@ enum RepeaterSecurityMode: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .open: return "开放网络"
+        case .open: return L10n.Internet.openNetwork
         case .psk: return "WPA/WPA2/WPA3 PSK"
-        case .enterpriseEAP: return "802.1X 企业认证"
+        case .enterpriseEAP: return L10n.Internet.n8021xEnterprise
         }
     }
 }
@@ -1185,7 +1185,7 @@ struct TetheringDevice: Decodable, Equatable, Identifiable, Sendable {
         switch type {
         case 0: return "Android"
         case 1: return "iOS"
-        default: return "USB 设备"
+        default: return L10n.Common.usbDevices
         }
     }
 }
@@ -1908,17 +1908,17 @@ enum MultiWANMode: Int, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .failover: return "故障转移"
-        case .loadBalance: return "负载均衡"
+        case .failover: return L10n.Common.failover
+        case .loadBalance: return L10n.Common.loadBalancing
         }
     }
 
     var description: String {
         switch self {
         case .failover:
-            return "当正在使用的接口故障时，路由器会自动切换到优先级最高的可用接口。"
+            return L10n.Internet.whenActiveInterfaceFailsRouter
         case .loadBalance:
-            return "同时使用多个接口，按负载比例为新建立的连接分配接口以提升总带宽。"
+            return L10n.Internet.usesMultipleInterfacesSimultaneously
         }
     }
 }
@@ -1934,7 +1934,7 @@ enum MultiWANTrackProto: Int, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .ipv4: return "IPv4"
         case .ipv6: return "IPv6"
-        case .both: return "同时 (IPv4 & IPv6)"
+        case .both: return L10n.Internet.bothIpv4Ipv6
         }
     }
 }
@@ -1964,9 +1964,9 @@ enum MultiWANTrackMode: Int, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .lowData: return "低数据"
-        case .normal: return "普通"
-        case .strict: return "严格"
+        case .lowData: return L10n.Internet.lowData
+        case .normal: return L10n.Internet.normal
+        case .strict: return L10n.Internet.strict
         }
     }
 }
@@ -1981,10 +1981,10 @@ enum MultiWANSensitivityLevel: String, Codable, CaseIterable, Identifiable, Send
 
     var title: String {
         switch self {
-        case .low: return "低"
-        case .medium: return "中"
-        case .high: return "高"
-        case .custom: return "自定义"
+        case .low: return L10n.Internet.low
+        case .medium: return L10n.Internet.medium
+        case .high: return L10n.Internet.high
+        case .custom: return L10n.Internet.custom
         }
     }
 }
@@ -2186,10 +2186,10 @@ enum NetworkModeOption: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .router: return "路由模式"
-        case .ap: return "AP 模式 (有线桥接)"
-        case .relay: return "无线扩展模式 (Relay)"
-        case .wds: return "WDS 模式"
+        case .router: return L10n.Common.routerMode
+        case .ap: return L10n.Internet.apModeWiredBridge
+        case .relay: return L10n.Internet.extenderModeRelay
+        case .wds: return L10n.Internet.wdsMode
         case .passthrough: return "IP Passthrough"
         }
     }
@@ -2197,15 +2197,15 @@ enum NetworkModeOption: String, Codable, CaseIterable, Identifiable, Sendable {
     var description: String {
         switch self {
         case .router:
-            return "创建您自己的私有网络。本路由器将充当 NAT、防火墙和 DHCP 服务器。"
+            return L10n.Internet.createOwnPrivateNetworkRouter
         case .ap:
-            return "通过有线连接到上级网络并扩展无线网络（关闭 NAT 与 DHCP）。"
+            return L10n.Internet.connectUpstreamNetworkViaEthernet
         case .relay:
-            return "以无线中继方式扩展现有 Wi-Fi 网络的覆盖范围。"
+            return L10n.Internet.extendCoverageExistingWifiNetwork
         case .wds:
-            return "与无线扩展类似，如果您的主路由器支持 WDS 模式，请选择 WDS。"
+            return L10n.Internet.similarExtenderModeSelectWds
         case .passthrough:
-            return "将运营商 IP 地址透传到 LAN 口。"
+            return L10n.Internet.passthroughIspIpAddressLan
         }
     }
 

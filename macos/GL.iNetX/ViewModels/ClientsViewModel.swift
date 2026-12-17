@@ -297,7 +297,7 @@ final class ClientsViewModel {
         var reasons: [String] = []
         if let systemStatus {
             if !systemStatus.supportsSpeedLimitMode {
-                reasons.append("当前网络模式不支持单设备限速")
+                reasons.append(L10n.Clients.perDeviceSpeedLimitNot)
             }
             reasons.append(contentsOf: systemStatus.speedLimitConflictReasons)
         }
@@ -602,11 +602,11 @@ final class ClientsViewModel {
                     deviceClass: deviceClass.rpcValue
                 )
             )
-            toastManager.showSuccess("已更新设备信息")
+            toastManager.showSuccess(L10n.Clients.deviceInfoUpdated)
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
             return true
         } catch {
-            toastManager.showError("更新设备信息失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToUpdateDeviceInfo(error.localizedDescription))
             return false
         }
     }
@@ -622,10 +622,10 @@ final class ClientsViewModel {
                 method: "remove_offline",
                 params: ClientsRemoveOfflineParams(mac: normalized)
             )
-            toastManager.showSuccess("已移除离线设备")
+            toastManager.showSuccess(L10n.Clients.offlineDeviceRemoved)
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
         } catch {
-            toastManager.showError("移除离线设备失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToRemoveOfflineDevice(error.localizedDescription))
         }
     }
 
@@ -639,10 +639,10 @@ final class ClientsViewModel {
                 method: "remove_offline",
                 params: ClientsRemoveOfflineParams(mac: "FF:FF:FF:FF:FF:FF")
             )
-            toastManager.showSuccess("已清空所有离线设备")
+            toastManager.showSuccess(L10n.Clients.clearedAllOfflineDevices)
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
         } catch {
-            toastManager.showError("清空离线设备失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToClearOfflineDevices(error.localizedDescription))
         }
     }
 
@@ -655,10 +655,10 @@ final class ClientsViewModel {
                 module: "clients",
                 method: "clean_traffic"
             )
-            toastManager.showSuccess("已清零客户端流量统计")
+            toastManager.showSuccess(L10n.Clients.clientTrafficStatisticsReset)
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
         } catch {
-            toastManager.showError("清零流量失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToResetTrafficCounters(error.localizedDescription))
         }
     }
 
@@ -678,10 +678,10 @@ final class ClientsViewModel {
                 usbethTotal: clientsStatus.usbethTotal,
                 autoRemoveOffline: enabled
             )
-            toastManager.showSuccess(enabled ? "已开启自动清理离线设备" : "已关闭自动清理离线设备")
+            toastManager.showSuccess(enabled ? L10n.Clients.autoCleanupOfOfflineDevicesTurnedOn : L10n.Clients.autoCleanupOfflineDevicesTurned)
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
         } catch {
-            toastManager.showError("设置自动清理失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToConfigureAutoCleanup(error.localizedDescription))
         }
     }
 
@@ -694,17 +694,17 @@ final class ClientsViewModel {
         systemInfo: SystemInfoResponse?
     ) async -> Bool {
         if let systemStatus, !systemStatus.supportsSpeedLimitMode {
-            toastManager.showError("当前网络模式不支持单设备限速。")
+            toastManager.showError(L10n.Clients.perDeviceSpeedLimitNotSupportedCurrent)
             return false
         }
         if let systemStatus, systemStatus.isSpeedLimitBlockedByConflict {
-            toastManager.showError("限速不可用，存在互斥功能：\(systemStatus.speedLimitConflictReasons.joined(separator: "、"))。")
+            toastManager.showError(L10n.Clients.speedLimitUnavailableDueConflicting(systemStatus.speedLimitConflictReasons.joined(separator: L10n.Common.listSeparator)))
             return false
         }
         guard (0...ClientsValidation.maxSpeedLimitKBps).contains(downloadKBps),
               (0...ClientsValidation.maxSpeedLimitKBps).contains(uploadKBps)
         else {
-            toastManager.showError("限速值超出允许范围 (0 ~ \(ClientsValidation.maxSpeedLimitKBps) KB/s)。")
+            toastManager.showError(L10n.Clients.speedLimitOutAllowedRange(ClientsValidation.maxSpeedLimitKBps))
             return false
         }
 
@@ -720,7 +720,7 @@ final class ClientsViewModel {
                     params: QoSRemoveSpeedLimitParams(mac: normalized),
                     timeoutInterval: 30
                 )
-                toastManager.showSuccess("已取消设备限速")
+                toastManager.showSuccess(L10n.Clients.deviceSpeedLimitRemoved)
             } else {
                 try await rpcClient.callVoid(
                     module: "qos",
@@ -732,12 +732,12 @@ final class ClientsViewModel {
                     ),
                     timeoutInterval: 30
                 )
-                toastManager.showSuccess("已应用设备限速")
+                toastManager.showSuccess(L10n.Clients.deviceSpeedLimitApplied)
             }
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
             return true
         } catch {
-            toastManager.showError("设置限速失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToSetSpeedLimit(error.localizedDescription))
             return false
         }
     }
@@ -754,11 +754,11 @@ final class ClientsViewModel {
                 params: QoSRemoveSpeedLimitParams(mac: normalized),
                 timeoutInterval: 30
             )
-            toastManager.showSuccess("已移除设备限速")
+            toastManager.showSuccess(L10n.Clients.deviceSpeedLimitRemovedV2)
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
             return true
         } catch {
-            toastManager.showError("取消限速失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToRemoveSpeedLimit(error.localizedDescription))
             return false
         }
     }
@@ -771,12 +771,12 @@ final class ClientsViewModel {
         systemInfo: SystemInfoResponse?
     ) async {
         if client.remote {
-            toastManager.showError("不能对当前管理设备执行访问拦截操作。")
+            toastManager.showError(L10n.Clients.cannotBlockAccessCurrentManagement)
             return
         }
         let mode = accessControlConfig.resolvedMode
         if enabled && accessControlConfig.activeMACList.count >= ClientsValidation.maxAccessControlMACCount {
-            toastManager.showError("访问控制列表已达上限 (\(ClientsValidation.maxAccessControlMACCount))。")
+            toastManager.showError(L10n.Clients.accessControlListLimitReached(ClientsValidation.maxAccessControlMACCount))
             return
         }
 
@@ -796,12 +796,12 @@ final class ClientsViewModel {
             )
             toastManager.showSuccess(
                 enabled
-                    ? "已将设备加入\(mode.shortTitle)"
-                    : "已将设备移出\(mode.shortTitle)"
+                    ? L10n.Clients.addedDeviceTo(mode.shortTitle)
+                    : L10n.Clients.removedDeviceFrom(mode.shortTitle)
             )
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
         } catch {
-            toastManager.showError("更新访问控制失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToUpdateAccessControl(error.localizedDescription))
         }
     }
 
@@ -829,11 +829,11 @@ final class ClientsViewModel {
                 method: "set_config",
                 params: BlackWhiteListSetConfigParams(mode: mode.rawValue, mac: prepared.macs)
             )
-            toastManager.showSuccess("已保存\(mode.shortTitle)配置")
+            toastManager.showSuccess(L10n.Clients.savedConfiguration(mode.shortTitle))
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
             return true
         } catch {
-            toastManager.showError("保存访问控制列表失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedSaveAccessControlList(error.localizedDescription))
             return false
         }
     }
@@ -850,12 +850,12 @@ final class ClientsViewModel {
         systemInfo: SystemInfoResponse?
     ) async -> Bool {
         guard let normalizedMAC = ClientsValidation.normalizeMAC(mac) else {
-            toastManager.showError("MAC 地址格式无效。")
+            toastManager.showError(L10n.Common.invalidMacAddressFormat)
             return false
         }
         let trimmedIP = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ClientsValidation.isValidIPv4(trimmedIP) else {
-            toastManager.showError("请输入有效的 IPv4 地址。")
+            toastManager.showError(L10n.Common.enterValidIpv4Address)
             return false
         }
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -887,7 +887,7 @@ final class ClientsViewModel {
                 method: "add_static_bind",
                 params: params
             )
-            toastManager.showSuccess("已添加静态 IP 绑定 (\(trimmedIP))")
+            toastManager.showSuccess(L10n.Clients.addedStaticIpBinding(trimmedIP))
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
             return true
         } catch {
@@ -905,12 +905,12 @@ final class ClientsViewModel {
         systemInfo: SystemInfoResponse?
     ) async -> Bool {
         guard let normalizedMAC = ClientsValidation.normalizeMAC(mac) else {
-            toastManager.showError("MAC 地址格式无效。")
+            toastManager.showError(L10n.Common.invalidMacAddressFormat)
             return false
         }
         let trimmedIP = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ClientsValidation.isValidIPv4(trimmedIP) else {
-            toastManager.showError("请输入有效的 IPv4 地址。")
+            toastManager.showError(L10n.Common.enterValidIpv4Address)
             return false
         }
         let trimmedHostname = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -941,7 +941,7 @@ final class ClientsViewModel {
                     displayName: displayName
                 )
             )
-            toastManager.showSuccess("已更新静态 IP 绑定")
+            toastManager.showSuccess(L10n.Clients.staticIpBindingUpdated)
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
             return true
         } catch {
@@ -971,7 +971,7 @@ final class ClientsViewModel {
                     displayName: displayName
                 )
             )
-            toastManager.showSuccess("已取消静态 IP 绑定")
+            toastManager.showSuccess(L10n.Clients.staticIpBindingRemoved)
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
             return true
         } catch {
@@ -997,11 +997,11 @@ final class ClientsViewModel {
                 method: "set_single_mac",
                 params: VPNSetSingleMacParams(mac: normalized, tunnelIDList: tunnelIDs)
             )
-            toastManager.showSuccess("已更新设备 VPN 隧道策略")
+            toastManager.showSuccess(L10n.Clients.deviceVpnTunnelPolicyUpdated)
             await loadClients(systemInfo: systemInfo, isBackgroundRefresh: true)
             return true
         } catch {
-            toastManager.showError("更新 VPN 策略失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToUpdateVpnPolicy(error.localizedDescription))
             return false
         }
     }
@@ -1034,7 +1034,7 @@ final class ClientsViewModel {
                 self.systemStatus = refreshedStatus
             }
 
-            toastManager.showSuccess("已启用 DPI 引擎 (\(service.title))")
+            toastManager.showSuccess(L10n.Clients.dpiEngineEnabled(service.title))
             switch service {
             case .flowStatistics:
                 await loadFlowStatistics(systemInfo: systemInfo, isBackgroundRefresh: false)
@@ -1045,7 +1045,7 @@ final class ClientsViewModel {
             }
             return true
         } catch {
-            toastManager.showError("启用 DPI 基础服务失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Common.failedEnableDpiBaseService(error.localizedDescription))
             return false
         }
     }
@@ -1211,11 +1211,11 @@ final class ClientsViewModel {
             )
             self.selectedFlowTimeframe = timeframe
             self.flowRule = FlowStatisticsRuleResponse(enable: enable, type: "app", time: timeframe.rawValue)
-            toastManager.showSuccess(enable ? "已应用流量统计设置" : "已关闭流量统计")
+            toastManager.showSuccess(enable ? L10n.Clients.trafficStatisticsSettingsApplied : L10n.Clients.trafficStatisticsTurnedOff)
             await loadFlowStatistics(systemInfo: systemInfo, isBackgroundRefresh: true)
             return true
         } catch {
-            toastManager.showError("保存流量统计设置失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedSaveTrafficStatisticsSettings(error.localizedDescription))
             return false
         }
     }
@@ -1229,10 +1229,10 @@ final class ClientsViewModel {
                 module: "flow_statistics",
                 method: "clear_statistics"
             )
-            toastManager.showSuccess("已清空流量统计数据")
+            toastManager.showSuccess(L10n.Clients.trafficStatisticsCleared)
             await loadFlowStatistics(systemInfo: systemInfo, isBackgroundRefresh: true)
         } catch {
-            toastManager.showError("清空统计数据失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToClearStatistics(error.localizedDescription))
         }
     }
 
@@ -1262,7 +1262,7 @@ final class ClientsViewModel {
             self.selectedAppDetail = detail
         } catch {
             guard !error.isCancellationError, appFlowDetailLoadGeneration == loadGeneration else { return }
-            toastManager.showError("加载应用流量详情失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedLoadAppTrafficDetails(error.localizedDescription))
         }
     }
 
@@ -1271,7 +1271,7 @@ final class ClientsViewModel {
         currentlyBlocked: Bool
     ) async -> Bool {
         guard systemStatus?.system?.contentProtectionEnabled == true else {
-            toastManager.showError("请先在「内容过滤」中启用内容过滤总开关。")
+            toastManager.showError(L10n.Clients.enableMasterContentFilteringSwitch)
             return false
         }
         isSavingFlowStats = true
@@ -1300,10 +1300,10 @@ final class ClientsViewModel {
                     clients: existing.clients
                 )
             }
-            toastManager.showSuccess(currentlyBlocked ? "已从内容过滤移除该应用" : "已将该应用加入内容过滤黑名单")
+            toastManager.showSuccess(currentlyBlocked ? L10n.Clients.removedAppFromContentFilter : L10n.Clients.addedAppContentFilterBlocklist)
             return true
         } catch {
-            toastManager.showError("更新应用拦截状态失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedUpdateAppBlockingStatus(error.localizedDescription))
             return false
         }
     }
@@ -1366,7 +1366,7 @@ final class ClientsViewModel {
             if !hasLoadedContentProtection {
                 self.contentProtectionErrorMessage = error.localizedDescription
             } else {
-                toastManager.showError("刷新内容过滤失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Clients.failedToRefreshContentFiltering(error.localizedDescription))
             }
         }
     }
@@ -1399,11 +1399,11 @@ final class ClientsViewModel {
                     domainList: validation.entries
                 )
             )
-            toastManager.showSuccess("已保存内容过滤配置")
+            toastManager.showSuccess(L10n.Clients.savedContentFilterConfiguration)
             await loadContentProtection(systemInfo: systemInfo)
             return true
         } catch {
-            toastManager.showError("保存内容过滤配置失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedSaveContentFilteringSettings(error.localizedDescription))
             return false
         }
     }
@@ -1467,14 +1467,14 @@ final class ClientsViewModel {
             if !hasLoadedParentalControl {
                 self.parentalControlErrorMessage = error.localizedDescription
             } else {
-                toastManager.showError("刷新家长控制失败：\(error.localizedDescription)")
+                toastManager.showError(L10n.Clients.failedToRefreshParentalControls(error.localizedDescription))
             }
         }
     }
 
     func setParentalControlEnabled(_ enabled: Bool, systemInfo: SystemInfoResponse?) async -> Bool {
         if enabled && (systemStatus?.netnatEnabled ?? false) {
-            toastManager.showError("启用家长控制前请先关闭网络加速 (NetNat)。")
+            toastManager.showError(L10n.Clients.disableNetworkAccelerationNetnatBefore)
             return false
         }
 
@@ -1492,11 +1492,11 @@ final class ClientsViewModel {
                 groups: parentalControlConfig.groups,
                 isInitialized: parentalControlConfig.isInitialized
             )
-            toastManager.showSuccess(enabled ? "已启用家长控制" : "已关闭家长控制")
+            toastManager.showSuccess(enabled ? L10n.Clients.parentalControlsEnabled : L10n.Clients.parentalControlsTurnedOff)
             await loadParentalControl(systemInfo: systemInfo)
             return true
         } catch {
-            toastManager.showError("更新家长控制开关失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedUpdateParentalControlToggle(error.localizedDescription))
             return false
         }
     }
@@ -1506,7 +1506,7 @@ final class ClientsViewModel {
         systemInfo: SystemInfoResponse?
     ) async -> Bool {
         if parentalControlConfig.groups.count >= ClientsValidation.maxParentalGroups {
-            toastManager.showError("最多只能创建 \(ClientsValidation.maxParentalGroups) 个家长控制分组。")
+            toastManager.showError(L10n.Clients.youCanCreateUpParental(ClientsValidation.maxParentalGroups))
             return false
         }
         guard let validated = validateParentalGroupDraft(draft) else {
@@ -1532,11 +1532,11 @@ final class ClientsViewModel {
                     schedules: draft.resolvedSchedules()
                 )
             )
-            toastManager.showSuccess("已添加家长控制分组「\(validated.name)」")
+            toastManager.showSuccess(L10n.Clients.addedParentalControlGroup(validated.name))
             await loadParentalControl(systemInfo: systemInfo)
             return true
         } catch {
-            toastManager.showError("添加家长控制分组失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedAddParentalControlGroup(error.localizedDescription))
             return false
         }
     }
@@ -1570,11 +1570,11 @@ final class ClientsViewModel {
                     schedules: draft.resolvedSchedules()
                 )
             )
-            toastManager.showSuccess("已更新分组「\(validated.name)」")
+            toastManager.showSuccess(L10n.Clients.updatedGroup(validated.name))
             await loadParentalControl(systemInfo: systemInfo)
             return true
         } catch {
-            toastManager.showError("更新分组失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Common.failedToUpdateGroup(error.localizedDescription))
             return false
         }
     }
@@ -1593,10 +1593,10 @@ final class ClientsViewModel {
                 method: "set_group",
                 params: ParentalControlToggleGroupParams(id: id, enabled: enabled)
             )
-            toastManager.showSuccess(enabled ? "已启用分组规则" : "已停用分组规则")
+            toastManager.showSuccess(enabled ? L10n.Clients.groupRulesEnabled : L10n.Clients.groupRulesDisabled)
             await loadParentalControl(systemInfo: systemInfo)
         } catch {
-            toastManager.showError("切换分组状态失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Clients.failedToToggleGroupStatus(error.localizedDescription))
         }
     }
 
@@ -1613,10 +1613,10 @@ final class ClientsViewModel {
                 method: "remove_group",
                 params: ParentalControlRemoveGroupParams(id: id)
             )
-            toastManager.showSuccess("已删除家长控制分组")
+            toastManager.showSuccess(L10n.Clients.parentalControlGroupDeleted)
             await loadParentalControl(systemInfo: systemInfo)
         } catch {
-            toastManager.showError("删除分组失败：\(error.localizedDescription)")
+            toastManager.showError(L10n.Common.failedToDeleteGroup(error.localizedDescription))
         }
     }
 
@@ -1635,7 +1635,7 @@ final class ClientsViewModel {
             .sorted()
         guard (ClientsValidation.minParentalGroupMACs...ClientsValidation.maxParentalGroupMACs).contains(normalizedMACs.count) else {
             toastManager.showError(
-                "每个分组必须选择 \(ClientsValidation.minParentalGroupMACs) 到 \(ClientsValidation.maxParentalGroupMACs) 台设备（当前 \(normalizedMACs.count) 台）。"
+                L10n.Clients.eachGroupMustSelectDevices(ClientsValidation.minParentalGroupMACs, ClientsValidation.maxParentalGroupMACs, normalizedMACs.count)
             )
             return nil
         }

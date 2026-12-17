@@ -273,66 +273,66 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .overview: return String(localized: "系统概览")
-        case .clients: return String(localized: "客户端管理")
-        case .flowStatistics: return String(localized: "应用流量统计")
-        case .internetAccess: return String(localized: "互联网接入")
-        case .multiWAN: return String(localized: "多线负载")
-        case .wireless: return String(localized: "无线设置")
+        case .overview: return L10n.Common.systemOverview
+        case .clients: return L10n.Common.clientManagement
+        case .flowStatistics: return L10n.Common.appTrafficStatistics
+        case .internetAccess: return L10n.Common.internetAccess
+        case .multiWAN: return L10n.Common.multiwan
+        case .wireless: return L10n.Common.wifiSettings
         case .easyMesh: return "EasyMesh"
-        case .networkMode: return String(localized: "工作模式")
-        case .ethernetPorts: return String(localized: "物理网口")
-        case .vlan: return String(localized: "子网与 VLAN")
-        case .staticIPReservation: return String(localized: "静态 IP 保留")
-        case .igmp: return String(localized: "IGMP 组播")
+        case .networkMode: return L10n.Common.operatingMode
+        case .ethernetPorts: return L10n.Common.ethernetPorts
+        case .vlan: return L10n.Common.subnetsVlan
+        case .staticIPReservation: return L10n.Common.staticIpReservations
+        case .igmp: return L10n.Common.igmpMulticast
         case .ipv6: return "IPv6"
-        case .dns: return String(localized: "DNS 设置")
+        case .dns: return L10n.Common.dnsSettings
         case .adGuardHome: return "AdGuard Home"
-        case .natAcceleration: return String(localized: "网络加速")
+        case .natAcceleration: return L10n.Common.networkAcceleration
         case .qos: return "QoS"
         case .sqm: return "SQM"
-        case .acl: return String(localized: "ACL 访问控制")
-        case .firewall: return String(localized: "端口转发与 DMZ")
-        case .openPorts: return String(localized: "路由器开放端口")
-        case .natAndUPnP: return String(localized: "NAT 与 UPnP")
-        case .parentalControl: return String(localized: "家长控制")
-        case .contentProtection: return String(localized: "内容过滤")
-        case .vpnDashboard: return String(localized: "策略与连接")
-        case .wireGuardClient: return String(localized: "WireGuard 客户端")
-        case .openVPNClient: return String(localized: "OpenVPN 客户端")
-        case .wireGuardServer: return String(localized: "WireGuard 服务器")
-        case .openVPNServer: return String(localized: "OpenVPN 服务器")
-        case .tor: return String(localized: "Tor 匿名网络")
+        case .acl: return L10n.Common.aclAccessControl
+        case .firewall: return L10n.Common.portForwardingDmz
+        case .openPorts: return L10n.Common.routerOpenPorts
+        case .natAndUPnP: return L10n.Common.natUpnp
+        case .parentalControl: return L10n.Common.parentalControl
+        case .contentProtection: return L10n.Common.contentFiltering
+        case .vpnDashboard: return L10n.Common.policiesConnections
+        case .wireGuardClient: return L10n.Common.wireguardClient
+        case .openVPNClient: return L10n.Common.openvpnClient
+        case .wireGuardServer: return L10n.Common.wireguardServer
+        case .openVPNServer: return L10n.Common.openvpnServer
+        case .tor: return L10n.Common.torNetwork
         case .tailscale: return "Tailscale"
         case .zeroTier: return "ZeroTier"
-        case .dynamicDNS: return String(localized: "动态 DNS")
+        case .dynamicDNS: return L10n.Common.dynamicDns
         case .goodCloud: return "GoodCloud"
-        case .networkStorage: return String(localized: "网络存储")
-        case .plugins: return String(localized: "软件包")
+        case .networkStorage: return L10n.Common.networkStorage
+        case .plugins: return L10n.Common.packages
         case .sdk4Plugin(let entry): return entry.displayTitle
-        case .managementControl: return String(localized: "管理员访问")
-        case .adminPassword: return String(localized: "管理员密码")
-        case .securityScan: return String(localized: "安全扫描")
-        case .switchButton: return String(localized: "硬件与外设")
-        case .timezone: return String(localized: "时区设置")
-        case .timedTask: return String(localized: "定时任务")
-        case .upgrade: return String(localized: "固件升级")
-        case .reset: return String(localized: "重启与重置")
-        case .networkQuality: return String(localized: "网络质量")
-        case .logView: return String(localized: "系统日志")
-        case .advancedLuCI: return String(localized: "高级设置 (LuCI)")
-        case .connectionSettings: return String(localized: "连接设置")
+        case .managementControl: return L10n.Common.adminAccess
+        case .adminPassword: return L10n.Common.adminPassword
+        case .securityScan: return L10n.Common.securityScan
+        case .switchButton: return L10n.Common.hardwarePeripherals
+        case .timezone: return L10n.Common.timeZoneSettings
+        case .timedTask: return L10n.Common.scheduledTasks
+        case .upgrade: return L10n.Common.firmwareUpgrade
+        case .reset: return L10n.Common.rebootReset
+        case .networkQuality: return L10n.Common.networkQuality
+        case .logView: return L10n.Common.systemLog
+        case .advancedLuCI: return L10n.Common.advancedSettingsLuci
+        case .connectionSettings: return L10n.Common.connectionSettings
         }
     }
 
     var shortTabTitle: String {
         switch self {
-        case .clients: return String(localized: "客户端")
-        case .flowStatistics: return String(localized: "应用流量")
-        case .staticIPReservation: return String(localized: "静态 IP")
+        case .clients: return L10n.Common.clients
+        case .flowStatistics: return L10n.Nav.appTraffic
+        case .staticIPReservation: return L10n.Common.staticIp
         case .igmp: return "IGMP"
-        case .firewall: return String(localized: "端口转发")
-        case .openPorts: return String(localized: "开放端口")
+        case .firewall: return L10n.Nav.portForward
+        case .openPorts: return L10n.Nav.openPorts
         case .acl: return "ACL"
         case .wireGuardClient, .wireGuardServer: return "WireGuard"
         case .openVPNClient, .openVPNServer: return "OpenVPN"
@@ -398,114 +398,114 @@ enum SidebarDestination: Hashable, Identifiable, Sendable {
     var searchKeywords: [String] {
         switch self {
         case .overview:
-            return [String(localized: "状态"), String(localized: "仪表盘"), "Dashboard", "CPU", String(localized: "内存")]
+            return [L10n.Common.status, L10n.Nav.dashboard, "Dashboard", "CPU", L10n.Nav.memory]
         case .clients:
-            return [String(localized: "设备"), String(localized: "在线设备"), String(localized: "MAC 接入黑白名单"), String(localized: "黑名单"), String(localized: "白名单"), String(localized: "访问控制"), String(localized: "限速"), "MAC"]
+            return [L10n.Nav.devices, L10n.Nav.onlineDevices, L10n.Common.macAccessControlList, L10n.Common.blacklist, L10n.Common.allowlist, L10n.Common.accessControl, L10n.Common.speedLimit, "MAC"]
         case .flowStatistics:
-            return [String(localized: "数据统计"), "DPI", String(localized: "流量"), "Traffic"]
+            return [L10n.Nav.statistics, "DPI", L10n.Nav.traffic, "Traffic"]
         case .internetAccess:
-            return ["WAN", "PPPoE", "DHCP", String(localized: "拨号"), String(localized: "中继"), "Repeater", String(localized: "网络共享"), "Tethering", String(localized: "蜂窝"), "Modem", "4G", "5G"]
+            return ["WAN", "PPPoE", "DHCP", L10n.Nav.dialUp, L10n.Nav.repeater, "Repeater", L10n.Nav.tethering, "Tethering", L10n.Nav.cellular, "Modem", "4G", "5G"]
         case .multiWAN:
-            return ["WAN", "Failover", "Load Balance", String(localized: "故障转移"), String(localized: "负载均衡"), String(localized: "双线")]
+            return ["WAN", "Failover", "Load Balance", L10n.Common.failover, L10n.Common.loadBalancing, L10n.Nav.dualWan]
         case .wireless:
-            return ["Wi-Fi", "WiFi", "SSID", "MLO", String(localized: "访客"), "Guest", "2.4G", "5G", String(localized: "信道"), "Channel"]
+            return ["Wi-Fi", "WiFi", "SSID", "MLO", L10n.Common.guest, "Guest", "2.4G", "5G", L10n.Common.channel, "Channel"]
         case .easyMesh:
-            return ["Mesh", String(localized: "组网"), String(localized: "主节点"), String(localized: "子节点")]
+            return ["Mesh", L10n.Nav.meshNetworking, L10n.Common.primaryNode, L10n.Nav.subNode]
         case .networkMode:
             return [
-                String(localized: "网络模式"),
-                String(localized: "旁路由"),
+                L10n.Common.networkMode,
+                L10n.Nav.dropinGateway,
                 "Drop-in Gateway",
                 "edgerouter",
-                String(localized: "桥接"),
+                L10n.Nav.bridge,
                 "Bridge",
                 "AP",
                 "WDS",
-                String(localized: "无线扩展"),
+                L10n.Nav.extender,
                 "Extender"
             ]
         case .ethernetPorts:
-            return [String(localized: "网络端口"), "WAN", "LAN", "MAC", "VLAN Trunk", "Ethernet"]
+            return [L10n.Nav.ethernetPorts, "WAN", "LAN", "MAC", "VLAN Trunk", "Ethernet"]
         case .vlan:
-            return [String(localized: "局域网"), "LAN", "DHCP", "Subnet", "Guest", "IoT", "802.1Q"]
+            return [L10n.Nav.lan, "LAN", "DHCP", "Subnet", "Guest", "IoT", "802.1Q"]
         case .staticIPReservation:
-            return ["DHCP", String(localized: "固定 IP"), String(localized: "静态绑定"), String(localized: "静态分配"), "Static Lease"]
+            return ["DHCP", L10n.Nav.fixedIp, L10n.Nav.staticBinding, L10n.Nav.staticAssignment, "Static Lease"]
         case .igmp:
-            return ["IPTV", "IGMP Snooping", String(localized: "组播"), "Multicast"]
+            return ["IPTV", "IGMP Snooping", L10n.Nav.multicast, "Multicast"]
         case .ipv6:
             return ["NAT6", "Passthrough", "SLAAC", "DHCPv6"]
         case .dns:
-            return ["DoT", "DoH", "Hosts", "DNS", String(localized: "加密 DNS"), String(localized: "自定义域名")]
+            return ["DoT", "DoH", "Hosts", "DNS", L10n.Common.encryptedDns, L10n.Nav.customDomain]
         case .adGuardHome:
-            return [String(localized: "广告拦截"), String(localized: "去广告"), String(localized: "广告过滤"), "AdGuard", "DNS"]
+            return [L10n.Nav.adBlocking, L10n.Nav.adRemoval, L10n.Nav.adFiltering, "AdGuard", "DNS"]
         case .natAcceleration:
-            return ["NetNat", "NAT Offload", String(localized: "硬件加速"), String(localized: "流量卸载")]
+            return ["NetNat", "NAT Offload", L10n.Nav.hardwareAcceleration, L10n.Nav.flowOffload]
         case .qos:
-            return [String(localized: "限速"), String(localized: "带宽"), String(localized: "流量控制"), String(localized: "优先级"), "DPI QoS"]
+            return [L10n.Common.speedLimit, L10n.Nav.bandwidth, L10n.Nav.trafficControl, L10n.Common.priority, "DPI QoS"]
         case .sqm:
-            return [String(localized: "限速"), String(localized: "带宽"), String(localized: "流量控制"), "Bufferbloat", String(localized: "缓冲膨胀"), "CAKE", "FQ_CODEL"]
+            return [L10n.Common.speedLimit, L10n.Nav.bandwidth, L10n.Nav.trafficControl, "Bufferbloat", L10n.Nav.bufferbloat, "CAKE", "FQ_CODEL"]
         case .acl:
-            return ["ACL", String(localized: "访问控制"), String(localized: "防火墙"), String(localized: "规则")]
+            return ["ACL", L10n.Common.accessControl, L10n.Nav.firewall, L10n.Nav.rules]
         case .firewall:
-            return [String(localized: "防火墙"), String(localized: "端口转发"), String(localized: "端口映射"), "DMZ", "Port Forwarding"]
+            return [L10n.Nav.firewall, L10n.Nav.portForward, L10n.Nav.portMapping, "DMZ", "Port Forwarding"]
         case .openPorts:
-            return [String(localized: "防火墙"), String(localized: "端口"), "Open Ports"]
+            return [L10n.Nav.firewall, L10n.Common.port, "Open Ports"]
         case .natAndUPnP:
-            return ["UPnP", String(localized: "NAT 穿透"), "Full Cone NAT", "SIP ALG", "netadvanced", "upnp", String(localized: "自动端口映射")]
+            return ["UPnP", L10n.Nav.natTraversalV2, "Full Cone NAT", "SIP ALG", "netadvanced", "upnp", L10n.Nav.automaticPortMapping]
         case .parentalControl:
-            return [String(localized: "儿童"), String(localized: "时间限制"), String(localized: "断网"), "DPI"]
+            return [L10n.Nav.kids, L10n.Nav.timeLimit, L10n.Nav.pauseInternet, "DPI"]
         case .contentProtection:
-            return [String(localized: "网站过滤"), String(localized: "拦截"), String(localized: "安全防护"), "DPI"]
+            return [L10n.Nav.webFiltering, L10n.Nav.block, L10n.Nav.securityProtection, "DPI"]
         case .vpnDashboard:
-            return [String(localized: "VPN 仪表盘"), String(localized: "策略路由"), "Kill Switch", "VPN", String(localized: "分流")]
+            return [L10n.Nav.vpnDashboard, L10n.Nav.policyRouting, "Kill Switch", "VPN", L10n.Nav.splitTunneling]
         case .wireGuardClient:
             return ["VPN", "WireGuard", "WG", "AmneziaWG", "vpn-client"]
         case .openVPNClient:
             return ["VPN", "OpenVPN", "OVPN", "ovpn", "vpn-client"]
         case .wireGuardServer:
-            return ["VPN", "WireGuard", "WG", String(localized: "服务器")]
+            return ["VPN", "WireGuard", "WG", L10n.Common.server]
         case .openVPNServer:
-            return ["VPN", "OpenVPN", "OVPN", String(localized: "服务器")]
+            return ["VPN", "OpenVPN", "OVPN", L10n.Common.server]
         case .tor:
-            return ["Tor", String(localized: "洋葱路由"), String(localized: "匿名")]
+            return ["Tor", L10n.Nav.onionRouting, L10n.Nav.anonymous]
         case .tailscale:
-            return [String(localized: "异地组网"), String(localized: "内网穿透"), "Exit Node", "Mesh VPN"]
+            return [L10n.Nav.meshVpn, L10n.Nav.natTraversal, "Exit Node", "Mesh VPN"]
         case .zeroTier:
-            return [String(localized: "异地组网"), String(localized: "内网穿透"), "SD-WAN", "Mesh VPN"]
+            return [L10n.Nav.meshVpn, L10n.Nav.natTraversal, "SD-WAN", "Mesh VPN"]
         case .dynamicDNS:
-            return ["DDNS", String(localized: "域名"), String(localized: "公网"), String(localized: "远程访问")]
+            return ["DDNS", L10n.Common.domain, L10n.Nav.publicIp, L10n.Nav.remoteAccess]
         case .goodCloud:
-            return [String(localized: "云管理"), String(localized: "远程管理"), "Cloud"]
+            return [L10n.Nav.cloudManagement, L10n.Nav.remoteManagement, "Cloud"]
         case .networkStorage:
-            return ["NAS", "SMB", "Samba", "WebDAV", "DLNA", String(localized: "文件共享"), "USB"]
+            return ["NAS", "SMB", "Samba", "WebDAV", "DLNA", L10n.Nav.fileSharing, "USB"]
         case .plugins:
-            return [String(localized: "插件"), "opkg", String(localized: "软件源"), String(localized: "安装"), "Packages"]
+            return [L10n.Nav.plugins, "opkg", L10n.Nav.packageFeeds, L10n.Common.install, "Packages"]
         case .managementControl:
-            return ["SSH", "HTTPS", "HTTP", String(localized: "端口"), String(localized: "远程管理"), String(localized: "后台访问"), "LuCI"]
+            return ["SSH", "HTTPS", "HTTP", L10n.Common.port, L10n.Nav.remoteManagement, L10n.Nav.adminPortal, "LuCI"]
         case .adminPassword:
-            return ["root", "Password", String(localized: "密码"), String(localized: "登录密码")]
+            return ["root", "Password", L10n.Common.password, L10n.Nav.loginPassword]
         case .securityScan:
-            return [String(localized: "体检"), String(localized: "安全检测"), String(localized: "漏洞"), String(localized: "风险")]
+            return [L10n.Nav.healthCheck, L10n.Nav.securityCheck, L10n.Nav.vulnerability, L10n.Nav.risks]
         case .switchButton:
-            return [String(localized: "拨动开关"), String(localized: "散热风扇"), "LED", "USB", "USB 3.0"]
+            return [L10n.Nav.toggleSwitch, L10n.Common.coolingFan, "LED", "USB", "USB 3.0"]
         case .timezone:
-            return ["NTP", String(localized: "时间"), String(localized: "时钟"), "UTC", "Time Zone"]
+            return ["NTP", L10n.Common.time, L10n.Nav.clock, "UTC", "Time Zone"]
         case .timedTask:
-            return ["Cron", String(localized: "计划任务"), String(localized: "定时重启"), String(localized: "定时开关"), "LED", "Wi-Fi"]
+            return ["Cron", L10n.Nav.cronJobs, L10n.Common.scheduledReboot, L10n.Common.timerSwitch, "LED", "Wi-Fi"]
         case .upgrade:
-            return ["OTA", String(localized: "刷机"), String(localized: "更新"), String(localized: "版本"), "DPI"]
+            return ["OTA", L10n.Nav.flashFirmware, L10n.Common.update, L10n.Common.version, "DPI"]
         case .reset:
-            return [String(localized: "重启"), String(localized: "恢复出厂设置"), "Reboot", "Factory Reset"]
+            return [L10n.Common.restart, L10n.Common.factoryReset, "Reboot", "Factory Reset"]
         case .networkQuality:
-            return [String(localized: "测速"), "Bufferbloat", String(localized: "缓冲膨胀"), "Ping", "Speedtest", String(localized: "延迟")]
+            return [L10n.Nav.speedTest, "Bufferbloat", L10n.Nav.bufferbloat, "Ping", "Speedtest", L10n.Nav.latency]
         case .logView:
-            return ["Log", "Syslog", "Kernel", String(localized: "崩溃日志"), String(localized: "内核日志"), String(localized: "导出")]
+            return ["Log", "Syslog", "Kernel", L10n.Common.crashLogs, L10n.Common.kernelLog, L10n.Common.export]
         case .advancedLuCI:
-            return ["OpenWrt", "LuCI", String(localized: "高级"), "WebUI"]
+            return ["OpenWrt", "LuCI", L10n.Common.advanced, "WebUI"]
         case .connectionSettings:
-            return ["Keychain", "HTTPS", String(localized: "路由器地址"), String(localized: "登录凭据"), "Host", "TLS"]
+            return ["Keychain", "HTTPS", L10n.Common.routerAddress, L10n.Nav.loginCredentials, "Host", "TLS"]
         case .sdk4Plugin:
-            return [String(localized: "插件"), "SDK4"]
+            return [L10n.Nav.plugins, "SDK4"]
         }
     }
 
@@ -604,12 +604,12 @@ enum SidebarHubGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .connectivity: return String(localized: "接入与无线")
-        case .localNetwork: return String(localized: "本地网络与流量")
-        case .securityControl: return String(localized: "防火墙与管控")
-        case .vpnRemote: return String(localized: "VPN 与远程访问")
-        case .extensions: return String(localized: "扩展服务")
-        case .system: return String(localized: "系统与运维")
+        case .connectivity: return L10n.Nav.accessWireless
+        case .localNetwork: return L10n.Nav.localNetworkTraffic
+        case .securityControl: return L10n.Nav.firewallControl
+        case .vpnRemote: return L10n.Nav.vpnRemoteAccess
+        case .extensions: return L10n.Nav.extensions
+        case .system: return L10n.Nav.systemOperations
         }
     }
 
@@ -767,31 +767,31 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .overview: return String(localized: "系统概览")
-        case .clientsHub: return String(localized: "客户端与统计")
-        case .internetHub: return String(localized: "互联网")
-        case .wirelessHub: return String(localized: "无线网络")
-        case .networkMode: return String(localized: "工作模式")
-        case .ethernetPorts: return String(localized: "物理网口")
-        case .lanHub: return String(localized: "局域网与子网")
+        case .overview: return L10n.Common.systemOverview
+        case .clientsHub: return L10n.Nav.clientsStatistics
+        case .internetHub: return L10n.Nav.internet
+        case .wirelessHub: return L10n.Nav.wifi
+        case .networkMode: return L10n.Common.operatingMode
+        case .ethernetPorts: return L10n.Common.ethernetPorts
+        case .lanHub: return L10n.Nav.lanSubnets
         case .ipv6: return "IPv6"
-        case .dnsHub: return String(localized: "DNS 与广告过滤")
-        case .trafficAccelerationHub: return String(localized: "流量与加速")
-        case .firewallPortsHub: return String(localized: "防火墙与端口")
-        case .accessProtectionHub: return String(localized: "上网管控")
-        case .vpnClientHub: return String(localized: "VPN 客户端")
-        case .vpnServerHub: return String(localized: "VPN 服务器")
-        case .tor: return String(localized: "Tor 匿名网络")
-        case .remoteAccessHub: return String(localized: "异地组网与远程")
-        case .networkStorage: return String(localized: "网络存储")
-        case .plugins: return String(localized: "软件包")
+        case .dnsHub: return L10n.Nav.dnsAdBlocking
+        case .trafficAccelerationHub: return L10n.Nav.trafficAcceleration
+        case .firewallPortsHub: return L10n.Nav.firewallPorts
+        case .accessProtectionHub: return L10n.Nav.internetAccessControl
+        case .vpnClientHub: return L10n.Common.vpnClient
+        case .vpnServerHub: return L10n.Nav.vpnServer
+        case .tor: return L10n.Common.torNetwork
+        case .remoteAccessHub: return L10n.Nav.meshRemoteAccess
+        case .networkStorage: return L10n.Common.networkStorage
+        case .plugins: return L10n.Common.packages
         case .sdk4Plugin(let entry): return entry.displayTitle
-        case .systemSecurityHub: return String(localized: "安全与访问")
-        case .hardwareHub: return String(localized: "硬件与外设")
-        case .timeScheduleHub: return String(localized: "时间与定时")
-        case .firmwareMaintenanceHub: return String(localized: "固件与维护")
-        case .diagnosticsHub: return String(localized: "诊断与日志")
-        case .advancedLuCI: return String(localized: "高级设置 (LuCI)")
+        case .systemSecurityHub: return L10n.Nav.securityAccess
+        case .hardwareHub: return L10n.Common.hardwarePeripherals
+        case .timeScheduleHub: return L10n.Nav.timeSchedules
+        case .firmwareMaintenanceHub: return L10n.Nav.firmwareMaintenance
+        case .diagnosticsHub: return L10n.Nav.diagnosticsLogs
+        case .advancedLuCI: return L10n.Common.advancedSettingsLuci
         }
     }
 
@@ -801,7 +801,7 @@ enum SidebarHub: Hashable, Identifiable, Sendable {
         case .dnsHub:
             return visibleTabs.contains(.adGuardHome) ? title : "DNS"
         case .lanHub:
-            return visibleTabs.contains(.vlan) ? title : String(localized: "局域网与组播")
+            return visibleTabs.contains(.vlan) ? title : L10n.Nav.lanMulticast
         default:
             return title
         }

@@ -40,14 +40,14 @@ struct EthernetPortsView: View {
             PageScrollContainer(maxWidth: .standard) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "物理网口"
+                    featureName: L10n.Common.ethernetPorts
                 )
 
                 overviewCard
                 portsGridSection
             }
         }
-        .navigationTitle("物理网口")
+        .navigationTitle(L10n.Common.ethernetPorts)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 ToolbarRefreshControls(
@@ -83,32 +83,32 @@ struct EthernetPortsView: View {
 
     private var overviewCard: some View {
         SectionCardView(
-            title: "物理网口概览",
+            title: L10n.Network.Ethernet.physicalPortsOverview,
             systemImage: "cable.connector",
-            subtitle: "管理路由器物理以太网接口的 WAN/LAN 角色切换、WAN MAC 克隆/随机策略以及 LAN 口 802.1Q VLAN Trunk 配置。"
+            subtitle: L10n.Network.Ethernet.manageWanLanRoleSwitching
         ) {
             FlowLayout(spacing: 20, lineSpacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("物理端口数")
+                    Text(L10n.Network.Ethernet.physicalPorts)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("\(viewModel.ethernetPorts.count)")
+                    Text(L10n.verbatim("\(viewModel.ethernetPorts.count)"))
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("当前 WAN 口")
+                    Text(L10n.Network.Ethernet.currentWanPort)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("\(wanCount) / 2")
+                    Text(L10n.verbatim("\(wanCount) / 2"))
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("已连接端口")
+                    Text(L10n.Network.Ethernet.connectedPorts)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("\(viewModel.ethernetPorts.filter(\.isLinkUp).count)")
+                    Text(L10n.verbatim("\(viewModel.ethernetPorts.filter(\.isLinkUp).count)"))
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
                 }
@@ -118,12 +118,12 @@ struct EthernetPortsView: View {
 
     private var portsGridSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("端口状态与配置")
+            Text(L10n.Network.Ethernet.portStatusConfiguration)
                 .font(.headline)
 
             if viewModel.ethernetPorts.isEmpty {
-                SectionCardView(title: "暂无端口信息", systemImage: "cable.connector") {
-                    Text("未检测到可用的物理网口数据，请点击右上角刷新。")
+                SectionCardView(title: L10n.Network.Ethernet.noPortInformation, systemImage: "cable.connector") {
+                    Text(L10n.Network.Ethernet.noEthernetPortDataDetected)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -144,12 +144,12 @@ struct EthernetPortsView: View {
         SectionCardView(
             title: "\(port.displaySilk) (\(port.name))",
             systemImage: port.isWANMode ? "globe" : "network",
-            subtitle: port.portGroup.map { "端口组：\($0)" }
+            subtitle: port.portGroup.map { L10n.Network.Ethernet.portGroup($0) }
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 FlowLayout(spacing: 6, lineSpacing: 6) {
                     StatusBadgeView(
-                        text: port.isWANMode ? "WAN 模式" : "LAN 模式",
+                        text: port.isWANMode ? L10n.Network.Ethernet.wanMode : L10n.Network.Ethernet.lanMode,
                         tone: port.isWANMode ? .accent : .neutral
                     )
                     StatusBadgeView(
@@ -157,37 +157,37 @@ struct EthernetPortsView: View {
                         tone: port.isLinkUp ? .positive : .neutral
                     )
                     if port.canSwitchMode {
-                        StatusBadgeView(text: "支持 WAN/LAN 切换", tone: .neutral)
+                        StatusBadgeView(text: L10n.Network.Ethernet.supportsWanLanSwitching, tone: .neutral)
                     }
                 }
 
                 Divider()
 
-                KeyValueRow(label: "协商速率", value: port.negotiatedRateText)
+                KeyValueRow(label: L10n.Network.Ethernet.linkSpeed, value: port.negotiatedRateText)
 
                 if port.sfpOnline != nil {
                     KeyValueRow(
-                        label: "SFP 模块",
-                        value: (port.sfpOnline == true) ? "已插入" : "未插入"
+                        label: L10n.Network.Ethernet.sfpModule,
+                        value: (port.sfpOnline == true) ? L10n.Network.Ethernet.inserted : L10n.Network.Ethernet.notInserted
                     )
                 }
 
                 if port.isWANMode {
                     if let mac = port.macaddr {
-                        KeyValueRow(label: "MAC 模式", value: mac.resolvedMode.title)
-                        KeyValueRow(label: "当前 MAC", value: mac.effectiveDisplayMAC, monospaced: true)
+                        KeyValueRow(label: L10n.Network.Ethernet.macMode, value: mac.resolvedMode.title)
+                        KeyValueRow(label: L10n.Network.Ethernet.currentMac, value: mac.effectiveDisplayMAC, monospaced: true)
                         if mac.resolvedMode == .random {
-                            KeyValueRow(label: "随机更新策略", value: randomMACUpdateSummary(mac))
+                            KeyValueRow(label: L10n.Network.Ethernet.randomizationPolicy, value: randomMACUpdateSummary(mac))
                         }
                     }
                 } else if supportsVLAN {
-                    KeyValueRow(label: "VLAN 模式", value: port.resolvedLANVLANMode.title)
+                    KeyValueRow(label: L10n.Network.Ethernet.vlanMode, value: port.resolvedLANVLANMode.title)
                     if let pvid = port.pvid {
-                        KeyValueRow(label: "原生 VLAN (PVID)", value: vlanLabel(for: pvid))
+                        KeyValueRow(label: L10n.Network.Ethernet.nativeVlanPvid, value: vlanLabel(for: pvid))
                     }
                     if port.resolvedLANVLANMode == .multipleVLANs {
                         let tagsText = (port.trunkTag ?? []).map { vlanLabel(for: $0) }.joined(separator: ", ")
-                        KeyValueRow(label: "允许 Trunk VLAN", value: tagsText.isEmpty ? "未配置" : tagsText)
+                        KeyValueRow(label: L10n.Network.Ethernet.allowTrunkVlan, value: tagsText.isEmpty ? L10n.Network.Ethernet.notConfigured : tagsText)
                     }
                 }
 
@@ -196,7 +196,7 @@ struct EthernetPortsView: View {
                     Button {
                         editingPort = port
                     } label: {
-                        Label("配置端口", systemImage: "slider.horizontal.3")
+                        Label(L10n.Network.Ethernet.configurePort, systemImage: "slider.horizontal.3")
                     }
                     .buttonStyle(.bordered)
                     .disabled(isOperationLocked || viewModel.isSavingEthernet)
@@ -208,19 +208,19 @@ struct EthernetPortsView: View {
     private func randomMACUpdateSummary(_ mac: NetworkEthernetMacConfig) -> String {
         switch mac.resolvedUpdateMode {
         case .none:
-            return "不自动更新"
+            return L10n.Network.doNotAutoUpdate
         case .reboot:
-            return "每次重启更新"
+            return L10n.Network.updateOnEveryReboot
         case .time:
             let hours = mac.period ?? 168
             let days = max(1, hours / 24)
-            return "每 \(days) 天更新"
+            return L10n.Network.Ethernet.updatesEveryDays(days)
         }
     }
 
     private func vlanLabel(for pvid: Int) -> String {
         if pvid == 0 {
-            return "0 (丢弃未标记数据包)"
+            return L10n.Network.Ethernet.n0DropUntaggedPackets
         }
         if let subnet = viewModel.ethernetSubnets.first(where: { $0.vlanID == pvid }) {
             return "\(pvid) (\(subnet.localizedTitle))"
@@ -319,7 +319,7 @@ private struct NetworkEthernetPortEditorSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("配置端口：\(port.displaySilk) (\(port.name))")
+                Text(L10n.Network.Ethernet.configurePortFormatted(port.displaySilk, port.name))
                     .font(.headline)
                 Spacer()
             }
@@ -328,38 +328,38 @@ private struct NetworkEthernetPortEditorSheet: View {
             Divider()
 
             Form {
-                Section("工作模式") {
+                Section(L10n.Common.operatingMode) {
                     if port.canSwitchMode {
-                        Picker("端口模式", selection: $targetMode) {
-                            Text("WAN 模式").tag(NetworkEthernetPortMode.wan)
-                            Text("LAN 模式").tag(NetworkEthernetPortMode.lan)
+                        Picker(L10n.Network.Ethernet.portMode, selection: $targetMode) {
+                            Text(L10n.Network.Ethernet.wanMode).tag(NetworkEthernetPortMode.wan)
+                            Text(L10n.Network.Ethernet.lanMode).tag(NetworkEthernetPortMode.lan)
                         }
                         .pickerStyle(.segmented)
                         .disabled(isLocked)
 
                         if targetMode == .wan && otherWANCount >= 2 {
-                            Text("当前已有 2 个 WAN 端口，已达到路由器上限，无法继续切换为 WAN。")
+                            Text(L10n.Network.Ethernet.n2WanPortsAlreadyActive)
                                 .font(.caption)
                                 .foregroundStyle(.red)
                         }
                         if port.isWANMode && targetMode == .lan {
-                            Text("提示：从 WAN 切换为 LAN 模式前，请确保已拔出该端口的网线，否则路由器将拒绝切换 (-3 / 20015016)。")
+                            Text(L10n.Network.Ethernet.noteUnplugEthernetCableBefore)
                                 .font(.caption)
                                 .foregroundStyle(.orange)
                         }
                     } else {
-                        LabeledContent("端口模式") {
-                            Text(localizedDisplayString(targetMode.title))
+                        LabeledContent(L10n.Network.Ethernet.portMode) {
+                            Text(targetMode.title)
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
 
                 if targetMode == .wan && !port.isUSBPort && port.macaddr != nil {
-                    Section("WAN MAC 地址设置") {
-                        Picker("MAC 模式", selection: $macMode) {
+                    Section(L10n.Network.Ethernet.wanMacAddressSettings) {
+                        Picker(L10n.Network.Ethernet.macMode, selection: $macMode) {
                             ForEach(NetworkEthernetMACMode.allCases) { mode in
-                                Text(localizedDisplayString(mode.title)).tag(mode)
+                                Text(mode.title).tag(mode)
                             }
                         }
                         .disabled(isLocked)
@@ -370,32 +370,32 @@ private struct NetworkEthernetPortEditorSheet: View {
                         }
 
                         if macMode == .default {
-                            LabeledContent("出厂 MAC") {
+                            LabeledContent(L10n.Network.Ethernet.factoryMac) {
                                 Text((port.macaddr?.defmacaddr ?? port.macaddr?.effectiveDisplayMAC ?? "--").uppercased())
                                     .font(.system(.body, design: .monospaced))
                                     .foregroundStyle(.secondary)
                             }
                         } else if macMode == .clone {
-                            TextField("克隆 MAC 地址 (AA:BB:CC:DD:EE:FF)", text: $cloneMAC)
+                            TextField(L10n.Network.Ethernet.cloneMacAddressAaBb, text: $cloneMAC)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(.body, design: .monospaced))
                                 .disabled(isLocked)
 
                             if !clients.isEmpty {
-                                Menu("从在线客户端快速填充") {
+                                Menu(L10n.Network.Ethernet.quickFillFromOnlineClients) {
                                     ForEach(clients) { client in
-                                        Button("\(client.displayName) — \(client.normalizedMAC)") {
+                                        Button(L10n.verbatim("\(client.displayName) — \(client.normalizedMAC)")) {
                                             cloneMAC = client.normalizedMAC
                                         }
                                     }
                                 }
                             }
                         } else if macMode == .random {
-                            LabeledContent("随机单播 MAC") {
+                            LabeledContent(L10n.Network.Ethernet.randomUnicastMac) {
                                 HStack(spacing: 8) {
                                     Text(randomMAC)
                                         .font(.system(.body, design: .monospaced))
-                                    Button("重新生成") {
+                                    Button(L10n.Network.Ethernet.regenerate) {
                                         randomMAC = NetworkF210Validation.generateRandomUnicastMAC()
                                     }
                                     .buttonStyle(.bordered)
@@ -404,27 +404,27 @@ private struct NetworkEthernetPortEditorSheet: View {
                                 }
                             }
 
-                            Toggle("自动更新随机 MAC", isOn: $autoUpdateMAC)
+                            Toggle(L10n.Network.Ethernet.autoRotateRandomMac, isOn: $autoUpdateMAC)
                                 .disabled(isLocked)
 
                             if autoUpdateMAC {
-                                Picker("更新策略", selection: $updateMode) {
-                                    Text("按周期定时更新").tag(NetworkEthernetMACUpdateMode.time)
-                                    Text("每次重启更新").tag(NetworkEthernetMACUpdateMode.reboot)
+                                Picker(L10n.Network.Ethernet.updatePolicy, selection: $updateMode) {
+                                    Text(L10n.Network.scheduledPeriodicUpdate).tag(NetworkEthernetMACUpdateMode.time)
+                                    Text(L10n.Network.updateOnEveryReboot).tag(NetworkEthernetMACUpdateMode.reboot)
                                 }
                                 .disabled(isLocked)
 
                                 if updateMode == .time {
                                     HStack {
-                                        TextField("更新周期 (1~180 天)", text: $updateDaysText)
+                                        TextField(L10n.Network.Ethernet.updateInterval1180Days, text: $updateDaysText)
                                             .monospacedDigit()
                                             .frame(width: 120)
-                                        Text("天")
+                                        Text(L10n.Network.Ethernet.days)
                                             .foregroundStyle(.secondary)
                                         Spacer()
-                                        Menu("预设") {
+                                        Menu(L10n.Network.preset) {
                                             ForEach(NetworkF210Validation.randomMACPeriodPresetsDays, id: \.self) { days in
-                                                Button("\(days) 天") {
+                                                Button(L10n.Network.Ethernet.daysFormatted(days)) {
                                                     updateDaysText = String(days)
                                                 }
                                             }
@@ -437,10 +437,10 @@ private struct NetworkEthernetPortEditorSheet: View {
                 }
 
                 if targetMode == .lan && supportsVLAN {
-                    Section("LAN 端口 VLAN 设置") {
-                        Picker("VLAN 模式", selection: $lanVLANMode) {
+                    Section(L10n.Network.Ethernet.lanPortVlanSettings) {
+                        Picker(L10n.Network.Ethernet.vlanMode, selection: $lanVLANMode) {
                             ForEach(NetworkEthernetLANVLANMode.allCases) { mode in
-                                Text(localizedDisplayString(mode.title)).tag(mode)
+                                Text(mode.title).tag(mode)
                             }
                         }
                         .disabled(isLocked)
@@ -450,12 +450,12 @@ private struct NetworkEthernetPortEditorSheet: View {
                             }
                         }
 
-                        Picker("原生网络 (PVID)", selection: $pvid) {
+                        Picker(L10n.Network.Ethernet.nativeNetworkPvid, selection: $pvid) {
                             if lanVLANMode == .multipleVLANs {
-                                Text("0 — 丢弃未标记数据包").tag(0)
+                                Text(L10n.Network.Ethernet.n0DropUntaggedPacketsV2).tag(0)
                             }
                             ForEach(availableSubnetsForVLAN) { subnet in
-                                Text("\(subnet.vlanID) — \(subnet.localizedTitle)").tag(subnet.vlanID)
+                                Text(L10n.verbatim("\(subnet.vlanID) — \(subnet.localizedTitle)")).tag(subnet.vlanID)
                             }
                         }
                         .disabled(isLocked)
@@ -468,7 +468,7 @@ private struct NetworkEthernetPortEditorSheet: View {
 
                         if lanVLANMode == .multipleVLANs {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("允许通过的 Trunk VLAN 标签")
+                                Text(L10n.Network.Ethernet.allowedTrunkVlanTags)
                                     .font(.callout.weight(.medium))
                                 ForEach(availableTrunkSubnets) { subnet in
                                     let disabledByMain = (subnet.vlanID == 1 && pvid > 1)
@@ -482,12 +482,12 @@ private struct NetworkEthernetPortEditorSheet: View {
                                             }
                                         }
                                     )) {
-                                        Text("VLAN \(subnet.vlanID) — \(subnet.localizedTitle)")
+                                        Text(L10n.verbatim("VLAN \(subnet.vlanID) — \(subnet.localizedTitle)"))
                                     }
                                     .disabled(isLocked || disabledByMain)
                                 }
                                 if pvid > 1 {
-                                    Text("当 PVID > 1 时，主网络 VLAN 1 不可同时作为 Trunk 标签。")
+                                    Text(L10n.Network.Ethernet.whenPvid1PrimaryNetwork)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -510,14 +510,14 @@ private struct NetworkEthernetPortEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") {
+                Button(L10n.Common.cancel) {
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
 
                 SaveActionButton(
-                    title: "保存配置",
-                    savingTitle: "正在应用...",
+                    title: L10n.Common.saveConfiguration,
+                    savingTitle: L10n.Common.applying,
                     isSaving: viewModel.isSavingEthernet,
                     isDisabled: isLocked
                 ) {

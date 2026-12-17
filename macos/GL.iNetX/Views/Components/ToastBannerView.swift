@@ -24,7 +24,7 @@ struct ToastBannerView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("关闭提示")
+            .accessibilityLabel(L10n.Common.dismissNotification)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

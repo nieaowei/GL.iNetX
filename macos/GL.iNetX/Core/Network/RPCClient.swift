@@ -16,37 +16,37 @@ enum RPCError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidURL(let raw):
-            return String(localized: "无效的路由器地址：\(raw)")
+            return L10n.Connection.RPC.invalidRouterAddress(raw)
         case .notConfigured:
-            return String(localized: "尚未配置路由器连接信息。")
+            return L10n.Connection.RPC.routerConnectionDetailsNotConfigured
         case .httpError(let statusCode):
             switch statusCode {
             case 413:
-                return String(localized: "上传文件过大，超出路由器限制 (HTTP 413)。")
+                return L10n.Connection.RPC.uploadedFileTooLargeExceeds
             case 507:
-                return String(localized: "路由器剩余内存不足，无法接收文件 (HTTP 507)。")
+                return L10n.Connection.RPC.insufficientRouterMemoryReceiveFile
             default:
-                return String(localized: "路由器返回 HTTP 错误 (\(String(statusCode)))。")
+                return L10n.Connection.RPC.routerReturnedHttpError(String(statusCode))
             }
         case .invalidResponse:
-            return String(localized: "路由器返回了无效的 JSON-RPC 2.0 响应。")
+            return L10n.Connection.RPC.routerReturnedInvalidJsonRpc
         case .decodingError(let detail):
-            return String(localized: "响应数据解析失败：\(detail)")
+            return L10n.Connection.RPC.failedToParseResponseData(detail)
         case .accessDenied:
-            return String(localized: "认证失败或会话已过期（Access denied），请检查用户名和密码。")
+            return L10n.Connection.RPC.authenticationFailedSessionExpiredAccess
         case .loginRateLimited(let wait):
             if let wait {
-                return String(localized: "登录失败次数过多，请在 \(wait) 秒后重试。")
+                return L10n.Connection.RPC.tooManyFailedLoginAttemptsTryAgainSeconds(wait)
             }
-            return String(localized: "登录失败次数过多，请稍后重试。")
+            return L10n.Connection.RPC.tooManyFailedLoginAttempts
         case .rpcError(let code, let message):
-            return String(localized: "RPC 错误 [\(String(code))]: \(message)")
+            return L10n.Connection.RPC.rpcError(String(code), message)
         case .apiError(let code, let message):
-            return String(localized: "接口错误 [\(String(code))]: \(message)")
+            return L10n.Connection.RPC.apiError(String(code), message)
         case .unsupportedCryptAlgorithm(let alg):
-            return String(localized: "不支持的密码加密算法：$\(String(alg))$。")
+            return L10n.Connection.RPC.unsupportedPasswordEncryptionAlgorithm(String(alg))
         case .networkError(let detail):
-            return String(localized: "网络请求失败：\(detail)")
+            return L10n.Connection.RPC.networkRequestFailed(detail)
         }
     }
 }
@@ -1391,7 +1391,7 @@ actor RPCClient {
            method != "sha256" {
             throw RPCError.rpcError(
                 code: -32602,
-                message: "路由器返回了不受支持或不安全的登录摘要算法（\(method)），已拒绝降级登录。"
+                message: L10n.Connection.RPC.routerReturnedUnsupportedInsecureLogin(method)
             )
         }
         // Offload CPU-intensive Unix crypt() off the RPCClient actor executor so concurrent callers aren't blocked.
@@ -1641,7 +1641,7 @@ actor RPCClient {
             do {
                 fileAttributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
             } catch {
-                throw RPCError.networkError("读取本地文件失败：\(error.localizedDescription)")
+                throw RPCError.networkError(L10n.Common.failedToReadLocalFile(error.localizedDescription))
             }
             let fileSize = (fileAttributes[.size] as? NSNumber)?.int64Value ?? 0
             let safeFilename = Self.sanitizeMultipartFilename(filename)
@@ -1654,7 +1654,7 @@ actor RPCClient {
                 attributes: [.posixPermissions: 0o600]
             )
             guard created else {
-                throw RPCError.networkError("创建临时上传文件失败。")
+                throw RPCError.networkError(L10n.Connection.RPC.failedCreateTemporaryUploadFile)
             }
 
             do {
@@ -1690,7 +1690,7 @@ actor RPCClient {
                 throw cancellation
             } catch {
                 try? FileManager.default.removeItem(at: tempURL)
-                throw RPCError.networkError("读取本地文件失败：\(error.localizedDescription)")
+                throw RPCError.networkError(L10n.Common.failedToReadLocalFile(error.localizedDescription))
             }
         }.value
     }

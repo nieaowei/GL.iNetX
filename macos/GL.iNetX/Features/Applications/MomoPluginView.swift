@@ -63,15 +63,15 @@ struct MomoPluginView: View {
 
     private var availableTabs: [(id: String, shortTitle: String, title: String)] {
         var tabs: [(String, String, String)] = [
-            ("general", "基本", "基本设置"),
-            ("proxy", "代理", "代理设置"),
-            ("mixin", "覆写", "覆写设置"),
-            ("subscriptions", "订阅", "订阅管理"),
-            ("files", "配置", "配置文件"),
-            ("logs", "日志", "日志")
+            ("general", L10n.Apps.basic, L10n.Common.basicSettings),
+            ("proxy", L10n.Apps.Momo.proxy, L10n.Apps.Momo.proxySettings),
+            ("mixin", L10n.Apps.Momo.override, L10n.Apps.Momo.overrideSettings),
+            ("subscriptions", L10n.Apps.Momo.subscriptions, L10n.Apps.Momo.subscriptionManagement),
+            ("files", L10n.Apps.Momo.configure, L10n.Apps.Momo.configFile),
+            ("logs", L10n.Apps.logs, L10n.Apps.logs)
         ]
         if viewModel.momoStatus.clashAPI {
-            tabs.append(("proxies", "节点", "代理切换"))
+            tabs.append(("proxies", L10n.Apps.Momo.nodes, L10n.Apps.Momo.proxySwitch))
         }
         return tabs
     }
@@ -117,7 +117,7 @@ struct MomoPluginView: View {
         LoadingStateView(
             isLoading: viewModel.isLoadingMomo && !viewModel.hasLoadedMomo,
             errorMessage: viewModel.hasLoadedMomo ? nil : viewModel.momoErrorMessage,
-            loadingMessage: "正在加载 Momo 配置...",
+            loadingMessage: L10n.Apps.Momo.loadingMomoSettings,
             retryAction: {
                 await viewModel.loadMomo()
                 syncDraftFromLoadedConfig()
@@ -133,7 +133,7 @@ struct MomoPluginView: View {
             if viewModel.hasLoadedMomo {
                 ToolbarItem(placement: .principal) {
                     ToolbarSegmentedPicker(
-                        "模块切换",
+                        L10n.Apps.moduleSwitch,
                         selection: tabSelectionBinding,
                         data: availableTabs,
                         value: \.id,
@@ -186,26 +186,26 @@ struct MomoPluginView: View {
             )
         }
         .confirmationDialog(
-            "确定删除该订阅？",
+            L10n.Apps.Momo.deleteThisSubscription,
             isPresented: Binding(
                 get: { deleteSubscriptionTarget != nil },
                 set: { if !$0 { deleteSubscriptionTarget = nil } }
             ),
             titleVisibility: .visible
         ) {
-            Button("删除订阅", role: .destructive) {
+            Button(L10n.Apps.Momo.deleteSubscription, role: .destructive) {
                 if let target = deleteSubscriptionTarget {
                     deleteSubscriptionTarget = nil
                     Task { await viewModel.deleteMomoSubscription(id: target.id) }
                 }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 deleteSubscriptionTarget = nil
             }
         }
-        .alert("重命名本地配置文件", isPresented: $showRenameDialog) {
-            TextField("新文件名 (如 profile.json)", text: $renameTargetName)
-            Button("重命名") {
+        .alert(L10n.Apps.Momo.renameLocalProfile, isPresented: $showRenameDialog) {
+            TextField(L10n.Apps.Momo.newFilenameEGProfile, text: $renameTargetName)
+            Button(L10n.Common.rename) {
                 guard let oldName = renameSourceName ?? Self.localFileName(from: selectedProfileRef) else { return }
                 let targetNew = renameTargetName
                 renameSourceName = nil
@@ -216,16 +216,16 @@ struct MomoPluginView: View {
                     }
                 }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 renameSourceName = nil
             }
         }
         .confirmationDialog(
-            "确定删除本地配置文件？",
+            L10n.Apps.Momo.deleteLocalConfigurationFile,
             isPresented: $showDeleteProfileConfirm,
             titleVisibility: .visible
         ) {
-            Button("删除文件", role: .destructive) {
+            Button(L10n.Apps.Momo.deleteFile, role: .destructive) {
                 guard let name = deleteProfileFilename ?? Self.localFileName(from: selectedProfileRef) else { return }
                 deleteProfileFilename = nil
                 Task {
@@ -236,7 +236,7 @@ struct MomoPluginView: View {
                     }
                 }
             }
-            Button("取消", role: .cancel) {
+            Button(L10n.Common.cancel, role: .cancel) {
                 deleteProfileFilename = nil
             }
         }
@@ -247,19 +247,19 @@ struct MomoPluginView: View {
         ) { result in
             handleImportedProfile(result)
         }
-        .confirmationDialog("确认清空 Momo 日志？", isPresented: $showConfirmClearMomoLog, titleVisibility: .visible) {
-            Button("清空日志", role: .destructive) {
+        .confirmationDialog(L10n.Apps.Momo.clearMomoLogs, isPresented: $showConfirmClearMomoLog, titleVisibility: .visible) {
+            Button(L10n.Apps.Momo.clearLogs, role: .destructive) {
                 Task { await viewModel.clearMomoLog(kind: logKind) }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         }
-        .confirmationDialog("确认重启 Momo 服务？", isPresented: $showConfirmRestartMomo, titleVisibility: .visible) {
-            Button("重启服务", role: .destructive) {
+        .confirmationDialog(L10n.Apps.Momo.restartMomoService, isPresented: $showConfirmRestartMomo, titleVisibility: .visible) {
+            Button(L10n.Apps.restartService, role: .destructive) {
                 Task { await viewModel.performMomoServiceAction("restart") }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("重启期间代理流量将短暂中断。")
+            Text(L10n.Apps.Momo.proxyTrafficWillBrieflyInterrupted)
         }
         .task(id: "\(viewModel.momoLogText.hashValue)|\(logSearch)|\(logErrorsOnly)") {
             let text = viewModel.momoLogText
@@ -281,11 +281,11 @@ struct MomoPluginView: View {
         let st = viewModel.momoStatus
         let ver = viewModel.momoConfig.version
         return SectionCardView(
-            title: "Momo (sing-box) 服务状态",
+            title: L10n.Apps.Momo.momoSingBoxServiceStatus,
             systemImage: "puzzlepiece",
-            subtitle: "右上角启用开关立即生效；其他配置修改后请点击“保存并应用”",
+            subtitle: L10n.Apps.Momo.toggleTopRightTakesEffect,
             headerAccessory: {
-                Toggle("启用 Momo", isOn: Binding(
+                Toggle(L10n.Apps.Momo.enableMomo, isOn: Binding(
                     get: { viewModel.momoStatus.enabled },
                     set: { newVal in
                         Task { await viewModel.setMomoEnabled(newVal) }
@@ -299,11 +299,11 @@ struct MomoPluginView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     StatusBadgeView(
-                        text: st.running ? "运行中" : (st.enabled ? "已启用，未运行" : "已停止"),
+                        text: st.running ? L10n.Common.running : (st.enabled ? L10n.Apps.Momo.enabledNotRunning : L10n.Common.stoppedV2),
                         tone: st.running ? .positive : (st.enabled ? .warning : .neutral),
                         systemImage: st.running ? "checkmark.circle.fill" : "pause.circle"
                     )
-                    Text("Momo \(ver?.app ?? "—") · sing-box \(ver?.core ?? "—") · UI \(st.uiVersion ?? ver?.ui ?? "—")")
+                    Text(L10n.verbatim("Momo \(ver?.app ?? "—") · sing-box \(ver?.core ?? "—") · UI \(st.uiVersion ?? ver?.ui ?? "—")"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -312,19 +312,19 @@ struct MomoPluginView: View {
                 Divider()
 
                 FlowLayout(spacing: 10, lineSpacing: 8) {
-                    Button("重启服务") {
+                    Button(L10n.Apps.restartService) {
                         showConfirmRestartMomo = true
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isBusyMomo || !st.enabled)
 
-                    Button("重载配置") {
+                    Button(L10n.Apps.Momo.reloadConfig) {
                         Task { await viewModel.performMomoServiceAction("reload") }
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isBusyMomo || !st.running)
 
-                    Button("打开控制面板") {
+                    Button(L10n.Apps.Momo.openControlPanel) {
                         Task {
                             let host = appViewModel.host
                             if let rawURL = await viewModel.fetchMomoDashboardURL(routerHost: host),
@@ -332,7 +332,7 @@ struct MomoPluginView: View {
                                 let (safeURL, extractedSecret) = SDK4PluginHelpers.extractSecretFromDashboardURL(rawURL)
                                 if let secret = extractedSecret {
                                     SDK4PluginHelpers.copySensitiveSecret(secret)
-                                    appViewModel.toastManager.showInfo("已安全复制面板密钥（30 秒后自动清除），正在打开控制面板")
+                                    appViewModel.toastManager.showInfo(L10n.Apps.Momo.dashboardSecretSecurelyCopiedClears)
                                 }
                                 NSWorkspace.shared.open(safeURL)
                             }
@@ -341,7 +341,7 @@ struct MomoPluginView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(viewModel.isBusyMomo || !st.running)
 
-                    Button("更新面板") {
+                    Button(L10n.Apps.Momo.updatePanel) {
                         Task { await viewModel.updateMomoDashboard() }
                     }
                     .buttonStyle(.bordered)
@@ -416,18 +416,18 @@ struct MomoPluginView: View {
             if !sections.isEmpty || tab == "proxy" {
                 HStack(spacing: 12) {
                     if hasUnsavedConfigChanges {
-                        StatusBadgeView(text: "有未保存修改", tone: .warning)
-                        Button("撤销修改") {
+                        StatusBadgeView(text: L10n.Apps.Momo.unsavedChanges, tone: .warning)
+                        Button(L10n.Apps.discardChanges) {
                             syncDraftFromLoadedConfig()
                         }
                         .buttonStyle(.bordered)
                     } else {
-                        StatusBadgeView(text: "配置已同步", tone: .positive)
+                        StatusBadgeView(text: L10n.Apps.configurationSynced, tone: .positive)
                     }
 
                     Spacer()
 
-                    Button("仅保存") {
+                    Button(L10n.Apps.Momo.saveOnly) {
                         Task {
                             await viewModel.saveMomoConfig(
                                 settings: draftSettings,
@@ -440,8 +440,8 @@ struct MomoPluginView: View {
                     .disabled(viewModel.isBusyMomo || !hasUnsavedConfigChanges)
 
                     SaveActionButton(
-                        title: "保存并应用",
-                        savingTitle: "正在应用...",
+                        title: L10n.Apps.saveApply,
+                        savingTitle: L10n.Common.applying,
                         isSaving: viewModel.isBusyMomo,
                         isDisabled: false
                     ) {
@@ -483,12 +483,12 @@ struct MomoPluginView: View {
                 Text(field.label.displayText)
                     .font(.callout)
                 Spacer()
-                Picker("", selection: binding) {
+                Picker(L10n.verbatim(""), selection: binding) {
                     if field.optional {
-                        Text("不覆写 / 默认").tag("")
+                        Text(L10n.Apps.Momo.doNotOverrideDefault).tag("")
                     }
                     ForEach(choices) { choice in
-                        Text(localizedDisplayString(choice.label)).tag(choice.value)
+                        Text(choice.label).tag(choice.value)
                     }
                 }
                 .labelsHidden()
@@ -500,10 +500,10 @@ struct MomoPluginView: View {
                     return viewModel.momoConfig.profiles.map { MomoChoiceItem(value: $0.value, label: $0.label) }
                 }
                 if field.kind == "tristate" {
-                    return [MomoChoiceItem(value: "0", label: "关闭"), MomoChoiceItem(value: "1", label: "启用")]
+                    return [MomoChoiceItem(value: "0", label: L10n.Common.close), MomoChoiceItem(value: "1", label: L10n.Common.enable)]
                 }
                 return (field.values ?? []).map { val in
-                    let label = val == "local" ? "本地" : (val == "remote" ? "远程" : val)
+                    let label = val == "local" ? L10n.Apps.Momo.local : (val == "remote" ? L10n.Apps.Momo.remote : val)
                     return MomoChoiceItem(value: val, label: label)
                 }
             }()
@@ -512,12 +512,12 @@ struct MomoPluginView: View {
                 Text(field.label.displayText)
                     .font(.callout)
                 Spacer()
-                Picker("", selection: binding) {
+                Picker(L10n.verbatim(""), selection: binding) {
                     if field.optional {
-                        Text(isMixin ? "不覆写" : "禁用").tag("")
+                        Text(isMixin ? L10n.Apps.Momo.doNotOverride : L10n.Common.disable).tag("")
                     }
                     ForEach(options) { opt in
-                        Text(localizedDisplayString(opt.label)).tag(opt.value)
+                        Text(opt.label).tag(opt.value)
                     }
                 }
                 .labelsHidden()
@@ -542,7 +542,7 @@ struct MomoPluginView: View {
                     Text(field.label.displayText)
                         .font(.callout)
                     Spacer()
-                    TextField("逗号分隔多项", text: listBinding)
+                    TextField(L10n.Apps.Momo.commaSeparatedValues, text: listBinding)
                         .textFieldStyle(.roundedBorder)
                         .frame(maxWidth: 320)
                 }
@@ -586,7 +586,7 @@ struct MomoPluginView: View {
                 Text(field.label.displayText)
                     .font(.callout)
                 Spacer()
-                TextField(field.optional && isMixin ? "不覆写" : field.label.displayText, text: binding)
+                TextField(field.optional && isMixin ? L10n.Apps.Momo.doNotOverride : field.label.displayText, text: binding)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 280)
             }
@@ -598,18 +598,18 @@ struct MomoPluginView: View {
         return SectionCardView(
             title: schema.label.displayText,
             systemImage: "list.bullet.rectangle",
-            subtitle: "规则按从上到下顺序匹配，修改后请点击“保存并应用”"
+            subtitle: L10n.Apps.Momo.rulesMatchedTopBottomClick
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 if rules.isEmpty {
-                    Text("暂未添加访问控制规则")
+                    Text(L10n.Apps.Momo.noAccessControlRulesAdded)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(Array(rules.enumerated()), id: \.element.id) { index, entry in
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Text("#\(index + 1)")
+                                Text(L10n.verbatim("#\(index + 1)"))
                                     .font(.callout.weight(.semibold))
                                 Spacer()
                                 Button {
@@ -618,7 +618,7 @@ struct MomoPluginView: View {
                                     Image(systemName: "arrow.up")
                                 }
                                 .disabled(index == 0)
-                                .accessibilityLabel("上移规则 #\(index + 1)")
+                                .accessibilityLabel(L10n.Apps.Momo.moveRuleUp(index + 1))
 
                                 Button {
                                     moveRule(key: ruleKey, id: entry.id, offset: 1)
@@ -626,7 +626,7 @@ struct MomoPluginView: View {
                                     Image(systemName: "arrow.down")
                                 }
                                 .disabled(index == rules.count - 1)
-                                .accessibilityLabel("下移规则 #\(index + 1)")
+                                .accessibilityLabel(L10n.Apps.Momo.moveRuleDown(index + 1))
 
                                 Button(role: .destructive) {
                                     var arr = draftRules[ruleKey] ?? []
@@ -635,7 +635,7 @@ struct MomoPluginView: View {
                                 } label: {
                                     Image(systemName: "trash")
                                 }
-                                .accessibilityLabel("删除规则 #\(index + 1)")
+                                .accessibilityLabel(L10n.Apps.Momo.deleteRule(index + 1))
                             }
 
                             ForEach(schema.fields) { field in
@@ -647,7 +647,7 @@ struct MomoPluginView: View {
                     }
                 }
 
-                Button("添加规则") {
+                Button(L10n.Common.addRule) {
                     var newRule: [String: M3cJSONValue] = [
                         "id": .string(""),
                         "enabled": .string("1"),
@@ -691,7 +691,7 @@ struct MomoPluginView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 TextField(
-                    "逗号分隔",
+                    L10n.Apps.Momo.commaSeparated,
                     text: Binding(
                         get: { value.stringArrayValue.joined(separator: ", ") },
                         set: { newVal in
@@ -736,16 +736,16 @@ struct MomoPluginView: View {
     private var subscriptionsTabContent: some View {
         let activeProfile = viewModel.momoConfig.settings["config"]?["profile"]?.stringValue ?? ""
         return SectionCardView(
-            title: "订阅管理",
+            title: L10n.Apps.Momo.subscriptionManagement,
             systemImage: "link",
-            subtitle: "管理远程代理节点订阅，支持更新、优先级设置与排序"
+            subtitle: L10n.Apps.Momo.manageRemoteProxyNodeSubscriptions
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Button {
                         editingSubscription = MomoSubscriptionItem()
                     } label: {
-                        Label("添加订阅", systemImage: "plus")
+                        Label(L10n.Apps.Momo.addSubscription, systemImage: "plus")
                     }
                     .buttonStyle(.borderedProminent)
                     Spacer()
@@ -753,9 +753,9 @@ struct MomoPluginView: View {
 
                 if viewModel.momoConfig.subscriptions.isEmpty {
                     EmptyInlineStateView(
-                        title: "还没有订阅",
+                        title: L10n.Apps.Momo.noSubscriptionsYet,
                         systemImage: "link",
-                        description: "点击上方“添加订阅”导入节点配置。"
+                        description: L10n.Apps.Momo.clickAddSubscriptionAboveImport
                     )
                 } else {
                     ForEach(Array(viewModel.momoConfig.subscriptions.enumerated()), id: \.element.id) { index, sub in
@@ -765,20 +765,20 @@ struct MomoPluginView: View {
                                 Text(sub.name.isEmpty ? sub.id : sub.name)
                                     .font(.callout.weight(.semibold))
                                 if isActive {
-                                    StatusBadgeView(text: "使用中", tone: .positive)
+                                    StatusBadgeView(text: L10n.Apps.Momo.inUse, tone: .positive)
                                 }
-                                StatusBadgeView(text: sub.prefer == "local" ? "本地优先" : "远程优先", tone: .neutral)
+                                StatusBadgeView(text: sub.prefer == "local" ? L10n.Apps.Momo.localPriority : L10n.Apps.Momo.remoteFirst, tone: .neutral)
                                 if !sub.url.isEmpty {
-                                    CopyIconButton(text: sub.url, help: "复制订阅地址", toastManager: appViewModel.toastManager)
+                                    CopyIconButton(text: sub.url, help: L10n.Apps.Momo.copySubscriptionUrl, toastManager: appViewModel.toastManager)
                                 }
                             }
 
                             HStack(spacing: 8) {
                                 FlowLayout(spacing: 14, lineSpacing: 4) {
-                                    Text("已用: \(sub.used ?? "—")")
-                                    Text("总量: \(sub.total ?? "—")")
-                                    Text("到期: \(sub.expire ?? "—")")
-                                    Text("上次更新: \(sub.update ?? "—")")
+                                    Text(L10n.Apps.Momo.used(sub.used ?? "—"))
+                                    Text(L10n.Apps.Momo.total(sub.total ?? "—"))
+                                    Text(L10n.Apps.Momo.expires(sub.expire ?? "—"))
+                                    Text(L10n.Apps.Momo.lastUpdated(sub.update ?? "—"))
                                 }
                                 .font(.caption)
                                 .monospacedDigit()
@@ -793,8 +793,8 @@ struct MomoPluginView: View {
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
-                                .help("上移订阅")
-                                .accessibilityLabel("上移订阅")
+                                .help(L10n.Apps.Momo.moveSubscriptionUp)
+                                .accessibilityLabel(L10n.Apps.Momo.moveSubscriptionUp)
                                 .disabled(index == 0 || viewModel.isBusyMomo)
 
                                 Button {
@@ -804,25 +804,25 @@ struct MomoPluginView: View {
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
-                                .help("下移订阅")
-                                .accessibilityLabel("下移订阅")
+                                .help(L10n.Apps.Momo.moveSubscriptionDown)
+                                .accessibilityLabel(L10n.Apps.Momo.moveSubscriptionDown)
                                 .disabled(index == viewModel.momoConfig.subscriptions.count - 1 || viewModel.isBusyMomo)
 
-                                Button("更新") {
+                                Button(L10n.Common.update) {
                                     Task { await viewModel.updateMomoSubscription(id: sub.id) }
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                                 .disabled(viewModel.isBusyMomo)
 
-                                Button("编辑") {
+                                Button(L10n.Common.edit) {
                                     editingSubscription = sub
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                                 .disabled(viewModel.isBusyMomo)
 
-                                Button("删除", role: .destructive) {
+                                Button(L10n.Common.delete, role: .destructive) {
                                     deleteSubscriptionTarget = sub
                                 }
                                 .buttonStyle(.bordered)
@@ -840,7 +840,7 @@ struct MomoPluginView: View {
 
     private var filesTabContent: some View {
         let profileChoices = viewModel.momoConfig.profiles + [
-            MomoProfileOption(value: "runtime", label: "启动配置 (只读/自动生成)")
+            MomoProfileOption(value: "runtime", label: L10n.Apps.Momo.startupConfigReadOnlyAuto)
         ]
         let isLocalFile = selectedProfileRef.hasPrefix("file:")
         let isSubscription = selectedProfileRef.hasPrefix("subscription:")
@@ -853,16 +853,16 @@ struct MomoPluginView: View {
         }()
 
         return SectionCardView(
-            title: "配置文件编辑器",
+            title: L10n.Apps.Momo.configFileEditor,
             systemImage: "doc.text",
-            subtitle: "支持本地文件、订阅配置与启动配置的查看、导入、下载与保存"
+            subtitle: L10n.Apps.Momo.viewImportDownloadSaveLocal
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 FlowLayout(spacing: 10, lineSpacing: 8) {
-                    Picker("选择配置", selection: $selectedProfileRef) {
-                        Text("请选择配置").tag("")
+                    Picker(L10n.Apps.Momo.selectProfile, selection: $selectedProfileRef) {
+                        Text(L10n.Apps.Momo.selectAProfile).tag("")
                         ForEach(profileChoices) { option in
-                            Text(localizedDisplayString(option.label)).tag(option.value)
+                            Text(option.label).tag(option.value)
                         }
                     }
                     .frame(minWidth: 200, maxWidth: 280)
@@ -875,7 +875,7 @@ struct MomoPluginView: View {
                         }
                     }
 
-                    Button("读取") {
+                    Button(L10n.Apps.Momo.load) {
                         Task {
                             await viewModel.loadMomoProfile(source: targetSource)
                             profileText = viewModel.momoProfileText
@@ -884,33 +884,33 @@ struct MomoPluginView: View {
                     .buttonStyle(.bordered)
                     .disabled(targetSource.isEmpty || viewModel.isBusyMomo)
 
-                    Button("新建文件") {
+                    Button(L10n.Apps.Momo.newFile) {
                         selectedProfileRef = ""
                         profileFilename = "profile.json"
                         profileText = "{\n  \"log\": { \"level\": \"info\" },\n  \"inbounds\": [],\n  \"outbounds\": []\n}\n"
                     }
                     .buttonStyle(.bordered)
 
-                    Button("导入 JSON") {
+                    Button(L10n.Apps.Momo.importJson) {
                         showImportImporter = true
                     }
                     .buttonStyle(.bordered)
 
-                    Button("下载文件") {
+                    Button(L10n.Apps.Momo.downloadFile) {
                         downloadCurrentProfile(targetSource: targetSource)
                     }
                     .buttonStyle(.bordered)
                     .disabled(profileText.isEmpty || viewModel.isBusyMomo)
 
                     if let localName = Self.localFileName(from: selectedProfileRef) {
-                        Button("重命名") {
+                        Button(L10n.Common.rename) {
                             renameSourceName = localName
                             renameTargetName = localName
                             showRenameDialog = true
                         }
                         .buttonStyle(.bordered)
 
-                        Button("删除", role: .destructive) {
+                        Button(L10n.Common.delete, role: .destructive) {
                             deleteProfileFilename = localName
                             showDeleteProfileConfirm = true
                         }
@@ -920,12 +920,12 @@ struct MomoPluginView: View {
                 }
 
                 if isSubscription {
-                    Toggle("本地修改优先（避免重启被远程订阅覆盖）", isOn: $preferLocal)
+                    Toggle(L10n.Apps.Momo.preferLocalChangesPreventRemote, isOn: $preferLocal)
                 } else if !isLocalFile && selectedProfileRef != "runtime" {
                     HStack {
-                        Text("文件名 (.json)")
+                        Text(L10n.Apps.Momo.filenameJson)
                             .font(.callout)
-                        TextField("profile.json", text: $profileFilename)
+                        TextField(L10n.verbatim("profile.json"), text: $profileFilename)
                             .textFieldStyle(.roundedBorder)
                             .frame(maxWidth: 260)
                     }
@@ -933,7 +933,7 @@ struct MomoPluginView: View {
 
                 if selectedProfileRef == "runtime" {
                     LogTextView(
-                        text: profileText.isEmpty ? "暂无运行时配置内容" : profileText,
+                        text: profileText.isEmpty ? L10n.Apps.Momo.noRuntimeConfigurationAvailable : profileText,
                         wrapLines: true,
                         scrollToBottomOnChange: false
                     )
@@ -956,7 +956,7 @@ struct MomoPluginView: View {
                 if selectedProfileRef != "runtime" {
                     HStack {
                         Spacer()
-                        Button("保存文件") {
+                        Button(L10n.Apps.Momo.saveFile) {
                             Task {
                                 await viewModel.saveMomoProfile(
                                     source: targetSource,
@@ -970,8 +970,8 @@ struct MomoPluginView: View {
                         .disabled(targetSource.isEmpty || profileText.isEmpty || viewModel.isBusyMomo)
 
                         SaveActionButton(
-                            title: "保存并启用",
-                            savingTitle: "正在应用...",
+                            title: L10n.Apps.Momo.saveEnable,
+                            savingTitle: L10n.Common.applying,
                             isSaving: viewModel.isBusyMomo,
                             isDisabled: targetSource.isEmpty || profileText.isEmpty
                         ) {
@@ -999,17 +999,17 @@ struct MomoPluginView: View {
         }
 
         return SectionCardView(
-            title: "代理节点与策略切换",
+            title: L10n.Apps.Momo.proxyNodesPolicySwitching,
             systemImage: "arrow.triangle.branch",
-            subtitle: "切换即时生效并与 Clash 控制面板实时同步"
+            subtitle: L10n.Apps.Momo.changesTakeEffectImmediatelySync
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    TextField("搜索代理组或节点...", text: $proxySearch)
+                    TextField(L10n.Apps.Momo.searchProxyGroupsOrNodes, text: $proxySearch)
                         .textFieldStyle(.roundedBorder)
 
                     if !viewModel.momoProxies.modes.isEmpty {
-                        Picker("运行模式", selection: Binding(
+                        Picker(L10n.Apps.Momo.operatingMode, selection: Binding(
                             get: { viewModel.momoProxies.mode },
                             set: { newMode in
                                 Task { await viewModel.setMomoClashMode(newMode) }
@@ -1022,7 +1022,7 @@ struct MomoPluginView: View {
                         .frame(maxWidth: 180)
                     }
 
-                    Button("刷新代理") {
+                    Button(L10n.Apps.Momo.refreshProxies) {
                         viewModel.momoProxyDelays.removeAll()
                         Task { await viewModel.loadMomoProxies() }
                     }
@@ -1031,7 +1031,7 @@ struct MomoPluginView: View {
                 }
 
                 if visibleGroups.isEmpty {
-                    Text("没有匹配的代理组")
+                    Text(L10n.Apps.Momo.noMatchingProxyGroups)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 12)
@@ -1048,7 +1048,7 @@ struct MomoPluginView: View {
                                         .font(.callout.weight(.semibold))
                                     StatusBadgeView(text: item.node.type ?? "Group", tone: .neutral)
                                     if let current = item.node.now, !current.isEmpty {
-                                        Text("当前：\(current)")
+                                        Text(L10n.Apps.Momo.current(current))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -1062,7 +1062,7 @@ struct MomoPluginView: View {
                                         }
                                     } label: {
                                         Label(
-                                            viewModel.momoTestingGroup == item.name ? "测速中..." : "本组测速",
+                                            viewModel.momoTestingGroup == item.name ? L10n.Apps.Momo.testingSpeed : L10n.Apps.Momo.testGroupSpeed,
                                             systemImage: "bolt.fill"
                                         )
                                     }
@@ -1101,18 +1101,18 @@ struct MomoPluginView: View {
             : cachedFilteredMomoLog
 
         return SectionCardView(
-            title: "Momo 运行日志",
+            title: L10n.Apps.Momo.momoLog,
             systemImage: "doc.plaintext",
-            subtitle: "查看应用/内核日志、清空日志或生成调试报告",
+            subtitle: L10n.Apps.Momo.viewAppKernelLogsClear,
             headerAccessory: {
-                CopyIconButton(text: filteredLog, help: "复制当前日志", toastManager: appViewModel.toastManager)
+                CopyIconButton(text: filteredLog, help: L10n.Common.copyCurrentLogs, toastManager: appViewModel.toastManager)
             }
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 FlowLayout(spacing: 10, lineSpacing: 8) {
-                    Picker("日志类型", selection: $logKind) {
-                        Text("应用日志").tag("app")
-                        Text("内核日志").tag("core")
+                    Picker(L10n.Apps.Momo.logType, selection: $logKind) {
+                        Text(L10n.Apps.Momo.appLogs).tag("app")
+                        Text(L10n.Common.kernelLog).tag("core")
                     }
                     .labelsHidden()
                     .frame(width: 140)
@@ -1120,25 +1120,25 @@ struct MomoPluginView: View {
                         Task { await viewModel.loadMomoLog(kind: newKind) }
                     }
 
-                    TextField("过滤关键词...", text: $logSearch)
+                    TextField(L10n.Apps.Momo.filterKeywords, text: $logSearch)
                         .textFieldStyle(.roundedBorder)
                         .frame(minWidth: 160, maxWidth: 260)
 
-                    Toggle("仅错误/警告", isOn: $logErrorsOnly)
+                    Toggle(L10n.Apps.errorsWarningsOnly, isOn: $logErrorsOnly)
 
-                    Button("刷新") {
+                    Button(L10n.Common.refresh) {
                         Task { await viewModel.loadMomoLog(kind: logKind) }
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isBusyMomo)
 
-                    Button("清空", role: .destructive) {
+                    Button(L10n.Common.clear, role: .destructive) {
                         showConfirmClearMomoLog = true
                     }
                     .buttonStyle(.bordered)
                     .disabled(viewModel.isBusyMomo)
 
-                    Button("下载完整日志") {
+                    Button(L10n.Apps.Momo.downloadFullLog) {
                         Task {
                             do {
                                 let data = try await viewModel.prepareAndDownloadMomoFile(
@@ -1147,19 +1147,19 @@ struct MomoPluginView: View {
                                 )
                                 saveDataWithPanel(data: data, defaultName: "momo-\(logKind).log")
                             } catch {
-                                appViewModel.toastManager.showError("导出日志失败：\(error.localizedDescription)")
+                                appViewModel.toastManager.showError(L10n.Common.failedToExportLogs(error.localizedDescription))
                             }
                         }
                     }
                     .buttonStyle(.bordered)
 
-                    Button("调试报告") {
+                    Button(L10n.Apps.Momo.debugReport) {
                         Task {
                             do {
                                 let data = try await viewModel.generateMomoDebugReport()
                                 saveDataWithPanel(data: data, defaultName: "momo-debug.log")
                             } catch {
-                                appViewModel.toastManager.showError("生成调试报告失败：\(error.localizedDescription)")
+                                appViewModel.toastManager.showError(L10n.Apps.Momo.failedToGenerateDebugReport(error.localizedDescription))
                             }
                         }
                     }
@@ -1167,7 +1167,7 @@ struct MomoPluginView: View {
                 }
 
                 LogTextView(
-                    text: filteredLog.isEmpty ? "暂无日志记录" : filteredLog,
+                    text: filteredLog.isEmpty ? L10n.Apps.noLogEntries : filteredLog,
                     wrapLines: true,
                     scrollToBottomOnChange: false
                 )
@@ -1215,7 +1215,7 @@ struct MomoPluginView: View {
             profileFilename = fileURL.lastPathComponent
             profileText = content
         } catch {
-            appViewModel.toastManager.showError("读取本地文件失败：\(error.localizedDescription)")
+            appViewModel.toastManager.showError(L10n.Common.failedToReadLocalFile(error.localizedDescription))
         }
     }
 
@@ -1236,7 +1236,7 @@ struct MomoPluginView: View {
                 )
                 saveDataWithPanel(data: data, defaultName: filename)
             } catch {
-                appViewModel.toastManager.showError("下载配置文件失败：\(error.localizedDescription)")
+                appViewModel.toastManager.showError(L10n.Apps.Momo.failedToDownloadConfigFile(error.localizedDescription))
             }
         }
     }
@@ -1248,9 +1248,9 @@ struct MomoPluginView: View {
             guard response == .OK, let dest = panel.url else { return }
             do {
                 try data.write(to: dest)
-                appViewModel.toastManager.showSuccess("已保存至 \(dest.lastPathComponent)")
+                appViewModel.toastManager.showSuccess(L10n.Apps.Momo.savedTo(dest.lastPathComponent))
             } catch {
-                appViewModel.toastManager.showError("保存文件失败：\(error.localizedDescription)")
+                appViewModel.toastManager.showError(L10n.Apps.Momo.failedToSaveFile(error.localizedDescription))
             }
         }
         if let window = NSApp.keyWindow {
@@ -1281,26 +1281,26 @@ private struct MomoSubscriptionEditorSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(item.id.isEmpty ? "添加订阅" : "编辑订阅")
+            Text(item.id.isEmpty ? L10n.Apps.Momo.addSubscription : L10n.Apps.Momo.editSubscription)
                 .font(.headline)
             Divider()
 
             ScrollView {
                 Form {
-                    TextField("订阅名称", text: $item.name, prompt: Text("例如：主节点订阅"))
-                    TextField("订阅地址", text: $item.url, prompt: Text("https://..."))
+                    TextField(L10n.Apps.Momo.subscriptionName, text: $item.name, prompt: Text(L10n.Apps.Momo.eGPrimaryNodeSubscription))
+                    TextField(L10n.Apps.Momo.subscriptionUrl, text: $item.url, prompt: Text(L10n.verbatim("https://...")))
                         .font(.system(.body, design: .monospaced))
                     TextField(
-                        "流量信息地址（可选）",
+                        L10n.Apps.Momo.trafficInfoUrlOptional,
                         text: Binding(
                             get: { item.infoURL ?? "" },
                             set: { item.infoURL = $0 }
                         ),
-                        prompt: Text("https://...")
+                        prompt: Text(L10n.verbatim("https://..."))
                     )
                     .font(.system(.body, design: .monospaced))
                     TextField(
-                        "User Agent",
+                        L10n.verbatim("User Agent"),
                         text: Binding(
                             get: { item.userAgent ?? "sing-box" },
                             set: { item.userAgent = $0 }
@@ -1308,14 +1308,14 @@ private struct MomoSubscriptionEditorSheet: View {
                     )
 
                     Picker(
-                        "配置优先级",
+                        L10n.Apps.Momo.profilePriority,
                         selection: Binding(
                             get: { item.prefer ?? "remote" },
                             set: { item.prefer = $0 }
                         )
                     ) {
-                        Text("远程优先").tag("remote")
-                        Text("本地优先").tag("local")
+                        Text(L10n.Apps.Momo.remoteFirst).tag("remote")
+                        Text(L10n.Apps.Momo.localPriority).tag("local")
                     }
                 }
                 .formStyle(.grouped)
@@ -1324,12 +1324,12 @@ private struct MomoSubscriptionEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消", action: onCancel)
+                Button(L10n.Common.cancel, action: onCancel)
                     .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
                 SaveActionButton(
-                    title: "保存",
-                    savingTitle: "保存中...",
+                    title: L10n.Common.save,
+                    savingTitle: L10n.Apps.Momo.saving,
                     isSaving: isBusy,
                     isDisabled: item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         || item.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1382,14 +1382,14 @@ private struct MomoProxyNodeCardView: View {
                     Task { await viewModel.testMomoProxy(name: nodeName) }
                 } label: {
                     if isTesting {
-                        Text("测速中...")
+                        Text(L10n.Apps.Momo.testingSpeed)
                             .font(.caption2)
                     } else if let delay {
-                        Text(delay > 0 ? "\(delay) ms" : "超时")
+                        Text(delay > 0 ? "\(delay) ms" : L10n.Apps.Momo.timeout)
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(delay == 0 ? .red : (delay < 300 ? .green : .orange))
                     } else {
-                        Text("未测速")
+                        Text(L10n.Apps.Momo.notTested)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }

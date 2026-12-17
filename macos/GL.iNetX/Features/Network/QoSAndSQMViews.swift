@@ -70,15 +70,15 @@ struct QoSSettingsView: View {
             PageScrollContainer(maxWidth: .standard) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "QoS 智能流控"
+                    featureName: L10n.Network.QoS.qosTrafficControl
                 )
 
                 if viewModel.isSQMActive {
                     NetworkWarningBanner(
                         tone: .warning,
-                        title: "当前已开启 SQM 队列管理",
-                        message: "DPI QoS 与 SQM 互斥。启用 QoS 前请先前往「\(SidebarDestination.sqm.breadcrumbPath)」关闭 SQM 功能。",
-                        actionTitle: "前往 SQM",
+                        title: L10n.Network.QoS.sqmQueueManagementIsEnabled,
+                        message: L10n.Network.QoS.dpiQosSqmMutuallyExclusive(SidebarDestination.sqm.breadcrumbPath),
+                        actionTitle: L10n.Network.QoS.goToSqm,
                         action: {
                             appViewModel.requestNavigation(to: .sqm)
                         }
@@ -91,8 +91,8 @@ struct QoSSettingsView: View {
                     if viewModel.isNetNATActive || viewModel.isSpeedLimitActive {
                         NetworkWarningBanner(
                             tone: .warning,
-                            title: "存在关联/互斥设置",
-                            message: "启用 QoS 将影响：\(qosWarningFeaturesText)。提交启用前请注意。"
+                            title: L10n.Network.QoS.relatedMutuallyExclusiveSettings,
+                            message: L10n.Network.QoS.enablingQosWillAffectReview(qosWarningFeaturesText)
                         )
                     }
                     qosConfigurationCard
@@ -102,7 +102,7 @@ struct QoSSettingsView: View {
                 }
             }
         }
-        .navigationTitle("QoS")
+        .navigationTitle(L10n.verbatim("QoS"))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingQoS {
@@ -114,18 +114,18 @@ struct QoSSettingsView: View {
                         await viewModel.loadQoSData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
                     }
                 } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingQoS || viewModel.isRefreshingQoS)
             }
         }
-        .alert("确认启用 QoS？", isPresented: $showConflictAlert) {
-            Button("继续应用", role: .destructive) {
+        .alert(L10n.Network.QoS.enableQosQuestion, isPresented: $showConflictAlert) {
+            Button(L10n.Common.continueApply, role: .destructive) {
                 Task { await submitQoS() }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("当前路由器已开启 \(qosWarningFeaturesText)。开启 QoS 后可能使其失效或与客户端限速策略冲突。")
+            Text(L10n.Network.QoS.currentlyEnabledEnablingQosMay(qosWarningFeaturesText))
         }
         .sheet(isPresented: $showCustomPrioritySheet) {
             QoSCustomPrioritySheet(appPriority: $draftAppPriority)
@@ -175,31 +175,31 @@ struct QoSSettingsView: View {
 
     private var qosWarningFeaturesText: String {
         var items: [String] = []
-        if viewModel.isNetNATActive { items.append("网络加速 (NAT Acceleration)") }
-        if viewModel.isSpeedLimitActive { items.append("客户端限速 (Speed Limit)") }
-        return items.joined(separator: "、")
+        if viewModel.isNetNATActive { items.append(L10n.Network.natAcceleration) }
+        if viewModel.isSpeedLimitActive { items.append(L10n.Network.QoS.clientSpeedLimit) }
+        return items.joined(separator: L10n.Common.listSeparator)
     }
 
     private var dpiActivationCard: some View {
         SectionCardView(
-            title: "需要激活 DPI 深度包识别引擎",
+            title: L10n.Network.QoS.requiresActivatingDpiInspectionEngine,
             systemImage: "sparkles.rectangle.stack",
-            subtitle: "QoS 应用识别与优先级调度依赖路由器内置 DPI 基础服务（当前状态：未激活）。"
+            subtitle: L10n.Network.QoS.qosAppDetectionPrioritizationRequire
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
                     StatusBadgeView(
-                        text: viewModel.isNetworkOnline ? "互联网在线" : "互联网离线",
+                        text: viewModel.isNetworkOnline ? L10n.Network.QoS.internetOnline : L10n.Network.QoS.internetOffline,
                         tone: viewModel.isNetworkOnline ? .positive : .critical
                     )
                     StatusBadgeView(
-                        text: viewModel.isTimeSynced ? "系统时间已同步" : "系统时间未同步",
+                        text: viewModel.isTimeSynced ? L10n.Common.systemTimeSynced : L10n.Common.systemTimeNotSynced,
                         tone: viewModel.isTimeSynced ? .positive : .warning
                     )
                 }
 
                 if !viewModel.isNetworkOnline || !viewModel.isTimeSynced {
-                    Text("激活 DPI 服务需要路由器联网且完成 NTP 时间同步。")
+                    Text(L10n.Network.QoS.activatingDpiServiceRequiresInternet)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -207,8 +207,8 @@ struct QoSSettingsView: View {
                 HStack {
                     Spacer()
                     SaveActionButton(
-                        title: "激活 DPI 服务",
-                        savingTitle: "正在激活 (最长 60s)...",
+                        title: L10n.Network.QoS.activateDpiService,
+                        savingTitle: L10n.Network.QoS.activatingUpTo60s,
                         isSaving: viewModel.isActivatingDPI,
                         isDisabled: !canActivateDPI
                     ) {
@@ -221,9 +221,9 @@ struct QoSSettingsView: View {
 
     private var qosConfigurationCard: some View {
         SectionCardView(
-            title: "QoS 智能优先级配置",
+            title: L10n.Network.QoS.qosSmartPriority,
             systemImage: "speedometer",
-            subtitle: "设置外网上下行带宽上限，并按设备、应用或五元组规则分配优先级。",
+            subtitle: L10n.Network.QoS.setWanUploadDownloadBandwidth,
             showsContent: draftEnable,
             headerAccessory: {
                 HStack(spacing: 8) {
@@ -232,7 +232,7 @@ struct QoSSettingsView: View {
                             .controlSize(.small)
                     }
                     Toggle(
-                        "启用 QoS",
+                        L10n.Network.QoS.enableQos,
                         isOn: Binding(
                             get: { draftEnable },
                             set: { newValue in
@@ -258,7 +258,7 @@ struct QoSSettingsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("链路带宽参考 (Mbps)")
+                        Text(L10n.Network.QoS.linkBandwidthReferenceMbps)
                             .font(.callout.weight(.medium))
                         Spacer()
                         Button {
@@ -273,11 +273,11 @@ struct QoSSettingsView: View {
                                 HStack(spacing: 6) {
                                     ProgressView()
                                         .controlSize(.small)
-                                    Text("测速中 \(viewModel.speedtestProgress)%")
+                                    Text(L10n.Network.QoS.testing(viewModel.speedtestProgress))
                                         .monospacedDigit()
                                 }
                             } else {
-                                Label("一键测速填充", systemImage: "gauge.with.dots.needle.67percent")
+                                Label(L10n.Network.QoS.autoFillViaSpeedTest, systemImage: "gauge.with.dots.needle.67percent")
                             }
                         }
                         .buttonStyle(.bordered)
@@ -287,10 +287,10 @@ struct QoSSettingsView: View {
 
                     FlowLayout(spacing: 16) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("上传带宽 (1 ~ 10000 Mbps)")
+                            Text(L10n.Network.QoS.uploadBandwidth110000Mbps)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            TextField("例如 100", text: $draftUpload)
+                            TextField(L10n.Network.QoS.eG100, text: $draftUpload)
                                 .textFieldStyle(.roundedBorder)
                                 .monospacedDigit()
                                 .frame(minWidth: 160, maxWidth: 220)
@@ -298,10 +298,10 @@ struct QoSSettingsView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("下载带宽 (1 ~ 10000 Mbps)")
+                            Text(L10n.Network.QoS.downloadBandwidth110000Mbps)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            TextField("例如 500", text: $draftDownload)
+                            TextField(L10n.Network.QoS.eG500, text: $draftDownload)
                                 .textFieldStyle(.roundedBorder)
                                 .monospacedDigit()
                                 .frame(minWidth: 160, maxWidth: 220)
@@ -312,9 +312,9 @@ struct QoSSettingsView: View {
 
                 Divider()
 
-                Picker("QoS 调度模式", selection: $draftActiveMode) {
+                Picker(L10n.Network.QoS.qosSchedulingMode, selection: $draftActiveMode) {
                     ForEach(NetworkQoSActiveMode.allCases) { mode in
-                        Text(localizedDisplayString(mode.title)).tag(mode)
+                        Text(mode.title).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -337,13 +337,13 @@ struct QoSSettingsView: View {
 
                 HStack {
                     StatusBadgeView(
-                        text: viewModel.qosConfig.enable ? "QoS 运行中" : "QoS 未启用",
+                        text: viewModel.qosConfig.enable ? L10n.Common.qosRunning : L10n.Network.QoS.qosDisabled,
                         tone: viewModel.qosConfig.enable ? .positive : .neutral
                     )
                     Spacer()
                     SaveActionButton(
-                        title: "应用",
-                        savingTitle: "正在保存...",
+                        title: L10n.Common.apply,
+                        savingTitle: L10n.Common.saving,
                         isSaving: viewModel.isSavingQoS,
                         isDisabled: isOperationLocked
                     ) {
@@ -357,14 +357,14 @@ struct QoSSettingsView: View {
     private var devicePrioritySection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("高优先级设备 (\(draftDeviceMACs.count) / 10)")
+                Text(L10n.Network.QoS.highPriorityDevices10(draftDeviceMACs.count))
                     .font(.callout.weight(.medium))
                 Spacer()
                 if !viewModel.availableClients.isEmpty {
-                    Menu("从客户端添加") {
+                    Menu(L10n.Network.QoS.addFromClients) {
                         ForEach(viewModel.availableClients) { client in
                             let mac = client.normalizedMAC
-                            Button("\(client.displayName) (\(mac))") {
+                            Button(L10n.verbatim("\(client.displayName) (\(mac))")) {
                                 addDeviceMAC(mac)
                             }
                             .disabled(draftDeviceMACs.contains(mac) || draftDeviceMACs.count >= 10)
@@ -374,18 +374,18 @@ struct QoSSettingsView: View {
             }
 
             HStack(spacing: 8) {
-                TextField("手动输入 MAC (AA:BB:CC:DD:EE:FF)", text: $draftManualMAC)
+                TextField(L10n.Network.QoS.enterMacManuallyAaBb, text: $draftManualMAC)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
                     .frame(minWidth: 220, maxWidth: 320)
                     .disabled(isOperationLocked || draftDeviceMACs.count >= 10)
-                Button("添加") {
+                Button(L10n.Common.add) {
                     if let normalized = NetworkValidation.normalizeMAC(draftManualMAC) {
                         addDeviceMAC(normalized)
                         draftManualMAC = ""
                         validationError = nil
                     } else {
-                        validationError = "MAC 地址格式无效，请使用 AA:BB:CC:DD:EE:FF 格式。"
+                        validationError = L10n.Network.QoS.invalidMacAddressFormatUse
                     }
                 }
                 .buttonStyle(.bordered)
@@ -394,9 +394,9 @@ struct QoSSettingsView: View {
 
             if draftDeviceMACs.isEmpty {
                 EmptyInlineStateView(
-                    title: "尚未添加高优先级设备",
+                    title: L10n.Network.QoS.noHighPriorityDevicesAdded,
                     systemImage: "desktopcomputer",
-                    description: "可从上方客户端列表选择或手动输入 MAC 地址。"
+                    description: L10n.Network.QoS.selectClientListAboveEnter
                 )
             } else {
                 ForEach(draftDeviceMACs, id: \.self) { mac in
@@ -411,7 +411,7 @@ struct QoSSettingsView: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("移除优先设备")
+                        .accessibilityLabel(L10n.Network.QoS.removePriorityDevice)
                         .disabled(isOperationLocked)
                     }
                     .padding(.vertical, 4)
@@ -424,7 +424,7 @@ struct QoSSettingsView: View {
 
     private var appPrioritySection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("应用优先级场景")
+            Text(L10n.Network.QoS.appPriorityPresets)
                 .font(.callout.weight(.medium))
 
             ForEach(NetworkQoSAppPresetMode.allCases) { preset in
@@ -436,7 +436,7 @@ struct QoSSettingsView: View {
                             Image(systemName: draftAppPriority.mode == preset.rawValue ? "largecircle.fill.circle" : "circle")
                                 .foregroundStyle(draftAppPriority.mode == preset.rawValue ? Color.accentColor : .secondary)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(localizedDisplayString(preset.title))
+                                Text(preset.title)
                                     .font(.body.weight(.medium))
                                     .foregroundStyle(.primary)
                                 Text(preset.subtitle)
@@ -451,7 +451,7 @@ struct QoSSettingsView: View {
                     Spacer()
 
                     if preset == .custom {
-                        Button("自定义分类优先级") {
+                        Button(L10n.Network.QoS.customCategoryPriorities) {
                             draftAppPriority.mode = NetworkQoSAppPresetMode.custom.rawValue
                             showCustomPrioritySheet = true
                         }
@@ -469,7 +469,7 @@ struct QoSSettingsView: View {
     private var advancedRulesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("高级流控规则 (\(draftAdvancedRules.count) / 10)")
+                Text(L10n.Network.QoS.advancedQosRules10(draftAdvancedRules.count))
                     .font(.callout.weight(.medium))
                 Spacer()
                 Button {
@@ -478,7 +478,7 @@ struct QoSSettingsView: View {
                         rule: NetworkQoSAdvancedRule(ruleName: "", proto: "tcp udp", srcIP: "0.0.0.0/0", destPort: "")
                     )
                 } label: {
-                    Label("添加规则", systemImage: "plus")
+                    Label(L10n.Common.addRule, systemImage: "plus")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -487,9 +487,9 @@ struct QoSSettingsView: View {
 
             if draftAdvancedRules.isEmpty {
                 EmptyInlineStateView(
-                    title: "暂无高级流控规则",
+                    title: L10n.Network.QoS.noAdvancedQosRules,
                     systemImage: "slider.horizontal.3",
-                    description: "点击“添加规则”创建自定义流控条件。"
+                    description: L10n.Network.QoS.clickAddRuleCreateCustom
                 )
             } else {
                 ForEach(draftAdvancedRules) { entry in
@@ -501,7 +501,7 @@ struct QoSSettingsView: View {
                                     .font(.body.weight(.medium))
                                 StatusBadgeView(text: rule.proto.uppercased(), tone: .accent)
                             }
-                            Text("源地址：\(rule.displaySourceIP)  ·  目标端口：\(rule.displayDestPort)")
+                            Text(L10n.Network.QoS.sourceDestPort(rule.displaySourceIP, rule.displayDestPort))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .monospaced()
@@ -514,7 +514,7 @@ struct QoSSettingsView: View {
                         }
                         .buttonStyle(.bordered)
                         .disabled(isOperationLocked)
-                        .accessibilityLabel("编辑规则 \(rule.ruleName)")
+                        .accessibilityLabel(L10n.Network.QoS.editRule(rule.ruleName))
 
                         Button(role: .destructive) {
                             draftAdvancedRules.removeAll { $0.id == entry.id }
@@ -523,7 +523,7 @@ struct QoSSettingsView: View {
                         }
                         .buttonStyle(.bordered)
                         .disabled(isOperationLocked)
-                        .accessibilityLabel("删除规则 \(rule.ruleName)")
+                        .accessibilityLabel(L10n.Network.QoS.deleteRule(rule.ruleName))
                     }
                     .padding(8)
                     .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -534,10 +534,10 @@ struct QoSSettingsView: View {
 
     private func dpiStatsSummaryCard(_ stats: DPIStatsResponse) -> some View {
         SectionCardView(
-            title: "DPI 引擎统计",
+            title: L10n.Network.QoS.dpiEngineStatistics,
             systemImage: "chart.bar.xaxis"
         ) {
-            KeyValueRow(label: "QoS 已加速数据包/流数", value: "\(stats.qos.value)", monospaced: true)
+            KeyValueRow(label: L10n.Network.QoS.qosAcceleratedPacketsFlows, value: "\(stats.qos.value)", monospaced: true)
         }
     }
 
@@ -605,7 +605,7 @@ private struct QoSCustomPrioritySheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("自定义应用分类优先级")
+                Text(L10n.Network.QoS.customAppCategoryPriorities)
                     .font(.headline)
                 Spacer()
             }
@@ -616,14 +616,14 @@ private struct QoSCustomPrioritySheet: View {
             List {
                 ForEach(NetworkQoSAppCategory.allCases) { category in
                     HStack {
-                        Text(localizedDisplayString(category.title))
+                        Text(category.title)
                         Spacer()
-                        Picker("", selection: Binding(
+                        Picker(L10n.verbatim(""), selection: Binding(
                             get: { draftPriority.bucket(for: category) },
                             set: { draftPriority.setBucket($0, for: category) }
                         )) {
                             ForEach(NetworkQoSPriorityBucket.allCases) { bucket in
-                                Text(localizedDisplayString(bucket.title)).tag(bucket)
+                                Text(bucket.title).tag(bucket)
                             }
                         }
                         .labelsHidden()
@@ -636,12 +636,12 @@ private struct QoSCustomPrioritySheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") {
+                Button(L10n.Common.cancel) {
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
 
-                Button("完成") {
+                Button(L10n.Common.done) {
                     appPriority = draftPriority
                     dismiss()
                 }
@@ -691,7 +691,7 @@ private struct QoSAdvancedRuleEditorSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(editingIndex == nil ? "添加 QoS 高级规则" : "编辑 QoS 高级规则")
+                Text(editingIndex == nil ? L10n.Network.QoS.addAdvancedQosRule : L10n.Network.QoS.editAdvancedQosRule)
                     .font(.headline)
                 Spacer()
             }
@@ -700,27 +700,27 @@ private struct QoSAdvancedRuleEditorSheet: View {
             Divider()
 
             Form {
-                TextField("规则名称", text: $ruleName, prompt: Text("1 ~ 64 字节"))
+                TextField(L10n.Common.ruleName, text: $ruleName, prompt: Text(L10n.Network.QoS.n164Bytes))
 
-                Picker("协议", selection: $proto) {
-                    Text("TCP + UDP").tag("tcp udp")
-                    Text("TCP").tag("tcp")
-                    Text("UDP").tag("udp")
+                Picker(L10n.Common.protocolLabel, selection: $proto) {
+                    Text(L10n.verbatim("TCP + UDP")).tag("tcp udp")
+                    Text(L10n.verbatim("TCP")).tag("tcp")
+                    Text(L10n.verbatim("UDP")).tag("udp")
                 }
 
-                LabeledContent("源地址") {
+                LabeledContent(L10n.Network.QoS.sourceAddress) {
                     VStack(alignment: .trailing, spacing: 6) {
-                        TextField("", text: $srcIP, prompt: Text("0.0.0.0/0、子网 CIDR 或设备 IP"))
+                        TextField(L10n.verbatim(""), text: $srcIP, prompt: Text(L10n.Network.QoS.n00000))
                             .labelsHidden()
                             .font(.system(.body, design: .monospaced))
 
-                        Menu("快速选择源地址") {
-                            Button("任意地址 (0.0.0.0/0)") { srcIP = "0.0.0.0/0" }
+                        Menu(L10n.Network.QoS.quickSelectSourceAddress) {
+                            Button(L10n.Network.QoS.anyAddress000) { srcIP = "0.0.0.0/0" }
                             if !subnets.isEmpty {
                                 Divider()
                                 ForEach(subnets) { subnet in
                                     if let cidrPrefix = NetworkValidation.cidrPrefix(fromNetmask: subnet.netmask) {
-                                        Button("\(subnet.localizedTitle) (\(subnet.ip)/\(cidrPrefix))") {
+                                        Button(L10n.verbatim("\(subnet.localizedTitle) (\(subnet.ip)/\(cidrPrefix))")) {
                                             srcIP = "\(subnet.ip)/\(cidrPrefix)"
                                         }
                                     }
@@ -730,7 +730,7 @@ private struct QoSAdvancedRuleEditorSheet: View {
                                 Divider()
                                 ForEach(clients) { client in
                                     if !client.ip.isEmpty {
-                                        Button("\(client.displayName) (\(client.ip))") {
+                                        Button(L10n.verbatim("\(client.displayName) (\(client.ip))")) {
                                             srcIP = client.ip
                                         }
                                     }
@@ -740,7 +740,7 @@ private struct QoSAdvancedRuleEditorSheet: View {
                     }
                 }
 
-                TextField("目标端口", text: $destPort, prompt: Text("留空表示任意，或如 443 / 8000-8010"))
+                TextField(L10n.Network.QoS.destinationPort, text: $destPort, prompt: Text(L10n.Network.QoS.leaveBlankAnyEG))
                     .font(.system(.body, design: .monospaced))
 
                 if let validationError {
@@ -753,10 +753,10 @@ private struct QoSAdvancedRuleEditorSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(L10n.Common.cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
 
-                Button("保存规则") {
+                Button(L10n.Network.QoS.saveRule) {
                     if let err = NetworkF211Validation.validateQoSAdvancedRuleDraft(
                         ruleName: ruleName,
                         proto: proto,
@@ -820,9 +820,9 @@ struct SQMSettingsView: View {
 
     private var conflictFeaturesText: String {
         var items: [String] = []
-        if viewModel.isNetNATActive { items.append("网络加速 (NAT Acceleration)") }
-        if viewModel.isSpeedLimitActive { items.append("客户端限速 (Speed Limit)") }
-        return items.joined(separator: "、")
+        if viewModel.isNetNATActive { items.append(L10n.Network.natAcceleration) }
+        if viewModel.isSpeedLimitActive { items.append(L10n.Network.QoS.clientSpeedLimit) }
+        return items.joined(separator: L10n.Common.listSeparator)
     }
 
     var body: some View {
@@ -836,15 +836,15 @@ struct SQMSettingsView: View {
             PageScrollContainer(maxWidth: .standard) {
                 NetworkNonRouterModeBanner(
                     systemStatus: viewModel.systemStatus,
-                    featureName: "SQM 智能队列管理"
+                    featureName: L10n.Network.QoS.sqmSmartQueueManagement
                 )
 
                     if viewModel.isQoSActive {
                         NetworkWarningBanner(
                             tone: .warning,
-                            title: "当前已开启 DPI QoS",
-                            message: "SQM 与 DPI QoS 互斥。启用 SQM 前请先前往「\(SidebarDestination.qos.breadcrumbPath)」关闭 QoS。",
-                            actionTitle: "前往 QoS",
+                            title: L10n.Network.QoS.dpiQosIsEnabled,
+                            message: L10n.Network.QoS.sqmDpiQosMutuallyExclusive(SidebarDestination.qos.breadcrumbPath),
+                            actionTitle: L10n.Network.QoS.goToQos,
                             action: {
                                 appViewModel.requestNavigation(to: .qos)
                             }
@@ -852,15 +852,15 @@ struct SQMSettingsView: View {
                     } else if viewModel.isNetNATActive || viewModel.isSpeedLimitActive {
                         NetworkWarningBanner(
                             tone: .warning,
-                            title: "存在关联/互斥设置",
-                            message: "启用 SQM 将影响：\(conflictFeaturesText)。"
+                            title: L10n.Network.QoS.relatedMutuallyExclusiveSettings,
+                            message: L10n.Network.QoS.enablingSqmWillAffect(conflictFeaturesText)
                         )
                     }
 
                     SectionCardView(
                         title: "SQM (Smart Queue Management)",
                         systemImage: "waveform.path.ecg",
-                        subtitle: "通过 CAKE / FQ_CoDel 队列调度降低高负载下的缓冲膨胀 (Bufferbloat) 与网络抖动。",
+                        subtitle: L10n.Network.QoS.reducesBufferbloatJitterUnderHeavy,
                         showsContent: draftEnable,
                         headerAccessory: {
                             HStack(spacing: 8) {
@@ -869,7 +869,7 @@ struct SQMSettingsView: View {
                                         .controlSize(.small)
                                 }
                                 Toggle(
-                                    "启用 SQM",
+                                    L10n.Network.QoS.enableSqm,
                                     isOn: Binding(
                                         get: { draftEnable },
                                         set: { newValue in
@@ -895,7 +895,7 @@ struct SQMSettingsView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
-                                    Text("目标上下行带宽 (Mbps)")
+                                    Text(L10n.Network.QoS.targetDownUpBandwidthMbps)
                                         .font(.callout.weight(.medium))
                                     Spacer()
                                     Button {
@@ -910,11 +910,11 @@ struct SQMSettingsView: View {
                                             HStack(spacing: 6) {
                                                 ProgressView()
                                                     .controlSize(.small)
-                                                Text("测速中 \(viewModel.speedtestProgress)%")
+                                                Text(L10n.Network.QoS.testing(viewModel.speedtestProgress))
                                                     .monospacedDigit()
                                             }
                                         } else {
-                                            Label("一键测速填充", systemImage: "gauge.with.dots.needle.67percent")
+                                            Label(L10n.Network.QoS.autoFillViaSpeedTest, systemImage: "gauge.with.dots.needle.67percent")
                                         }
                                     }
                                     .buttonStyle(.bordered)
@@ -924,20 +924,20 @@ struct SQMSettingsView: View {
 
                                 FlowLayout(spacing: 16) {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("上传带宽 (1 ~ 10000 Mbps)")
+                                        Text(L10n.Network.QoS.uploadBandwidth110000Mbps)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
-                                        TextField("例如 100", text: $draftUpload)
+                                        TextField(L10n.Network.QoS.eG100, text: $draftUpload)
                                             .textFieldStyle(.roundedBorder)
                                             .monospacedDigit()
                                             .frame(minWidth: 160, maxWidth: 220)
                                             .disabled(isOperationLocked)
                                     }
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("下载带宽 (1 ~ 10000 Mbps)")
+                                        Text(L10n.Network.QoS.downloadBandwidth110000Mbps)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
-                                        TextField("例如 500", text: $draftDownload)
+                                        TextField(L10n.Network.QoS.eG500, text: $draftDownload)
                                             .textFieldStyle(.roundedBorder)
                                             .monospacedDigit()
                                             .frame(minWidth: 160, maxWidth: 220)
@@ -949,15 +949,15 @@ struct SQMSettingsView: View {
                             Divider()
 
                             VStack(alignment: .leading, spacing: 8) {
-                                Picker("队列调度算法 (Qdisc)", selection: $draftQdisc) {
+                                Picker(L10n.Network.QoS.queueDisciplineQdisc, selection: $draftQdisc) {
                                     ForEach(NetworkSQMQdisc.allCases) { qdisc in
-                                        Text(localizedDisplayString(qdisc.title)).tag(qdisc)
+                                        Text(qdisc.title).tag(qdisc)
                                     }
                                 }
                                 .pickerStyle(.segmented)
                                 .disabled(isOperationLocked)
 
-                                Text(localizedDisplayString(draftQdisc.description))
+                                Text(draftQdisc.description)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -965,13 +965,13 @@ struct SQMSettingsView: View {
                             if draftQdisc == .cake {
                                 Divider()
 
-                                Toggle("启用 CAKE 自适应带宽 (Autorate)", isOn: $draftAutorate)
+                                Toggle(L10n.Network.QoS.enableCakeAutorate, isOn: $draftAutorate)
                                     .disabled(isOperationLocked)
 
                                 if draftAutorate {
                                     VStack(alignment: .leading, spacing: 10) {
                                         HStack {
-                                            Text("Autorate 探测参数")
+                                            Text(L10n.Network.QoS.autorateProbeParameters)
                                                 .font(.callout.weight(.medium))
                                             Spacer()
                                             Button {
@@ -981,10 +981,10 @@ struct SQMSettingsView: View {
                                                     HStack(spacing: 6) {
                                                         ProgressView()
                                                             .controlSize(.small)
-                                                        Text("正在恢复...")
+                                                        Text(L10n.Network.QoS.restoring)
                                                     }
                                                 } else {
-                                                    Text("恢复默认参数")
+                                                    Text(L10n.Network.QoS.resetDefaultParameters)
                                                 }
                                             }
                                             .buttonStyle(.bordered)
@@ -993,10 +993,10 @@ struct SQMSettingsView: View {
                                         }
 
                                         VStack(alignment: .leading, spacing: 4) {
-                                            Text("探测目标 IP 列表 (Reflectors，逗号分隔，1~9 个)")
+                                            Text(L10n.Network.QoS.probeTargetIpsReflectorsComma)
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
-                                            TextField("223.5.5.5,223.6.6.6,119.29.29.29,180.76.76.76", text: $draftReflectors)
+                                            TextField(L10n.verbatim("223.5.5.5,223.6.6.6,119.29.29.29,180.76.76.76"), text: $draftReflectors)
                                                 .textFieldStyle(.roundedBorder)
                                                 .font(.system(.body, design: .monospaced))
                                                 .disabled(isOperationLocked)
@@ -1004,50 +1004,50 @@ struct SQMSettingsView: View {
 
                                         FlowLayout(spacing: 16) {
                                             VStack(alignment: .leading, spacing: 4) {
-                                                Text("探测间隔 (s)")
+                                                Text(L10n.Network.QoS.probeIntervalS)
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
-                                                TextField("0.3", text: $draftPingInterval)
+                                                TextField(L10n.verbatim("0.3"), text: $draftPingInterval)
                                                     .textFieldStyle(.roundedBorder)
                                                     .monospacedDigit()
                                                     .frame(minWidth: 120, maxWidth: 160)
                                                     .disabled(isOperationLocked)
                                             }
                                             VStack(alignment: .leading, spacing: 4) {
-                                                Text("并发探测数 (1~9)")
+                                                Text(L10n.Network.QoS.concurrentProbes19)
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
-                                                TextField("4", text: $draftNoPingers)
+                                                TextField(L10n.verbatim("4"), text: $draftNoPingers)
                                                     .textFieldStyle(.roundedBorder)
                                                     .monospacedDigit()
                                                     .frame(minWidth: 120, maxWidth: 160)
                                                     .disabled(isOperationLocked)
                                             }
                                             VStack(alignment: .leading, spacing: 4) {
-                                                Text("空闲检测阈值 (Kbps)")
+                                                Text(L10n.Network.QoS.idleDetectionThresholdKbps)
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
-                                                TextField("2000", text: $draftActiveThr)
+                                                TextField(L10n.verbatim("2000"), text: $draftActiveThr)
                                                     .textFieldStyle(.roundedBorder)
                                                     .monospacedDigit()
                                                     .frame(minWidth: 130, maxWidth: 170)
                                                     .disabled(isOperationLocked)
                                             }
                                             VStack(alignment: .leading, spacing: 4) {
-                                                Text("下行延迟阈值 (ms)")
+                                                Text(L10n.Network.QoS.downlinkLatencyThresholdMs)
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
-                                                TextField("30", text: $draftDLDelayThr)
+                                                TextField(L10n.verbatim("30"), text: $draftDLDelayThr)
                                                     .textFieldStyle(.roundedBorder)
                                                     .monospacedDigit()
                                                     .frame(minWidth: 130, maxWidth: 170)
                                                     .disabled(isOperationLocked)
                                             }
                                             VStack(alignment: .leading, spacing: 4) {
-                                                Text("上行延迟阈值 (ms)")
+                                                Text(L10n.Network.QoS.uplinkLatencyThresholdMs)
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
-                                                TextField("30", text: $draftULDelayThr)
+                                                TextField(L10n.verbatim("30"), text: $draftULDelayThr)
                                                     .textFieldStyle(.roundedBorder)
                                                     .monospacedDigit()
                                                     .frame(minWidth: 130, maxWidth: 170)
@@ -1069,14 +1069,14 @@ struct SQMSettingsView: View {
                             HStack {
                                 StatusBadgeView(
                                     text: viewModel.sqmConfig.enable
-                                        ? "SQM 运行中 · \(viewModel.sqmConfig.resolvedQdisc.rawValue)"
-                                        : "SQM 未启用",
+                                        ? L10n.Network.QoS.sqmRunning(viewModel.sqmConfig.resolvedQdisc.rawValue)
+                                        : L10n.Network.QoS.sqmDisabled,
                                     tone: viewModel.sqmConfig.enable ? .positive : .neutral
                                 )
                                 Spacer()
                                 SaveActionButton(
-                                    title: "应用",
-                                    savingTitle: "正在保存...",
+                                    title: L10n.Common.apply,
+                                    savingTitle: L10n.Common.saving,
                                     isSaving: viewModel.isSavingSQM,
                                     isDisabled: isOperationLocked
                                 ) {
@@ -1088,15 +1088,15 @@ struct SQMSettingsView: View {
 
                     InlineBannerView(
                         tone: .info,
-                        title: "验证缓冲膨胀优化效果",
-                        message: "调整 SQM 参数后，可前往「\(SidebarDestination.networkQuality.breadcrumbPath)」运行缓冲膨胀测速 (Bufferbloat Speedtest)。",
-                        actionTitle: "前往网络质量"
+                        title: L10n.Network.QoS.verifyBufferbloatOptimization,
+                        message: L10n.Network.QoS.afterAdjustingSqmParametersGo(SidebarDestination.networkQuality.breadcrumbPath),
+                        actionTitle: L10n.Network.QoS.goToNetworkQuality
                     ) {
                         appViewModel.requestNavigation(to: .networkQuality)
                     }
             }
         }
-        .navigationTitle("SQM")
+        .navigationTitle(L10n.verbatim("SQM"))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.isRefreshingSQM {
@@ -1108,26 +1108,26 @@ struct SQMSettingsView: View {
                         await viewModel.loadSQMData(systemInfo: appViewModel.systemInfo, isBackgroundRefresh: false)
                     }
                 } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
+                    Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
                 }
                 .disabled(viewModel.isLoadingSQM || viewModel.isRefreshingSQM)
             }
         }
-        .alert("确认启用 SQM？", isPresented: $showConflictAlert) {
-            Button("继续应用", role: .destructive) {
+        .alert(L10n.Network.QoS.enableSqmQuestion, isPresented: $showConflictAlert) {
+            Button(L10n.Common.continueApply, role: .destructive) {
                 Task { await submitSQM() }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("当前路由器已开启 \(conflictFeaturesText)。开启 SQM 后可能使其失效或与客户端限速冲突。")
+            Text(L10n.Network.QoS.currentlyEnabledEnablingSqmMay(conflictFeaturesText))
         }
-        .confirmationDialog("恢复 SQM 默认参数", isPresented: $showResetSQMConfirm, titleVisibility: .visible) {
-            Button("恢复默认", role: .destructive) {
+        .confirmationDialog(L10n.Network.QoS.resetSqmToDefaults, isPresented: $showResetSQMConfirm, titleVisibility: .visible) {
+            Button(L10n.Common.resetToDefaults, role: .destructive) {
                 Task { await viewModel.resetSQMConfig() }
             }
-            Button("取消", role: .cancel) {}
+            Button(L10n.Common.cancel, role: .cancel) {}
         } message: {
-            Text("确定要将 Autorate 探测目标与阈值恢复为出厂默认值吗？")
+            Text(L10n.Network.QoS.resetAutorateProbeTargetsThresholds)
         }
         .task(id: reloadTrigger) {
             if case .connecting = appViewModel.connectionState { return }
