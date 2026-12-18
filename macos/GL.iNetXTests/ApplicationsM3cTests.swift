@@ -53,8 +53,8 @@ final class ApplicationsM3cTests: XCTestCase {
         let status = try JSONDecoder().decode(DDNSStatusResponse.self, from: Data(statusJSON.utf8))
         XCTAssertEqual(status.status, 2)
         XCTAssertEqual(status.ips.count, 3)
-        XCTAssertEqual(status.ips[0].displayInterfaceName, "有线 WAN")
-        XCTAssertEqual(status.ips[1].displayInterfaceName, "有线 WAN (IPv6)")
+        XCTAssertEqual(status.ips[0].displayInterfaceName, L10n.Apps.ethernetWan)
+        XCTAssertEqual(status.ips[1].displayInterfaceName, "\(L10n.Apps.ethernetWan) (IPv6)")
     }
 
     func testDDNSUsesDDNSModuleAndCancelsApplyRefreshOnDeactivate() async throws {

@@ -42,7 +42,7 @@ final class SystemOverviewDashboardViewModelTests: XCTestCase {
 
         let uplink = dashboardVM.uplinkSummary(overview: overview)
         XCTAssertTrue(uplink.isOnline)
-        XCTAssertEqual(uplink.uplinkName, "以太网 WAN")
+        XCTAssertEqual(uplink.uplinkName, L10n.Common.ethernetWan)
 
         let wifiBands = dashboardVM.wifiBandSummaries(systemInfo: info)
         XCTAssertFalse(wifiBands.isEmpty)

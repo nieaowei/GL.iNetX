@@ -535,7 +535,7 @@ final class SystemAdminTests: XCTestCase {
             appViewModel: appVM
         )
         XCTAssertFalse(failed)
-        XCTAssertEqual(vm.passwordErrorMessage, "当前管理员密码不正确，请检查后重试。")
+        XCTAssertEqual(vm.passwordErrorMessage, L10n.System.Admin.currentAdminPasswordIncorrectCheck)
         XCTAssertTrue(appVM.connectionState.isConnected)
 
         // Success -> null result tolerated + /ping.svg + disconnect + clear stale password
@@ -1363,10 +1363,10 @@ final class SystemAdminTests: XCTestCase {
         let zerotierOmitted = try XCTUnwrap(payload.items.first(where: { $0.id == "zerotier" }))
         XCTAssertEqual(tailscaleOmittedOrFalse.metadata?.confirmable, true)
         XCTAssertEqual(zerotierOmitted.metadata?.confirmable, true)
-        XCTAssertNotEqual(tailscaleOmittedOrFalse.actionButtonTitle, "前往设置")
-        XCTAssertNotEqual(zerotierOmitted.actionButtonTitle, "前往设置")
-        XCTAssertEqual(tailscaleOmittedOrFalse.actionButtonTitle, "关闭 Tailscale")
-        XCTAssertEqual(zerotierOmitted.actionButtonTitle, "关闭 ZeroTier")
+        XCTAssertNotEqual(tailscaleOmittedOrFalse.actionButtonTitle, L10n.System.Admin.goToSettings)
+        XCTAssertNotEqual(zerotierOmitted.actionButtonTitle, L10n.System.Admin.goToSettings)
+        XCTAssertEqual(tailscaleOmittedOrFalse.actionButtonTitle, L10n.System.Admin.disableTailscale)
+        XCTAssertEqual(zerotierOmitted.actionButtonTitle, L10n.System.Admin.disableZerotier)
 
         let explicitTrueJSON = Data(#"""
         {
@@ -1381,7 +1381,7 @@ final class SystemAdminTests: XCTestCase {
         let jumpPayload = try JSONDecoder().decode(SecurityScanStatusPayload.self, from: explicitTrueJSON)
         for item in jumpPayload.items {
             XCTAssertTrue(item.isJumpAction, "Expected isJumpAction == true for \(item.id)")
-            XCTAssertEqual(item.actionButtonTitle, "前往设置")
+            XCTAssertEqual(item.actionButtonTitle, L10n.System.Admin.goToSettings)
         }
     }
 

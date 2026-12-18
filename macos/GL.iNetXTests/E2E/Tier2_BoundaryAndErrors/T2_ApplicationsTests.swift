@@ -627,12 +627,12 @@ final class T2_ApplicationsTests: XCTestCase {
 
         await vm.loadDDNS()
         XCTAssertEqual(vm.ddnsStatus?.status, 1)
-        XCTAssertEqual(vm.ddnsStatus?.statusTitle, "尚未解析到 DNS 记录")
+        XCTAssertEqual(vm.ddnsStatus?.statusTitle, L10n.Apps.noDnsRecordsResolvedYet)
 
         harness.injectRawJSON(for: "ddns.get_status", data: MT3600BEFixtures.data(MT3600BEFixtures.ddnsStatusDisabled))
         await vm.runDDNSTest()
         XCTAssertEqual(vm.ddnsStatus?.status, 2)
-        XCTAssertEqual(vm.ddnsStatus?.statusTitle, "解析 IP 与设备 WAN IP 不一致")
+        XCTAssertEqual(vm.ddnsStatus?.statusTitle, L10n.Apps.resolvedIpDoesNotMatch)
     }
 
     func test_T2_26_C_cloudUnbindUnreachableErrMinus1() async throws {

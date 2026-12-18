@@ -485,15 +485,15 @@ final class T1_InternetTests: XCTestCase {
         let wwanCfg = try XCTUnwrap(vm.multiWANConfig?.interfaces.first(where: { $0.interface == "wwan" }))
 
         let wanBadge = vm.multiWANHealthTone(for: wanCfg)
-        XCTAssertEqual(wanBadge.label, "在线")
+        XCTAssertEqual(wanBadge.label, L10n.Common.online)
         XCTAssertEqual(wanBadge.tone, .positive)
 
         let secondBadge = vm.multiWANHealthTone(for: secondCfg)
-        XCTAssertEqual(secondBadge.label, "异常")
+        XCTAssertEqual(secondBadge.label, L10n.Common.abnormal)
         XCTAssertEqual(secondBadge.tone, .warning)
 
         let wwanBadge = vm.multiWANHealthTone(for: wwanCfg)
-        XCTAssertEqual(wwanBadge.label, "离线")
+        XCTAssertEqual(wwanBadge.label, L10n.Common.offline)
         XCTAssertEqual(wwanBadge.tone, .neutral)
     }
 

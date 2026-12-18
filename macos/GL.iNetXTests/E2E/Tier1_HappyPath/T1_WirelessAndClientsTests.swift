@@ -85,7 +85,7 @@ final class T1_WirelessAndClientsTests: XCTestCase {
         let band5G = try XCTUnwrap(vm.bands.first(where: { $0.normalizedBand == "5g" }))
         let status5G = try XCTUnwrap(vm.statusItem(for: band5G))
         XCTAssertEqual(status5G.channel, 44)
-        XCTAssertEqual(status5G.stateTitle, "就绪")
+        XCTAssertEqual(status5G.stateTitle, L10n.Wireless.ready)
     }
 
     func test_T1_11_C_wifiSaveMain5GConfig60sTimeout() async throws {

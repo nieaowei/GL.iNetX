@@ -475,7 +475,7 @@ final class T2_NetworkTests: XCTestCase {
 
         let wan = try XCTUnwrap(vm.ethernetPorts.first(where: { $0.name == "wan" }))
         XCTAssertFalse(wan.isLinkUp)
-        XCTAssertEqual(wan.linkStatusText, "未连接")
+        XCTAssertEqual(wan.linkStatusText, L10n.Common.disconnected)
         XCTAssertEqual(wan.negotiatedRateText, "--")
     }
 

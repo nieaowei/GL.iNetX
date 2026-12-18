@@ -149,8 +149,8 @@ final class KeychainStoreTests: XCTestCase {
             XCTAssertEqual(error as? KeychainError, .unexpectedStatus(errSecParam))
         }
 
-        XCTAssertEqual(KeychainError.encodingFailed.errorDescription, "无法序列化路由器凭据。")
-        XCTAssertEqual(KeychainError.decodingFailed.errorDescription, "无法解析 Keychain 中保存的路由器凭据。")
+        XCTAssertEqual(KeychainError.encodingFailed.errorDescription, L10n.Connection.Keychain.unableToSerializeRouterCredentials)
+        XCTAssertEqual(KeychainError.decodingFailed.errorDescription, L10n.Connection.Keychain.unableParseRouterCredentialsSaved)
         let statusDescription = KeychainError.unexpectedStatus(errSecAuthFailed).errorDescription
         XCTAssertNotNil(statusDescription)
         XCTAssertTrue(statusDescription?.contains("\(errSecAuthFailed)") == true)

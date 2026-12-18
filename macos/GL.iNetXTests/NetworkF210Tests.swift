@@ -63,7 +63,7 @@ final class NetworkF210Tests: XCTestCase {
         XCTAssertEqual(merged[0].name, "wan")
         XCTAssertTrue(merged[0].isWANMode)
         XCTAssertTrue(merged[0].isLinkUp)
-        XCTAssertEqual(merged[0].negotiatedRateText, "1000 Mbps 全双工")
+        XCTAssertEqual(merged[0].negotiatedRateText, L10n.Network.Mode.mbpsFullDuplex(1000))
         XCTAssertNil(merged[0].pvid)
         XCTAssertNil(merged[0].vlanMode)
         XCTAssertEqual(merged[0].macaddr?.effectiveDisplayMAC, "94:83:C4:F4:CC:6A")
@@ -107,7 +107,7 @@ final class NetworkF210Tests: XCTestCase {
         let forwards = try JSONDecoder().decode(NetworkFirewallPortForwardListResponse.self, from: Data(forwardsRaw.utf8))
         XCTAssertEqual(forwards.res.count, 1)
         XCTAssertNil(forwards.res[0].name)
-        XCTAssertEqual(forwards.res[0].displayName, "未命名规则")
+        XCTAssertEqual(forwards.res[0].displayName, L10n.Network.untitledRule)
         XCTAssertEqual(forwards.res[0].destIP, "192.168.8.10")
     }
 

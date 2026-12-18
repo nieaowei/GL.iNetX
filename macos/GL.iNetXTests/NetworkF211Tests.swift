@@ -51,7 +51,7 @@ final class NetworkF211Tests: XCTestCase {
         """#
         let mappingResp = try JSONDecoder().decode(NetworkUPnPMappingListResponse.self, from: Data(mappingRaw.utf8))
         XCTAssertEqual(mappingResp.mappings.count, 2)
-        XCTAssertEqual(mappingResp.mappings[0].displayDescription, "未知应用")
+        XCTAssertEqual(mappingResp.mappings[0].displayDescription, L10n.Network.Mode.unknownApp)
         XCTAssertEqual(mappingResp.mappings[0].externalPort, 8443)
         XCTAssertEqual(mappingResp.mappings[0].formattedLease, "1h 1m 5s")
         XCTAssertEqual(mappingResp.mappings[1].displayDescription, "Xbox Live")
@@ -218,7 +218,7 @@ final class NetworkF211Tests: XCTestCase {
         """#
         let wsPayload = try JSONDecoder().decode(NetworkQualityStatusPayload.self, from: Data(wsRaw.utf8))
         XCTAssertEqual(wsPayload.score, 92)
-        XCTAssertEqual(wsPayload.scoreGradeLabel, "极佳 (Rock Solid)")
+        XCTAssertEqual(wsPayload.scoreGradeLabel, L10n.Network.Mode.rockSolid)
         XCTAssertEqual(wsPayload.responsiveness?.internetLatency, 12.4)
         XCTAssertEqual(wsPayload.reliability?.status, [0, 0, 1])
         XCTAssertEqual(wsPayload.speedtest?.bufferbloat, "88")

@@ -413,7 +413,7 @@ final class T2_InternetTests: XCTestCase {
 
         XCTAssertFalse(ok)
         XCTAssertEqual(toast.currentToast?.style, .error)
-        XCTAssertEqual(toast.currentToast?.message, "PIN 码错误，请核对后重试。")
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.Modem.incorrectPinVerifyTryAgain)
     }
 
     func test_T2_08_B_modemInitializing20002045() async throws {
@@ -433,7 +433,7 @@ final class T2_InternetTests: XCTestCase {
         let ok = await vm.unlockModemSimPin("1234")
         XCTAssertFalse(ok)
         XCTAssertEqual(toast.currentToast?.style, .error)
-        XCTAssertEqual(toast.currentToast?.message, "调制解调器正在初始化，请稍后再试。")
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.Modem.modemInitializingTryAgainLater)
     }
 
     func test_T2_08_C_modemATCommandError20002005() async throws {
@@ -454,7 +454,7 @@ final class T2_InternetTests: XCTestCase {
         await vm.sendModemATCommand("AT+BAD")
 
         XCTAssertEqual(toast.currentToast?.style, .error)
-        XCTAssertEqual(toast.currentToast?.message, "不支持或未知的 AT 指令。")
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.Modem.unsupportedOrUnknownAtCommand)
         XCTAssertEqual(vm.modemATOutput, priorOutput)
     }
 
@@ -614,7 +614,7 @@ final class T2_InternetTests: XCTestCase {
         XCTAssertEqual(configs.count, 3)
         for cfg in configs {
             let tone = vm.multiWANHealthTone(for: cfg)
-            XCTAssertEqual(tone.label, "离线")
+            XCTAssertEqual(tone.label, L10n.Common.offline)
             XCTAssertEqual(tone.tone, .neutral)
         }
     }
@@ -710,7 +710,7 @@ final class T2_InternetTests: XCTestCase {
         )
         let okPSK = await vm.applyNetworkMode(.relay, ap: pskAP, key: "bad", supportsSecondWAN: false)
         XCTAssertFalse(okPSK)
-        XCTAssertEqual(toast.currentToast?.message, "Wi-Fi 密码错误，请检查后重试。")
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.MultiWAN.incorrectWifiPasswordCheckTry)
 
         let eapAP = RepeaterScanAP(
             ssid: "OfficeEAP",
@@ -722,7 +722,7 @@ final class T2_InternetTests: XCTestCase {
         )
         let okEAP = await vm.applyNetworkMode(.relay, ap: eapAP, key: "bad", identity: "user@corp", supportsSecondWAN: false)
         XCTAssertFalse(okEAP)
-        XCTAssertEqual(toast.currentToast?.message, "企业级 Wi-Fi 认证失败，请检查用户名和密码。")
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.MultiWAN.enterpriseWifiAuthenticationFailedCheck)
         XCTAssertEqual(vm.currentNetworkMode, .router)
     }
 

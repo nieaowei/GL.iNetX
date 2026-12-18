@@ -14,7 +14,14 @@ final class RouterAppViewModelTests: XCTestCase {
     func testSidebarHubGroupsAndStaticDestinationsAreComplete() {
         XCTAssertEqual(
             SidebarHubGroup.allCases.map(\.title),
-            ["接入与无线", "本地网络与流量", "防火墙与管控", "VPN 与远程访问", "扩展服务", "系统与运维"]
+            [
+                L10n.Nav.accessWireless,
+                L10n.Nav.localNetworkTraffic,
+                L10n.Nav.firewallControl,
+                L10n.Nav.vpnRemoteAccess,
+                L10n.Nav.extensions,
+                L10n.Nav.systemOperations
+            ]
         )
         XCTAssertEqual(SidebarDestination.routerStaticDestinations.count, 47)
         XCTAssertEqual(SidebarDestination.appLevelDestinations, [.connectionSettings])
@@ -58,7 +65,7 @@ final class RouterAppViewModelTests: XCTestCase {
         XCTAssertTrue(visible.contains(.dynamicDNS))
         XCTAssertTrue(visible.contains(.networkStorage))
         XCTAssertTrue(visible.contains(.switchButton))
-        XCTAssertEqual(viewModel.displayTitle(for: .dnsHub), "DNS 与广告过滤")
+        XCTAssertEqual(viewModel.displayTitle(for: .dnsHub), L10n.Nav.dnsAdBlocking)
 
         XCTAssertEqual(viewModel.storageModuleName, "nas-web")
     }
@@ -102,7 +109,7 @@ final class RouterAppViewModelTests: XCTestCase {
 
         // Capability-aware dynamic hub titles degrade accurately
         XCTAssertEqual(viewModel.displayTitle(for: .dnsHub), "DNS")
-        XCTAssertEqual(viewModel.displayTitle(for: .lanHub), "局域网与组播")
+        XCTAssertEqual(viewModel.displayTitle(for: .lanHub), L10n.Nav.lanMulticast)
 
         // Non-VLAN static bind switches RPC module from `vlan_subnet` to `lan`
         XCTAssertEqual(viewModel.networkF29ViewModel.staticBindModuleName(systemInfo: viewModel.systemInfo), "lan")
@@ -296,14 +303,14 @@ final class RouterAppViewModelTests: XCTestCase {
         XCTAssertEqual(SidebarHub.dnsHub.orderedDestinations, [.dns, .adGuardHome])
         XCTAssertEqual(SidebarHub.trafficAccelerationHub.orderedDestinations, [.natAcceleration, .qos, .sqm])
         XCTAssertEqual(SidebarHub.firewallPortsHub.orderedDestinations, [.firewall, .openPorts, .natAndUPnP, .acl])
-        XCTAssertEqual(SidebarDestination.firewall.shortTabTitle, "端口转发")
-        XCTAssertEqual(SidebarDestination.openPorts.shortTabTitle, "开放端口")
+        XCTAssertEqual(SidebarDestination.firewall.shortTabTitle, L10n.Nav.portForward)
+        XCTAssertEqual(SidebarDestination.openPorts.shortTabTitle, L10n.Nav.openPorts)
         XCTAssertEqual(SidebarDestination.acl.shortTabTitle, "ACL")
         XCTAssertEqual(SidebarDestination.dynamicDNS.shortTabTitle, "DDNS")
-        XCTAssertEqual(SidebarDestination.staticIPReservation.shortTabTitle, "静态 IP")
+        XCTAssertEqual(SidebarDestination.staticIPReservation.shortTabTitle, L10n.Common.staticIp)
         XCTAssertEqual(SidebarDestination.igmp.shortTabTitle, "IGMP")
-        XCTAssertEqual(SidebarDestination.clients.shortTabTitle, "客户端")
-        XCTAssertEqual(SidebarDestination.flowStatistics.shortTabTitle, "应用流量")
+        XCTAssertEqual(SidebarDestination.clients.shortTabTitle, L10n.Common.clients)
+        XCTAssertEqual(SidebarDestination.flowStatistics.shortTabTitle, L10n.Nav.appTraffic)
         XCTAssertTrue(SidebarDestination.wireless.searchKeywords.contains("Wi-Fi"))
         XCTAssertTrue(SidebarDestination.internetAccess.searchKeywords.contains("PPPoE"))
         XCTAssertTrue(SidebarDestination.dynamicDNS.searchKeywords.contains("DDNS"))
@@ -320,8 +327,11 @@ final class RouterAppViewModelTests: XCTestCase {
         XCTAssertEqual(SidebarHub.diagnosticsHub.orderedDestinations, [.networkQuality, .logView])
 
         // Dynamic breadcrumb path derived from single source of truth
-        XCTAssertEqual(SidebarDestination.natAcceleration.breadcrumbPath, "本地网络与流量 -> 流量与加速 -> 网络加速")
-        XCTAssertEqual(SidebarDestination.connectionSettings.breadcrumbPath, "连接设置")
+        XCTAssertEqual(
+            SidebarDestination.natAcceleration.breadcrumbPath,
+            "\(L10n.Nav.localNetworkTraffic) -> \(L10n.Nav.trafficAcceleration) -> \(L10n.Common.networkAcceleration)"
+        )
+        XCTAssertEqual(SidebarDestination.connectionSettings.breadcrumbPath, L10n.Common.connectionSettings)
 
         let viewModel = makeTestViewModel()
         viewModel.systemInfo = SystemInfoResponse(
@@ -361,7 +371,7 @@ final class RouterAppViewModelTests: XCTestCase {
         // novlan hides `.vlan` but keeps `.staticIPReservation` and `.igmp`, degrading hub title
         let lanTabs = viewModel.visibleTabs(for: .lanHub)
         XCTAssertEqual(lanTabs, [.staticIPReservation, .igmp])
-        XCTAssertEqual(viewModel.displayTitle(for: .lanHub), "局域网与组播")
+        XCTAssertEqual(viewModel.displayTitle(for: .lanHub), L10n.Nav.lanMulticast)
 
         // Dynamic SDK4 plugin appears inside extensions while NAS is hidden
         let extHubs = viewModel.visibleHubs(for: .extensions)
@@ -498,7 +508,7 @@ final class RouterAppViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.visibleDestinationSet().contains(.vlan))
         XCTAssertTrue(viewModel.visibleDestinationSet().contains(.staticIPReservation))
         XCTAssertEqual(viewModel.visibleTabs(for: .lanHub), [.staticIPReservation, .igmp])
-        XCTAssertEqual(viewModel.displayTitle(for: .lanHub), "局域网与组播")
+        XCTAssertEqual(viewModel.displayTitle(for: .lanHub), L10n.Nav.lanMulticast)
         XCTAssertEqual(viewModel.networkF29ViewModel.staticBindModuleName(systemInfo: info), "lan")
         XCTAssertEqual(viewModel.clientsViewModel.staticBindModuleName(systemInfo: info), "lan")
     }

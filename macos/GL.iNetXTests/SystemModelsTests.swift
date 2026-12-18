@@ -217,7 +217,7 @@ final class SystemModelsTests: XCTestCase {
         XCTAssertEqual(response.menus[1].displayTitle, "Momo 代理")
         XCTAssertNil(response.menus[1].country?.value)
         XCTAssertEqual(response.menus[2].displayTitle, "Avahi 服务")
-        XCTAssertEqual(response.menus[3].displayTitle, "UDP 发现中继")
+        XCTAssertEqual(response.menus[3].displayTitle, L10n.System.udpDiscoveryRelay)
     }
 
     func testUIMenuListResponseDecodesLosslesslyWhenMalformedEntriesPresent() throws {
@@ -487,7 +487,7 @@ final class SystemModelsTests: XCTestCase {
         let status = try JSONDecoder().decode(SystemStatusResponse.self, from: Data(statusJSON.utf8))
         let snapshot = SystemOverviewSnapshot(info: info, status: status, load: nil)
 
-        XCTAssertEqual(snapshot.systemModeTitle, "路由模式")
+        XCTAssertEqual(snapshot.systemModeTitle, L10n.Common.routerMode)
         XCTAssertTrue(snapshot.isNetworkOnline)
         XCTAssertEqual(snapshot.lanIP, "192.168.8.1")
         XCTAssertEqual(snapshot.guestIP, "192.168.9.1")

@@ -133,7 +133,7 @@ final class ClientsModelsTests: XCTestCase {
         XCTAssertTrue(decoded.isNetworkOnline)
         XCTAssertTrue(decoded.isTimeSynced)
         XCTAssertTrue(decoded.isSpeedLimitBlockedByConflict)
-        XCTAssertEqual(decoded.speedLimitConflictReasons, ["网络加速 (NetNat)"])
+        XCTAssertEqual(decoded.speedLimitConflictReasons, [L10n.Clients.networkAccelerationNetnat])
     }
 
     func testDecodeVerbatimLiveClientsStatusAndBlackWhiteListOmittedArrays() throws {

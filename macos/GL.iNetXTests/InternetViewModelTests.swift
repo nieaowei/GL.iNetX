@@ -102,12 +102,12 @@ final class InternetViewModelTests: XCTestCase {
         vm.pppoePassword = "secret"
         vm.cableVlanID = "100"
         await vm.saveCableConfig()
-        XCTAssertTrue(toast.currentToast?.message.contains("VLAN ID 冲突") == true)
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.Cable.vlanIdConflictChooseDifferent)
 
         // Test -6 error
         vm.cableVlanID = "200"
         await vm.saveCableConfig()
-        XCTAssertTrue(toast.currentToast?.message.contains("LAN 子网冲突") == true)
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.Cable.vlanSubnetConflictsLanSubnet)
 
         // Test clean PPPoE save
         vm.cableVlanID = ""
@@ -506,23 +506,23 @@ final class InternetViewModelTests: XCTestCase {
 
         let res1 = await vm.applyNetworkMode(.relay, ap: ap, key: "err1", supportsSecondWAN: false)
         XCTAssertFalse(res1)
-        XCTAssertTrue(toast.currentToast?.message.contains("连接上级 Wi-Fi 失败") == true)
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.MultiWAN.failedConnectUpstreamWifi)
 
         let res2 = await vm.applyNetworkMode(.relay, ap: ap, key: "err2", supportsSecondWAN: false)
         XCTAssertFalse(res2)
-        XCTAssertTrue(toast.currentToast?.message.contains("获取 IP 地址失败") == true)
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.MultiWAN.failedToObtainIpAddress)
 
         let res3 = await vm.applyNetworkMode(.relay, ap: ap, key: "err3", supportsSecondWAN: false)
         XCTAssertFalse(res3)
-        XCTAssertTrue(toast.currentToast?.message.contains("冲突") == true)
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.MultiWAN.lanSubnetConflictsUpstreamWifi)
 
         let res4 = await vm.applyNetworkMode(.relay, ap: ap, key: "err4", supportsSecondWAN: false)
         XCTAssertFalse(res4)
-        XCTAssertTrue(toast.currentToast?.message.contains("Wi-Fi 密码错误") == true)
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.MultiWAN.incorrectWifiPasswordCheckTry)
 
         let res4eap = await vm.applyNetworkMode(.relay, ap: ap, key: "err4", identity: "alice", supportsSecondWAN: false)
         XCTAssertFalse(res4eap)
-        XCTAssertTrue(toast.currentToast?.message.contains("企业级 Wi-Fi 认证失败") == true)
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.MultiWAN.enterpriseWifiAuthenticationFailedCheck)
     }
 
     // MARK: - Iteration 2 Remediation Coverage
@@ -624,7 +624,7 @@ final class InternetViewModelTests: XCTestCase {
         )
         let missingPSKKey = await vm.applyNetworkMode(.relay, ap: pskAP, key: "", supportsSecondWAN: false)
         XCTAssertFalse(missingPSKKey)
-        XCTAssertEqual(toast.currentToast?.message, "请输入 Wi-Fi 密码。")
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.pleaseEnterTheWifiPassword)
         XCTAssertTrue(recorder.calls(for: "netmode.set_mode").isEmpty)
         XCTAssertTrue(recorder.calls(for: "network.check_wan_cable").isEmpty)
 
@@ -634,7 +634,7 @@ final class InternetViewModelTests: XCTestCase {
         )
         let missingEAPIdentity = await vm.applyNetworkMode(.wds, ap: eapAP, key: "secret", identity: "", supportsSecondWAN: false)
         XCTAssertFalse(missingEAPIdentity)
-        XCTAssertEqual(toast.currentToast?.message, "802.1X 企业认证需要填写身份与密码。")
+        XCTAssertEqual(toast.currentToast?.message, L10n.Internet.n8021xEnterpriseRequiresIdentity)
         XCTAssertTrue(recorder.calls(for: "netmode.set_mode").isEmpty)
 
         let unsupportedEAP = await vm.applyNetworkMode(.relay, ap: eapAP, key: "secret", identity: "alice", supportsSecondWAN: false, supportsEAP: false)

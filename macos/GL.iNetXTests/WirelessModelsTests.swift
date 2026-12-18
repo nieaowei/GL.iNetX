@@ -376,7 +376,7 @@ final class WirelessModelsTests: XCTestCase {
         XCTAssertEqual(status.initialized, true)
         XCTAssertEqual(status.onbdCode?.code, "123456")
         XCTAssertEqual(status.upgradeStatusByUpperMAC["94:83:C4:00:00:02"]?.percent, 65)
-        XCTAssertEqual(status.upgradeStatusByUpperMAC["94:83:C4:00:00:02"]?.statusDescription, "正在下载 (65%)")
+        XCTAssertEqual(status.upgradeStatusByUpperMAC["94:83:C4:00:00:02"]?.statusDescription, L10n.Wireless.downloading(65))
     }
 
     func testMeshTopologyFlattenedNodesPropagatesExplicitRootLevel() throws {
