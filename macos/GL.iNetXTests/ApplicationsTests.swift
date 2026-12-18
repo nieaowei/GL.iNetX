@@ -875,14 +875,13 @@ final class ApplicationsTests: XCTestCase {
                 }
             }
 
-            statsCount.mutate { $0 += 1 }
-            if url.path == "/control/stats_info",
-               let reached = reachedSemaphore.value,
-               let gate = gateSemaphore.value {
-                reached.signal()
-                _ = gate.wait(timeout: .now() + 2)
-            }
             if url.path == "/control/stats_info" {
+                statsCount.mutate { $0 += 1 }
+                if let reached = reachedSemaphore.value,
+                   let gate = gateSemaphore.value {
+                    reached.signal()
+                    _ = gate.wait(timeout: .now() + 2)
+                }
                 let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
                 return (resp, Data(#"{"interval":1}"#.utf8))
             }
@@ -1088,6 +1087,10 @@ private final class AppsMockHTTPProtocol: URLProtocol, @unchecked Sendable {
         let req = request
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
+            self.stateLock.lock()
+            let cancelledBeforeStart = self.cancelled
+            self.stateLock.unlock()
+            guard !cancelledBeforeStart else { return }
             do {
                 let (response, data) = try current(req)
                 self.stateLock.lock()
