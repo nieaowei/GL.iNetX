@@ -94,6 +94,59 @@ struct VPNClientView: View {
     }
 
     var body: some View {
+        contentWithWGDialogs
+            .confirmationDialog(
+                L10n.VPN.Client.deleteOpenvpnGroup,
+                isPresented: Binding(get: { confirmDeleteOVPNGroup != nil }, set: { if !$0 { confirmDeleteOVPNGroup = nil } }),
+                titleVisibility: .visible,
+                presenting: confirmDeleteOVPNGroup
+            ) { group in
+                Button(L10n.Common.deleteFormatted(group.groupName), role: .destructive) {
+                    confirmDeleteOVPNGroup = nil
+                    Task { await viewModel.removeOVPNGroup(groupID: group.groupID) }
+                }
+                Button(L10n.Common.cancel, role: .cancel) { confirmDeleteOVPNGroup = nil }
+            }
+            .confirmationDialog(
+                L10n.VPN.Client.clearAuthenticationCredentials,
+                isPresented: Binding(get: { confirmClearOVPNCredsGroup != nil }, set: { if !$0 { confirmClearOVPNCredsGroup = nil } }),
+                titleVisibility: .visible,
+                presenting: confirmClearOVPNCredsGroup
+            ) { group in
+                Button(L10n.Common.clearCredentials, role: .destructive) {
+                    confirmClearOVPNCredsGroup = nil
+                    Task { await viewModel.clearOVPNUserPass(groupID: group.groupID) }
+                }
+                Button(L10n.Common.cancel, role: .cancel) { confirmClearOVPNCredsGroup = nil }
+            }
+            .confirmationDialog(
+                L10n.VPN.Client.clearAllOpenvpnProfilesGroup,
+                isPresented: Binding(get: { confirmClearAllOVPNGroup != nil }, set: { if !$0 { confirmClearAllOVPNGroup = nil } }),
+                titleVisibility: .visible,
+                presenting: confirmClearAllOVPNGroup
+            ) { group in
+                Button(L10n.Common.clearAll, role: .destructive) {
+                    confirmClearAllOVPNGroup = nil
+                    Task { await viewModel.deleteOVPNConfigs(groupID: group.groupID, clearAll: true) }
+                }
+                Button(L10n.Common.cancel, role: .cancel) { confirmClearAllOVPNGroup = nil }
+            }
+            .confirmationDialog(
+                L10n.VPN.Client.deleteOpenvpnProfile,
+                isPresented: Binding(get: { confirmDeleteOVPNConfig != nil }, set: { if !$0 { confirmDeleteOVPNConfig = nil } }),
+                titleVisibility: .visible
+            ) {
+                if let target = confirmDeleteOVPNConfig {
+                    Button(L10n.Common.deleteFormatted(target.item.name), role: .destructive) {
+                        confirmDeleteOVPNConfig = nil
+                        Task { await viewModel.deleteOVPNConfigs(groupID: target.groupID, clientID: target.item.clientID, clearAll: false) }
+                    }
+                }
+                Button(L10n.Common.cancel, role: .cancel) { confirmDeleteOVPNConfig = nil }
+            }
+    }
+
+    private var baseContent: some View {
         Group {
             if protocolType == .wireguard {
                 wireGuardBody
@@ -143,181 +196,140 @@ struct VPNClientView: View {
             activeFileImportTarget = nil
             handleFileImport(result: result, isWireGuard: isWG)
         }
-        .sheet(isPresented: $showAddGroupSheet) {
-            groupNameSheet(
-                title: protocolType == .wireguard ? L10n.VPN.Client.newWireguardGroup : L10n.VPN.Client.newOpenvpnGroup,
-                name: $newGroupName,
-                isSaving: protocolType == .wireguard ? viewModel.isSavingWGClient : viewModel.isSavingOVPNClient
-            ) {
-                let ok: Bool
-                if protocolType == .wireguard {
-                    ok = await viewModel.addWGGroup(name: newGroupName)
-                } else {
-                    ok = await viewModel.addOVPNGroup(name: newGroupName)
-                }
-                if ok {
-                    newGroupName = ""
-                    showAddGroupSheet = false
-                }
-            }
-        }
-        .sheet(isPresented: Binding(
-            get: { renameGroupTarget != nil },
-            set: { if !$0 { renameGroupTarget = nil } }
-        )) {
-            if let target = renameGroupTarget {
+    }
+
+    private var contentWithSheets: some View {
+        baseContent
+            .sheet(isPresented: $showAddGroupSheet) {
                 groupNameSheet(
-                    title: L10n.VPN.Client.renameGroup,
-                    name: $renameGroupText,
-                    isSaving: target.isWG ? viewModel.isSavingWGClient : viewModel.isSavingOVPNClient
+                    title: protocolType == .wireguard ? L10n.VPN.Client.newWireguardGroup : L10n.VPN.Client.newOpenvpnGroup,
+                    name: $newGroupName,
+                    isSaving: protocolType == .wireguard ? viewModel.isSavingWGClient : viewModel.isSavingOVPNClient
                 ) {
                     let ok: Bool
-                    if target.isWG {
-                        ok = await viewModel.renameWGGroup(groupID: target.id, name: renameGroupText, currentName: target.name)
+                    if protocolType == .wireguard {
+                        ok = await viewModel.addWGGroup(name: newGroupName)
                     } else {
-                        ok = await viewModel.updateOVPNGroup(groupID: target.id, groupName: renameGroupText, currentName: target.name)
+                        ok = await viewModel.addOVPNGroup(name: newGroupName)
                     }
                     if ok {
-                        renameGroupTarget = nil
+                        newGroupName = ""
+                        showAddGroupSheet = false
                     }
                 }
             }
-        }
-        .sheet(item: $wgPeerEditorRoute) { route in
-            WGClientPeerEditorSheet(
-                viewModel: viewModel,
-                groupID: route.groupID,
-                peer: route.peer,
-                supportsObfuscation: supportsObfuscation
-            )
-        }
-        .sheet(item: $renameOVPNTarget) { item in
-            groupNameSheet(
-                title: L10n.VPN.Client.renameOpenvpnConfig,
-                name: $renameOVPNText,
-                isSaving: viewModel.isSavingOVPNClient
+            .sheet(isPresented: Binding(
+                get: { renameGroupTarget != nil },
+                set: { if !$0 { renameGroupTarget = nil } }
+            )) {
+                if let target = renameGroupTarget {
+                    groupNameSheet(
+                        title: L10n.VPN.Client.renameGroup,
+                        name: $renameGroupText,
+                        isSaving: target.isWG ? viewModel.isSavingWGClient : viewModel.isSavingOVPNClient
+                    ) {
+                        let ok: Bool
+                        if target.isWG {
+                            ok = await viewModel.renameWGGroup(groupID: target.id, name: renameGroupText, currentName: target.name)
+                        } else {
+                            ok = await viewModel.updateOVPNGroup(groupID: target.id, groupName: renameGroupText, currentName: target.name)
+                        }
+                        if ok {
+                            renameGroupTarget = nil
+                        }
+                    }
+                }
+            }
+            .sheet(item: $wgPeerEditorRoute) { route in
+                WGClientPeerEditorSheet(
+                    viewModel: viewModel,
+                    groupID: route.groupID,
+                    peer: route.peer,
+                    supportsObfuscation: supportsObfuscation
+                )
+            }
+            .sheet(item: $renameOVPNTarget) { item in
+                groupNameSheet(
+                    title: L10n.VPN.Client.renameOpenvpnConfig,
+                    name: $renameOVPNText,
+                    isSaving: viewModel.isSavingOVPNClient
+                ) {
+                    if let group = viewModel.selectedOVPNGroup {
+                        let ok = await viewModel.renameOVPNConfig(
+                            groupID: group.groupID,
+                            clientID: item.clientID,
+                            newName: renameOVPNText,
+                            currentName: item.name
+                        )
+                        if ok {
+                            renameOVPNTarget = nil
+                        }
+                    }
+                }
+            }
+            .sheet(item: $ovpnAuthPromptMode) { mode in
+                ovpnAuthPromptSheet(mode: mode)
+            }
+            .onChange(of: ovpnAuthPromptMode) { oldValue, newValue in
+                if newValue == nil, case .pendingUpload = oldValue {
+                    viewModel.clearPendingOVPNUpload()
+                }
+            }
+    }
+
+    private var contentWithWGDialogs: some View {
+        contentWithSheets
+            .confirmationDialog(
+                L10n.VPN.Client.deleteWireguardGroup,
+                isPresented: Binding(get: { confirmDeleteWGGroup != nil }, set: { if !$0 { confirmDeleteWGGroup = nil } }),
+                titleVisibility: .visible,
+                presenting: confirmDeleteWGGroup
+            ) { group in
+                Button(L10n.Common.deleteFormatted(group.groupName), role: .destructive) {
+                    confirmDeleteWGGroup = nil
+                    Task { await viewModel.removeWGGroup(groupID: group.groupID) }
+                }
+                Button(L10n.Common.cancel, role: .cancel) { confirmDeleteWGGroup = nil }
+            } message: { group in
+                Text(L10n.VPN.Client.permanentlyDeletesGroupAllNode)
+            }
+            .confirmationDialog(
+                L10n.VPN.Client.signOutOfProviderAccount,
+                isPresented: Binding(get: { confirmLogoutWGGroup != nil }, set: { if !$0 { confirmLogoutWGGroup = nil } }),
+                titleVisibility: .visible,
+                presenting: confirmLogoutWGGroup
+            ) { group in
+                Button(L10n.VPN.Client.signOut, role: .destructive) {
+                    confirmLogoutWGGroup = nil
+                    Task { await viewModel.clearWGUserPass(groupID: group.groupID) }
+                }
+                Button(L10n.Common.cancel, role: .cancel) { confirmLogoutWGGroup = nil }
+            }
+            .confirmationDialog(
+                L10n.VPN.Client.clearAllPeersGroup,
+                isPresented: Binding(get: { confirmClearAllWGGroup != nil }, set: { if !$0 { confirmClearAllWGGroup = nil } }),
+                titleVisibility: .visible,
+                presenting: confirmClearAllWGGroup
+            ) { group in
+                Button(L10n.Common.clearAll, role: .destructive) {
+                    confirmClearAllWGGroup = nil
+                    Task { await viewModel.deleteWGPeers(groupID: group.groupID, clearAll: true) }
+                }
+                Button(L10n.Common.cancel, role: .cancel) { confirmClearAllWGGroup = nil }
+            }
+            .confirmationDialog(
+                L10n.VPN.Client.deletePeer,
+                isPresented: Binding(get: { confirmDeleteWGPeer != nil }, set: { if !$0 { confirmDeleteWGPeer = nil } }),
+                titleVisibility: .visible
             ) {
-                if let group = viewModel.selectedOVPNGroup {
-                    let ok = await viewModel.renameOVPNConfig(
-                        groupID: group.groupID,
-                        clientID: item.clientID,
-                        newName: renameOVPNText,
-                        currentName: item.name
-                    )
-                    if ok {
-                        renameOVPNTarget = nil
+                if let target = confirmDeleteWGPeer {
+                    Button(L10n.Common.deleteFormatted(target.peer.name), role: .destructive) {
+                        confirmDeleteWGPeer = nil
+                        Task { await viewModel.deleteWGPeers(groupID: target.groupID, peerID: target.peer.peerID, clearAll: false) }
                     }
                 }
+                Button(L10n.Common.cancel, role: .cancel) { confirmDeleteWGPeer = nil }
             }
-        }
-        .sheet(item: $ovpnAuthPromptMode) { mode in
-            ovpnAuthPromptSheet(mode: mode)
-        }
-        .onChange(of: ovpnAuthPromptMode) { oldValue, newValue in
-            if newValue == nil, case .pendingUpload = oldValue {
-                viewModel.clearPendingOVPNUpload()
-            }
-        }
-        .confirmationDialog(
-            L10n.VPN.Client.deleteWireguardGroup,
-            isPresented: Binding(get: { confirmDeleteWGGroup != nil }, set: { if !$0 { confirmDeleteWGGroup = nil } }),
-            titleVisibility: .visible,
-            presenting: confirmDeleteWGGroup
-        ) { group in
-            Button(L10n.Common.deleteFormatted(group.groupName), role: .destructive) {
-                confirmDeleteWGGroup = nil
-                Task { await viewModel.removeWGGroup(groupID: group.groupID) }
-            }
-            Button(L10n.Common.cancel, role: .cancel) { confirmDeleteWGGroup = nil }
-        } message: { group in
-            Text(L10n.VPN.Client.permanentlyDeletesGroupAllNode)
-        }
-        .confirmationDialog(
-            L10n.VPN.Client.signOutOfProviderAccount,
-            isPresented: Binding(get: { confirmLogoutWGGroup != nil }, set: { if !$0 { confirmLogoutWGGroup = nil } }),
-            titleVisibility: .visible,
-            presenting: confirmLogoutWGGroup
-        ) { group in
-            Button(L10n.VPN.Client.signOut, role: .destructive) {
-                confirmLogoutWGGroup = nil
-                Task { await viewModel.clearWGUserPass(groupID: group.groupID) }
-            }
-            Button(L10n.Common.cancel, role: .cancel) { confirmLogoutWGGroup = nil }
-        }
-        .confirmationDialog(
-            L10n.VPN.Client.clearAllPeersGroup,
-            isPresented: Binding(get: { confirmClearAllWGGroup != nil }, set: { if !$0 { confirmClearAllWGGroup = nil } }),
-            titleVisibility: .visible,
-            presenting: confirmClearAllWGGroup
-        ) { group in
-            Button(L10n.Common.clearAll, role: .destructive) {
-                confirmClearAllWGGroup = nil
-                Task { await viewModel.deleteWGPeers(groupID: group.groupID, clearAll: true) }
-            }
-            Button(L10n.Common.cancel, role: .cancel) { confirmClearAllWGGroup = nil }
-        }
-        .confirmationDialog(
-            L10n.VPN.Client.deletePeer,
-            isPresented: Binding(get: { confirmDeleteWGPeer != nil }, set: { if !$0 { confirmDeleteWGPeer = nil } }),
-            titleVisibility: .visible
-        ) {
-            if let target = confirmDeleteWGPeer {
-                Button(L10n.Common.deleteFormatted(target.peer.name), role: .destructive) {
-                    confirmDeleteWGPeer = nil
-                    Task { await viewModel.deleteWGPeers(groupID: target.groupID, peerID: target.peer.peerID, clearAll: false) }
-                }
-            }
-            Button(L10n.Common.cancel, role: .cancel) { confirmDeleteWGPeer = nil }
-        }
-        .confirmationDialog(
-            L10n.VPN.Client.deleteOpenvpnGroup,
-            isPresented: Binding(get: { confirmDeleteOVPNGroup != nil }, set: { if !$0 { confirmDeleteOVPNGroup = nil } }),
-            titleVisibility: .visible,
-            presenting: confirmDeleteOVPNGroup
-        ) { group in
-            Button(L10n.Common.deleteFormatted(group.groupName), role: .destructive) {
-                confirmDeleteOVPNGroup = nil
-                Task { await viewModel.removeOVPNGroup(groupID: group.groupID) }
-            }
-            Button(L10n.Common.cancel, role: .cancel) { confirmDeleteOVPNGroup = nil }
-        }
-        .confirmationDialog(
-            L10n.VPN.Client.clearAuthenticationCredentials,
-            isPresented: Binding(get: { confirmClearOVPNCredsGroup != nil }, set: { if !$0 { confirmClearOVPNCredsGroup = nil } }),
-            titleVisibility: .visible,
-            presenting: confirmClearOVPNCredsGroup
-        ) { group in
-            Button(L10n.Common.clearCredentials, role: .destructive) {
-                confirmClearOVPNCredsGroup = nil
-                Task { await viewModel.clearOVPNUserPass(groupID: group.groupID) }
-            }
-            Button(L10n.Common.cancel, role: .cancel) { confirmClearOVPNCredsGroup = nil }
-        }
-        .confirmationDialog(
-            L10n.VPN.Client.clearAllOpenvpnProfilesGroup,
-            isPresented: Binding(get: { confirmClearAllOVPNGroup != nil }, set: { if !$0 { confirmClearAllOVPNGroup = nil } }),
-            titleVisibility: .visible,
-            presenting: confirmClearAllOVPNGroup
-        ) { group in
-            Button(L10n.Common.clearAll, role: .destructive) {
-                confirmClearAllOVPNGroup = nil
-                Task { await viewModel.deleteOVPNConfigs(groupID: group.groupID, clearAll: true) }
-            }
-            Button(L10n.Common.cancel, role: .cancel) { confirmClearAllOVPNGroup = nil }
-        }
-        .confirmationDialog(
-            L10n.VPN.Client.deleteOpenvpnProfile,
-            isPresented: Binding(get: { confirmDeleteOVPNConfig != nil }, set: { if !$0 { confirmDeleteOVPNConfig = nil } }),
-            titleVisibility: .visible
-        ) {
-            if let target = confirmDeleteOVPNConfig {
-                Button(L10n.Common.deleteFormatted(target.item.name), role: .destructive) {
-                    confirmDeleteOVPNConfig = nil
-                    Task { await viewModel.deleteOVPNConfigs(groupID: target.groupID, clientID: target.item.clientID, clearAll: false) }
-                }
-            }
-            Button(L10n.Common.cancel, role: .cancel) { confirmDeleteOVPNConfig = nil }
-        }
     }
 
     // MARK: - WireGuard Client View
