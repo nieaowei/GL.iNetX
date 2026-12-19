@@ -11,7 +11,7 @@
 - **Windows 客户端**（`windows/`）：规划中，拟采用 C# / WinUI 3 (Windows App SDK) 复刻 macOS 客户端能力。
 - **协议文档**（[`API_SPEC.md`](API_SPEC.md)）：基于 MT3600BE 原生 WebUI 全部 58 个视图源码完整逆向与校验整理的 JSON-RPC 2.0 / HTTP / WebSocket 接口规范。
 
-![GL.iNetX 系统总览](docs/screenshot-overview.png)
+![GL.iNetX 系统总览](docs/screenshot-overview.jpg)
 
 ---
 
