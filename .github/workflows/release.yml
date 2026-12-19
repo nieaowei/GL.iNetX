@@ -36,7 +36,7 @@ jobs:
         run: |
           xcodebuild \
             -project macos/GL.iNetX.xcodeproj \
-            -target GL.iNetX \
+            -scheme GL.iNetX \
             -configuration Release \
             -derivedDataPath build/DerivedData \
             ARCHS="arm64 x86_64" \
